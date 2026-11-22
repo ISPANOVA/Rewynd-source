@@ -1,0 +1,23 @@
+name = "rewynd"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+TTL_DAYS = "7"
+MAX_MB = "95"
+STORAGE_CAP_GB = "9"
+
+[triggers]
+crons = ["17 */6 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rewynd"
+database_id = "33310c48-0316-4517-b2f0-bd69611311d9"
+
+

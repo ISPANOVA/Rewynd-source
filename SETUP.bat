@@ -1,0 +1,6 @@
+@echo off
+title Rewynd - Setup
+cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\setup.ps1"
+echo.
+pause

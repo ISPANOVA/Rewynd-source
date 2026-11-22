@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  @font-face { font-family: 'Rw'; src: local('Alexandria'), url('fonts/Alexandria.ttf'); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-app-region: drag; }
+  body { font: 400 13px 'Segoe UI Variable Text', 'Segoe UI', 'Rw', sans-serif; color: #a7adb9; }
+  .box { position: absolute; inset: 8px; border-radius: 14px; background: #12151a; border: 1px solid rgba(255,255,255,.08); box-shadow: 0 18px 40px -16px rgba(0,0,0,.8);
+    display: grid; grid-template-rows: 1fr auto; padding: 22px 24px 20px; animation: in .35s cubic-bezier(.16,1,.3,1); }
+  @keyframes in { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .mk { width: 46px; height: 46px; overflow: visible; }
+  /* the R draws itself, then its arrow keeps turning backwards: going back in time to save the moment */
+  .mk .st, .mk .lg { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .45s cubic-bezier(.16,1,.3,1) forwards; }
+  .mk .lg { animation-delay: .25s; }
+  .mk .bw { transform-origin: 129px 96px; animation: back 1.4s cubic-bezier(.6,0,.2,1) .35s infinite; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes back { 0% { transform: rotate(0); } 70%, 100% { transform: rotate(-360deg); } }
+  .name { font: 700 20px 'Rw', 'Segoe UI', sans-serif; color: #eceef2; letter-spacing: -.01em; }
+  #msg { margin-top: 2px; }
+  .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.07); overflow: hidden; position: relative; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 30%; border-radius: 4px; background: #ff5b3a; animation: slide 1.1s cubic-bezier(.45,0,.55,1) infinite; }
+  html[dir=rtl] .bar i { inset: 0 0 0 auto; animation-name: slideR; }
+  .bar.on i { animation: none; transition: width .3s ease-out; }
+  @keyframes slide { from { left: -30%; } to { left: 100%; } }
+  @keyframes slideR { from { right: -30%; } to { right: 100%; } }
+  .row { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #717887; font-variant-numeric: tabular-nums; min-height: 16px; }
+  body.out .box { opacity: 0; transform: scale(.97); transition: opacity .25s ease-in, transform .25s ease-in; }
+</style></head>
+<body><div class="box">
+  <div class="top"><svg class="mk" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-7 0)" fill="none" stroke="#ff5b3a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+      <path class="st" d="M86 214V58" pathLength="1"/><path class="lg" d="M140 136 184 212.2" pathLength="1"/>
+      <g class="bw"><path d="M86 136h50a40 40 0 0 0 0-80h-4"/><path d="M106 56 138 30v52z" fill="#ff5b3a" stroke-width="6"/></g></g></svg><div><div class="name">Rewynd</div><div id="msg"></div></div></div>
+  <div><div class="bar" id="bar"><i id="fill"></i></div><div class="row"><span id="pc"></span><span id="mb"></span></div></div>
+</div>
+<script>
+  window.setMsg = (m) => { document.getElementById('msg').textContent = m; };
+  window.setP = (p, got, total) => {
+    const b = document.getElementById('bar'); b.classList.add('on');
+    document.getElementById('fill').style.width = Math.max(2, Math.round(p * 100)) + '%';
+    document.getElementById('pc').textContent = Math.round(p * 100) + '%';
+    if (total) document.getElementById('mb').textContent = (got / 1048576).toFixed(0) + ' / ' + (total / 1048576).toFixed(0) + ' MB';
+  };
+  const q = new URLSearchParams(location.search); if (q.get('lang') === 'en') { document.documentElement.dir = 'ltr'; document.documentElement.lang = 'en'; }
+  setMsg(q.get('m') || '');
+</script></body></html>

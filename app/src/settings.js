@@ -1,0 +1,112 @@
+// Settings stored locally in %APPDATA%\Rewynd\settings.json — nothing leaves the PC.
+const fs = require('fs');
+const path = require('path');
+const { app } = require('electron');
+
+const file = () => path.join(app.getPath('userData'), 'settings.json');
+
+function defaults() {
+  const videos = path.join(app.getPath('videos'), 'Rewynd');
+  return {
+    firstRun: true,
+    language: 'ar',
+    clipsDir: videos,
+    bufferDir: app.getPath('temp'),
+    bufferSeconds: 600,          // keep the last 10 minutes on DISK (not RAM)
+    fps: 60,
+    resolution: 'native',        // native | 1440 | 1080 | 720
+    bitrate: 16,                 // Mbps
+    encoder: 'auto',             // auto | h264_nvenc | h264_qsv | h264_amf | libx264
+    monitors: [0],               // ddagrab output indexes
+    monitorMode: 'separate',     // separate | combined
+    showCursor: true,
+    engine: 'obs',               // obs (libobs: one clock, game/window capture) | ffmpeg
+    captureMode: 'screen',       // screen | window | game
+    captureWindow: '',           // OBS window string title:class:exe
+    audio: {
+      game: true,                // everything except the voice-chat app
+      voiceApp: true,            // Discord (separate track)
+      voiceAppExe: 'Discord',
+      mic: true,
+      micId: 'default',
+      micVolume: 1.0,
+      noiseSuppression: true,
+      gameVolume: 1.0,
+      voiceVolume: 1.0,
+      perApp: true,              // a separate track per app (named apps) + "Other sounds"
+      apps: 'chrome, spotify'    // apps that get a track of their own (exe names)
+    },
+    hotkeys: [
+      { accel: 'Alt+F10', seconds: 60 },
+      { accel: 'Alt+F9', seconds: 300 },
+      { accel: 'Alt+F8', seconds: 600 }
+    ],
+    recordHotkey: 'Alt+F11',
+    markHotkey: 'Alt+F7',        // drop a marker on the timeline while playing (shown in the editor)
+    replayHotkey: 'Alt+F6',      // play the last clip in a small window over the game
+    tourDone: false,             // the short first-run tour was seen
+    diskWarnGB: 5,               // warn when the clips drive has less free space than this
+    screenshotHotkey: 'Alt+F12',
+    voice: {
+      enabled: true,             // say "Rewind" / «ريويند» to save a clip
+      seconds: 60,               // how much the word saves
+      ignorePc: true,            // ignore the word when the PC itself plays it (videos, the game, a voice call)
+      phrases: []                // old recorded phrases (no longer used)
+    },
+    discordWebhook: '',
+    folderLimitGB: 0,            // 0 = unlimited; otherwise oldest clips go to Recycle Bin
+    organizeByGame: true,        // each game gets its own folder inside the clips folder
+    cleanupDays: 0,              // 0 = off; otherwise unstarred clips older than this go to the Recycle Bin
+    cleanupMinFreeGB: 0,         // 0 = off; otherwise oldest unstarred clips go when the drive has less free space than this
+    sounds: { clip: 'chime', shot: 'shutter', rec: 'beep' }, // sound per save type ('off' = silent)
+    overlayCorner: 'tr',
+    overlayHotkey: 'Ctrl+Shift+Z', // opens the quick menu over any game / the desktop
+    regionHotkey: 'Ctrl+Shift+X',  // pick a part of the screen -> saved + copied (paste anywhere)
+    gameHint: true,              // remind the shortcuts when a game opens
+    theme: 'rewynd',              // colour theme of the app
+    vibrate: true,               // controller buzz when something is saved         // where the in-game notice appears: tr | tl | br | bl
+    facecam: { enabled: false, device: '', corner: 'br', size: 24 }, // camera in a corner of the clip (size = % of width)
+    phone: { enabled: false, port: 7878, token: '' }, // control from a phone on the same Wi-Fi
+    startWithWindows: true,
+    startMinimized: true,
+    soundCue: true,
+    noOverlap: true,             // a new clip never repeats footage already in the previous one
+    cooldownSeconds: 6,          // same trigger fired again within this time = one clip
+    autoStartBuffer: true,
+    skipVersion: '',
+    whatsNew: null
+  };
+}
+
+let cache = null;
+
+function merge(def, val) {
+  if (Array.isArray(def)) return Array.isArray(val) ? val : def;
+  if (def && typeof def === 'object') {
+    const out = { ...def };
+    if (val && typeof val === 'object') for (const k of Object.keys(val)) out[k] = k in def ? merge(def[k], val[k]) : val[k];
+    return out;
+  }
+  return val === undefined ? def : val;
+}
+
+function load() {
+  if (cache) return cache;
+  let raw = {};
+  try { raw = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch {}
+  cache = merge(defaults(), raw);
+  // 1.0.9: "a track per app" becomes the normal way once for everyone (it still switches itself off if the engine ever fails with it)
+  if (!cache.perAppOn109) { cache.audio.perApp = true; cache.perAppOn109 = true; try { fs.mkdirSync(path.dirname(file()), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cache, null, 2)); } catch {} }
+  return cache;
+}
+
+function save(patch) {
+  cache = merge(load(), patch);
+  fs.mkdirSync(path.dirname(file()), { recursive: true });
+  fs.writeFileSync(file(), JSON.stringify(cache, null, 2));
+  return cache;
+}
+
+function replace(all) { cache = merge(defaults(), all); return save({}); }
+
+module.exports = { load, save, replace, defaults };

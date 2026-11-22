@@ -1,0 +1,603 @@
+// Rewynd replay engine.
+// Design goals: near-zero RAM and very low CPU.
+//  * Video is grabbed on the GPU (DXGI Desktop Duplication / ddagrab) and encoded on the GPU (NVENC / QuickSync / AMF).
+//  * The replay buffer lives on DISK as 2-second MPEG-TS segments; old segments are deleted. RAM use stays flat
+//    no matter how long the buffer is (10 minutes ≈ 1 GB on disk at 16 Mbps, ~0 MB RAM).
+//  * Saving a clip = joining segments without re-encoding (instant).
+//  * Every sound source is its own track: Mix | Game & PC | Discord | Mic.
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { EventEmitter } = require('events');
+const { screen } = require('electron');
+const bin = require('./bin');
+const settings = require('./settings');
+
+const SEG = 2; // seconds per segment
+const APP_LABELS = { 'microsoft.mediaplayer': 'Media Player', 'microsoft.media.player': 'Media Player', 'zunemusic': 'Media Player', chrome: 'Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', brave: 'Brave', opera: 'Opera', spotify: 'Spotify', vlc: 'VLC', steam: 'Steam', obs64: 'OBS', telegram: 'Telegram', whatsapp: 'WhatsApp', zoom: 'Zoom', teams: 'Teams' };
+const TRACK_NAMES = { mix: 'Mix (all sounds)', game: 'Game & PC', voice: 'Discord', mic: 'Microphone' };
+
+const SEG_RE = /^s[a-z0-9]+_(m\d+|mc|au)_\d{6,14}\.(ts|mp4)$/;   // the only files the buffer cleaner may ever delete
+/** Buffer always lives in its own sub-folder, never mixed with saved clips. */
+function bufDir(s) {
+  const base = s.bufferDir || require('os').tmpdir();
+  const dir = path.basename(base).toLowerCase() === '.rewynd-buffer' ? base : path.join(base, '.rewynd-buffer');
+  return dir;
+}
+
+class Recorder extends EventEmitter {
+  constructor() {
+    super();
+    this.procs = [];       // ffmpeg processes (one per monitor in "separate" mode)
+    this.helpers = [];     // audio helpers
+    this.session = '';
+    this.running = false;
+    this.encoder = null;
+    this.capture = null;   // 'ddagrab' | 'gdigrab'
+    this.saving = 0;
+    this.rec = null;       // manual recording state
+    this.retries = 0;
+    this.voicePid = 0;
+    this.tracks = [];
+  }
+
+  // ---------- probing ----------
+  async probeEncoder(force = false) {
+    const s = settings.load();
+    if (s.encoder !== 'auto') return (this.encoder = s.encoder);
+    if (this.encoder && !force) return this.encoder;
+    for (const enc of ['h264_nvenc', 'h264_amf', 'h264_qsv']) {
+      const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=black:s=1280x720:r=30:d=0.5',
+        '-vf', 'format=nv12', '-c:v', enc, '-f', 'null', '-'], { timeout: 15000 });
+      if (r.ok) { this.emit('log', `encoder probe ${enc}: OK`); return (this.encoder = enc); }
+      this.emit('log', `encoder probe ${enc} failed: ${(r.stderr || '').trim().slice(0, 600)}`);
+    }
+    return (this.encoder = 'libx264');
+  }
+
+  async probeCapture() {
+    if (this.capture) return this.capture;
+    const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'ddagrab=output_idx=0:framerate=30,hwdownload,format=bgra',
+      '-frames:v', '3', '-f', 'null', '-'], { timeout: 12000 });
+    return (this.capture = r.ok ? 'ddagrab' : 'gdigrab');
+  }
+
+  /** Which voice-chat app is running (Discord, TeamSpeak, Teams, Zoom, WhatsApp...) — detected automatically. */
+  async findVoiceApp() {
+    const r = await bin.run(bin.audioHelper(), ['voice-apps'], { timeout: 4000 });
+    try { const list = JSON.parse(r.stdout.trim() || '[]'); return list[0] || null; } catch { return null; }
+  }
+
+  trackName(kind) {
+    if (kind === 'voice') return this.voiceName || 'Voice chat';
+    if (/^app\d$/.test(kind)) return (this.appNames && this.appNames[kind]) || '';
+    if (kind === 'game' && this.perApp) return 'Other sounds';
+    return TRACK_NAMES[kind];
+  }
+
+  async listMics() {
+    const r = await bin.run(bin.audioHelper(), ['list-mics'], { timeout: 8000 });
+    try { return JSON.parse(r.stdout.trim()); } catch { return []; }
+  }
+
+  async foreground() {
+    const r = await bin.run(bin.audioHelper(), ['foreground'], { timeout: 4000 });
+    const [exe = '', title = ''] = r.stdout.trim().split('|');
+    return { exe, title };
+  }
+
+  displays() {
+    return screen.getAllDisplays().map((d, i) => ({
+      index: i, id: d.id, primary: d.id === screen.getPrimaryDisplay().id,
+      width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor),
+      x: Math.round(d.bounds.x * d.scaleFactor), y: Math.round(d.bounds.y * d.scaleFactor)
+    }));
+  }
+
+  /** Small preview of each screen so the user can see which number is which. */
+  async monitorPreview(index, out) {
+    const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
+      `ddagrab=output_idx=${index}:framerate=5,hwdownload,format=bgra`, '-frames:v', '1', '-vf', 'scale=320:-2', out], { timeout: 10000 });
+    return r.ok && bin.has(out);
+  }
+
+  // ---------- ffmpeg command ----------
+  /** Frames stay on the GPU from capture to encoder (no CPU copy) when NVENC/AMF encode at native size. */
+  zeroCopy(s) {
+    return this.capture === 'ddagrab' && (this.encoder === 'h264_nvenc' || this.encoder === 'h264_amf') && s.resolution === 'native' && !(s.monitorMode === 'combined' && (s.monitors || []).length > 1) && !this.noZeroCopy;
+  }
+
+  videoInput(idx, s) {
+    const d = this.displays()[idx] || this.displays()[0];
+    if (this.capture === 'ddagrab') {
+      const tail = this.zeroCopy(s) ? '' : ',hwdownload,format=bgra';
+      return ['-thread_queue_size', this.zeroCopy(s) ? '16' : '64', '-f', 'lavfi', '-i', `ddagrab=output_idx=${idx}:framerate=${s.fps}:draw_mouse=${s.showCursor ? 1 : 0}${tail}`];
+    }
+    return ['-thread_queue_size', '512', '-f', 'gdigrab', '-framerate', String(s.fps), '-draw_mouse', s.showCursor ? '1' : '0',
+      '-offset_x', String(d.x), '-offset_y', String(d.y), '-video_size', `${d.width}x${d.height}`, '-i', 'desktop'];
+  }
+
+  encoderArgs(s) {
+    const b = `${s.bitrate}M`, b2 = `${s.bitrate * 2}M`, g = String(s.fps * SEG);
+    const common = ['-g', g, '-keyint_min', g, '-force_key_frames', `expr:gte(t,n_forced*${SEG})`];
+    switch (this.encoder) {
+      case 'h264_nvenc': return ['-c:v', 'h264_nvenc', '-preset', 'p3', '-tune', 'll', '-rc', 'cbr', '-b:v', b, '-maxrate', b, '-bufsize', b2, '-bf', '0', ...common];
+      case 'h264_amf': return ['-c:v', 'h264_amf', '-usage', 'lowlatency', '-quality', 'speed', '-rc', 'cbr', '-b:v', b, '-maxrate', b, '-bufsize', b2, ...common];
+      case 'h264_qsv': return ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-b:v', b, '-maxrate', b, '-bufsize', b2, '-look_ahead', '0', ...common];
+      default: return ['-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-b:v', b, '-maxrate', b, '-bufsize', b2, '-sc_threshold', '0', ...common];
+    }
+  }
+
+  pixFmt() { return this.encoder === 'libx264' ? 'yuv420p' : 'nv12'; }
+
+  scaleFilter(s, forceH) {
+    const h = forceH || (s.resolution === 'native' ? 0 : Number(s.resolution));
+    return h ? `scale=-2:${h}:flags=fast_bilinear,` : '';
+  }
+
+  /** Video-only ffmpeg for screen(s) #k. Video never shares a process with audio, so a slow sound source can never freeze the picture. */
+  buildVideoArgs(k, monitors, s) {
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', '-stats_period', '0.5', '-y'];
+    const combined = s.monitorMode === 'combined' && monitors.length > 1;
+    const vids = combined ? monitors : [monitors[k]];
+    vids.forEach((m) => args.push(...this.videoInput(m, s)));
+    let vf;
+    if (combined) {
+      vf = vids.map((_, i) => `[${i}:v]scale=-2:${s.resolution === 'native' ? 1080 : s.resolution}:flags=fast_bilinear[v${i}]`).join(';') +
+        `;${vids.map((_, i) => `[v${i}]`).join('')}hstack=inputs=${vids.length},format=${this.pixFmt()}[vout]`;
+      args.push('-filter_complex', vf, '-map', '[vout]');
+    } else if (this.zeroCopy(s)) {
+      args.push('-map', '0:v');
+    } else {
+      args.push('-map', '0:v', '-vf', `${this.scaleFilter(s)}format=${this.pixFmt()}`);
+    }
+    args.push(...this.encoderArgs(s), '-fps_mode', 'cfr', '-metadata:s:v:0', 'handler_name=Video');
+    const tag = combined ? 'mc' : `m${monitors[k]}`;
+    args.push('-f', 'segment', '-segment_time', String(SEG), '-segment_format', 'mpegts', '-reset_timestamps', '1',
+      path.join(bufDir(s), `${this.session}_${tag}_%06d.ts`));
+    return { args, tag };
+  }
+
+  /** One audio-only ffmpeg: Mix + one track per source, cut into the same 2-second pieces. */
+  buildAudioArgs(audioInputs, s) {
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', '-stats_period', '0.5', '-y'];
+    for (const a of audioInputs) {
+      args.push('-thread_queue_size', '1024', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `\\\\.\\pipe\\${a.pipe}`);
+    }
+    const fc = [], mixIn = [], maps = [], meta = [];
+    audioInputs.forEach((a, i) => {
+      let chain = `[${i}:a]`;
+      if (a.kind === 'mic') chain += 'highpass=f=90,' + (s.audio.noiseSuppression ? (bin.has(bin.rnnoiseModel()) ? 'arnndn=m=std.rnnn:mix=0.9,' : 'afftdn=nf=-25,') : '') + 'dynaudnorm=f=200:g=11:m=12:p=0.9,' + `volume=${s.audio.micVolume}`; // quiet laptop mics are lifted to a normal level
+      else chain += `volume=${a.kind === 'voice' ? s.audio.voiceVolume : s.audio.gameVolume}`;
+      fc.push(`${chain},asplit=2[t${i}][m${i}]`);
+      mixIn.push(`[m${i}]`);
+    });
+    fc.push(mixIn.length > 1 ? `${mixIn.join('')}amix=inputs=${mixIn.length}:normalize=0:dropout_transition=0[mix]` : `${mixIn[0]}anull[mix]`);
+    maps.push('-map', '[mix]'); meta.push('-metadata:s:a:0', `handler_name=${TRACK_NAMES.mix}`);
+    audioInputs.forEach((a, i) => { maps.push('-map', `[t${i}]`); meta.push(`-metadata:s:a:${i + 1}`, `handler_name=${this.trackName(a.kind)}`); });
+    args.push('-filter_complex', fc.join(';'), ...maps, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', ...meta,
+      '-f', 'segment', '-segment_time', String(SEG), '-segment_format', 'mpegts', '-reset_timestamps', '1',
+      path.join(bufDir(s), `${this.session}_au_%06d.ts`));
+    return { args, tag: 'au' };
+  }
+
+  /** Watches -progress output to learn when this process's timeline started (wall clock, ms). */
+  trackStart(p, tag) {
+    let buf = '';
+    p.stdout.on('data', (d) => {
+      buf += d.toString(); let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith('out_time_us=')) continue;
+        const us = Number(line.slice(12)); if (!(us > 0)) continue;
+        const t0 = Date.now() - us / 1000;
+        if (tag === 'au') continue; // the sound's start is known exactly (audioT0)
+        if (!(tag in this.t0) || t0 < this.t0[tag]) this.t0[tag] = t0; // smallest = least delayed report
+      }
+    });
+  }
+
+  // ---------- lifecycle ----------
+  async start() {
+    if (this.running) return;
+    const s = settings.load();
+    fs.mkdirSync(bufDir(s), { recursive: true });
+    try { require('child_process').execFile('attrib', ['+h', bufDir(s)], { windowsHide: true }, () => {}); } catch {}
+    fs.mkdirSync(s.clipsDir, { recursive: true });
+    this.cleanBuffer(true);
+    // tidy replay pieces older versions left next to saved clips (only files with the exact buffer-piece name)
+    for (const d of [s.clipsDir, s.bufferDir]) { try { for (const n of fs.readdirSync(d)) if (SEG_RE.test(n)) fs.unlinkSync(path.join(d, n)); } catch {} }
+    this.session = 's' + Date.now().toString(36);
+    const monitors = (s.monitors && s.monitors.length ? s.monitors : [0]).slice(0, 4);
+
+    // audio helpers
+    const audioInputs = [];
+    const suffix = crypto.randomBytes(3).toString('hex');
+    this.voicePid = 0;
+    this.voiceName = '';
+    if (s.audio.voiceApp) { const v = await this.findVoiceApp(); if (v) { this.voicePid = v.pid; this.voiceName = v.name; } }
+    // per-app sound (opt-in): every app is captured on its own; named apps get their own track, the rest share "Other sounds"
+    this.perApp = !!(s.audio.game && s.engine !== 'ffmpeg' && !this.perAppFailed); // the one and only way sound is recorded now
+    this.appNames = {};
+    if (this.perApp) audioInputs.push({ kind: 'game', pipe: '', mode: 'apps', arg: String(s.audio.voiceApp && this.voicePid ? this.voicePid : '') });
+    else if (s.audio.game) audioInputs.push({ kind: 'game', pipe: `smrh_game_${suffix}`, mode: this.voicePid && s.audio.voiceApp ? 'exclude' : 'system', arg: String(this.voicePid || '') });
+    if (s.audio.voiceApp) audioInputs.push({ kind: 'voice', pipe: `smrh_voice_${suffix}`, mode: this.voicePid ? 'include' : 'silence', arg: String(this.voicePid || '') });
+    if (s.audio.mic) audioInputs.push({ kind: 'mic', pipe: `smrh_mic_${suffix}`, mode: 'mic', arg: s.audio.micId || 'default' });
+    if (this.perApp) {
+      const used = audioInputs.filter((a) => a.mode !== 'silence').length;
+      // free tracks: the engine gives each one to the next app that really plays sound and tells us that app's name
+      this.appActive = {};
+      for (let i = 0; i < Math.max(0, 5 - used); i++) audioInputs.push({ kind: 'app' + (i + 1), pipe: '', mode: 'appsrc', arg: '' });
+    }
+    this.tracks = audioInputs.length ? ['mix', ...audioInputs.map((a) => a.kind)] : [];
+
+    // ---- OBS engine (libobs): one clock for picture and sound, game/window capture, low RAM ----
+    await this.startObs(s, monitors, audioInputs); return; // FFmpeg no longer records: libobs does everything
+
+    // every sound source starts at the same wall-clock instant: sample 0 of each track = audioT0 (exact sync, no guessing)
+    this.audioT0 = Date.now() + 1500;
+    for (const a of audioInputs) {
+      const h = bin.start(bin.audioHelper(), ['capture', a.mode, a.pipe, a.arg, `--t0=${this.audioT0}`].filter((x) => x !== ''), { priority: -7 });
+      h.stderr.on('data', (d) => { const t = d.toString(); if (/ERROR|FALLBACK/.test(t)) this.emit('log', `[audio ${a.kind}] ${t.trim()}`); });
+      this.helpers.push(h);
+      await new Promise((res) => { const to = setTimeout(res, 3000); h.stderr.once('data', () => { clearTimeout(to); res(); }); });
+    }
+
+    const count = s.monitorMode === 'combined' && monitors.length > 1 ? 1 : monitors.length;
+    this.running = true; this.engine = 'ffmpeg';
+    this.tags = [];
+    this.t0 = {};
+    const spawn = ({ args, tag }) => {
+      const p = bin.start(bin.ffmpeg(), args, { priority: 0 }); p._tag = tag;
+      let err = '';
+      p.stderr.on('data', (d) => { err = (err + d.toString()).slice(-3000); });
+      p.on('close', (code) => this.onExit(p, code, err));
+      this.trackStart(p, tag);
+      this.procs.push(p);
+    };
+    this.audioTag = '';
+    if (audioInputs.length) { spawn(this.buildAudioArgs(audioInputs, s)); this.audioTag = 'au'; this.t0.au = this.audioT0; }
+    for (let k = 0; k < count; k++) {
+      const v = this.buildVideoArgs(k, monitors, s);
+      this.tags.push(v.tag);
+      spawn(v);
+    }
+    this.retention = setInterval(() => this.cleanBuffer(false), 4000);
+    this.voiceWatch = setInterval(() => this.checkVoiceApp(), 30000);
+    this.startedAt = Date.now();
+    this.emit('status', this.status());
+  }
+
+  /** The OBS engine runs when it is installed, the user did not turn it off, it did not just fail, and one picture is recorded. */
+  useObs(s, monitors) {
+    return s.engine !== 'ffmpeg' && !this.obsFailed && bin.has(bin.obsHost()) && (monitors.length === 1 || s.captureMode === 'window' || s.captureMode === 'game');
+  }
+
+  async startObs(s, monitors, audioInputs) {
+    const all = this.displays();
+    const disp = (m) => all[m] || all[0];
+    const outSize = (w, h) => { const oh = s.resolution === 'native' ? h : Math.min(h, Number(s.resolution) || h); return [Math.round(w * oh / h / 2) * 2, oh]; };
+    const pics = [];
+    const mode = s.captureMode || 'screen';
+    if (mode === 'window' || mode === 'game') {
+      const d = disp(monitors[0]); const [ow, oh] = outSize(d.width, d.height);
+      pics.push({ tag: 'm0', line: [`${this.session}_m0`, mode, d.x, d.y, d.width, d.height, ow, oh, '', d.index].join('|') });
+    } else if (s.monitorMode === 'combined' && monitors.length > 1) {
+      const ds = monitors.map(disp); const H = Math.max(...ds.map((d) => d.height));
+      const W = Math.round(ds.reduce((a, d) => a + d.width * H / d.height, 0) / 2) * 2; const [ow, oh] = outSize(W, H);
+      pics.push({ tag: 'mc', line: [`${this.session}_mc`, 'combined', 0, 0, W, H, ow, oh, ds.map((d) => `${d.x}:${d.y}:${d.width}:${d.height}:${d.index}`).join(','), -1].join('|') });
+    } else {
+      for (const m of monitors) { const d = disp(m); const [ow, oh] = outSize(d.width, d.height); pics.push({ tag: `m${m}`, line: [`${this.session}_m${m}`, 'screen', d.x, d.y, d.width, d.height, ow, oh, '', d.index].join('|') }); }
+    }
+    const vol = (k) => (k === 'mic' ? s.audio.micVolume : k === 'voice' ? s.audio.voiceVolume : s.audio.gameVolume) ?? 1;
+    const lines = [
+      `work=${path.join(require('electron').app.getPath('userData'))}`, `dir=${bufDir(s)}`,
+      `window=${s.captureWindow || ''}`, `pics=${pics.length}`, ...pics.map((p, i) => `pic.${i}=${p.line}`), `fps=${s.fps}`, `kbps=${s.bitrate * 1000}`,
+      `cursor=${s.showCursor ? 1 : 0}`, `noise=${s.audio.noiseSuppression ? 1 : 0}`,
+      `encoder=${({ h264_nvenc: 'obs_nvenc_h264_tex', h264_amf: 'h264_texture_amf', h264_qsv: 'obs_qsv11_v2', libx264: 'obs_x264' })[s.encoder] || 'auto'}`,
+    ];
+    for (const a of audioInputs) {
+      if (a.mode === 'silence') continue;
+      lines.push(`audio.${a.kind}=${a.mode}|${a.arg || ''}|${vol(a.kind)}`);
+    }
+    if (s.facecam && s.facecam.enabled && s.facecam.device) lines.push(`cam=${String(s.facecam.device).replace(/[|\r\n]/g, '')}|${s.facecam.corner || 'br'}|${s.facecam.size || 24}`);
+    const cfgFile = path.join(require('electron').app.getPath('userData'), 'obs-run.txt');
+    fs.writeFileSync(cfgFile, lines.join('\n'), 'utf8');
+    this.tracks = ['mix', ...audioInputs.filter((a) => a.mode !== 'silence').map((a) => a.kind)];
+    if (this.tracks.length === 1) this.tracks = [];
+    this.running = true; this.engine = 'obs'; this.tags = pics.map((p) => p.tag); this.audioTag = ''; this.t0 = {};
+    if (!bin.has(bin.obsHost())) { this.emit('log', 'capture engine missing'); this.running = false; this.emit('status', this.status()); return; }
+    const p = bin.start(bin.obsHost(), [cfgFile], { priority: -5, cwd: path.dirname(bin.obsHost()) });
+    this.procs.push(p); p._tag = 'obs'; this.engineProc = p;
+    if (this.gameWin) setTimeout(() => this.aimGame(this.gameWin, true), 1500);
+    let buf = '', err = '';
+    const started = new Promise((res) => {
+      const to = setTimeout(() => res(false), 20000);
+      p.stdout.on('data', (dd) => {
+        buf += dd.toString(); let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; this.obsFailures = 0; this.emit('log', 'obs engine ' + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
+          else if (line.startsWith('ERROR')) { err = line; this.emit('log', 'obs engine ' + line); }
+          else if (line.startsWith('LOG apptrack ')) { // "<track number>|<app name>": that track now belongs to this app
+            const [n, label] = line.slice(13).split('|'); const kind = this.tracks[Number(n)];
+            if (kind && /^app\d$/.test(kind)) { this.appNames[kind] = APP_LABELS[String(label || '').toLowerCase()] || label || kind; this.appActive[kind] = Date.now(); this.emit('log', `obs app track ${n} = ${label}`); this.emit('status', this.status()); }
+          }
+          else if (line.startsWith('LOG appactive ')) { const kind = this.tracks[Number(line.slice(14))]; if (kind) this.appActive[kind] = Date.now(); }
+          else if (line.startsWith('LOG')) this.emit('log', 'obs ' + line.slice(4));
+        }
+      });
+    });
+    p.stderr.on('data', (dd) => { err = (err + dd.toString()).slice(-2000); });
+    p.on('close', (code) => this.onExit(p, code, err));
+    this.retention = setInterval(() => this.cleanBuffer(false), 4000);
+    this.voiceWatch = setInterval(() => this.checkVoiceApp(), 30000);
+    this.startedAt = Date.now();
+    this.emit('status', this.status());
+    const ok = await started;
+    if (!ok && this.running && this.procs.includes(p)) { this.emit('log', 'obs engine did not start: ' + err); try { p.kill(); } catch {} }
+  }
+
+  onExit(p, code, err) {
+    if (!this.running || !this.procs.includes(p)) return;
+    this.emit('log', `${this.engine === 'obs' ? 'obs engine' : 'ffmpeg'} exited (${code}): ${err}`);
+    if (this.engine === 'obs') {
+      this.obsFailures = (this.obsFailures || 0) + 1;
+      // safety net: if the engine stops while "a track per app" is on, that option is switched off and recording carries on the usual way
+      // emergency only: if the engine stops twice in a row, sound is recorded the simple way until Rewynd is restarted (better than no recording)
+      if (this.perApp && this.obsFailures >= 2 && !this.perAppFailed) { this.perAppFailed = true; this.emit('log', 'per-app sound paused until restart after engine stops'); this.emit('perapp-off'); }
+    }
+    else if (p._tag === 'au') { /* sound process: just restart */ }
+    else if (this.zeroCopy(settings.load())) { // first try: keep the GPU encoder, but copy frames through the CPU
+      this.emit('log', 'zero-copy GPU path failed, using hwdownload path');
+      this.noZeroCopy = true;
+    } else if (/nvenc|amf|qsv|Cannot load|No capable devices|Error while opening encoder/i.test(err) && this.encoder !== 'libx264') {
+      this.emit('log', `encoder ${this.encoder} failed, falling back`);
+      this.encoder = this.encoder === 'h264_nvenc' ? 'h264_amf' : this.encoder === 'h264_amf' ? 'h264_qsv' : 'libx264';
+    } else if (/ddagrab|DXGI|Desktop Duplication/i.test(err) && this.capture === 'ddagrab') {
+      this.capture = 'gdigrab';
+    }
+    this.restart(this.retries++ < 5 ? 1500 : 15000);
+  }
+
+  async stop() {
+    this.running = false;
+    clearInterval(this.retention); clearInterval(this.voiceWatch);
+    for (const p of this.procs) { try { p.stdin.write(this.engine === 'obs' ? 'stop\n' : 'q'); } catch {} }
+    await new Promise((r) => setTimeout(r, 600));
+    for (const p of [...this.procs, ...this.helpers]) { try { p.kill(); } catch {} }
+    this.procs = []; this.helpers = [];
+    this.emit('status', this.status());
+  }
+
+  async restart(delay = 0) {
+    if (this.rec) await this.recordStop();
+    await this.stop();
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    await this.start();
+  }
+
+  async checkVoiceApp() {
+    const s = settings.load();
+    if (!s.audio.voiceApp || this.rec || this.saving) return;
+    const v = await this.findVoiceApp(); const pid = v ? v.pid : 0;
+    // Discord was opened (or restarted) after the buffer started -> rebuild the tracks so it gets its own track.
+    if (pid && pid !== this.voicePid) { this.emit('log', 'voice app detected, rebuilding audio tracks'); this.restart(); }
+  }
+
+  /** The FFmpeg name of the GPU encoder in use (for exporting / compressing in the editor). */
+  ffEncoder() { return ({ obs_nvenc_h264_tex: 'h264_nvenc', h264_texture_amf: 'h264_amf', obs_qsv11_v2: 'h264_qsv', obs_x264: 'libx264' })[this.encoder] || this.encoder; }
+
+  status() {
+    return { running: this.running, engine: this.engine || 'ffmpeg', encoder: this.encoder, capture: this.capture, tracks: this.tracks.map((t) => this.trackName(t)), voiceName: this.voiceName || '',
+      recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid };
+  }
+
+  /** game only: point the game capture at this window ("title:class:exe" in the engine's format). */
+  aimGame(win, force) {
+    if (!force && win === this.gameWin) return; this.gameWin = win;
+    const p = this.engineProc; if (!p || p.killed || (settings.load().captureMode || 'screen') !== 'game') return;
+    try { p.stdin.write('game ' + win + '\n'); } catch {}
+  }
+
+  // ---------- buffer ----------
+  segments(tag) {
+    const s = settings.load();
+    let names = [];
+    try { names = fs.readdirSync(bufDir(s)); } catch {}
+    const prefix = `${this.session}_${tag}_`;
+    return names.filter((n) => n.startsWith(prefix) && /\.(ts|mp4)$/.test(n))
+      .map((n) => ({ n, i: Number(n.slice(prefix.length).replace(/\.(ts|mp4)$/, '')), p: path.join(bufDir(s), n) }))
+      .sort((a, b) => a.i - b.i);
+  }
+
+  cleanBuffer(all) {
+    const s = settings.load();
+    const dir = bufDir(s);
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => SEG_RE.test(n)); } catch { return; } // never touch anything else
+    const rm = (n) => { try { fs.unlinkSync(path.join(dir, n)); } catch {} };
+    if (all) { names.forEach(rm); return; }
+    if (this.saving) return;
+    const keep = Math.ceil(s.bufferSeconds / SEG) + 2;
+    for (const tag of [...(this.tags || []), ...(this.audioTag ? [this.audioTag] : [])]) {
+      const segs = this.segments(tag);
+      const minKeep = this.rec ? (tag === this.audioTag ? Math.min(...Object.values(this.rec.start)) + this.audioShift() - 1 : this.rec.start[tag]) : Infinity;
+      for (const seg of segs.slice(0, Math.max(0, segs.length - keep))) if (seg.i < minKeep) rm(seg.n);
+    }
+    for (const n of names) if (!n.startsWith(this.session + '_')) rm(n); // leftovers from older sessions
+  }
+
+  // ---------- clips ----------
+  async gameName() {
+    try {
+      const { exe, title } = await this.foreground();
+      if (!exe || /^(explorer|SearchHost|ShellExperienceHost|Rewynd|electron)$/i.test(exe)) return 'Desktop';
+      const pretty = (title && title.length < 40 ? title : exe).replace(/[\\/:*?"<>|]/g, '').trim();
+      return pretty || exe;
+    } catch { return 'Desktop'; }
+  }
+
+  stamp() {
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`;
+  }
+
+  /** How many audio pieces the audio timeline is ahead of a video timeline (pieces start at the same wall-clock grid). */
+  audioShift(tag) {
+    const tv = this.t0[tag || this.tags[0]], ta = this.t0[this.audioTag];
+    if (!(tv > 0) || !(ta > 0)) return 0;
+    return Math.floor((tv - ta) / (SEG * 1000));
+  }
+
+  /** Join buffer pieces into one clip (stream copy = instant). The sound comes from the audio pieces of the same moments. */
+  async joinSegments(segs, out, tag, wantSeconds = 0) {
+    try { return await this.joinOnce(segs, out, tag, wantSeconds); }
+    catch (e) { // the newest piece may still be open for writing: try again without it
+      if (segs.length > 1 && /\.mp4$/.test(segs[segs.length - 1].n)) return this.joinOnce(segs.slice(0, -1), out, tag, wantSeconds);
+      throw e;
+    }
+  }
+  async joinOnce(segs, out, tag, wantSeconds = 0) {
+    const mk = (list) => { const f = path.join(os.tmpdir(), `rewynd_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
+      fs.writeFileSync(f, list.map((x) => `file '${x.p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n')); return f; };
+    const vList = mk(segs);
+    let aList = null, ss = 0;
+    if (this.audioTag && this.tracks.length) {
+      const tv = this.t0[tag], ta = this.t0[this.audioTag];
+      const k = tv > 0 && ta > 0 ? tv - ta + (settings.load().avOffsetMs ? -settings.load().avOffsetMs : 0) : 0; // ms: video start on the audio timeline
+      const D = Math.floor(k / (SEG * 1000)); ss = ((k % (SEG * 1000)) + SEG * 1000) % (SEG * 1000);
+      const have = new Map(this.segments(this.audioTag).map((x) => [x.i, x]));
+      const want = []; for (const v of segs) for (const j of [v.i + D, v.i + D + 1]) if (have.has(j) && !want.includes(have.get(j))) want.push(have.get(j));
+      if (want.length) aList = mk(want); else ss = 0;
+    }
+    const meta = ['-metadata:s:v:0', 'handler_name=Video'];
+    const inputs = ['-f', 'concat', '-safe', '0', '-i', vList];
+    let maps = ['-map', '0:v'];
+    if (!this.audioTag && this.tracks.length) { // main engine: sound is inside the same pieces, already in sync
+      // only tracks that mean something go into the clip: an app track is kept when that app played sound during (or just before) this clip
+      const span = ((wantSeconds || 600) + 30) * 1000;
+      const keep = this.tracks.map((t, i) => i).filter((i) => { const t = this.tracks[i]; return !/^app\d$/.test(t) || (this.appNames[t] && Date.now() - (this.appActive[t] || 0) < span); });
+      maps = ['-map', '0:v'];
+      keep.forEach((i, o) => { maps.push('-map', `0:a:${i}?`); meta.push(`-metadata:s:a:${o}`, `title=${this.trackName(this.tracks[i])}`, `-metadata:s:a:${o}`, `handler_name=${this.trackName(this.tracks[i])}`); });
+      meta.push('-disposition:a:0', 'default');
+    }
+    if (aList) {
+      inputs.push('-itsoffset', (-ss / 1000).toFixed(3), '-f', 'concat', '-safe', '0', '-i', aList); // audio moved earlier; the part before the picture is cut by the mp4 edit list
+      maps = ['-map', '0:v', '-map', '1:a', '-shortest'];
+      this.tracks.forEach((t, i) => meta.push(`-metadata:s:a:${i}`, `title=${this.trackName(t)}`, `-metadata:s:a:${i}`, `handler_name=${this.trackName(t)}`));
+      meta.push('-disposition:a:0', 'default');
+    }
+    let ts = aList ? [] : ['-fflags', '+genpts', '-avoid_negative_ts', 'make_zero'];
+    const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', ...inputs, ...maps, '-c', 'copy', '-bsf:a', 'aac_adtstoasc',
+      ...ts, '-movflags', '+faststart', ...meta, out], { timeout: 120000 });
+    for (const f of [vList, aList]) if (f) try { fs.unlinkSync(f); } catch {}
+    if (!r.ok) throw new Error(r.stderr || 'join failed');
+    // exact length: pieces start on keyframes (every 2 s); the extra start is hidden with an mp4 edit list (no re-encode, ~1 s)
+    if (wantSeconds > 0) {
+      const pr = await bin.run(bin.ffprobe(), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], { timeout: 20000 });
+      const extra = parseFloat(pr.stdout) - wantSeconds;
+      if (extra > 0.02) {
+        const tmp = out + '.trim.part';
+        const t = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-itsoffset', (-extra).toFixed(3), '-i', out, '-map', '0', '-c', 'copy',
+          '-avoid_negative_ts', 'disabled', '-use_editlist', '1', '-movflags', '+faststart', ...meta, '-f', 'mp4', tmp], { timeout: 120000 });
+        if (t.ok) { try { fs.unlinkSync(out); fs.renameSync(tmp, out); } catch {} } else try { fs.unlinkSync(tmp); } catch {}
+      }
+    }
+  }
+
+  /** monitor: 'all' or a screen index (0, 1, ...) -> save only that screen. */
+  async saveClip(seconds, source = 'hotkey', monitor = 'all') {
+    if (!this.running) throw new Error('buffer not running');
+    const s = settings.load(), endAt = Date.now();
+    this.saving++;
+    try {
+      // name lookup runs while the current segment receives the moment the user reacted to
+      const [game] = await Promise.all([this.gameName(), new Promise((r) => setTimeout(r, 300))]);
+      const base = `${game} ${this.stamp()}`;
+      const n = Math.ceil(seconds / SEG) + 1;
+      const files = [];
+      this.lastSaved = this.lastSaved || {};
+      const only = monitor === 'all' || monitor === undefined || monitor === null ? null : `m${monitor}`;
+      const tags = only && this.tags.includes(only) ? [only] : this.tags;
+      for (const tag of tags) {
+        let segs = this.segments(tag).slice(-n);
+        // "don't overlap": start right after the previous clip of this session
+        if (s.noOverlap && this.lastSaved[tag] && this.lastSaved[tag].session === this.session) segs = segs.filter((x) => x.i > this.lastSaved[tag].i);
+        if (!segs.length) continue;
+        this.lastSaved[tag] = { session: this.session, i: segs[segs.length - 1].i };
+        const suffix = this.tags.length > 1 ? ` (${tag === 'mc' ? 'all screens' : 'screen ' + (Number(tag.slice(1)) + 1)})` : '';
+        const out = path.join(s.clipsDir, `${base}${suffix}.mp4`);
+        if (segs.length < 2 && s.noOverlap) continue; // nothing new since the previous clip
+        // other screens have no audio of their own: borrow the same moment's sound from the main screen
+        const whole = segs.length === Math.min(n, this.segments(tag).length); // not shortened by "don't overlap"
+        await this.joinSegments(segs, out, tag, whole ? seconds : 0);
+        files.push(out);
+        this.emit('clip', { file: out, game, seconds, source, endAt, tracks: this.tracks.map((t) => this.trackName(t)) });
+      }
+      return files;
+    } finally { this.saving--; }
+  }
+
+  // ---------- manual recording (uses the same segments: zero extra load) ----------
+  recordStart() {
+    if (!this.running || this.rec) return;
+    const start = {};
+    for (const tag of this.tags) { const segs = this.segments(tag); start[tag] = segs.length ? segs[segs.length - 1].i : 0; }
+    this.rec = { start, since: Date.now(), ranges: [], pausedAt: null, ignore: {} };
+    this.emit('status', this.status());
+  }
+
+  recordPause() {
+    if (!this.rec) return;
+    const cur = {};
+    for (const tag of this.tags) { const segs = this.segments(tag); cur[tag] = segs.length ? segs[segs.length - 1].i : 0; }
+    if (!this.rec.pausedAt) { this.rec.pausedAt = cur; }
+    else { // resume: drop the paused range
+      for (const tag of this.tags) this.rec.ranges.push({ tag, from: this.rec.pausedAt[tag] + 1, to: cur[tag] - 1 });
+      this.rec.pausedAt = null;
+    }
+    this.emit('status', this.status());
+  }
+
+  async recordStop() {
+    if (!this.rec) return [];
+    const rec = this.rec; const s = settings.load();
+    if (rec.pausedAt) this.recordPause();
+    this.saving++;
+    const files = [];
+    try {
+      const game = await this.gameName();
+      for (const tag of this.tags) {
+        const segs = this.segments(tag).filter((x) => x.i >= rec.start[tag] &&
+          !rec.ranges.some((r) => r.tag === tag && x.i >= r.from && x.i <= r.to));
+        if (!segs.length) continue;
+        const out = path.join(s.clipsDir, `${game} recording ${this.stamp()}${this.tags.length > 1 ? ' ' + tag : ''}.mp4`);
+        await this.joinSegments(segs, out, tag);
+        files.push(out);
+        this.emit('clip', { file: out, game, seconds: Math.round((Date.now() - rec.since) / 1000), source: 'recording', endAt: Date.now(), startAt: rec.since, tracks: this.tracks.map((t) => this.trackName(t)) });
+      }
+    } finally { this.rec = null; this.saving--; this.emit('status', this.status()); }
+    return files;
+  }
+
+  async screenshot() {
+    const s = settings.load();
+    const game = await this.gameName();
+    const out = path.join(s.clipsDir, `${game} ${this.stamp()}.png`);
+    const idx = (s.monitors && s.monitors[0]) || 0;
+    let r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
+      `ddagrab=output_idx=${idx}:framerate=10,hwdownload,format=bgra`, '-frames:v', '1', out], { timeout: 8000 });
+    if (!r.ok && this.tags && this.tags[0]) { // fallback: last frame of the newest segment
+      const segs = this.segments(this.tags[0]); const last = segs[segs.length - 2] || segs[segs.length - 1];
+      if (last) r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-sseof', '-0.2', '-i', last.p, '-frames:v', '1', out], { timeout: 8000 });
+    }
+    if (!r.ok) throw new Error('screenshot failed');
+    this.emit('clip', { file: out, game, source: 'screenshot', seconds: 0, tracks: [] });
+    return out;
+  }
+}
+
+module.exports = new Recorder();
+module.exports.TRACK_NAMES = TRACK_NAMES;

@@ -1,0 +1,597 @@
+// Clip library: metadata, thumbnails, editor exports, compression. All local.
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { shell } = require('electron');
+const bin = require('./bin');
+const settings = require('./settings');
+
+const metaDir = () => path.join(settings.load().clipsDir, '.smrh');
+const metaFile = () => path.join(metaDir(), 'library.json');
+const thumbsDir = () => path.join(metaDir(), 'thumbs');
+
+let db = null;
+function loadDb() {
+  if (db && db.__dir === settings.load().clipsDir) return db;
+  try { db = JSON.parse(fs.readFileSync(metaFile(), 'utf8')); } catch { db = {}; }
+  Object.defineProperty(db, '__dir', { value: settings.load().clipsDir, enumerable: false, writable: true });
+  return db;
+}
+function saveDb() { fs.mkdirSync(metaDir(), { recursive: true }); fs.writeFileSync(metaFile(), JSON.stringify(loadDb(), null, 1)); }
+function update(name, patch) { const d = loadDb(); d[name] = { ...(d[name] || {}), ...patch }; saveDb(); return d[name]; }
+
+async function probe(file) {
+  const r = await bin.run(bin.ffprobe(), ['-v', 'error', '-show_entries', 'format=duration:stream=index,codec_type,width,height,r_frame_rate:stream_tags=title,handler_name',
+    '-of', 'json', file], { timeout: 15000 });
+  try {
+    const j = JSON.parse(r.stdout);
+    const v = j.streams.find((x) => x.codec_type === 'video') || {};
+    const [a, b] = String(v.r_frame_rate || '60/1').split('/').map(Number);
+    return {
+      duration: Number(j.format.duration) || 0, width: v.width, height: v.height, fps: b ? a / b : 60,
+      tracks: (() => {
+        const au = j.streams.filter((x) => x.codec_type === 'audio');
+        const guess = au.length === 4 ? ['Mix (all sounds)', 'Game & PC', 'Voice chat', 'Microphone'] : au.length === 3 ? ['Mix (all sounds)', 'Game & PC', 'Microphone'] : ['Mix (all sounds)', 'Game & PC'];
+        return au.map((x, i) => {
+          const tg = x.tags || {}; const h = tg.handler_name && !/^(SoundHandler|Sound Media Handler)$/i.test(tg.handler_name) ? tg.handler_name : '';
+          return tg.title || h || guess[i] || `Track ${i + 1}`;
+        });
+      })()
+    };
+  } catch { return { duration: 0, tracks: [], fps: 60 }; }
+}
+
+async function thumb(file) {
+  fs.mkdirSync(thumbsDir(), { recursive: true });
+  const out = path.join(thumbsDir(), path.basename(file) + '.jpg');
+  if (bin.has(out)) return out;
+  if (/\.png$/i.test(file)) {
+    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vf', 'scale=384:-2', out], { timeout: 15000 });
+  } else {
+    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1', '-i', file, '-frames:v', '1', '-vf', 'scale=384:-2', '-q:v', '4', out], { timeout: 15000 });
+  }
+  return bin.has(out) ? out : '';
+}
+
+const safeDir = (g) => String(g || 'Desktop').replace(/[\\/:*?"<>|.]/g, '').trim().slice(0, 60) || 'Desktop';
+async function register(info) {
+  let file = info.file;
+  const s = settings.load();
+  // one folder per game (made at save time; edits stay next to their original)
+  if (s.organizeByGame && path.dirname(file) === path.resolve(s.clipsDir) && info.source !== 'edit' && info.source !== 'compress') {
+    const dir = path.join(s.clipsDir, safeDir(info.game));
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const to = path.join(dir, path.basename(file));
+      for (let i = 0; i < 5; i++) { try { fs.renameSync(file, to); file = to; break; } catch { await new Promise((r) => setTimeout(r, 300)); } }
+    } catch {}
+  }
+  let p = /\.png$/i.test(file) ? { duration: 0, tracks: [] } : await probe(file);
+  // smart name: "Game 2026-11-21 18-13-05 (1m05s).mp4" -> the length is in the name too
+  if (p.duration && ['hotkey', 'voice', 'phone', 'recording', 'overlay'].includes(info.source) && !/\(\d+m?\d*s?\)\.mp4$/i.test(file)) {
+    const d = Math.round(p.duration), lab = d >= 60 ? `${Math.floor(d / 60)}m${d % 60 ? String(d % 60).padStart(2, '0') + 's' : ''}` : `${d}s`;
+    const to = file.replace(/\.mp4$/i, ` (${lab}).mp4`);
+    if (!fs.existsSync(to)) for (let i = 0; i < 5; i++) { try { fs.renameSync(file, to); file = to; break; } catch { await new Promise((r) => setTimeout(r, 300)); } }
+  }
+  const name = path.basename(file);
+  const t = await thumb(file);
+  const entry = update(name, { game: info.game, source: info.source, created: Date.now(), ...p, thumb: t, ...(info.facecam ? { facecam: info.facecam } : {}) });
+  enforceLimit().catch(() => {}); cleanup().catch(() => {});
+  return { name, file, ...entry };
+}
+
+// ---------------------------------------------------------------- 1.1.5 tools
+/** A part of a clip -> animated GIF (two passes: own colour palette, so it looks clean and stays small). */
+async function gif(file, { start = 0, end = 0, fps = 15, width = 480 } = {}, onProgress) {
+  const p = await probe(file); const e = Math.min(end || p.duration, start + 30); // GIFs longer than 30 s get huge
+  const out = file.replace(/\.mp4$/i, ` ${Math.floor(start)}s.gif`);
+  const job = jobDir();
+  try {
+    const vf = `fps=${fps},scale=${width}:-2:flags=lanczos`;
+    if (onProgress) onProgress(0.1);
+    const pal = path.join(job, 'pal.png');
+    let r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', f3(start), '-t', f3(e - start), '-i', file, '-vf', `${vf},palettegen=stats_mode=diff`, pal], { timeout: 300000, cwd: job });
+    if (!r.ok) throw new Error(cleanErr(r.stderr));
+    if (onProgress) onProgress(0.5);
+    r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', f3(start), '-t', f3(e - start), '-i', file, '-i', pal, '-lavfi', `${vf}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`, '-loop', '0', out], { timeout: 600000, cwd: job });
+    if (!r.ok) throw new Error(cleanErr(r.stderr));
+    if (onProgress) onProgress(1);
+    return out;
+  } finally { rmJob(job); }
+}
+
+/** Loud moments (shouts, explosions, laughs): sudden jumps of the sound above the clip's usual level. Cached per clip. */
+async function highlights(file) {
+  const n = path.basename(file); const d = loadDb();
+  if (d[n] && Array.isArray(d[n].highlights)) return d[n].highlights;
+  const p = await probe(file);
+  if (!p.duration || !p.tracks.length) return [];
+  const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'aresample=8000,asetnsamples=n=4000:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level', '-f', 'null', '-'], { timeout: 300000 });
+  const txt = r.stderr + r.stdout; const vals = [];
+  const re = /pts_time:([\d.]+)[\s\S]*?RMS_level=(-?[\d.]+|-inf)/g; let m;
+  while ((m = re.exec(txt))) vals.push({ t: Number(m[1]), db: m[2] === '-inf' ? -90 : Number(m[2]) });
+  if (vals.length < 8) { update(n, { highlights: [] }); return []; }
+  const sorted = vals.map((v) => v.db).sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)], top = sorted[Math.floor(sorted.length * 0.97)];
+  const thr = Math.max(med + 9, top - 3, -30);
+  const out = [];
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i]; if (v.db < thr) continue;
+    const before = vals.slice(Math.max(0, i - 6), i).reduce((a, x) => a + x.db, 0) / Math.max(1, Math.min(6, i));
+    if (i > 0 && v.db - before < 6) continue; // a jump, not a steady loud part
+    if (out.length && v.t - out[out.length - 1].t < 8) { if (v.db > out[out.length - 1].db) out[out.length - 1] = { t: v.t, db: v.db }; continue; }
+    out.push({ t: v.t, db: v.db });
+  }
+  const res = out.sort((a, b) => b.db - a.db).slice(0, 12).sort((a, b) => a.t - b.t).map((x) => Math.max(0, +(x.t - 1).toFixed(2)));
+  update(n, { highlights: res });
+  return res;
+}
+
+/** Copy or move clips to another folder (their notes, thumbnails and stars go with a move). */
+async function copyTo(files, dir, move) {
+  fs.mkdirSync(dir, { recursive: true }); let ok = 0;
+  for (const f of files) {
+    let to = path.join(dir, path.basename(f));
+    for (let i = 2; fs.existsSync(to); i++) to = path.join(dir, path.basename(f, path.extname(f)) + ` (${i})` + path.extname(f));
+    try {
+      if (move) { try { fs.renameSync(f, to); } catch { fs.copyFileSync(f, to); fs.unlinkSync(f); }
+        const d = loadDb(), o = path.basename(f); if (d[o] && path.basename(to) !== o) { d[path.basename(to)] = d[o]; delete d[o]; saveDb(); } }
+      else fs.copyFileSync(f, to);
+      ok++;
+    } catch {}
+  }
+  return ok;
+}
+
+/** Free / total space of the drive the clips are saved on. */
+function disk() {
+  try { const st = fs.statfsSync(settings.load().clipsDir); return { free: st.bavail * st.bsize, total: st.blocks * st.bsize }; } catch { return null; }
+}
+
+async function list() {
+  const s = settings.load();
+  const files = [];
+  const scan = (dir, depth) => {
+    let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.isDirectory()) { if (depth < 1 && !e.name.startsWith('.')) scan(path.join(dir, e.name), depth + 1); }
+      else if (/\.(mp4|png)$/i.test(e.name)) files.push(path.join(dir, e.name));
+    }
+  };
+  scan(s.clipsDir, 0);
+  const d = loadDb();
+  const out = [];
+  for (const file of files) {
+    const n = path.basename(file);
+    let st; try { st = fs.statSync(file); } catch { continue; }
+    const m = d[n] || {};
+    out.push({
+      name: n, file, size: st.size, created: m.created || st.mtimeMs, game: m.game || n.replace(/ \d{4}-\d\d-\d\d.*$/, ''),
+      duration: m.duration || 0, tracks: m.tracks || [], thumb: m.thumb && bin.has(m.thumb) ? m.thumb : '',
+      favorite: !!m.favorite, markers: m.markers || [], share: m.share || null, facecam: m.facecam || null, folder: path.dirname(file) === path.resolve(s.clipsDir) ? '' : path.basename(path.dirname(file)), type: /\.png$/i.test(n) ? 'image' : 'video'
+    });
+  }
+  // missing thumbnails are made in the background; the list returns instantly
+  const missing = out.filter((c) => !c.thumb && !pending.has(c.file) && !(Date.now() - (failedThumb.get(c.file) || 0) < 60000));
+  if (missing.length) fillThumbs(missing.map((c) => c.file));
+  return out.sort((a, b) => b.created - a.created);
+}
+
+const pending = new Set(); let onThumbs = null;
+const failedThumb = new Map(); // file -> when it failed (a file still being written is retried a minute later, not in a loop)
+async function fillThumbs(files) {
+  files.forEach((f) => pending.add(f));
+  let made = 0;
+  for (const f of files) {
+    const t = await thumb(f);
+    if (t) { const n = path.basename(f); const d = loadDb(); d[n] = { ...(d[n] || {}), thumb: t }; saveDb(); made++; failedThumb.delete(f); }
+    else failedThumb.set(f, Date.now());
+    pending.delete(f);
+  }
+  if (made && onThumbs) onThumbs(); // only when something new can be shown
+}
+function setOnThumbs(fn) { onThumbs = fn; }
+
+/** A browser-friendly copy for clips the player can't show (some GPUs/drivers). */
+async function proxy(file) {
+  const out = path.join(os.tmpdir(), 'rewynd-proxy', path.basename(file).replace(/\.mp4$/i, '') + '.proxy.mp4');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  if (bin.has(out)) return out;
+  const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-map', '0:v:0', '-map', '0:a:0?', '-vf', 'scale=-2:min(1080\\,ih),format=yuv420p',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out], { timeout: 600000 });
+  return r.ok ? out : '';
+}
+
+async function enforceLimit() {
+  const s = settings.load();
+  if (!s.folderLimitGB) return;
+  const all = (await list()).filter((c) => !c.favorite).sort((a, b) => a.created - b.created);
+  let total = all.reduce((t, c) => t + c.size, 0);
+  const limit = s.folderLimitGB * 1024 ** 3;
+  for (const c of all) { if (total <= limit) break; await remove(c.file); total -= c.size; }
+}
+
+/** Auto clean-up: unstarred clips older than N days, and the oldest ones when the drive is almost full. */
+let cleaning = false;
+async function cleanup() {
+  const s = settings.load();
+  if (cleaning || (!s.cleanupDays && !s.cleanupMinFreeGB)) return 0;
+  cleaning = true; let n = 0;
+  try {
+    const all = (await list()).filter((c) => !c.favorite).sort((a, b) => a.created - b.created);
+    if (s.cleanupDays) {
+      const cut = Date.now() - s.cleanupDays * 86400000;
+      for (const c of all.filter((x) => x.created < cut)) { try { await remove(c.file); n++; } catch {} }
+    }
+    if (s.cleanupMinFreeGB) {
+      const free = () => { try { const st = fs.statfsSync(s.clipsDir); return st.bavail * st.bsize; } catch { return Infinity; } };
+      const want = s.cleanupMinFreeGB * 1024 ** 3;
+      for (const c of all) { if (free() >= want) break; if (!fs.existsSync(c.file)) continue; try { await remove(c.file); n++; } catch {} }
+    }
+  } finally { cleaning = false; }
+  return n;
+}
+
+async function remove(file) {
+  // Recycle Bin first (never waits more than 3 s for Windows); if that can't be done, delete the file directly.
+  const trash = () => Promise.race([shell.trashItem(file).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 3000))]);
+  for (let i = 0; i < 5 && fs.existsSync(file); i++) {
+    if (i === 0) await trash();
+    if (fs.existsSync(file)) { try { fs.unlinkSync(file); } catch {} }
+    if (fs.existsSync(file)) await new Promise((r) => setTimeout(r, 350)); // still open somewhere for a moment: try again
+  }
+  if (fs.existsSync(file)) throw new Error('FILE_BUSY');
+  const d = loadDb(); const n = path.basename(file);
+  if (d[n] && d[n].thumb) try { fs.unlinkSync(d[n].thumb); } catch {}
+  delete d[n]; saveDb();
+  const dir = path.dirname(file);
+  if (path.resolve(dir) !== path.resolve(settings.load().clipsDir)) try { if (!fs.readdirSync(dir).length) fs.rmdirSync(dir); } catch {}
+}
+
+function rename(file, newBase) {
+  const clean = newBase.replace(/[\\/:*?"<>|]/g, '').trim();
+  if (!clean) return file;
+  const out = path.join(path.dirname(file), clean + path.extname(file));
+  if (fs.existsSync(out)) return file;
+  fs.renameSync(file, out);
+  const d = loadDb(); const o = path.basename(file);
+  if (d[o]) { d[path.basename(out)] = d[o]; delete d[o]; saveDb(); }
+  return out;
+}
+
+/** Put an edited export in place of the original clip: same name and place, the old file goes to the Recycle Bin. */
+async function replaceClip(orig, edited) {
+  const d = loadDb(), on = path.basename(orig), en = path.basename(edited);
+  const keep = { ...(d[on] || {}) }, fresh = { ...(d[en] || {}) };
+  const tmp = orig + '.old-' + Date.now();
+  let moved = false;
+  for (let i = 0; i < 8 && !moved; i++) { try { fs.renameSync(orig, tmp); moved = true; } catch { await new Promise((r) => setTimeout(r, 400)); } }
+  if (!moved) throw new Error('FILE_BUSY');
+  try { fs.renameSync(edited, orig); } catch (e) { try { fs.renameSync(tmp, orig); } catch {} throw e; }
+  if (keep.thumb && keep.thumb !== fresh.thumb) try { fs.unlinkSync(keep.thumb); } catch {}
+  delete keep.share; delete keep.highlights; delete keep.markers;
+  d[on] = { ...keep, ...fresh }; if (!fresh.thumb) delete d[on].thumb; delete d[en]; saveDb();
+  Promise.race([shell.trashItem(tmp), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => { if (fs.existsSync(tmp)) try { fs.unlinkSync(tmp); } catch {} });
+  return orig;
+}
+
+/** Extract every audio track to a small file so the editor can mute / change each one live. */
+async function extractTracks(file) {
+  const p = await probe(file);
+  const dir = path.join(os.tmpdir(), 'smrh-editor');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of fs.readdirSync(dir)) try { fs.unlinkSync(path.join(dir, f)); } catch {}
+  const outs = [];
+  const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', file];
+  p.tracks.forEach((t, i) => { const o = path.join(dir, `t${i}_${Date.now()}.m4a`); outs.push({ name: t, file: o }); args.push('-map', `0:a:${i}`, '-c', 'copy', o); });
+  if (outs.length) await bin.run(bin.ffmpeg(), args, { timeout: 60000 });
+  // a small picture of each sound (its waveform) for the timeline lanes
+  if (outs.length) {
+    const wa = ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-filter_complex', outs.map((_, i) => `[0:a:${i}]aformat=channel_layouts=mono,showwavespic=s=1600x56:colors=white[w${i}]`).join(';')];
+    outs.forEach((o, i) => { o.wave = o.file.replace(/\.m4a$/, '.png'); wa.push('-map', `[w${i}]`, '-frames:v', '1', o.wave); });
+    const r = await bin.run(bin.ffmpeg(), wa, { timeout: 60000 });
+    if (!r.ok) outs.forEach((o) => { if (!bin.has(o.wave)) o.wave = ''; });
+  }
+  // an app that was only open (no sound came out of it) is marked silent, so the editor can leave its lane out
+  await Promise.all(outs.map(async (o) => {
+    const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostats', '-i', o.file, '-af', 'volumedetect', '-f', 'null', '-'], { timeout: 30000 });
+    const m = /max_volume:\s*(-?[\d.]+|-inf)/.exec(r.stderr || '');
+    o.silent = !!m && (m[1] === '-inf' || Number(m[1]) < -55);
+  }));
+  return { ...p, trackFiles: outs };
+}
+
+/** Timeline strip: 12 small frames in one image. */
+async function filmstrip(file, duration) {
+  const dir = path.join(os.tmpdir(), 'smrh-editor'); fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, `strip_${Date.now()}.jpg`);
+  const every = Math.max(0.5, duration / 12);
+  await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vf', `fps=1/${every.toFixed(3)},scale=160:-2,tile=12x1`, '-frames:v', '1', '-q:v', '5', out], { timeout: 60000 });
+  return bin.has(out) ? out : '';
+}
+
+function encoderFor(enc) {
+  switch (enc) {
+    case 'h264_nvenc': return ['-c:v', 'h264_nvenc', '-preset', 'p3'];
+    case 'h264_amf': return ['-c:v', 'h264_amf', '-quality', 'speed'];
+    case 'h264_qsv': return ['-c:v', 'h264_qsv', '-preset', 'fast'];
+    default: return ['-c:v', 'libx264', '-preset', 'superfast'];
+  }
+}
+
+// ---------------------------------------------------------------- editor exports
+// Every job runs inside its own temp folder, so files used by filters (font, text, captions) are plain relative names
+// (Windows paths inside FFmpeg filters need painful escaping).
+function jobDir() {
+  const d = path.join(os.tmpdir(), 'rewynd-job-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  fs.mkdirSync(d, { recursive: true });
+  const font = path.join(__dirname, '..', 'renderer', 'fonts', 'Alexandria.ttf');
+  try { fs.copyFileSync(font, path.join(d, 'font.ttf')); } catch {}
+  return d;
+}
+const rmJob = (d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} };
+const f3 = (x) => Number(x).toFixed(3);
+function atempoChain(rate) { // atempo accepts 0.5..2 per step
+  const out = []; let r = rate;
+  while (r < 0.5) { out.push('atempo=0.5'); r /= 0.5; }
+  while (r > 2) { out.push('atempo=2'); r /= 2; }
+  out.push(`atempo=${r.toFixed(4)}`);
+  return out.join(',');
+}
+function srtTime(t) { t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = Math.floor(t) % 60, ms = Math.round((t % 1) * 1000) % 1000; const z = (n, k = 2) => String(n).padStart(k, '0'); return `${z(h)}:${z(m)}:${z(s)},${z(ms, 3)}`; }
+function writeSrt(file, cues, offset = 0, endLimit = Infinity) {
+  let i = 0; const lines = [];
+  for (const c of cues || []) {
+    const a = c.start - offset, b = Math.min(c.end, endLimit) - offset; if (b <= 0 || a >= endLimit - offset || !String(c.text || '').trim()) continue;
+    lines.push(String(++i), `${srtTime(a)} --> ${srtTime(b)}`, String(c.text).trim(), '');
+  }
+  fs.writeFileSync(file, lines.join('\r\n'), 'utf8');
+  return i;
+}
+const corners = { tl: [0, 0], tr: [1, 0], bl: [0, 1], br: [1, 1] };
+/** facecam {corner, size(% of width)} -> crop rectangle in source pixels (the camera keeps 16:9 + the 2% margin used when recording) */
+function camRect(fc, W, H) {
+  const w = Math.round(W * (fc.size || 24) / 100), h = Math.round(w * 9 / 16), m = Math.round(W * 0.02);
+  const [cx, cy] = corners[fc.corner] || corners.br;
+  return { x: cx ? W - w - m : m, y: cy ? H - h - m : m, w, h };
+}
+
+/**
+ * Export from the editor.
+ * opts: { start, end, volumes, keepTracks, crop:'none'|'9:16', vertical:{mode:'center'|'blur'|'cam', facecam}, speed,
+ *         slow:{from,to,rate}, texts:[{text,x,y,size,start,end,color}], blurs:[{x,y,w,h,start,end}], captions:[{start,end,text}],
+ *         targetMB, height, encoder, out }
+ * Without changes that need re-encoding we cut instantly with stream copy.
+ */
+async function exportClip(file, opts, onProgress) {
+  const p = await probe(file);
+  const start = Math.max(0, opts.start || 0), end = Math.min(p.duration || 1e9, opts.end || p.duration);
+  const dur = Math.max(0.1, end - start);
+  const finalOut = opts.out || file.replace(/\.mp4$/i, ` (edit ${Date.now().toString(36)}).mp4`);
+  const out = finalOut + '.part'; // hidden from the library until it is complete
+  const W = p.width || 1920, H = p.height || 1080;
+  let slow = opts.slow && opts.slow.rate && opts.slow.rate !== 1 ? { from: Math.max(start, opts.slow.from) - start, to: Math.min(end, opts.slow.to) - start, rate: opts.slow.rate } : null;
+  if (slow && slow.to - slow.from < 0.1) slow = null;
+  const speed = slow ? 1 : (opts.speed || 1);
+  const texts = (opts.texts || []).filter((x) => String(x.text || '').trim());
+  const blurs = opts.blurs || [];
+  const caps = (opts.captions || []).filter((c) => c.end > start && c.start < end);
+  const vertical = opts.vertical && opts.vertical.mode ? opts.vertical : opts.crop === '9:16' ? { mode: 'center' } : null;
+  const vols = opts.volumes || p.tracks.map(() => 1);
+  const offs = (opts.offsets || []).map((x) => Math.round((Number(x) || 0) * 1000) / 1000); // seconds each sound is moved (+ later, - earlier)
+  const moved = offs.some((x) => x !== 0);
+  const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
+  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved;
+  const needsEncode = !!(vertical || speed !== 1 || slow || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
+  const outDur = slow ? dur + (slow.to - slow.from) * (1 / slow.rate - 1) : dur / speed;
+  const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
+  const job = jobDir();
+  const done = (r) => { rmJob(job); if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); } fs.renameSync(out, finalOut); return finalOut; };
+  const args = [...(gpu && !blurs.length && !texts.length ? ['-hwaccel', 'auto'] : []), '-ss', start.toFixed(3), '-t', dur.toFixed(3), '-i', file];
+
+  if (!needsEncode && !audioTouched) {
+    args.push('-map', '0', '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', '-f', 'mp4', out);
+    return done(await bin.ffmpegProgress(args, dur, onProgress, job));
+  }
+
+  const fc = []; let v = '[0:v]'; let n = 0;
+  const next = () => `[v${++n}]`;
+  // 1) blur boxes (only during their time range)
+  for (const b of blurs) {
+    const bw = Math.max(8, Math.round(b.w * W / 2) * 2), bh = Math.max(8, Math.round(b.h * H / 2) * 2), bx = Math.round(b.x * W), by = Math.round(b.y * H);
+    const base = next(), cp = next(), bl = next(), o = next();
+    const en = b.end > b.start ? `:enable='between(t,${f3(Math.max(0, b.start - start))},${f3(b.end - start)})'` : '';
+    fc.push(`${v}split${base}${cp}`, `${cp}crop=${bw}:${bh}:${bx}:${by},boxblur=${Math.max(4, Math.round(Math.min(bw, bh) / 6))}:2${bl}`, `${base}${bl}overlay=${bx}:${by}${en}${o}`);
+    v = o;
+  }
+  // 2) text (Arabic shaping on, font shipped with the app)
+  texts.forEach((tx, i) => {
+    fs.writeFileSync(path.join(job, `t${i}.txt`), String(tx.text), 'utf8');
+    const size = Math.round((tx.size || 0.07) * H), o = next();
+    const en = tx.end > tx.start ? `:enable='between(t,${f3(Math.max(0, tx.start - start))},${f3(tx.end - start)})'` : '';
+    fc.push(`${v}drawtext=fontfile=font.ttf:textfile=t${i}.txt:fontsize=${size}:fontcolor=${tx.color || 'white'}:borderw=${Math.max(2, Math.round(size / 14))}:bordercolor=black@0.85:x=(w-text_w)*${f3(tx.x ?? 0.5)}:y=(h-text_h)*${f3(tx.y ?? 0.85)}${en}${o}`);
+    v = o;
+  });
+  // 3) speed (whole clip) or slow motion for one part only
+  if (slow) {
+    const parts = [], o = next();
+    if (slow.from > 0.02) parts.push([`trim=0:${f3(slow.from)},setpts=PTS-STARTPTS`]);
+    parts.push([`trim=${f3(slow.from)}:${f3(slow.to)},setpts=(PTS-STARTPTS)/${slow.rate}`]);
+    if (slow.to < dur - 0.02) parts.push([`trim=${f3(slow.to)},setpts=PTS-STARTPTS`]);
+    const labels = parts.map((_, i) => `[sv${i}]`);
+    fc.push(`${v}split=${parts.length}${labels.join('')}`);
+    parts.forEach((pp, i) => fc.push(`${labels[i]}${pp[0]}[sp${i}]`));
+    fc.push(`${parts.map((_, i) => `[sp${i}]`).join('')}concat=n=${parts.length}:v=1:a=0${o}`); v = o;
+  } else if (speed !== 1) { const o = next(); fc.push(`${v}setpts=PTS/${speed}${o}`); v = o; }
+  // 4) vertical 9:16 (1080x1920): center crop / whole picture on a blurred background / camera on top + game below
+  if (vertical) {
+    const o = next();
+    if (vertical.mode === 'cam' && vertical.facecam) {
+      const r = camRect(vertical.facecam, W, H), camH = 640, gameH = 1920 - camH;
+      fc.push(`${v}split[vc][vg]`, `[vc]crop=${r.w}:${r.h}:${r.x}:${r.y},scale=1080:${camH}:force_original_aspect_ratio=increase,crop=1080:${camH}[vct]`,
+        `[vg]crop='min(iw,ih*1080/${gameH})':ih,scale=1080:${gameH}[vgb]`, `[vct][vgb]vstack${o}`);
+    } else if (vertical.mode === 'blur') {
+      fc.push(`${v}split[vb][vf]`, `[vb]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:3,eq=brightness=-0.08[vbb]`,
+        `[vf]scale=1080:-2[vff]`, `[vbb][vff]overlay=0:(H-h)/2${o}`);
+    } else fc.push(`${v}crop='min(iw,ih*9/16)':ih,scale=1080:1920${o}`);
+    v = o;
+  }
+  if (opts.height && !vertical) { const o = next(); fc.push(`${v}scale=-2:${opts.height}${o}`); v = o; }
+  // 5) captions burned in (big, bold, centred low - TikTok / Reels style)
+  if (caps.length) {
+    // caption times follow the new timing (slow part stretched / whole clip sped up)
+    const map = (x) => { let r = x - start; if (slow) r = r <= slow.from ? r : r < slow.to ? slow.from + (r - slow.from) / slow.rate : r + (slow.to - slow.from) * (1 / slow.rate - 1); return r / speed; };
+    writeSrt(path.join(job, 'cap.srt'), caps.map((c) => ({ ...c, start: map(Math.max(start, c.start)), end: map(Math.min(end, c.end)) })), 0, outDur);
+    const vert = !!vertical, o = next();
+    fc.push(`${v}subtitles=cap.srt:fontsdir=.:force_style='FontName=Alexandria,Bold=1,Fontsize=${vert ? 15 : 20},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=${vert ? 70 : 24}'${o}`);
+    v = o;
+  }
+
+  // audio: track 0 is the original mix; tracks 1..n are separate sources.
+  const separate = p.tracks.length > 1;
+  let aOut = null;
+  if (p.tracks.length) {
+    if (separate && (vols.slice(1).some((x) => x !== 1) || moved)) {
+      const ins = [];
+      for (let i = 1; i < p.tracks.length; i++) { fc.push(`[0:a:${i}]volume=${vols[i] ?? 1}${shift(i)}[a${i}]`); ins.push(`[a${i}]`); }
+      fc.push(`${ins.join('')}amix=inputs=${ins.length}:normalize=0:duration=longest,atrim=0:${f3(dur)},asetpts=PTS-STARTPTS[amx]`);
+    } else fc.push(`[0:a:0]volume=${vols[0] ?? 1}${shift(0)}${moved ? `,atrim=0:${f3(dur)},asetpts=PTS-STARTPTS` : ''}[amx]`);
+    if (slow) {
+      const parts = [];
+      if (slow.from > 0.02) parts.push(`atrim=0:${f3(slow.from)},asetpts=PTS-STARTPTS`);
+      parts.push(`atrim=${f3(slow.from)}:${f3(slow.to)},asetpts=PTS-STARTPTS,${atempoChain(slow.rate)}`);
+      if (slow.to < dur - 0.02) parts.push(`atrim=${f3(slow.to)},asetpts=PTS-STARTPTS`);
+      fc.push(`[amx]asplit=${parts.length}${parts.map((_, i) => `[sa${i}]`).join('')}`);
+      parts.forEach((pp, i) => fc.push(`[sa${i}]${pp}[spa${i}]`));
+      fc.push(`${parts.map((_, i) => `[spa${i}]`).join('')}concat=n=${parts.length}:v=0:a=1[aout]`);
+    } else fc.push(`[amx]${speed !== 1 ? atempoChain(speed) : 'anull'}[aout]`);
+    aOut = '[aout]';
+  }
+  if (fc.length) args.push('-filter_complex', fc.join(';'));
+  args.push('-map', v === '[0:v]' ? '0:v:0' : v);
+  if (aOut) args.push('-map', aOut);
+  if (opts.keepTracks && separate && speed === 1 && !slow && !moved) for (let i = 1; i < p.tracks.length; i++) args.push('-map', `0:a:${i}`);
+
+  const enc = opts.encoder || 'libx264';
+  if (needsEncode) {
+    args.push(...encoderFor(enc));
+    if (opts.targetMB) {
+      const kbps = Math.max(300, Math.floor((opts.targetMB * 8192 * 0.94) / outDur - 160));
+      args.push('-b:v', `${kbps}k`, '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`);
+    } else args.push('-b:v', vertical ? '10M' : '12M');
+    args.push('-pix_fmt', 'yuv420p');
+  } else args.push('-c:v', 'copy');
+  args.push('-c:a', 'aac', '-b:a', opts.targetMB && opts.targetMB < 15 ? '96k' : '160k', '-movflags', '+faststart', '-f', 'mp4', out);
+  let r = await bin.ffmpegProgress(args, outDur, onProgress, job);
+  if (!r.ok && /nvenc|amf|qsv/.test(enc) && needsEncode) { // GPU encoder refused this size/format: same job on the CPU
+    const i = args.indexOf(encoderFor(enc)[1]); args.splice(i - 1, encoderFor(enc).length, ...encoderFor('libx264'));
+    const h = args.indexOf('-hwaccel'); if (h >= 0) args.splice(h, 2);
+    r = await bin.ffmpegProgress(args, outDur, onProgress, job);
+  }
+  return done(r);
+}
+function cleanErr(e) { const l = String(e || '').trim().split(/\r?\n/).filter(Boolean); return (l[l.length - 1] || 'failed').slice(0, 160); }
+
+/** One audio track (mic, Discord, game...) saved on its own as an .m4a file next to the clip. */
+async function exportAudio(file, track, start, end) {
+  const p = await probe(file);
+  const i = Math.max(0, Math.min(p.tracks.length - 1, track | 0));
+  const nm = String(p.tracks[i] || `Track ${i + 1}`).replace(/[\\/:*?"<>|]/g, '');
+  const out = file.replace(/\.mp4$/i, ` - ${nm}.m4a`);
+  const s0 = Math.max(0, start || 0), e0 = Math.min(p.duration || 1e9, end || p.duration || 1e9);
+  const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', s0.toFixed(3), '-i', file, '-t', (e0 - s0).toFixed(3), '-map', `0:a:${i}`, '-c:a', 'aac', '-b:a', '192k', '-vn', out], { timeout: 300000 });
+  if (!r.ok) throw new Error(cleanErr(r.stderr));
+  return out;
+}
+
+/** Several clips -> one montage with simple transitions (fade / slide / none). Same size + fps for all. */
+async function montage(files, opts = {}, onProgress) {
+  if (!files || files.length < 2) throw new Error('NEED_TWO');
+  const infos = []; for (const f of files) infos.push(await probe(f));
+  const W = Math.min(1920, infos[0].width || 1920), H = Math.round(W * 9 / 16 / 2) * 2, FPS = Math.min(60, Math.round(infos[0].fps || 60));
+  const tr = opts.transition || 'fade', T = tr === 'none' ? 0 : Math.min(0.6, ...infos.map((x) => x.duration / 3));
+  const args = ['-threads', '4'], fc = [];
+  files.forEach((f, i) => { args.push('-i', f); });
+  files.forEach((f, i) => {
+    fc.push(`[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS},format=yuv420p,settb=AVTB[v${i}]`);
+    if (infos[i].tracks.length) fc.push(`[${i}:a:0]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a${i}]`);
+    else fc.push(`anullsrc=r=48000:cl=stereo,atrim=0:${f3(infos[i].duration)}[a${i}]`);
+  });
+  let v = '[v0]', a = '[a0]', t = infos[0].duration, total = infos[0].duration;
+  for (let i = 1; i < files.length; i++) {
+    if (T > 0) {
+      const xf = { fade: 'fade', slide: 'slideleft', zoom: 'zoomin', black: 'fadeblack' }[tr] || 'fade';
+      fc.push(`${v}[v${i}]xfade=transition=${xf}:duration=${f3(T)}:offset=${f3(t - T)}[vx${i}]`, `${a}[a${i}]acrossfade=d=${f3(T)}[ax${i}]`);
+      t = t - T + infos[i].duration;
+    } else {
+      fc.push(`${v}${a}[v${i}][a${i}]concat=n=2:v=1:a=1[vx${i}][ax${i}]`); t += infos[i].duration;
+    }
+    v = `[vx${i}]`; a = `[ax${i}]`; total = t;
+  }
+  const s = settings.load();
+  const finalOut = path.join(s.clipsDir, `Montage ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.mp4`), out = finalOut + '.part';
+  args.push('-filter_complex', fc.join(';'), '-map', v, '-map', a, ...encoderFor(opts.encoder || 'libx264'), '-b:v', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-f', 'mp4', out);
+  let r = await bin.ffmpegProgress(args, total, onProgress);
+  if (!r.ok && /nvenc|amf|qsv/.test(opts.encoder || '')) { const e = encoderFor(opts.encoder); const i = args.indexOf(e[1]); args.splice(i - 1, e.length, ...encoderFor('libx264')); r = await bin.ffmpegProgress(args, total, onProgress); }
+  if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); }
+  fs.renameSync(out, finalOut);
+  return finalOut;
+}
+
+// ---------------------------------------------------------------- captions (Whisper, on this PC, no internet once the model is here)
+const WHISPER_MODEL = 'ggml-small-q5_1.bin';
+const WHISPER_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/' + WHISPER_MODEL;
+const whisperModel = () => path.join(require('electron').app.getPath('userData'), 'whisper', WHISPER_MODEL);
+const whisperCli = () => path.join(bin.binDir(), 'whisper', 'whisper-cli.exe');
+function whisperState() { return { cli: bin.has(whisperCli()), model: bin.has(whisperModel()), sizeMB: 190 }; }
+let dl = null;
+async function downloadWhisper(onProgress) {
+  if (bin.has(whisperModel())) return true;
+  if (dl) return dl;
+  dl = (async () => {
+    const dst = whisperModel(), tmp = dst + '.part';
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const res = await fetch(WHISPER_URL, { redirect: 'follow' });
+    if (!res.ok || !res.body) throw new Error('DOWNLOAD_FAILED ' + res.status);
+    const total = Number(res.headers.get('content-length')) || 190e6; let got = 0;
+    const fd = fs.openSync(tmp, 'w');
+    try { const rd = res.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; fs.writeSync(fd, value); got += value.length; if (onProgress) onProgress(Math.min(1, got / total)); } }
+    finally { fs.closeSync(fd); }
+    if (got < 50e6) { try { fs.unlinkSync(tmp); } catch {} throw new Error('DOWNLOAD_FAILED'); }
+    fs.renameSync(tmp, dst); return true;
+  })();
+  try { return await dl; } finally { dl = null; }
+}
+function parseSrt(txt) {
+  const t = (x) => { const m = /(\d+):(\d+):(\d+)[,.](\d+)/.exec(x); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000 : 0; };
+  return String(txt).replace(/\r/g, '').split(/\n\n+/).map((b) => { const l = b.trim().split('\n'); const i = l.findIndex((x) => x.includes('-->')); if (i < 0) return null; const [a, z] = l[i].split('-->'); return { start: t(a), end: t(z), text: l.slice(i + 1).join(' ').trim() }; }).filter((c) => c && c.text);
+}
+/** Speech -> timed captions (times are in the clip's own time). lang: 'auto' | 'ar' | 'en' */
+async function captions(file, { start = 0, end = 0, lang = 'auto', track = 0 } = {}, onProgress) {
+  if (!bin.has(whisperCli())) throw new Error('NO_WHISPER');
+  if (!bin.has(whisperModel())) await downloadWhisper((p) => onProgress && onProgress(p * 0.5));
+  const p = await probe(file);
+  const e0 = end || p.duration;
+  const job = jobDir();
+  try {
+    const wav = path.join(job, 'a.wav');
+    const r1 = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', start.toFixed(3), '-i', file, '-t', (e0 - start).toFixed(3), '-map', `0:a:${Math.min(track, Math.max(0, p.tracks.length - 1))}`, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], { timeout: 300000 });
+    if (!r1.ok) throw new Error(cleanErr(r1.stderr));
+    if (onProgress) onProgress(0.55);
+    const threads = String(Math.max(2, Math.min(8, require('os').cpus().length - 2)));
+    const r2 = await bin.run(whisperCli(), ['-m', whisperModel(), '-f', wav, '-l', lang || 'auto', '-t', threads, '-osrt', '-of', path.join(job, 'cap'), '-ml', '32', '-sow', '-np'],
+      { timeout: 1800000, cwd: path.dirname(whisperCli()), priority: 10 });
+    const srt = path.join(job, 'cap.srt');
+    if (!bin.has(srt)) throw new Error(cleanErr(r2.stderr || r2.stdout) || 'WHISPER_FAILED');
+    if (onProgress) onProgress(1);
+    return parseSrt(fs.readFileSync(srt, 'utf8')).map((c) => ({ ...c, start: c.start + start, end: c.end + start }));
+  } finally { rmJob(job); }
+}
+
+/** Compress a whole clip to a target size (MB) or a quality preset. */
+async function compress(file, { targetMB, height, encoder, out }, onProgress) {
+  const p = await probe(file);
+  return exportClip(file, { start: 0, end: p.duration, targetMB, height, encoder, volumes: p.tracks.map(() => 1),
+    out: out || file.replace(/\.mp4$/i, ` (${targetMB ? targetMB + 'MB' : height + 'p'}).mp4`) }, onProgress);
+}
+
+module.exports = { replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };

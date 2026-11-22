@@ -1,0 +1,227 @@
+// Sharing: free public links (no accounts), Discord webhooks, social networks, clipboard.
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+const { URL } = require('url');
+const { shell } = require('electron');
+const bin = require('./bin');
+const settings = require('./settings');
+const library = require('./library');
+
+let CLOUD = '';
+try { CLOUD = (require('../config.json').cloudUrl || '').replace(/\/$/, ''); } catch {}
+const cloud = () => CLOUD;
+
+let cancelled = false, activeReq = null;
+function cancel() {
+  cancelled = true;
+  if (activeReq) try { activeReq.destroy(new Error('CANCELLED')); } catch {}
+  if (bin.currentJob) try { bin.currentJob.kill(); } catch {}
+}
+function request(urlStr, { method = 'GET', headers = {}, body = null, stream = null, size = 0, onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    if (cancelled && stream) return reject(new Error('CANCELLED'));
+    const u = new URL(urlStr);
+    const req = activeReq = https.request({ method, hostname: u.hostname, path: u.pathname + u.search, port: u.port || 443,
+      headers: { 'user-agent': 'Rewynd', ...headers, ...(size ? { 'content-length': size } : {}) } }, (res) => {
+      let data = ''; res.setEncoding('utf8');
+      res.on('data', (d) => (data += d));
+      res.on('end', () => resolve({ status: res.statusCode, text: data, json: () => { try { return JSON.parse(data); } catch { return null; } } }));
+    });
+    req.on('error', reject);
+    req.setTimeout(10 * 60 * 1000, () => req.destroy(new Error('timeout')));
+    if (stream) {
+      let sent = 0;
+      const parts = Array.isArray(stream) ? stream : [stream];
+      const next = (i) => {
+        if (i >= parts.length) return req.end();
+        const p = parts[i];
+        if (Buffer.isBuffer(p)) { req.write(p); sent += p.length; onProgress && size && onProgress(sent / size); return next(i + 1); }
+        const rs = fs.createReadStream(p);
+        rs.on('data', (c) => { sent += c.length; if (!req.write(c)) { rs.pause(); req.once('drain', () => rs.resume()); } onProgress && size && onProgress(sent / size); });
+        rs.on('end', () => next(i + 1));
+        rs.on('error', reject);
+      };
+      next(0);
+    } else { if (body) req.write(body); req.end(); }
+  });
+}
+
+async function config() {
+  if (!CLOUD) return { uploads: false, storage: 'external', maxMB: 1000, ttlDays: 3 };
+  try { const r = await request(`${CLOUD}/api/config`); return r.json() || { uploads: false }; } catch { return { uploads: false, storage: 'external', maxMB: 1000, ttlDays: 3 }; }
+}
+
+// Free hosts, no account. Tried in order until one answers; the clip itself never leaves the PC otherwise.
+function multipart(fields, fileField, file, mime = 'video/mp4') {
+  const boundary = '----rewynd' + Date.now().toString(16);
+  let h = '';
+  for (const [k, v] of Object.entries(fields)) h += `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`;
+  h += `--${boundary}\r\nContent-Disposition: form-data; name="${fileField}"; filename="clip.mp4"\r\nContent-Type: ${mime}\r\n\r\n`;
+  const head = Buffer.from(h), tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return { head, tail, type: `multipart/form-data; boundary=${boundary}`, size: head.length + fs.statSync(file).size + tail.length };
+}
+function logShare(m) { try { fs.appendFileSync(path.join(require('electron').app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] share ${m}\n`); } catch {} }
+const HOSTS = [
+  { name: 'litterbox', max: 1000, hours: 72, url: 'https://litterbox.catbox.moe/resources/internals/api.php', field: 'fileToUpload', fields: { reqtype: 'fileupload', time: '72h' }, read: (r) => r.text.trim() },
+  { name: 'uguu', max: 128, hours: 3, url: 'https://uguu.se/upload', field: 'files[]', fields: {}, read: (r) => { const j = r.json(); return j && j.files && j.files[0] && j.files[0].url; } },
+  { name: 'tmpfiles', max: 100, hours: 1, url: 'https://tmpfiles.org/api/v1/upload', field: 'file', fields: {}, read: (r) => { const j = r.json(); return j && j.data && j.data.url && j.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/').replace(/^http:/, 'https:'); } },
+  { name: 'catbox', max: 200, hours: 72, url: 'https://catbox.moe/user/api.php', field: 'fileToUpload', fields: { reqtype: 'fileupload' }, read: (r) => r.text.trim() },
+];
+// Before sending the real clip, check which hosts actually accept an upload right now (a tiny test file, in parallel),
+// so a big clip is uploaded once to a working host instead of failing halfway and starting over on the next one.
+let goodHost = null; // { name, at }
+function probe(h) {
+  return new Promise((resolve) => {
+    const boundary = '----rwprobe' + Date.now().toString(16);
+    let b = '';
+    for (const [k, v] of Object.entries(h.fields)) b += `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`;
+    b += `--${boundary}\r\nContent-Disposition: form-data; name="${h.field}"; filename="rw.txt"\r\nContent-Type: text/plain\r\n\r\nrewynd\r\n--${boundary}--\r\n`;
+    const body = Buffer.from(b), u = new URL(h.url);
+    const done = (ok) => { clearTimeout(tm); resolve(ok); };
+    const req = https.request({ method: 'POST', hostname: u.hostname, path: u.pathname + u.search, headers: { 'user-agent': 'Rewynd', 'content-type': `multipart/form-data; boundary=${boundary}`, 'content-length': body.length } }, (res) => {
+      let d = ''; res.setEncoding('utf8'); res.on('data', (c) => (d += c));
+      res.on('end', () => { let ok = false; try { const url = res.statusCode === 200 && h.read({ status: 200, text: d, json: () => { try { return JSON.parse(d); } catch { return null; } } }); ok = !!(url && /^https?:\/\//.test(url)); } catch {} if (!ok) logShare(`probe ${h.name} ${res.statusCode}: ${d.slice(0, 80)}`); done(ok); });
+    });
+    const tm = setTimeout(() => { req.destroy(); logShare(`probe ${h.name} timeout`); done(false); }, 12000);
+    req.on('error', (e) => { logShare(`probe ${h.name} failed: ${e.message}`); done(false); });
+    req.end(body);
+  });
+}
+async function pickHosts(mb) {
+  const fit = HOSTS.filter((h) => mb <= h.max);
+  if (goodHost && Date.now() - goodHost.at < 10 * 60 * 1000) { const g = fit.find((h) => h.name === goodHost.name); if (g) return [g, ...fit.filter((h) => h !== g)]; }
+  const res = await Promise.all(fit.map((h) => probe(h)));
+  const ok = fit.filter((h, i) => res[i]);
+  logShare(`probe ok: ${ok.map((h) => h.name).join(',') || 'none'}`);
+  if (ok.length) goodHost = { name: ok[0].name, at: Date.now() };
+  return ok.length ? ok : fit; // if every probe failed, still try in order
+}
+async function uploadExternal(file, onProgress) {
+  const mb = fs.statSync(file).size / 1048576;
+  const errors = [];
+  for (const h of await pickHosts(mb)) {
+    if (cancelled) throw new Error('CANCELLED');
+    for (let attempt = 0; attempt < 1; attempt++) {
+      if (cancelled) throw new Error('CANCELLED');
+      try {
+        const m = multipart(h.fields, h.field, file);
+        const r = await request(h.url, { method: 'POST', headers: { 'content-type': m.type }, stream: [m.head, file, m.tail], size: m.size, onProgress });
+        const url = r.status === 200 ? h.read(r) : '';
+        if (url && /^https:\/\//.test(url)) { goodHost = { name: h.name, at: Date.now() }; return { src: url, expires: Date.now() + h.hours * 3600 * 1000 }; }
+        if (goodHost && goodHost.name === h.name) goodHost = null;
+        errors.push(`${h.name} ${r.status}`); logShare(`${h.name} answered ${r.status}: ${String(r.text || '').slice(0, 120)}`);
+      } catch (e) { if (cancelled) throw new Error('CANCELLED'); errors.push(`${h.name}: ${String(e.message || e).slice(0, 60)}`); logShare(`${h.name} failed: ${e.message}`); if (goodHost && goodHost.name === h.name) goodHost = null; }
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+  }
+  throw new Error('UPLOAD_HOSTS_DOWN ' + errors.join(', '));
+}
+
+/** Upload a clip and get a public share link. Big clips are compressed first so they fit the free limits. */
+async function upload(file, { title, onProgress, onStage } = {}) {
+  cancelled = false;
+  const cfg = await config();
+  const meta = await library.probe(file);
+  let toSend = file;
+  const sizeMB = fs.statSync(file).size / 1048576;
+  // links: a clip is shrunk on the graphics card first (a few seconds) so the upload takes seconds, not many minutes
+  const limit = cfg.storage === 'r2' && cfg.uploads ? (cfg.maxMB || 95) : Math.max(40, Math.min(90, Math.round((meta.duration || 60) * 0.75)));
+  if (sizeMB > limit) {
+    onStage && onStage('compress');
+    const recorder = require('./recorder');
+    toSend = await library.compress(file, { out: path.join(require('os').tmpdir(), `rewynd-share-${Date.now()}.mp4`), targetMB: Math.floor(limit * 0.9), height: (meta.height || 1080) > 1080 ? 1080 : undefined, encoder: recorder.ffEncoder() }, onProgress).catch((e) => { throw cancelled ? new Error('CANCELLED') : e; });
+  }
+  if (cancelled) throw new Error('CANCELLED');
+  onStage && onStage('upload');
+  const name = title || path.basename(file, '.mp4');
+  let result;
+  if (CLOUD && cfg.uploads && cfg.storage === 'r2') {
+    const size = fs.statSync(toSend).size;
+    const q = new URLSearchParams({ title: name, dur: String(Math.round(meta.duration || 0)), w: String(meta.width || 0), h: String(meta.height || 0) });
+    const r = await request(`${CLOUD}/api/upload?${q}`, { method: 'PUT', headers: { 'content-type': 'video/mp4' }, stream: toSend, size, onProgress });
+    const j = r.json();
+    if (r.status === 200 && j && j.url) result = j;
+    else if (r.status !== 507 && r.status !== 503) throw new Error((j && j.error) || `upload failed (${r.status})`);
+  }
+  if (!result) { // storage full / not configured -> free external host, still with a pretty Rewynd page when possible
+    const ext = await uploadExternal(toSend, onProgress);
+    if (CLOUD) {
+      const r = await request(`${CLOUD}/api/link`, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ src: ext.src, title: name, expires: ext.expires, w: meta.width, h: meta.height }) });
+      const j = r.json();
+      result = j && j.url ? j : { url: ext.src, expires: ext.expires };
+    } else result = { url: ext.src, expires: ext.expires };
+  }
+  if (toSend !== file) try { fs.unlinkSync(toSend); } catch {}
+  library.update(path.basename(file), { share: result });
+  return result;
+}
+
+async function unshare(file) {
+  const entry = (await library.list()).find((c) => c.file === file);
+  if (!entry || !entry.share) return;
+  if (entry.share.id && entry.share.deleteToken && CLOUD) {
+    await request(`${CLOUD}/api/clip/${entry.share.id}`, { method: 'DELETE', headers: { 'x-delete-token': entry.share.deleteToken } }).catch(() => {});
+  }
+  library.update(path.basename(file), { share: null });
+}
+
+/** Discord: attach the file directly when small, otherwise post the share link (Discord shows the video player). */
+async function discord(file, { message, webhook } = {}) {
+  const url = webhook || settings.load().discordWebhook;
+  if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url || '')) throw new Error('NO_WEBHOOK');
+  const size = fs.statSync(file).size;
+  const text = (message || '').slice(0, 1800);
+  if (size <= 9.5 * 1048576) {
+    const boundary = '----smrh' + Date.now().toString(16);
+    const payload = JSON.stringify({ content: text, username: 'Rewynd' });
+    const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="files[0]"; filename="${path.basename(file).replace(/[^\w.\- ]/g, '_')}"\r\nContent-Type: ${/\.png$/i.test(file) ? 'image/png' : 'video/mp4'}\r\n\r\n`);
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+    const r = await request(url, { method: 'POST', headers: { 'content-type': `multipart/form-data; boundary=${boundary}` }, stream: [head, file, tail], size: head.length + size + tail.length });
+    if (r.status >= 300) throw new Error('discord ' + r.status + ' ' + r.text.slice(0, 200));
+    return { mode: 'file' };
+  }
+  // bigger than Discord's limit: a share link (Discord plays it inline); if no host answers, shrink the clip to fit and attach it
+  const entry = (await library.list()).find((c) => c.file === file);
+  let link = entry && entry.share && entry.share.url ? entry.share.url : null;
+  if (!link) { try { link = (await upload(file)).url; } catch (e) { if (/CANCELLED/.test(e.message)) throw e; link = null; } }
+  if (!link) {
+    const recorder = require('./recorder');
+    const small = await library.compress(file, { out: path.join(require('os').tmpdir(), `rewynd-share-${Date.now()}.mp4`), targetMB: 9, encoder: recorder.ffEncoder() });
+    try { return await discord(small, { message, webhook: url }); } finally { try { fs.unlinkSync(small); } catch {} }
+  }
+  const r = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: `${text}\n${link}`.trim(), username: 'Rewynd' }) });
+  if (r.status >= 300) throw new Error('discord ' + r.status);
+  return { mode: 'link', link };
+}
+
+/** No webhook? Copy the clip and open Discord so the user just presses Ctrl+V in any chat. */
+async function openDiscord(file) {
+  await copyFile(file);
+  shell.openExternal('discord://-/channels/@me').catch(() => shell.openExternal('https://discord.com/channels/@me'));
+}
+
+function social(network, link, text = '') {
+  const t = encodeURIComponent(text), l = encodeURIComponent(link || '');
+  const urls = {
+    x: `https://twitter.com/intent/tweet?text=${t}&url=${l}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${l}`,
+    whatsapp: `https://wa.me/?text=${encodeURIComponent((text ? text + ' ' : '') + link)}`,
+    telegram: `https://t.me/share/url?url=${l}&text=${t}`,
+    reddit: `https://www.reddit.com/submit?url=${l}&title=${t}`,
+    // these networks only accept uploads on their own page: open it, the file is already copied to the clipboard
+    tiktok: 'https://www.tiktok.com/tiktokstudio/upload',
+    youtube: 'https://www.youtube.com/upload',
+    instagram: 'https://www.instagram.com/'
+  };
+  if (urls[network]) shell.openExternal(urls[network]);
+}
+
+/** Copy the file itself so it can be pasted into Discord, WhatsApp Desktop, Explorer... */
+function copyFile(file) {
+  return bin.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Set-Clipboard -Path '${file.replace(/'/g, "''")}'`], { timeout: 8000 });
+}
+
+module.exports = { cancel, openDiscord, upload, unshare, discord, social, copyFile, config, cloud, request };

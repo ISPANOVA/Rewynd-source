@@ -1,0 +1,27 @@
+name = "rewynd"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+TTL_DAYS = "7"
+MAX_MB = "95"
+STORAGE_CAP_GB = "9"
+
+[triggers]
+crons = ["17 */6 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rewynd"
+database_id = "__D1_ID__"
+
+#R2_START
+[[r2_buckets]]
+binding = "CLIPS"
+bucket_name = "rewynd-clips"
+#R2_END

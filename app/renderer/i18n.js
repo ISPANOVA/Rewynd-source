@@ -1,0 +1,257 @@
+// Arabic / English strings. Arabic is neutral (understood in every country).
+const I18N = {
+  ar: {
+    tagline: 'سجّل لعبك واحفظ اللقطات', free_forever: 'مجاني بالكامل — بدون حساب', nav_home: 'الرئيسية', nav_library: 'اللقطات', nav_editor: 'التعديل',
+    nav_voice: 'الأوامر الصوتية', nav_hotkeys: 'الأزرار', nav_settings: 'الإعدادات', nav_about: 'عن البرنامج', grp_rec: 'التسجيل', grp_share: 'الهاتف والمشاركة', grp_app: 'التطبيق', chip_rec: 'تسجيل طويل', chip_save: 'احفظ آخر', wn_title: 'ما الجديد في هذا التحديث', wn_ok: 'حسنًا', v_word_sub: 'قل الكلمة أثناء اللعب فتُحفظ اللقطة، دون أن تلمس لوحة المفاتيح.', v_say: 'قل', v_or: 'أو', v_word_any: 'تعمل بأي صوت، بصوت هادئ أو عالٍ، وحتى في وسط الكلام. لا تحتاج إلى تسجيل صوتك.', v_dur: 'مدة اللقطة', v_dur_d: 'كم دقيقة تُحفظ عندما تقول الكلمة', v_ignore: 'تجاهُل صوت الجهاز', v_ignore_d: 'إذا قالها فيديو أو اللعبة أو صديق في مكالمة، لا تُحفظ لقطة', v_undo: 'التراجع عن لقطة', v_undo_d: 'بعد الحفظ بالصوت، اضغط هذا الاختصار خلال 8 ثوانٍ لحذفها', v_model: 'تنزيل نموذج الكلام', v_model_d: 'مرة واحدة فقط (57 ميجابايت)، ثم يعمل بلا إنترنت', v_heard: 'آخر ما سُمع', v_frompc: 'من صوت الجهاز، تم تجاهله', sel_many: 'تحديد', sel_n: 'المحدد', sel_all: 'تحديد الكل', del_many_q: 'حذف {n} من اللقطات؟', del_many_d: 'تُنقل إلى سلة المحذوفات.', deleted: 'تم الحذف',
+    sd_0: 'اختر الشاشة وما الذي يُسجَّل وجودة الفيديو.', sd_1: 'الميكروفون وصوت الألعاب والبرامج، كلٌّ في مسار منفصل.', sd_2: 'مكان حفظ اللقطات والمساحة المسموح بها.', sd_3: 'التنبيهات التي تظهر فوق اللعبة.', sd_4: 'أضف كاميرتك فوق اللقطة.', sd_5: 'احفظ اللقطات من هاتفك على نفس شبكة الواي فاي.', sd_6: 'اللغة والمظهر والتشغيل مع ويندوز.',
+    st_on: 'يسجّل في الخلفية', st_off: 'متوقف', st_rec: 'تسجيل طويل شغّال', st_starting: 'يجري التشغيل…',
+    home_title: 'الرئيسية', home_sub: 'Rewynd يحتفظ بآخر دقائق من شاشتك. اضغط اختصارًا ليحفظها.',
+    home_big: 'احفظ آخر',
+    replay_on: 'شغّال الآن', replay_off: 'متوقف', buffer: 'يحتفظ بـ', encoder: 'التسجيل على', tracks: 'المسارات', screens: 'الشاشات',
+    save_last: 'احفظ آخر', sec: 'ث', min: 'د', minutes: 'دقيقة', seconds: 'ثانية',
+    start_replay: 'شغّل التسجيل', stop_replay: 'إيقاف', record: 'تسجيل', stop_record: 'أوقف التسجيل', pause: 'إيقاف مؤقت', resume: 'متابعة', screenshot: 'لقطة شاشة',
+    your_phrases: 'جملك الصوتية', phrases_hint: 'قل أي جملة من هذه في الميكروفون وتُحفظ اللقطة فورًا.', no_phrases: 'لم تضف أي جملة بعد.', add_phrase: 'أضف جملة',
+    recent: 'آخر اللقطات', see_all: 'عرض الكل', hk_hint: 'الأزرار',
+    lib_title: 'اللقطات', lib_sub: 'محفوظة على جهازك فقط.', search: 'ابحث…', all_games: 'الكل', favorites: 'المفضلة', open_folder: 'افتح المجلد',
+    empty_lib: 'لا توجد لقطات بعد. اضغط زر الحفظ أثناء اللعب أو قل جملتك.', today: 'اليوم', yesterday: 'أمس', shared: 'تمت مشاركتها',
+    edit: 'تعديل', share: 'مشاركة', del: 'حذف', reveal: 'أظهرها في المجلد', rename: 'إعادة تسمية', fav: 'مفضلة', confirm_del: 'نقل هذا الملف إلى سلة المحذوفات؟',
+    ed_title: 'التعديل', ed_sub: 'قص إطارًا بإطار، وتحكّم بكل صوت على حدة', ed_empty: 'اختر لقطة من اللقطات لتفتحها هنا.',
+    start: 'البداية', end: 'النهاية', length: 'المدة', set_in: 'حدد البداية', set_out: 'حدد النهاية', speed: 'السرعة', crop916: 'قص طولي 9:16',
+    audio_tracks: 'مسارات الصوت', single_track: 'هذه اللقطة فيها مسار صوت واحد.', keep_tracks: 'أبقِ المسارات منفصلة في الملف',
+    save_edit: 'احفظها كلقطة جديدة', compress: 'تصغير الحجم', fullscreen: 'ملء الشاشة', frame_prev: 'الإطار السابق', frame_next: 'الإطار التالي',
+    exporting: 'جاري الحفظ…', saved_as: 'تم الحفظ', ed_keys: 'مسافة: تشغيل/إيقاف · , و . : إطار بإطار · ← → : ثانية · I / O : بداية/نهاية · F : ملء الشاشة',
+    cmp_title: 'تصغير الفيديو', cmp_sub: 'قلّل حجم اللقطة لتشاركها أو لتوفّر مساحة.', target_size: 'الحجم المطلوب', custom_mb: 'حجم آخر (ميجا)', resolution: 'الجودة', keep_res: 'كما هي', do_compress: 'صغّرها', compressing: 'جاري التصغير…',
+    sh_title: 'مشاركة اللقطة', sh_link: 'رابط للمشاهدة', get_link: 'أنشئ رابطًا', uploading: 'جاري الرفع…', link_ready: 'الرابط جاهز — أي شخص يفتحه يقدر يشاهد',
+    link_expires: 'الرابط يُحذف تلقائيًا بعد', days: 'أيام', hours: 'ساعة', copy: 'نسخ', copied: 'تم النسخ', delete_link: 'احذف الرابط', on_device: 'الفيديو يبقى على جهازك دائمًا.',
+    sh_discord: 'ديسكورد', discord_msg: 'رسالة (اختياري)', send_discord: 'أرسل إلى ديسكورد', discord_sent: 'تم الإرسال إلى ديسكورد', need_webhook: 'أضف رابط Webhook لقناة الديسكورد من الإعدادات ← المشاركة.',
+    sh_social: 'مواقع التواصل', copy_file: 'انسخ الملف', file_copied: 'تم نسخ الملف — الصقه في أي مكان', social_note: 'تيك توك ويوتيوب وإنستغرام: تُفتح صفحة الرفع والملف منسوخ — الصقه أو اسحبه.',
+    compressing_upload: 'اللقطة كبيرة — نصغّرها أولًا…',
+    v_title: 'الأوامر الصوتية', v_sub: 'قل جملتك وتُحفظ اللقطة — بأي لغة وبدون إنترنت', v_enable: 'شغّل الأوامر الصوتية', v_enable_d: 'يستمع إلى الميكروفون على جهازك فقط، ولا يُرسل أي صوت لأي مكان.',
+    v_label: 'اسم الجملة (يظهر لك حتى لا تنساها)', v_dur: 'مدة الحفظ', v_samples: 'سجّل صوتك وأنت تقولها 3 مرات', v_rec_sample: 'سجّل', v_speak: 'تكلّم الآن…', v_nospeech: 'لم نسمع شيئًا، حاول مرة أخرى.',
+    v_typed: '', v_sens: 'الحساسية', v_sens_d: 'أعلى = يلتقط بسهولة أكثر (وقد يخطئ أحيانًا)', v_test: 'اختبار مباشر', v_level: 'مستوى الميكروفون', v_last: 'آخر شيء التقطه',
+    v_ready: 'جاهزة', v_need: 'تحتاج تسجيل', remove: 'حذف', add: 'إضافة', v_example: 'مثلًا: «سجّل اللقطة»',
+    hk_title: 'الأزرار', hk_sub: 'اضغط على الخانة ثم اضغط الأزرار التي تريدها', hk_save: 'أزرار الحفظ', hk_add: 'أضف زرًا', hk_press: 'اضغط الأزرار…', hk_other: 'أزرار أخرى',
+    hk_record: 'بدء/إيقاف التسجيل الطويل', hk_shot: 'لقطة شاشة', hk_conflict: 'تعمل، لكن برنامجًا آخر (مثل NVIDIA) يستخدم نفس الأزرار أيضًا:',
+    s_title: 'الإعدادات', s_capture: 'التصوير', s_audio: 'الصوت', s_storage: 'الحفظ', s_sharing: 'المشاركة', s_general: 'عام',
+    s_screens: 'الشاشات التي تُسجَّل', s_screens_d: 'اختر شاشة أو أكثر — تُسجَّل معًا في نفس الوقت', s_mode: 'عند وجود أكثر من شاشة', s_mode_sep: 'ملف لكل شاشة', s_mode_comb: 'كلها في فيديو واحد',
+    s_fps: 'الإطارات في الثانية', s_res: 'الدقة', native: 'الأصلية', s_bitrate: 'جودة الفيديو (ميجابت)', s_encoder: 'التسجيل على', auto: 'تلقائي (الأسرع)', s_cursor: 'إظهار الماوس في الفيديو',
+    s_buffer: 'يحتفظ بآخر', s_buffer_d: 'يُحفظ على القرص وليس الرام — الرام لا يتأثر', s_bufdir: 'مجلد الملفات المؤقتة (منفصل عن اللقطات)', redetect: 'افحص كرت الشاشة مرة أخرى',
+    s_game: 'صوت اللعبة والجهاز', s_game_d: 'كل أصوات الجهاز ما عدا برنامج المحادثة', s_voiceapp: 'صوت الديسكورد في مسار منفصل', s_voiceapp_d: 'حتى تقدر تكتم الديسكورد وحده عند التعديل',
+    s_voiceexe: 'برنامج المحادثة', err_hosts: 'مواقع الرفع المجانية لا ترد الآن، جرّب بعد دقيقة', err_busy: 'الملف مفتوح في برنامج آخر الآن، أغلقه وجرّب مرة ثانية', s_what: 'ماذا يصوّر', s_what_d: 'الشاشة كاملة، أو نافذة معيّنة، أو اللعبة فقط', what_screen: 'الشاشة كاملة', what_window: 'نافذة معيّنة', what_game: 'اللعبة فقط', s_window: 'النافذة', s_window_d: 'يصوّرها حتى لو كانت خلف نوافذ أخرى', pick_window: 'اختر نافذة…', loading: 'جاري التحميل…', v_record3: 'سجّل صوتك (3 مرات متتالية)', sens_strict: 'دقيقة (أقل حفظ بالخطأ)', sens_normal: 'متوازنة (موصى بها)', sens_easy: 'سهلة (يلتقط بسرعة)', v_err_short: 'قصيرة جدًا أو صوتها واطي، قلها مرة ثانية', v_err_long: 'طويلة، الجملة لازم تكون أقل من ثانيتين ونص', v_err_different: 'مختلفة عن المرات السابقة، قلها بنفس الطريقة', v_err_notAlike: 'المرات مش متشابهة كفاية، قلها مرة كمان', v_loose: 'تم الحفظ، لكن صوتك اختلف بين المرات. لو حصل حفظ بالغلط سجّلها مرة ثانية.', v_rerecord: 'أعد التسجيل', v_again: 'لم أسمعك، قلها مرة ثانية…', v_good: 'ممتاز! استعد للمرة التالية…', v_saving: 'جاري الحفظ…', s_voiceexe_d: 'يتعرّف عليه تلقائيًا: ديسكورد، تيم سبيك، تيمز، زوم، واتساب، تيليجرام وغيرها', none_running: 'لا يوجد الآن', all_screens: 'كل الشاشات', screen_n: 'شاشة', screen_lbl: 'أي شاشة', sending: 'جاري الإرسال…', s_mic: 'الميكروفون', s_micdev: 'أي مايك', default_dev: 'الافتراضي', s_ns: 'عزل الضوضاء من الميكروفون', s_ns_d: 'ذكاء اصطناعي يزيل الضوضاء ويجعل صوتك نقيًا',
+    s_vol_game: 'صوت اللعبة', s_vol_voice: 'صوت الديسكورد', s_vol_mic: 'صوت الميكروفون', s_offset: 'تأخير الصوت (ملي ثانية)', s_offset_d: 'إذا كان الصوت أسبق أو أبطأ من الصورة',
+    s_clipsdir: 'مجلد اللقطات', change: 'تغيير', s_limit: 'أقصى مساحة للمجلد (جيجا)', s_limit_d: '0 = بدون حد. إذا تجاوزها، الأقدم يذهب لسلة المحذوفات (ما عدا المفضلة)',
+    s_webhook: 'رابط Discord Webhook', s_webhook_d: 'إعدادات القناة ← Integrations ← Webhooks ← New Webhook ← Copy URL', s_cloud: 'خادم الروابط',
+    s_lang: 'اللغة', s_startup: 'التشغيل مع ويندوز', s_minimized: 'يفتح مصغّرًا بجانب الساعة', s_sound: 'صوت تنبيه عند حفظ اللقطة', s_autobuf: 'يبدأ التسجيل تلقائيًا',
+    s_overlap: 'لا تكرر نفس المقطع', s_overlap_d: 'اللقطة الجديدة تبدأ من حيث انتهت اللقطة السابقة، فلا يتداخل المقطعان',
+    saved: 'تم الحفظ', ab_title: 'عن Rewynd', ab_sub: 'مجاني بالكامل، بدون حساب، بدون إعلانات', version: 'الإصدار', check_upd: 'ابحث عن تحديث', no_upd: 'أنت على آخر إصدار.', website: 'الموقع',
+    upd_title: 'يوجد تحديث جديد', upd_mand: 'هذا التحديث ضروري لمتابعة استخدام البرنامج.', upd_now: 'حدّث الآن', upd_later: 'لاحقًا', upd_skip: 'تخطَّ هذا الإصدار', upd_dl: 'جاري تنزيل التحديث…',
+    w_choose: 'اختر لغتك', w_ready: 'كل شيء جاهز!', w_ready_d: 'البرنامج يعمل في الخلفية. اضغط الزر أو قل جملتك لحفظ آخر اللحظات.', w_go: 'لنبدأ',
+    w_folder: 'أين نحفظ لقطاتك؟', w_folder_d: 'اختر المجلد الذي تريد حفظ الفيديوهات فيه. تقدر تغيّره لاحقًا من الإعدادات.', w_next: 'التالي', preparing: 'جاري التجهيز…', ed_preparing: 'نجهّز نسخة قابلة للتشغيل…',
+    discord_open: 'افتح ديسكورد والصق اللقطة', discord_open_d: 'ننسخ الفيديو ونفتح ديسكورد — اضغط Ctrl+V في أي محادثة.', discord_paste: 'تم نسخ الفيديو — اضغط Ctrl+V في ديسكورد', webhook_add: 'أو أرسل لقناة مباشرة (رابط Webhook)', webhook_bad: 'هذا ليس رابط Webhook صحيح', cancel_upload: 'إلغاء الرفع', upload_cancelled: 'تم إلغاء الرفع',
+    cancel: 'إلغاء', ok: 'تم', close: 'إغلاق', error: 'حدثت مشكلة', name: 'الاسم'
+  },
+  en: {
+    tagline: 'Record your games and save clips', free_forever: 'Completely free — no accounts', nav_home: 'Home', nav_library: 'Library', nav_editor: 'Editor',
+    nav_voice: 'Voice commands', nav_hotkeys: 'Hotkeys', nav_settings: 'Settings', nav_about: 'About & updates', grp_rec: 'Recording', grp_share: 'Phone & sharing', grp_app: 'App', chip_rec: 'Long recording', chip_save: 'Save last', wn_title: "What's new in this update", wn_ok: 'Got it', v_word_sub: 'Say the word while you play and the clip is saved, hands-free.', v_say: 'Say', v_or: 'or', v_word_any: 'Works in any voice, quiet or loud, even in the middle of talking. No need to record your voice.', v_dur: 'Clip length', v_dur_d: 'How much is saved when you say the word', v_ignore: 'Ignore the PC’s own sound', v_ignore_d: 'If a video, the game or a friend on a call says it, no clip is saved', v_undo: 'Undo a clip', v_undo_d: 'After a voice save, press this within 8 seconds to delete it', v_model: 'Download the speech model', v_model_d: 'Once only (57 MB), then it works offline', v_heard: 'Last heard', v_frompc: 'from the PC’s sound, ignored', sel_many: 'Select', sel_n: 'Selected', sel_all: 'Select all', del_many_q: 'Delete {n} clips?', del_many_d: 'They go to the Recycle Bin.', deleted: 'Deleted',
+    sd_0: 'Pick the screen, what gets captured and the video quality.', sd_1: 'Microphone, game and app sound — each on its own track.', sd_2: 'Where clips are saved and how much space they may use.', sd_3: 'Notices that appear over the game.', sd_4: 'Put your camera on top of the clip.', sd_5: 'Save clips from your phone on the same Wi-Fi.', sd_6: 'Language, look and starting with Windows.',
+    st_on: 'Instant replay on', st_off: 'Instant replay off', st_rec: 'Recording', st_starting: 'Starting…',
+    home_big: 'Save the last', home_title: 'Home', home_sub: 'Rewynd keeps the last minutes of your screen. Press a shortcut to save them.',
+    replay_on: 'Rolling', replay_off: 'Stopped', buffer: 'Buffer', encoder: 'Encoder', tracks: 'Tracks', screens: 'Screens',
+    save_last: 'Save last', sec: 's', min: 'm', minutes: 'min', seconds: 'sec',
+    start_replay: 'Start instant replay', stop_replay: 'Stop', record: 'Record', stop_record: 'Stop recording', pause: 'Pause', resume: 'Resume', screenshot: 'Screenshot',
+    your_phrases: 'Your saved voice phrases', phrases_hint: 'Say any of these phrases into your mic and the clip is saved instantly.', no_phrases: 'No phrases yet.', add_phrase: 'Add a phrase',
+    recent: 'Recent clips', see_all: 'See all', hk_hint: 'Keyboard shortcuts',
+    lib_title: 'Library', lib_sub: 'Saved on your PC only.', search: 'Search…', all_games: 'All', favorites: 'Favorites', open_folder: 'Open folder',
+    empty_lib: 'No clips yet. Press a save hotkey while playing, or say your phrase.', today: 'Today', yesterday: 'Yesterday', shared: 'Shared',
+    edit: 'Edit', share: 'Share', del: 'Delete', reveal: 'Show in folder', rename: 'Rename', fav: 'Favorite', confirm_del: 'Move this file to the Recycle Bin?',
+    ed_title: 'Editor', ed_sub: 'Trim frame by frame and control every sound on its own', ed_empty: 'Pick a clip in the library to open it here.',
+    start: 'Start', end: 'End', length: 'Length', set_in: 'Set start', set_out: 'Set end', speed: 'Speed', crop916: 'Vertical crop 9:16',
+    audio_tracks: 'Audio tracks', single_track: 'This clip has a single audio track.', keep_tracks: 'Keep tracks separate in the file',
+    save_edit: 'Save as new clip', compress: 'Compress', fullscreen: 'Full screen', frame_prev: 'Previous frame', frame_next: 'Next frame',
+    exporting: 'Exporting…', saved_as: 'Saved', ed_keys: 'Space: play/pause · , and . : frame by frame · ← → : 1 second · I / O : start/end · F : full screen',
+    cmp_title: 'Compress video', cmp_sub: 'Make the clip smaller for sharing or to save space.', target_size: 'Target size', custom_mb: 'Custom (MB)', resolution: 'Resolution', keep_res: 'Same resolution', do_compress: 'Compress now', compressing: 'Compressing…',
+    sh_title: 'Share clip', sh_link: 'Public watch link', get_link: 'Create link', uploading: 'Uploading…', link_ready: 'Link ready — anyone who opens it can watch',
+    link_expires: 'The link deletes itself after', days: 'days', hours: 'hours', copy: 'Copy', copied: 'Copied', delete_link: 'Delete link', on_device: 'The video always stays on your PC.',
+    sh_discord: 'Discord', discord_msg: 'Message (optional)', send_discord: 'Send to Discord', discord_sent: 'Sent to Discord', need_webhook: 'Add your Discord channel Webhook URL in Settings → Sharing.',
+    sh_social: 'Social networks', copy_file: 'Copy file', file_copied: 'File copied — paste it anywhere', social_note: 'TikTok, YouTube and Instagram: the upload page opens and the file is copied — paste or drag it in.',
+    compressing_upload: 'Clip is large — compressing first…',
+    v_title: 'Voice commands', v_sub: 'Say your phrase and the clip is saved — any language, works offline', v_enable: 'Enable voice commands', v_enable_d: 'Listens to your mic on this PC only; no audio is ever sent anywhere.',
+    v_label: 'Phrase name (shown to remind you)', v_dur: 'Length to save', v_samples: 'Record yourself saying it 3 times', v_rec_sample: 'Record', v_speak: 'Speak now…', v_nospeech: 'We heard nothing, try again.',
+    v_typed: 'Or type an English phrase (recognised by Windows)', v_sens: 'Sensitivity', v_sens_d: 'Higher = triggers more easily (may misfire sometimes)', v_test: 'Live test', v_level: 'Mic level', v_last: 'Last match',
+    v_ready: 'Ready', v_need: 'Needs recording', remove: 'Remove', add: 'Add', v_example: 'e.g. “clip that”',
+    hk_title: 'Hotkeys', hk_sub: 'Click a box, then press the keys you want', hk_save: 'Save hotkeys', hk_add: 'Add hotkey', hk_press: 'Press keys…', hk_other: 'Other hotkeys',
+    hk_record: 'Start/stop recording', hk_shot: 'Screenshot', hk_conflict: 'Working, but another app (like NVIDIA) also uses:',
+    s_title: 'Settings', s_capture: 'Capture', s_audio: 'Audio', s_storage: 'Storage', s_sharing: 'Sharing', s_general: 'General',
+    s_screens: 'Recorded screens', s_screens_d: 'Pick one or more — they are captured at the same time', s_mode: 'Multi-screen mode', s_mode_sep: 'One file per screen', s_mode_comb: 'All screens in one video',
+    s_fps: 'Frames per second', s_res: 'Resolution', native: 'Native', s_bitrate: 'Quality (Mbps)', s_encoder: 'Encoder', auto: 'Automatic (fastest)', s_cursor: 'Show mouse cursor',
+    s_buffer: 'Instant replay length', s_buffer_d: 'Kept on disk, not in RAM — memory use stays flat', s_bufdir: 'Temporary files folder (separate from clips)', redetect: 'Re-detect graphics card',
+    s_game: 'Game & PC sound', s_game_d: 'All PC sound except the voice-chat app', s_voiceapp: 'Discord on its own track', s_voiceapp_d: 'So you can mute Discord alone in the editor',
+    s_voiceexe: 'Voice-chat app', err_hosts: 'The free upload hosts are not answering right now, try again in a minute', err_busy: 'The file is open in another program, close it and try again', s_what: 'What to record', s_what_d: 'The whole screen, one window, or the game only', what_screen: 'Whole screen', what_window: 'A specific window', what_game: 'Game only', s_window: 'Window', s_window_d: 'Recorded even when other windows cover it', pick_window: 'Pick a window…', loading: 'Loading…', v_record3: 'Record your voice (3 takes in a row)', sens_strict: 'Strict (fewest false saves)', sens_normal: 'Balanced (recommended)', sens_easy: 'Easy (catches quickly)', v_err_short: 'Too short or too quiet, say it again', v_err_long: 'Too long, keep the phrase under 2.5 seconds', v_err_different: 'Different from the earlier takes, say it the same way', v_err_notAlike: 'The takes are not alike enough, say it once more', v_loose: 'Saved, but your takes varied. If clips save by mistake, record it again.', v_rerecord: 'Record again', v_again: "Didn't catch that, say it again…", v_good: 'Great! Get ready for the next one…', v_saving: 'Saving…', s_voiceexe_d: 'Detected automatically: Discord, TeamSpeak, Teams, Zoom, WhatsApp, Telegram and more', none_running: 'None running', all_screens: 'All screens', screen_n: 'Screen', screen_lbl: 'Which screen', sending: 'Sending…', s_mic: 'Microphone', s_micdev: 'Mic device', default_dev: 'Default', s_ns: 'Mic noise isolation', s_ns_d: 'AI noise removal for a clean voice',
+    s_vol_game: 'Game level', s_vol_voice: 'Discord level', s_vol_mic: 'Mic level', s_offset: 'Audio delay (ms)', s_offset_d: 'If sound is ahead of / behind the picture',
+    s_clipsdir: 'Clips folder', change: 'Change', s_limit: 'Folder size limit (GB)', s_limit_d: '0 = unlimited. Over the limit, oldest clips go to the Recycle Bin (favorites are kept)',
+    s_webhook: 'Discord Webhook URL', s_webhook_d: 'Channel settings → Integrations → Webhooks → New Webhook → Copy URL', s_cloud: 'Link server',
+    s_lang: 'Language', s_startup: 'Start with Windows', s_minimized: 'Start minimized to tray', s_sound: 'Sound cue on save', s_autobuf: 'Start instant replay automatically',
+    s_overlap: 'Never repeat footage', s_overlap_d: 'A new clip starts where the previous one ended, so clips never overlap',
+    saved: 'Saved', ab_title: 'About Rewynd', ab_sub: 'Completely free, no accounts, no ads', version: 'Version', check_upd: 'Check for updates', no_upd: 'You are on the latest version.', website: 'Website',
+    upd_title: 'A new update is available', upd_mand: 'This update is required to keep using the app.', upd_now: 'Update now', upd_later: 'Later', upd_skip: 'Skip this version', upd_dl: 'Downloading update…',
+    w_choose: 'Choose your language', w_ready: 'All set!', w_ready_d: 'Rewynd runs in the background. Press a hotkey or say your phrase to save the last moments.', w_go: "Let's go",
+    w_folder: 'Where should clips go?', w_folder_d: 'Pick the folder for your videos. You can change it later in Settings.', w_next: 'Next', preparing: 'Preparing…', ed_preparing: 'Preparing a playable copy…',
+    discord_open: 'Open Discord and paste the clip', discord_open_d: 'We copy the video and open Discord — press Ctrl+V in any chat.', discord_paste: 'Video copied — press Ctrl+V in Discord', webhook_add: 'Or post to a channel directly (Webhook link)', webhook_bad: 'That is not a valid Webhook link', cancel_upload: 'Cancel upload', upload_cancelled: 'Upload cancelled',
+    cancel: 'Cancel', ok: 'OK', close: 'Close', error: 'Error', name: 'Name'
+  }
+};
+
+// ---- 1.0.5+ (Arabic kept neutral and standard, so every Arabic speaker reads it the same way) ----
+Object.assign(I18N.ar, {
+  hk_press2: 'اضغط زرًّا في لوحة المفاتيح، أو زرًّا جانبيًّا في الفأرة، أو أزرار يد التحكم…', hk_more: 'يمكن استخدام الأزرار الجانبية للفأرة أو مجموعة أزرار في يد Xbox. يد PlayStation تعمل عبر Steam أو DS4Windows.',
+  hk_shot_d: 'تُحفظ الصورة وتُنسخ فورًا، فتلصقها في أي مكان بـ Ctrl+V.', hk_region: 'تحديد جزء من الشاشة', hk_region_d: 'اسحب لتحديد الجزء المطلوب؛ يُحفظ ويُنسخ فورًا.',
+  hk_menu: 'القائمة السريعة', hk_menu_d: 'تفتح قائمة Rewynd فوق اللعبة أو سطح المكتب للتحكم السريع.',
+  deck_title: 'Stream Deck والأوامر الخارجية', deck_d: 'في Stream Deck استخدم إجراء «Open» (فتح برنامج) واختر Rewynd مع أحد هذه الأوامر، أو استخدم إجراء «Hotkey» بأي اختصار من الأعلى.',
+  v_action: 'الأمر', act_clip: 'حفظ لقطة', act_shot: 'لقطة شاشة', act_record: 'بدء / إيقاف التسجيل',
+  s_overlay: 'التنبيه داخل اللعبة', s_corner: 'موضع التنبيه', s_corner_d: 'يظهر فوق الألعاب التي تعمل بملء الشاشة بلا حواف (Borderless) أو في نافذة.', c_tr: 'أعلى اليمين', c_tl: 'أعلى اليسار', c_br: 'أسفل اليمين', c_bl: 'أسفل اليسار',
+  s_vibrate: 'اهتزاز يد التحكم', s_vibrate_d: 'تهتز يد التحكم اهتزازة قصيرة عند حفظ لقطة، لتعرف أنها حُفظت حتى لو غطّت اللعبة الشاشة كلها.',
+  s_gamehint: 'تذكير الاختصارات عند فتح لعبة', s_gamehint_d: 'يظهر تنبيه قصير باختصارات التصوير عند فتح لعبة بملء الشاشة.',
+  s_theme: 'مظهر البرنامج', s_theme_d: 'اختر الألوان التي تفضّلها.',
+  s_sounds: 'أصوات الحفظ', snd_clip: 'صوت حفظ اللقطة', snd_shot: 'صوت لقطة الشاشة', snd_rec: 'صوت بدء التسجيل',
+  sn_chime: 'نغمة', sn_pop: 'فقاعة', sn_shutter: 'كاميرا', sn_beep: 'تنبيه', sn_coin: 'عملة', sn_off: 'بلا صوت', test: 'تجربة',
+  s_organize: 'مجلد لكل لعبة', s_organize_d: 'تُحفظ كل لقطة في مجلد باسم اللعبة داخل مجلد اللقطات.',
+  s_cleanup: 'التنظيف التلقائي', s_cleanup_d: 'تُنقل اللقطات غير المميّزة بنجمة إلى سلة المحذوفات بعد هذه المدة.', never: 'أبدًا',
+  s_minfree: 'عند اقتراب امتلاء القرص', s_minfree_d: 'إذا قلّت المساحة الفارغة عن هذا الرقم (جيجابايت) تُحذف أقدم اللقطات غير المميّزة أولًا. 0 = معطّل.', clean_now: 'نظّف الآن', cleaned: 'تم حذف',
+  s_facecam: 'الكاميرا (Facecam)', s_facecam_on: 'إظهار الكاميرا في اللقطة', s_facecam_d: 'تظهر الكاميرا في زاوية الفيديو، وتُستخدم في النسخة الطولية (الكاميرا في الأعلى واللعبة في الأسفل).',
+  s_cam_dev: 'الكاميرا', s_cam_corner: 'الزاوية', s_cam_size: 'الحجم', no_cams: 'لا توجد كاميرا متصلة',
+  s_phone: 'التحكم من الهاتف', s_phone_on: 'تفعيل التحكم من الهاتف', s_phone_d: 'افتح هذا الرابط من هاتفك وهو متصل بالشبكة نفسها: أزرار للحفظ وآخر اللقطات. في المرة الأولى سيسألك Windows عن السماح للبرنامج على الشبكة، فاختر «سماح».',
+  phone_link: 'رابط الهاتف',
+  only_videos: 'المقاطع', only_shots: 'الصور', select: 'تحديد', montage: 'مونتاج', montage_make: 'أنشئ المونتاج', montage_pick: 'اختر لقطتين أو أكثر بالترتيب', montage_tr: 'الانتقال', tr_fade: 'تلاشٍ', tr_slide: 'انزلاق', tr_zoom: 'تكبير', tr_black: 'أسود', tr_none: 'بلا انتقال', montage_making: 'جارٍ إنشاء المونتاج…',
+  ed_opening: 'جارٍ فتح اللقطة…', tracks_d: 'تحكّم في مستوى كل صوت على حدة، أو اكتمه، أو صدّره ملفًّا صوتيًّا مستقلًّا.',
+  trk_game: 'صوت اللعبة وبرامج الجهاز', trk_chat: 'أصوات المحادثة الصوتية', trk_mic: 'صوتك من الميكروفون', trk_mix: 'كل الأصوات معًا',
+  ed_tools: 'أدوات', ed_vertical: 'نسخة طولية 9:16 (تيك توك / ريلز / شورتس)', v_none: 'بدون', v_center: 'قصّ من المنتصف', v_blur: 'الصورة كاملة بخلفية مموّهة', v_cam: 'الكاميرا في الأعلى واللعبة في الأسفل',
+  ed_slow: 'تبطيء جزء محدّد', slow_from: 'من هنا', slow_to: 'إلى هنا', slow_clear: 'إزالة', slow_rate: 'السرعة',
+  ed_text: 'كتابة على الفيديو', text_add: '+ نص', text_ph: 'اكتب هنا…', pos_top: 'أعلى', pos_mid: 'وسط', pos_bot: 'أسفل', whole: 'طوال اللقطة', this_part: 'الجزء المحدّد فقط',
+  ed_blur: 'تمويه', blur_add: '+ مربع تمويه', blur_draw: 'ارسم المربع على الفيديو بالفأرة…',
+  ed_caps: 'ترجمة تلقائية', caps_make: 'استخرج الكلام', caps_lang: 'اللغة', lang_auto: 'تلقائي', lang_ar: 'العربية', lang_en: 'الإنجليزية', caps_burn: 'اكتب الترجمة على الفيديو',
+  caps_working: 'جارٍ استخراج الكلام على جهازك…', caps_dl: 'جارٍ تنزيل نموذج الترجمة لمرة واحدة (190 ميجابايت)…', caps_none: 'لم نسمع كلامًا في هذا الجزء', caps_nowhisper: 'محرّك الترجمة غير مثبّت',
+  ed_audio_export: 'تصدير هذا الصوت وحده', audio_saved: 'تم حفظ الصوت', track_src: 'مصدر الصوت'
+});
+Object.assign(I18N.en, {
+  hk_press2: 'Press a key, a mouse side button or controller buttons…', hk_more: 'Mouse side buttons and Xbox controller combos work. PlayStation controllers work through Steam or DS4Windows.',
+  hk_shot_d: 'Saved and copied at once: paste it anywhere with Ctrl+V.', hk_region: 'Pick part of the screen', hk_region_d: 'Drag over the part you want; it is saved and copied at once.',
+  hk_menu: 'Quick menu', hk_menu_d: 'Opens the Rewynd menu over the game or the desktop.',
+  deck_title: 'Stream Deck and outside commands', deck_d: 'In Stream Deck use the "Open" action, choose Rewynd and add one of these commands, or use the "Hotkey" action with any shortcut above.',
+  v_action: 'Action', act_clip: 'Save a clip', act_shot: 'Screenshot', act_record: 'Start / stop recording',
+  s_overlay: 'In-game notice', s_corner: 'Notice position', s_corner_d: 'Shows over borderless full-screen games and windows.', c_tr: 'Top right', c_tl: 'Top left', c_br: 'Bottom right', c_bl: 'Bottom left',
+  s_vibrate: 'Controller buzz', s_vibrate_d: 'Your controller buzzes briefly when a clip is saved, so you know even when the game covers the whole screen.',
+  s_gamehint: 'Remind shortcuts when a game opens', s_gamehint_d: 'A short notice with your capture shortcuts when a full-screen game opens.',
+  s_theme: 'App theme', s_theme_d: 'Pick the colours you like.',
+  s_sounds: 'Save sounds', snd_clip: 'Clip saved sound', snd_shot: 'Screenshot sound', snd_rec: 'Recording start sound',
+  sn_chime: 'Chime', sn_pop: 'Pop', sn_shutter: 'Camera', sn_beep: 'Beep', sn_coin: 'Coin', sn_off: 'Silent', test: 'Test',
+  s_organize: 'A folder per game', s_organize_d: 'Each clip is saved in a folder named after the game.',
+  s_cleanup: 'Auto clean-up', s_cleanup_d: 'Unstarred clips older than this go to the Recycle Bin.', never: 'Never',
+  s_minfree: 'When the drive is almost full', s_minfree_d: 'If free space drops below this (GB), the oldest unstarred clips go first. 0 = off.', clean_now: 'Clean now', cleaned: 'Removed',
+  s_facecam: 'Camera (facecam)', s_facecam_on: 'Show the camera in clips', s_facecam_d: 'The camera appears in a corner, and the 9:16 tool can put it on top with the game below.',
+  s_cam_dev: 'Camera', s_cam_corner: 'Corner', s_cam_size: 'Size', no_cams: 'No camera connected',
+  s_phone: 'Phone control', s_phone_on: 'Turn on phone control', s_phone_d: 'Open this link on your phone on the same Wi-Fi: save buttons and your latest clips. The first time, Windows asks to allow Rewynd on the network — choose Allow.',
+  phone_link: 'Phone link',
+  only_videos: 'Videos', only_shots: 'Screenshots', select: 'Select', montage: 'Montage', montage_make: 'Make montage', montage_pick: 'Pick two or more clips, in order', montage_tr: 'Transition', tr_fade: 'Fade', tr_slide: 'Slide', tr_zoom: 'Zoom', tr_black: 'Black', tr_none: 'None', montage_making: 'Making the montage…',
+  ed_opening: 'Opening the clip…', tracks_d: 'Set the level of each sound on its own, mute it, or export it as a separate audio file.',
+  trk_game: 'Game and PC apps', trk_chat: 'Voice-chat voices', trk_mic: 'Your microphone', trk_mix: 'All sounds together',
+  ed_tools: 'Tools', ed_vertical: 'Vertical 9:16 (TikTok / Reels / Shorts)', v_none: 'Off', v_center: 'Crop the middle', v_blur: 'Whole picture on a blurred background', v_cam: 'Camera on top, game below',
+  ed_slow: 'Slow motion for one part', slow_from: 'From here', slow_to: 'To here', slow_clear: 'Clear', slow_rate: 'Speed',
+  ed_text: 'Text on the video', text_add: '+ Text', text_ph: 'Type here…', pos_top: 'Top', pos_mid: 'Middle', pos_bot: 'Bottom', whole: 'Whole clip', this_part: 'Selected part only',
+  ed_blur: 'Blur', blur_add: '+ Blur box', blur_draw: 'Drag a box on the video…',
+  ed_caps: 'Auto captions', caps_make: 'Get the words', caps_lang: 'Language', lang_auto: 'Auto', lang_ar: 'Arabic', lang_en: 'English', caps_burn: 'Burn captions into the video',
+  caps_working: 'Listening on your PC…', caps_dl: 'Downloading the captions model once (190 MB)…', caps_none: 'No speech heard in this part', caps_nowhisper: 'Captions engine not installed',
+  ed_audio_export: 'Export this sound alone', audio_saved: 'Audio saved', track_src: 'Which sound'
+});
+Object.assign(I18N.ar, { mute: 'كتم' }); Object.assign(I18N.en, { mute: 'Mute' });
+// wording fixes: standard Arabic everywhere
+Object.assign(I18N.ar, {
+  st_rec: 'التسجيل الطويل يعمل', replay_on: 'يعمل الآن', start_replay: 'ابدأ التسجيل', v_enable: 'تفعيل الأوامر الصوتية',
+  err_hosts: 'مواقع الرفع المجانية لا تستجيب الآن، حاول بعد دقيقة', err_busy: 'الملف مفتوح في برنامج آخر الآن، أغلقه ثم حاول مرة أخرى',
+  v_err_short: 'قصيرة جدًّا أو صوتها منخفض، قلها مرة أخرى', v_err_long: 'طويلة؛ يجب أن تكون الجملة أقصر من ثانيتين ونصف',
+  v_err_different: 'مختلفة عن المرات السابقة، قلها بالطريقة نفسها', v_err_notAlike: 'المرات غير متشابهة بما يكفي، قلها مرة أخرى', v_again: 'لم أسمعك، قلها مرة أخرى…'
+});
+Object.assign(I18N.ar, { tab_audio: 'الصوت', tab_vertical: 'طولي', tab_fx: 'مؤثرات', tab_caps: 'ترجمة', tab_out: 'حفظ', lane_video: 'الفيديو', lane_drag: 'اسحب لتحريك هذا الصوت في الزمن · نقرتان لإعادته',
+  lanes_d: 'كل صوت في مسار مستقل أسفل الفيديو: غيّر مستواه، اكتمه، صدّره، أو اسحب مساره يمينًا ويسارًا لتقديمه أو تأخيره.', offs_reset: 'أعد كل الأصوات إلى موضعها' });
+Object.assign(I18N.en, { tab_audio: 'Audio', tab_vertical: 'Vertical', tab_fx: 'Effects', tab_caps: 'Captions', tab_out: 'Save', lane_video: 'Video', lane_drag: 'Drag to move this sound in time · double-click to put it back',
+  lanes_d: 'Each sound has its own lane under the video: set its level, mute it, export it, or drag its lane left or right to make it earlier or later.', offs_reset: 'Put every sound back in place' });
+Object.assign(I18N.ar, { s_perapp: 'مسار صوت مستقل لكل برنامج', s_perapp_d: 'يُسجَّل صوت كل برنامج تسمّيه في مسار باسمه، وباقي الأصوات (ومنها اللعبة) في مسار «اللعبة وباقي الأصوات». إن حدث خطأ يتوقف هذا الخيار تلقائيًّا ويستمر التسجيل.',
+  s_apps: 'البرامج ذات المسار المستقل', s_apps_d: 'أسماء البرامج مفصولة بفاصلة، مثل: chrome, spotify. الحد الأقصى ستة مسارات مع المحادثة والميكروفون.', trk_other: 'اللعبة وكل برنامج لم تُسمِّه', trk_app: 'صوت هذا البرنامج وحده' });
+Object.assign(I18N.en, { s_perapp: 'A separate audio track per app', s_perapp_d: 'Each app you name is recorded on a track of its own; everything else (the game included) goes to "Game & other sounds". If anything goes wrong this option turns itself off and recording continues.',
+  s_apps: 'Apps with their own track', s_apps_d: 'App names separated by commas, e.g. chrome, spotify. Six tracks at most, counting voice chat and the microphone.', trk_other: 'The game and every app you did not name', trk_app: 'This app alone' });
+Object.assign(I18N.ar, { s_apps_d: 'كل برنامج تكتب اسمه هنا يُسجَّل صوته في مسار باسمه، وباقي الأصوات (ومنها اللعبة) في مسار «اللعبة وباقي الأصوات». افصل الأسماء بفاصلة، مثل: chrome, spotify. الحد الأقصى ستة مسارات مع المحادثة والميكروفون.' });
+Object.assign(I18N.en, { s_apps_d: 'Each app named here is recorded on a track of its own; everything else (the game included) goes to "Game & other sounds". Separate names with commas, e.g. chrome, spotify. Six tracks at most, counting voice chat and the microphone.' });
+Object.assign(I18N.ar, { s_apps: 'مسار لكل برنامج يصدر صوتًا', s_apps_d: 'تلقائي: كل برنامج يصدر صوتًا فعلًا (المتصفح، اللعبة…) يأخذ مسارًا باسمه الحقيقي. الحد الأقصى ستة مسارات؛ ما زاد يذهب إلى «اللعبة وباقي الأصوات».' });
+Object.assign(I18N.en, { s_apps: 'A track for each app that plays sound', s_apps_d: 'Automatic: every app that really plays sound (browser, game…) gets a track with its real name. Six tracks at most; the rest go to "Game & other sounds".' });
+// capture-source picker + home v3
+Object.assign(I18N.ar, {
+  src_title: 'ماذا يصوّر Rewynd', src_sub: 'اختر المصدر، وسترى هنا كيف سيظهر في لقطاتك قبل الحفظ.',
+  src_screen_d: 'كل ما يظهر على الشاشة', src_game_d: 'اللعبة وحدها، دون أي شيء آخر', src_window_d: 'برنامج واحد تختاره',
+  src_screen_cap: 'هذا ما سيظهر في لقطاتك. اضغط على شاشة لإضافتها أو إزالتها.', src_one_screen: 'اختر شاشة واحدة على الأقل',
+  src_game_1: 'يصوّر نافذة اللعبة فقط', src_game_2: 'لا تظهر الإشعارات ولا ديسكورد ولا أي برنامج آخر', src_game_3: 'يتعرّف على اللعبة تلقائيًا عند تشغيلها', src_game_4: 'يعمل مع ملء الشاشة ومع النافذة',
+  src_game_cap: 'أثناء اللعب سيظهر في لقطاتك هذا الجزء فقط',
+  src_win_pick: 'اختر نافذة من القائمة لترى كيف ستظهر', src_win_none: 'لا توجد نوافذ مفتوحة الآن', src_win_list: 'النوافذ المفتوحة', src_refresh: 'تحديث',
+  src_win_need: 'اختر نافذة أولًا', src_nopic: 'لا يمكن عرض صورتها الآن، لكنها ستُصوَّر', cancel: 'إلغاء', save: 'حفظ',
+  hm_source: 'المصدر', hm_change: 'تغيير', hm_shortcuts: 'الاختصارات', hm_edit: 'تعديل', hm_save_n: 'احفظ آخر {d}', hm_tracks_n: '{n} مسارات', hm_go: 'افتح الإعداد', hm_on: 'مفعّلة', hm_off: 'متوقفة',
+});
+Object.assign(I18N.en, {
+  src_title: 'What Rewynd records', src_sub: 'Pick a source and see how it will look in your clips before you save.',
+  src_screen_d: 'Everything on the screen', src_game_d: 'The game alone, nothing else', src_window_d: 'One app you pick',
+  src_screen_cap: 'This is what your clips will show. Click a screen to add or remove it.', src_one_screen: 'Pick at least one screen',
+  src_game_1: 'Records the game window only', src_game_2: 'No notifications, no Discord, no other apps', src_game_3: 'Finds the game by itself when it starts', src_game_4: 'Works in full screen and windowed',
+  src_game_cap: 'While you play, only this part shows in your clips',
+  src_win_pick: 'Pick a window below to see how it will look', src_win_none: 'No windows are open right now', src_win_list: 'Open windows', src_refresh: 'Refresh',
+  src_win_need: 'Pick a window first', src_nopic: 'No picture right now, but it will be recorded', cancel: 'Cancel', save: 'Save',
+  hm_source: 'Source', hm_change: 'Change', hm_shortcuts: 'Shortcuts', hm_edit: 'Edit', hm_save_n: 'Save last {d}', hm_tracks_n: '{n} tracks', hm_go: 'Open the setting', hm_on: 'On', hm_off: 'Off',
+});
+Object.assign(I18N.ar, { upd_store: 'تصل التحديثات تلقائيًا من متجر Microsoft.' });
+Object.assign(I18N.en, { upd_store: 'Updates arrive automatically from the Microsoft Store.' });
+// 1.1.5
+Object.assign(I18N.ar, {
+  upd_checking: 'جارٍ البحث…', upd_offline: 'تعذّر الاتصال بخادم التحديثات الآن. سيحاول البرنامج مرة أخرى تلقائيًا كل نصف ساعة.',
+  mk_add: 'علامة', mk_one: 'علامة', hl_one: 'لحظة مقترحة', moments: 'اللحظات', moments_hint: 'اضغط للانتقال · ضغطتان لتحديد ما حولها',
+  dc_small: 'صغّره لديسكورد', dc_done: 'جاهز لديسكورد', gif_hint: 'GIF من الجزء المحدّد (حتى 30 ثانية)', gif_making: 'جارٍ صنع GIF…',
+  st_week: 'هذا الأسبوع', st_top: 'أكثر لعبة', st_clips: 'لقطة', st_used: 'حجم اللقطات', st_files: 'ملف', st_free: 'المساحة الفارغة',
+  free_space: 'تفريغ مساحة', free_none: 'لا توجد لقطات قديمة غير مفضّلة', free_q: 'نقل أقدم {n} لقطة غير مفضّلة ({s}) إلى سلة المحذوفات؟',
+  copy_to: 'نسخ إلى…', move_to: 'نقل إلى…', moved: 'نُقلت', disk_low: 'المساحة على القرص قاربت على النفاد، افتح المكتبة لتفريغ مساحة.',
+  hk_mark: 'وضع علامة', hk_mark_d: 'أثناء اللعب: تظهر العلامة على شريط اللقطة في المحرّر', hk_replay: 'إعادة آخر لقطة', hk_replay_d: 'تعرض آخر لقطة في نافذة صغيرة فوق اللعبة',
+  tr1_h: 'احفظ اللحظة', tr1_d: 'Rewynd يحتفظ دائمًا بآخر دقائق من شاشتك. اضغط {k} أثناء اللعب فتُحفظ آخر دقيقة.',
+  tr2_h: 'أو قل «ريويند»', tr2_d: 'قل الكلمة أثناء اللعب فتُحفظ اللقطة دون لمس لوحة المفاتيح. حُفظت بالخطأ؟ اضغط {k} خلال 8 ثوانٍ.',
+  tr3_h: 'ماذا يصوّر', tr3_d: 'الشاشة كاملة، أو اللعبة وحدها، أو نافذة تختارها، وترى المصدر مباشرة قبل الحفظ.',
+  tr4_h: 'اختصارات مفيدة', tr4_d: '{m} يضع علامة على لحظة أثناء اللعب، و{r} يعيد آخر لقطة فوق اللعبة، و{o} يفتح القائمة السريعة.',
+  tr_skip: 'تخطٍّ', tr_back: 'السابق', tr_next: 'التالي', tr_done: 'ابدأ',
+});
+Object.assign(I18N.en, {
+  upd_checking: 'Checking…', upd_offline: "Couldn't reach the update server right now. Rewynd will try again by itself every 30 minutes.",
+  mk_add: 'Marker', mk_one: 'Marker', hl_one: 'Suggested moment', moments: 'Moments', moments_hint: 'Click to jump · double-click to select around it',
+  dc_small: 'Shrink for Discord', dc_done: 'Ready for Discord', gif_hint: 'GIF from the selected part (up to 30 s)', gif_making: 'Making GIF…',
+  st_week: 'This week', st_top: 'Top game', st_clips: 'clips', st_used: 'Clips size', st_files: 'files', st_free: 'Free space',
+  free_space: 'Free up space', free_none: 'No old unstarred clips', free_q: 'Move the {n} oldest unstarred clips ({s}) to the Recycle Bin?',
+  copy_to: 'Copy to…', move_to: 'Move to…', moved: 'Moved', disk_low: 'The drive is almost full — open the Library to free up space.',
+  hk_mark: 'Add marker', hk_mark_d: 'While playing: the marker shows on the clip timeline in the editor', hk_replay: 'Replay last clip', hk_replay_d: 'Plays the last clip in a small window over the game',
+  tr1_h: 'Save the moment', tr1_d: 'Rewynd always keeps the last minutes of your screen. Press {k} while you play and the last minute is saved.',
+  tr2_h: 'Or say "Rewind"', tr2_d: 'Say the word while you play and the clip is saved, hands-free. Saved by mistake? Press {k} within 8 seconds.',
+  tr3_h: 'What it records', tr3_d: 'The whole screen, the game only, or a window you pick — with a live preview before you save.',
+  tr4_h: 'Handy shortcuts', tr4_d: '{m} marks a moment while you play, {r} replays the last clip over the game, and {o} opens the quick menu.',
+  tr_skip: 'Skip', tr_back: 'Back', tr_next: 'Next', tr_done: 'Start',
+});
+Object.assign(I18N.ar, { src_dbl: 'ضغطتان على أي مصدر تحفظه مباشرة', src_screens_cap: 'شاشاتك كما هي على مكتبك. اضغط على شاشة لإضافتها أو إزالتها، ويمكن اختيار أكثر من شاشة.', src_screen_cap1: 'هذا ما سيظهر في لقطاتك.', src_game_now: 'اللعبة المفتوحة الآن:', src_search: 'ابحث في النوافذ', src_game_tag: 'لعبة', src_no_match: 'لا توجد نافذة بهذا الاسم', src_win_gone: 'أُغلقت هذه النافذة، اختر نافذة أخرى' });
+Object.assign(I18N.en, { src_dbl: 'Double-click any source to save it at once', src_screens_cap: 'Your screens as they sit on your desk. Click a screen to add or remove it — pick one or several.', src_screen_cap1: 'This is what your clips will show.', src_game_now: 'Open right now:', src_search: 'Search windows', src_game_tag: 'Game', src_no_match: 'No window with that name', src_win_gone: 'This window was closed — pick another one' });
+// 1.1.5 design
+Object.assign(I18N.ar, { st_since: 'يسجّل منذ', latest: 'آخر لقطة', lt_edit: 'تعديل', em_ed_h: 'لا توجد لقطة مفتوحة', em_ed_d: 'اختر لقطة من المكتبة لتقصّها أو تضيف عليها نصًا أو تصغّرها لديسكورد.',
+  em_lib_h: 'لا توجد لقطات بعد', em_lib_d: 'العب كالمعتاد، وعندما تحدث لحظة تستحق اضغط {k} أو قل «ريويند».', f_len: 'المدة', f_sort: 'الترتيب',
+  dur_all: 'كل المدد', dur_short: 'أقل من دقيقة', dur_mid: 'من دقيقة إلى 5', dur_long: 'أكثر من 5 دقائق', sort_new: 'الأحدث', sort_old: 'الأقدم', sort_big: 'الأكبر حجمًا', sort_long: 'الأطول',
+  vm_grid: 'شبكة', vm_list: 'قائمة', fav_on: 'أُضيفت إلى المفضلة', fav_off: 'أُزيلت من المفضلة', undo: 'تراجع',
+  q_title: 'الجودة', q_d: 'اختر واحدة جاهزة، أو عدّل التفاصيل في الأسفل', q_light: 'خفيف', q_light_d: 'لأجهزة متوسطة، ملفات صغيرة', q_bal: 'متوازن', q_bal_d: 'الأنسب لمعظم الأجهزة', q_high: 'أعلى جودة', q_high_d: 'بدقة شاشتك، ملفات أكبر',
+  set_search: 'ابحث في الإعدادات', set_none: 'لا يوجد إعداد بهذا الاسم', done_h: 'تم الحفظ', copy_file: 'نسخ الملف' });
+Object.assign(I18N.en, { st_since: 'Rolling', latest: 'Latest clip', lt_edit: 'Edit', em_ed_h: 'No clip open', em_ed_d: 'Pick a clip from the Library to trim it, add text, or shrink it for Discord.',
+  em_lib_h: 'No clips yet', em_lib_d: 'Play as usual — when something worth keeping happens, press {k} or say "Rewind".', f_len: 'Length', f_sort: 'Sort',
+  dur_all: 'Any length', dur_short: 'Under 1 min', dur_mid: '1–5 min', dur_long: 'Over 5 min', sort_new: 'Newest', sort_old: 'Oldest', sort_big: 'Largest', sort_long: 'Longest',
+  vm_grid: 'Grid', vm_list: 'List', fav_on: 'Added to favorites', fav_off: 'Removed from favorites', undo: 'Undo',
+  q_title: 'Quality', q_d: 'Pick a ready one, or fine-tune below', q_light: 'Light', q_light_d: 'For mid-range PCs, small files', q_bal: 'Balanced', q_bal_d: 'Best for most PCs', q_high: 'Highest', q_high_d: 'Your screen’s resolution, bigger files',
+  set_search: 'Search settings', set_none: 'No setting with that name', done_h: 'Saved', copy_file: 'Copy file' });
+Object.assign(I18N.ar, { uq_title: 'روابط قيد الرفع ({n})', uq_done: 'الروابط جاهزة', uq_wait: 'في الانتظار', uq_pos: 'في الطابور — رقم {n}', uq_links: 'روابط للكل', src_chromium: 'تنبيه: ديسكورد والمتصفحات تتوقف عن الرسم عندما تغطيها نافذة أخرى بالكامل، فتظهر الصورة متجمّدة. اترك جزءًا منها ظاهرًا أو اختر «الشاشة كاملة».' });
+Object.assign(I18N.en, { uq_title: 'Uploading links ({n})', uq_done: 'Links ready', uq_wait: 'Waiting', uq_pos: 'In the queue — #{n}', uq_links: 'Links for all', src_chromium: 'Note: Discord and browsers stop drawing when another window fully covers them, so the picture freezes. Keep part of it visible, or pick "Whole screen".' });
+Object.assign(I18N.ar, { save_new: 'حفظ كمقطع جديد', save_new_d: 'يبقى المقطع الأصلي كما هو', save_replace: 'حفظ في نفس المقطع', save_replace_d: 'يحل التعديل محل الأصلي، ويذهب الأصلي إلى سلة المحذوفات', replacing: 'جارٍ استبدال المقطع…', replaced: 'تم حفظ التعديل في نفس المقطع' });
+Object.assign(I18N.en, { save_new: 'Save as a new clip', save_new_d: 'The original stays as it is', save_replace: 'Save to this clip', save_replace_d: 'The edit replaces the original; the original goes to the Recycle Bin', replacing: 'Replacing the clip…', replaced: 'Edit saved to the same clip' });
+Object.assign(I18N.ar, { save_edit: 'حفظ' }); Object.assign(I18N.en, { save_edit: 'Save' });
+Object.assign(I18N.ar, { v_listen: 'استمع للنطق' }); Object.assign(I18N.en, { v_listen: 'Hear it' });

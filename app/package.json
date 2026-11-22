@@ -1,0 +1,85 @@
+{
+  "name": "rewynd",
+  "productName": "Rewynd",
+  "version": "1.1.7",
+  "description": "Rewynd — free instant-replay clipping for PC",
+  "main": "main.js",
+  "author": "Rewynd",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.rewynd.app",
+    "productName": "Rewynd",
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "assets/**",
+      "config.json",
+      "package.json",
+      "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin"
+      },
+      {
+        "from": "models",
+        "to": "models"
+      },
+      {
+        "from": "obs",
+        "to": "obs"
+      }
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Rewynd",
+      "artifactName": "Rewynd-Setup-${version}.exe"
+    },
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**"
+    ],
+    "appx": {
+      "applicationId": "Rewynd",
+      "displayName": "Rewynd",
+      "identityName": "Rewynd.Test",
+      "publisher": "CN=RewyndTest",
+      "publisherDisplayName": "Rewynd",
+      "backgroundColor": "#12151a",
+      "languages": [
+        "ar",
+        "en-US"
+      ],
+      "addAutoLaunchExtension": true,
+      "showNameOnTiles": false,
+      "artifactName": "Rewynd-${version}.${ext}"
+    }
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.20.1"
+  }
+}

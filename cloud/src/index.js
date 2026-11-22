@@ -1,0 +1,248 @@
+// Rewynd cloud — one free Cloudflare Worker:
+//   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
+//   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
+//   • owner-only admin panel API  /api/admin/*   (password = ADMIN_KEY secret)
+// Free-tier safety: clips expire automatically (default 7 days), per-IP daily upload limit and a total storage cap,
+// so usage can never leave the free plan. When storage is full the app falls back to a free external host.
+
+const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', ...extra } });
+const now = () => Date.now();
+const rid = (n = 8) => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function getSetting(env, key, def) {
+  const r = await env.DB.prepare('SELECT value FROM kv WHERE key = ?').bind(key).first();
+  if (!r) return def;
+  try { return JSON.parse(r.value); } catch { return def; }
+}
+const putSetting = (env, key, value) => env.DB.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, JSON.stringify(value)).run();
+
+async function limits(env) {
+  const s = await getSetting(env, 'limits', {});
+  return {
+    uploads: s.uploads ?? true,
+    ttlDays: Number(s.ttlDays ?? env.TTL_DAYS ?? 7),
+    maxMB: Math.min(95, Number(s.maxMB ?? env.MAX_MB ?? 95)),
+    capGB: Math.min(9.5, Number(s.capGB ?? env.STORAGE_CAP_GB ?? 9)),
+    perIpDay: Number(s.perIpDay ?? 40)
+  };
+}
+
+function timingSafeEqual(a, b) {
+  const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b));
+  if (x.length !== y.length) return false;
+  let r = 0; for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i];
+  return r === 0;
+}
+const isAdmin = (req, env) => env.ADMIN_KEY && timingSafeEqual(req.headers.get('x-admin-key') || '', env.ADMIN_KEY);
+
+async function ipAllowed(env, ip, perDay) {
+  const day = new Date().toISOString().slice(0, 10);
+  const r = await env.DB.prepare('INSERT INTO ip_uploads (ip, day, n) VALUES (?, ?, 1) ON CONFLICT(ip, day) DO UPDATE SET n = n + 1 RETURNING n').bind(ip, day).first();
+  return (r ? r.n : 1) <= perDay;
+}
+
+async function usedBytes(env) {
+  const r = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM clips WHERE r2key IS NOT NULL').first();
+  return Number(r ? r.s : 0);
+}
+
+async function cleanup(env) {
+  const t = now();
+  const { results } = await env.DB.prepare('SELECT id, r2key FROM clips WHERE expires < ? LIMIT 500').bind(t).all();
+  for (const c of results || []) {
+    if (c.r2key && env.CLIPS) await env.CLIPS.delete(c.r2key).catch(() => {});
+    await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run();
+  }
+  await env.DB.prepare('DELETE FROM ip_uploads WHERE day < ?').bind(new Date(t - 3 * 864e5).toISOString().slice(0, 10)).run();
+  return (results || []).length;
+}
+
+// ---------------- share page ----------------
+function sharePage(c, origin) {
+  const src = c.r2key ? `${origin}/f/${c.id}.mp4` : c.src;
+  const title = c.title || 'Rewynd clip';
+  const w = c.w || 1920, h = c.h || 1080;
+  const exp = new Date(c.expires).toISOString().slice(0, 10);
+  const mm = c.dur ? Math.floor(c.dur / 60) + ':' + String(c.dur % 60).padStart(2, '0') : '';
+  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-7 0)" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><path d="M86 214V58"/><path d="M86 136h50a40 40 0 0 0 0-80h-4"/><path d="M140 136 184 212.2"/></g><path transform="translate(-7 0)" d="M106 56 138 30v52z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} — Rewynd</title>
+<meta property="og:site_name" content="Rewynd"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
+<meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
+<meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
+<meta property="og:image" content="${origin}/og-2.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
+<meta name="theme-color" content="#0e1014"><link rel="icon" href="/icon.png?v=2">
+<style>
+@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}html,body{margin:0;background:#0e1014;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.top{display:flex;align-items:center;gap:12px;max-width:1120px;margin:0 auto;padding:18px 22px}
+.brand{display:flex;align-items:center;gap:10px;font:600 18px 'Rw',sans-serif}.brand svg{width:28px;height:28px;color:#ff5b3a}
+.cta{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#ff5b3a;color:#140805;font:600 14px 'Rw',sans-serif;transition:background .15s}
+.cta:hover{background:#ff8466}
+main{max-width:1120px;margin:0 auto;padding:4px 22px 60px}
+.frame{border-radius:16px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.08)}
+video{display:block;width:100%;max-height:78vh;background:#000}
+h1{font:600 24px/1.35 'Rw',sans-serif;margin:20px 0 6px;letter-spacing:-.01em;word-break:break-word}
+.meta{display:flex;flex-wrap:wrap;gap:8px;color:#8d94a3;font-size:13.5px}
+.meta span{padding:4px 10px;border-radius:99px;background:#171a21;border:1px solid rgba(255,255,255,.07)}
+.promo{display:flex;align-items:center;gap:16px;margin-top:28px;padding:18px 20px;border-radius:14px;background:#171a21;border:1px solid rgba(255,255,255,.07)}
+.promo svg{width:40px;height:40px;color:#ff5b3a;flex:none}.promo b{display:block;font:600 15px 'Rw',sans-serif}.promo p{margin:2px 0 0;color:#8d94a3;font-size:13.5px}
+.promo .cta{flex:none}
+@media(max-width:600px){h1{font-size:19px}.promo{flex-wrap:wrap}.promo .cta{width:100%;justify-content:center}.top .cta{display:none}}
+</style></head><body>
+<header class="top"><a href="/" class="brand">${logo}<span>Rewynd</span></a><a class="cta" href="/#download">Get Rewynd — free</a></header>
+<main><div class="frame"><video src="${esc(src)}" controls autoplay playsinline preload="metadata"></video></div>
+<h1>${esc(title)}</h1><div class="meta">${mm ? `<span>${mm}</span>` : ''}<span>${c.views || 0} views</span><span>Link expires ${exp}</span></div>
+<div class="promo">${logo}<div><b>Recorded with Rewynd</b><p>Free game clipping for Windows. Save the last minutes with a shortcut or a word. No account, no ads.</p></div><a class="cta" href="/#download">Download free</a></div>
+</main></body></html>`;
+}
+
+// ---------------- router ----------------
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+    const origin = url.origin;
+    if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': '*' } });
+
+    try {
+      // ---- public app API ----
+      if (p === '/api/config') {
+        const l = await limits(env);
+        const full = env.CLIPS ? (await usedBytes(env)) > l.capGB * 1073741824 : true;
+        return json({ uploads: l.uploads && !!env.CLIPS && !full, storage: env.CLIPS ? 'r2' : 'external', maxMB: l.maxMB, ttlDays: l.ttlDays });
+      }
+
+      if (p === '/api/update') {
+        const u = await getSetting(env, 'update', null);
+        return json(u || {}, 200, { 'cache-control': 'no-store' });
+      }
+
+      if (p === '/api/latest') {
+        const u = await getSetting(env, 'update', null);
+        const site = await getSetting(env, 'site', {});
+        return json({ version: u?.version || '', url: site.downloadUrl || u?.url || '', notes: u?.notes || null, date: u?.date || null });
+      }
+
+      if (p === '/api/upload' && req.method === 'PUT') {
+        if (!env.CLIPS) return json({ error: 'storage not configured' }, 503);
+        const l = await limits(env);
+        if (!l.uploads) return json({ error: 'uploads disabled' }, 503);
+        const size = Number(req.headers.get('content-length') || 0);
+        if (!size || size > l.maxMB * 1048576) return json({ error: `max ${l.maxMB} MB` }, 413);
+        if ((await usedBytes(env)) + size > l.capGB * 1073741824) return json({ error: 'storage full' }, 507);
+        const ip = req.headers.get('cf-connecting-ip') || '0';
+        if (!(await ipAllowed(env, ip, l.perIpDay))) return json({ error: 'daily limit reached' }, 429);
+        const id = rid(8), key = `clips/${id}.mp4`, del = rid(24);
+        await env.CLIPS.put(key, req.body, { httpMetadata: { contentType: 'video/mp4', cacheControl: 'public, max-age=86400' } });
+        const expires = now() + l.ttlDays * 864e5;
+        await env.DB.prepare('INSERT INTO clips (id, title, src, r2key, size, w, h, dur, created, expires, del_token, views) VALUES (?,?,?,?,?,?,?,?,?,?,?,0)')
+          .bind(id, (url.searchParams.get('title') || '').slice(0, 120), null, key, size, Number(url.searchParams.get('w')) || 0, Number(url.searchParams.get('h')) || 0,
+            Number(url.searchParams.get('dur')) || 0, now(), expires, del).run();
+        return json({ id, url: `${origin}/v/${id}`, file: `${origin}/f/${id}.mp4`, deleteToken: del, expires });
+      }
+
+      if (p === '/api/link' && req.method === 'POST') {
+        const b = await req.json();
+        if (!/^https:\/\/[^\s]+$/.test(b.src || '')) return json({ error: 'bad src' }, 400);
+        const ip = req.headers.get('cf-connecting-ip') || '0';
+        const l = await limits(env);
+        if (!(await ipAllowed(env, ip, l.perIpDay * 2))) return json({ error: 'daily limit reached' }, 429);
+        const id = rid(8), del = rid(24);
+        const expires = Math.min(Number(b.expires) || now() + 72 * 3600e3, now() + 30 * 864e5);
+        await env.DB.prepare('INSERT INTO clips (id, title, src, r2key, size, w, h, dur, created, expires, del_token, views) VALUES (?,?,?,?,?,?,?,?,?,?,?,0)')
+          .bind(id, String(b.title || '').slice(0, 120), b.src, null, 0, Number(b.w) || 0, Number(b.h) || 0, Number(b.dur) || 0, now(), expires, del).run();
+        return json({ id, url: `${origin}/v/${id}`, deleteToken: del, expires });
+      }
+
+      let m = p.match(/^\/api\/clip\/([A-Za-z0-9]+)$/);
+      if (m && req.method === 'DELETE') {
+        const c = await env.DB.prepare('SELECT * FROM clips WHERE id = ?').bind(m[1]).first();
+        if (!c) return json({ ok: true });
+        if (!timingSafeEqual(req.headers.get('x-delete-token') || '', c.del_token) && !isAdmin(req, env)) return json({ error: 'forbidden' }, 403);
+        if (c.r2key && env.CLIPS) await env.CLIPS.delete(c.r2key);
+        await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run();
+        return json({ ok: true });
+      }
+
+      m = p.match(/^\/v\/([A-Za-z0-9]+)$/);
+      if (m) {
+        const c = await env.DB.prepare('SELECT * FROM clips WHERE id = ?').bind(m[1]).first();
+        if (!c || c.expires < now()) return new Response(await notFound(env, req), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+        ctx.waitUntil(env.DB.prepare('UPDATE clips SET views = views + 1 WHERE id = ?').bind(c.id).run());
+        return new Response(sharePage(c, origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60' } });
+      }
+
+      m = p.match(/^\/f\/([A-Za-z0-9]+)\.mp4$/);
+      if (m && env.CLIPS) {
+        const c = await env.DB.prepare('SELECT r2key, expires FROM clips WHERE id = ?').bind(m[1]).first();
+        if (!c || !c.r2key || c.expires < now()) return new Response('Not found', { status: 404 });
+        const range = req.headers.get('range');
+        const obj = await env.CLIPS.get(c.r2key, range ? { range: req.headers } : {});
+        if (!obj) return new Response('Not found', { status: 404 });
+        const h = new Headers({ 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400', etag: obj.httpEtag });
+        if (range && obj.range) {
+          const start = obj.range.offset ?? 0, len = obj.range.length ?? (obj.size - start);
+          h.set('content-range', `bytes ${start}-${start + len - 1}/${obj.size}`); h.set('content-length', String(len));
+          return new Response(obj.body, { status: 206, headers: h });
+        }
+        h.set('content-length', String(obj.size));
+        return new Response(obj.body, { headers: h });
+      }
+
+      // ---- owner-only admin API ----
+      if (p.startsWith('/api/admin/')) {
+        if (!isAdmin(req, env)) return json({ error: 'wrong password' }, 401);
+        const a = p.slice('/api/admin/'.length);
+        if (a === 'login') return json({ ok: true });
+        if (a === 'stats') {
+          const c = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size),0) AS bytes, COALESCE(SUM(views),0) AS views FROM clips').first();
+          return json({ clips: c.n, bytes: c.bytes, views: c.views, r2: !!env.CLIPS, limits: await limits(env), update: await getSetting(env, 'update', null), site: await getSetting(env, 'site', {}) });
+        }
+        if (a === 'update' && req.method === 'POST') {
+          const b = await req.json();
+          if (!/^\d+\.\d+\.\d+$/.test(b.version || '')) return json({ error: 'version must look like 1.2.3' }, 400);
+          if (!/^https:\/\//.test(b.url || '')) return json({ error: 'download link must start with https://' }, 400);
+          const u = { version: b.version, url: b.url, mandatory: !!b.mandatory, notes: { ar: String(b.notes_ar || ''), en: String(b.notes_en || '') }, date: new Date().toISOString() };
+          await putSetting(env, 'update', u);
+          const hist = await getSetting(env, 'history', []); hist.unshift(u); await putSetting(env, 'history', hist.slice(0, 30));
+          return json({ ok: true, update: u });
+        }
+        if (a === 'update' && req.method === 'DELETE') { await putSetting(env, 'update', null); return json({ ok: true }); }
+        if (a === 'history') return json(await getSetting(env, 'history', []));
+        if (a === 'limits' && req.method === 'POST') { const b = await req.json(); await putSetting(env, 'limits', { ...(await getSetting(env, 'limits', {})), ...b }); return json({ ok: true, limits: await limits(env) }); }
+        if (a === 'site' && req.method === 'POST') { const b = await req.json(); await putSetting(env, 'site', { ...(await getSetting(env, 'site', {})), ...b }); return json({ ok: true }); }
+        if (a === 'clips') {
+          const { results } = await env.DB.prepare('SELECT id, title, size, views, created, expires, r2key IS NOT NULL AS hosted FROM clips ORDER BY created DESC LIMIT 200').all();
+          return json(results || []);
+        }
+        m = a.match(/^clip\/([A-Za-z0-9]+)$/);
+        if (m && req.method === 'DELETE') {
+          const c = await env.DB.prepare('SELECT r2key FROM clips WHERE id = ?').bind(m[1]).first();
+          if (c && c.r2key && env.CLIPS) await env.CLIPS.delete(c.r2key);
+          await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(m[1]).run();
+          return json({ ok: true });
+        }
+        if (a === 'cleanup' && req.method === 'POST') return json({ removed: await cleanup(env) });
+        return json({ error: 'unknown' }, 404);
+      }
+
+      if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
+      // everything else = static website
+      return env.ASSETS.fetch(req);
+    } catch (e) {
+      return json({ error: String(e && e.message || e) }, 500);
+    }
+  },
+
+  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); }
+};
+
+async function notFound(env, req) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rewynd</title><link rel="stylesheet" href="/site.css"></head>
+<body class="watch"><main class="theater" style="text-align:center;padding-top:15vh"><img src="/icon.png" alt="" style="width:72px;margin:0 auto 20px;border-radius:18px"><h1>This clip has expired</h1>
+<p class="muted">Links are temporary — the clip still lives on its owner's PC.<br>انتهت صلاحية هذا الرابط — المقطع ما زال على جهاز صاحبه.</p><p><a class="btn brass" href="/">Rewynd</a></p></main></body></html>`;
+}
