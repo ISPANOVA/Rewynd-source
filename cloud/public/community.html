@@ -36,6 +36,7 @@ h2{font:600 21px/1.4 'Rw',sans-serif;margin:8px 0}
 <header class="top"><a href="/" class="brand"><svg viewBox="0 0 256 256"><g transform="translate(-7 0)" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><path d="M86 214V58"/><path d="M86 136h50a40 40 0 0 0 0-80h-4"/><path d="M140 136 184 212.2"/></g><path transform="translate(-7 0)" d="M106 56 138 30v52z" fill="currentColor"/></svg><span>Rewynd</span></a><a class="cta" href="/#download">Get Rewynd — free</a></header>
 <main id="m"><div class="empty">…</div></main>
 <script>
+const vb=(u)=>u&&u.verified?'<svg class="vb" viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-inline-start:5px"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>':'';
 const $m=document.getElementById('m'),e=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const av=(u,cls='')=>`<div class="av ${cls}">${u.avatar?`<img src="${e(u.avatar)}" referrerpolicy="no-referrer">`:e((u.name||'?').trim()[0]||'?').toUpperCase()}</div>`;
 const n=(x)=>x>=1e6?(x/1e6).toFixed(1)+'M':x>=1e3?(x/1e3).toFixed(1)+'K':String(x||0);
@@ -45,15 +46,15 @@ const [,kind,id]=location.pathname.split('/');
 (async()=>{
  try{
   if(kind==='u'){const r=await (await fetch('/api/s/u/'+id)).json();if(!r.user)throw 0;const u=r.user;
-   $m.innerHTML=`<div class="ban" style="${ban(u)}"></div><div class="pi">${av(u)}<div class="nm"><h1 dir="auto">${e(u.name)}</h1><span>@${e(u.handle)}</span>${u.bio?`<p dir="auto">${e(u.bio)}</p>`:''}</div></div>
+   $m.innerHTML=`<div class="ban" style="${ban(u)}"></div><div class="pi">${av(u)}<div class="nm"><h1><bdi dir="auto">${e(u.name)}</bdi>${vb(u)}</h1><span>@${e(u.handle)}</span>${u.bio?`<p dir="auto">${e(u.bio)}</p>`:''}</div></div>
    <div class="st"><div><b>${n(u.posts)}</b><span>Clips</span></div><div><b>${n(u.followers)}</b><span>Followers</span></div><div><b>${n(u.following)}</b><span>Following</span></div><div><b>${n(u.likes)}</b><span>Likes</span></div><div><b>${n(u.views)}</b><span>Views</span></div></div>
    <div class="grid">${r.posts.map(p=>`<a class="tile" href="/p/${p.id}">${p.thumb?`<img src="${e(p.thumb)}" loading="lazy">`:''}<b dir="auto">${e(p.title)}</b></a>`).join('')||'<p class="empty">No clips yet</p>'}</div>${promo}`;}
   else{const r=await (await fetch('/api/s/posts/'+id)).json();if(!r.post)throw 0;const p=r.post;
    fetch('/api/s/posts/'+id+'/view',{method:'POST'});
    $m.innerHTML=`<div class="post"><div class="frame"><video src="${e(p.video)}" poster="${e(p.thumb)}" controls autoplay playsinline></video></div>
-   <a class="ph" href="/u/${e(p.user.handle)}">${av(p.user)}<div><b>${e(p.user.name)}</b><span>@${e(p.user.handle)}</span></div></a>
+   <a class="ph" href="/u/${e(p.user.handle)}">${av(p.user)}<div><b>${e(p.user.name)}${vb(p.user)}</b><span>@${e(p.user.handle)}</span></div></a>
    <h2 dir="auto">${e(p.title)}</h2><div class="meta">${p.game?`<span>${e(p.game)}</span>`:''}<span>${n(p.likes)} likes</span><span>${n(p.views)} views</span><span>${n(p.comments)} comments</span></div>
-   <div class="cs">${r.comments.map(c=>`<div class="c">${av(c.user)}<div><b>${e(c.user.name)}</b> <span>@${e(c.user.handle)}</span><p dir="auto">${e(c.body)}</p></div></div>`).join('')}</div></div>${promo}`;}
+   <div class="cs">${r.comments.map(c=>`<div class="c">${av(c.user)}<div><b>${e(c.user.name)}${vb(c.user)}</b> <span>@${e(c.user.handle)}</span><p dir="auto">${e(c.body)}</p></div></div>`).join('')}</div></div>${promo}`;}
  }catch{ $m.innerHTML='<div class="empty">Not found.</div>'+promo }
 })();
 </script></body></html>

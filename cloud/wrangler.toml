@@ -11,6 +11,7 @@ binding = "ASSETS"
 TTL_DAYS = "7"
 MAX_MB = "95"
 STORAGE_CAP_GB = "2"
+DISCORD_CLIENT_ID = "1574306714394689597"
 
 [triggers]
 crons = ["17 */6 * * *"]
@@ -20,4 +21,8 @@ binding = "DB"
 database_name = "rewynd"
 database_id = "33310c48-0316-4517-b2f0-bd69611311d9"
 
-
+#R2_START
+[[r2_buckets]]
+binding = "CLIPS"
+bucket_name = "rewynd-clips"
+#R2_END

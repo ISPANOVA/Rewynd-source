@@ -271,7 +271,7 @@ function renderStatus() {
   if (S.view === 'home' && hk !== S._homeKey) { S._homeKey = hk; renderHome(); }
 }
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const VIEW_NAME = { home: 'nav_home', library: 'nav_library', editor: 'nav_editor', community: 'nav_community', settings: 'nav_settings', hotkeys: 'nav_hotkeys', voice: 'nav_voice', about: 'nav_about' };
+const VIEW_NAME = { home: 'nav_home', library: 'nav_library', editor: 'nav_editor', settings: 'nav_settings', hotkeys: 'nav_hotkeys', voice: 'nav_voice', about: 'nav_about' };
 let chipTimer = null;
 function renderChips() {
   const el = $('#tb-chips'); if (!el || !S.settings) return;
@@ -334,11 +334,10 @@ async function loadSrcPic() {
   }
 }
 const keysHtml = (accel) => accel ? `<span class="keys">${String(accel).split('+').map((k) => `<kbd>${esc(k)}</kbd>`).join('<i>+</i>')}</span>` : '<span class="keys none">—</span>';
-function renderHome() {
+function renderHome(full) {
   const s = S.settings, st = S.status || {};
   const enc = { h264_nvenc: 'NVIDIA NVENC', obs_nvenc_h264_tex: 'NVIDIA NVENC', jim_nvenc: 'NVIDIA NVENC', h264_amf: 'AMD AMF', h264_texture_amf: 'AMD AMF', h264_qsv: 'Intel QuickSync', obs_qsv11_v2: 'Intel QuickSync', libx264: 'CPU x264', obs_x264: 'CPU x264' }[st.encoder] || '—';
   const tracks = st.tracks || [];
-  const recent = S.clips.slice(0, 5);
   const mode = s.captureMode || 'screen';
   const spec = [
     ['buf', t('buffer'), durTxt(s.bufferSeconds)],
@@ -346,47 +345,31 @@ function renderHome() {
     ['scr', t('screens'), mode === 'screen' ? String(s.monitors.length) : '—'],
     ['trk', t('tracks'), tracks.length ? t('hm_tracks_n').replace('{n}', tracks.length) : '—', tracks.join(' · ')],
   ];
-  const sc = [...s.hotkeys.map((h) => [t('hm_save_n').replace('{d}', durTxt(h.seconds)), h.accel]), [t('record'), s.recordHotkey], [t('screenshot'), s.screenshotHotkey], [t('hk_mark'), s.markHotkey], [t('hk_replay'), s.replayHotkey]];
-  $('#view-home').innerHTML = `
-    <div class="page-head"><div><h1>${t('home_title')}</h1><div class="sub">${t('home_sub')}</div></div></div>
-    <div class="home3">
-      <div class="card h-main">
-        <div class="h-body">
-          <div class="h-left">
-            <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : (S.settings.recordWhen || 'games') === 'games' ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
-            <div class="h-big">${t('home_big')}</div>
-            <div class="save-buttons" style="--n:${Math.max(1, s.hotkeys.length)}">
-              ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}>
-                  <span class="t">${durTxt(h.seconds)}</span>${h.monitor !== undefined && h.monitor !== 'all' ? `<span class="scr-tag">${t('screen_n')} ${Number(h.monitor) + 1}</span>` : ''}${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}
-            </div>
-            <div class="h-acts">
-              <button class="btn" id="btn-buffer">${icon(st.running ? 'i-pause' : 'i-play')} ${st.running ? t('stop_replay') : t('start_replay')}</button>
-              <button class="btn ${st.recording ? 'red' : ''}" id="btn-rec" ${st.running ? '' : 'disabled'}>${icon('i-rec')} ${st.recording ? t('stop_record') : t('record')}</button>
-              ${st.recording ? `<button class="btn" id="btn-recpause">${st.recording.paused ? t('resume') : t('pause')}</button>` : ''}
-              <button class="btn" id="btn-shot">${icon('i-cam')} ${t('screenshot')}</button>
-            </div>
-          </div>
-          <div class="h-prev" id="h-src" role="button" tabindex="0">
-            <div class="pic" id="h-pic">${mode === 'game' ? `<div class="g">${icon('i-pad')}</div>` : '<div class="ph"></div>'}</div>
-            <div class="cap">${icon(SRC[mode])}<span><i>${t('hm_source')}</i><b>${esc(srcLabel())}</b></span><em>${t('hm_change')}</em></div>
-          </div>
-        </div>
-        <div class="h-spec h2spec">${spec.map(([k, l, v, tip]) => `<button class="sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}"><span class="sp-ic">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}</span><span class="sp-tx"><i>${l}</i><b>${esc(v)}</b></span></button>`).join('')}</div>
+  const home = $('#view-home');
+  let fresh = false;
+  if (!$('#h-rec', home)) { home.innerHTML = '<div id="h-rec"></div><div id="view-community" class="hf-root"></div>'; fresh = true; }
+  $('#h-rec', home).innerHTML = `
+    <div class="card hrec">
+      <div class="hr-prev" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
+        <div class="pic" id="h-pic">${mode === 'game' ? `<div class="g">${icon('i-pad')}</div>` : '<div class="ph"></div>'}</div>
+        <span class="hr-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b></span>
       </div>
-      <div class="card h-side h2s">
-        <div class="h-voice">
-          <div class="hv-top"><span class="hv-ic">${icon('i-voice')}</span><div class="hv-t"><b>${t('v_title')}</b><span class="pill ${s.voice.enabled ? 'on' : ''}">${s.voice.enabled ? t('hm_on') : t('hm_off')}</span></div><button class="btn sm ghost" data-go="voice">${t('hm_edit')}</button></div>
-          ${wordHtml(false)}
-        </div>
-        <div class="h-keys">
-          <div class="hk-head"><b>${t('hm_shortcuts')}</b><button class="btn sm ghost" data-go="hotkeys">${t('hm_edit')}</button></div>
-          <div class="kl">${sc.map(([l, a], i) => `<div class="kr" data-go="hotkeys"><span class="ki">${icon(i < s.hotkeys.length ? 'i-refresh' : ['i-rec', 'i-cam', 'i-star', 'i-play'][i - s.hotkeys.length] || 'i-key')}</span><span class="kl-t">${esc(l)}</span>${keysHtml(a)}</div>`).join('')}</div>
-        </div>
+      <div class="hr-mid">
+        <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : (S.settings.recordWhen || 'games') === 'games' ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
+        <div class="hr-spec">${spec.map(([k, l, v, tip]) => `<button class="hr-sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}<i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
       </div>
-    </div>
-    <div class="day-head">${t('recent')} <button class="btn sm ghost" data-go="library">${t('see_all')}</button></div>
-    ${recent.length ? latestHtml(recent[0]) + `<div class="clips">${recent.slice(1, 5).map(clipCard).join('')}</div>` : emptyHtml('home')}`;
-  $$('[data-save]').forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
+      <div class="save-buttons hr-save" style="--n:${Math.max(1, s.hotkeys.length)}">
+        ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}>
+            <span class="t">${durTxt(h.seconds)}</span>${h.monitor !== undefined && h.monitor !== 'all' ? `<span class="scr-tag">${t('screen_n')} ${Number(h.monitor) + 1}</span>` : ''}${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}
+      </div>
+      <div class="hr-acts">
+        <button class="btn" id="btn-buffer" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
+        <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" ${st.running ? '' : 'disabled'} title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon('i-rec')}</button>
+        ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
+        <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
+      </div>
+    </div>`;
+  $$('[data-save]', home).forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
   $('#btn-buffer').onclick = async () => { const b = $('#btn-buffer'); b.disabled = true; S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); };
   $('#btn-rec').onclick = () => call('rec:toggleRecord');
   if ($('#btn-recpause')) $('#btn-recpause').onclick = () => call('rec:pause');
@@ -394,8 +377,9 @@ function renderHome() {
   $('#h-src').onclick = openSource;
   loadSrcPic();
   const SPEC = { buf: [0, '#s-buf'], enc: [0, '#s-redetect, #s-fps'], scr: [0, '.monitors'], trk: [1, '#a-game'] };
-  $$('[data-spec]').forEach((b) => (b.onclick = () => { const [sec, sel] = SPEC[b.dataset.spec]; goSetting(sec, sel); }));
-  bindClipCards($('#view-home')); bindLatest();
+  $$('[data-spec]', home).forEach((b) => (b.onclick = () => { const [sec, sel] = SPEC[b.dataset.spec]; goSetting(sec, sel); }));
+  // community.js loads after this file, so the first draw can come before it exists
+  if (typeof renderCommunity === 'function' && (full || fresh || !$('#view-community').childElementCount)) return renderCommunity();
 }
 
 // ---------------- LIBRARY ----------------
@@ -408,7 +392,7 @@ function clipCard(c) {
       ${isImg ? `<span class="dur img">${icon('i-cam')}</span>` : d ? `<span class="dur">${d}</span>` : ''}${c.share && c.share.url ? `<span class="shared">${t('shared')}</span>` : ''}</div>
     ${c.favorite ? '<span class="fav">★</span>' : ''}
     <div class="acts">
-      <button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
+      ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button>`}<button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
       <button class="btn" data-act="fav" title="${t('fav')}">${icon('i-star')}</button>
       <button class="btn" data-act="reveal" title="${t('reveal')}">${icon('i-folder')}</button>
       <button class="btn" data-act="ren" title="${t('rename')}">${icon('i-edit')}</button>
@@ -442,6 +426,7 @@ function bindClipCards(root) {
       }
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'share') return openShare(c);
+      if (act === 'post') return cmPublish(c);
       if (act === 'fav') { const was = c.favorite; return call('lib:favorite', c.name, !was).then(refreshClips).then(() => flash(was ? t('fav_off') : t('fav_on'), 2600, { action: { label: t('undo'), run: () => call('lib:favorite', c.name, was).then(refreshClips) } })); }
       if (act === 'reveal') return call('lib:reveal', c.file);
       if (act === 'ren') return renameClip(c);
@@ -1227,7 +1212,7 @@ function showTour() {
   if (S.view !== 'home') go('home');
   const s = S.settings, k = (a) => a ? `<kbd>${esc(a)}</kbd>` : '';
   const steps = [
-    { el: '.h-left .save-buttons', h: t('tr1_h'), d: t('tr1_d').replace('{k}', k((s.hotkeys[0] || {}).accel)) },
+    { el: '.hrec .save-buttons', h: t('tr1_h'), d: t('tr1_d').replace('{k}', k((s.hotkeys[0] || {}).accel)) },
     { el: '.h-voice', h: t('tr2_h'), d: t('tr2_d').replace('{k}', k('Alt+Backspace')) },
     { el: '#h-src', h: t('tr3_h'), d: t('tr3_d') },
     { el: '.h-keys', h: t('tr4_h'), d: t('tr4_d').replace('{m}', k(s.markHotkey)).replace('{r}', k(s.replayHotkey)).replace('{o}', k(s.overlayHotkey)) },
@@ -1315,7 +1300,7 @@ function go(view) {
   moveInk();
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
   const root = $('#view-' + view);
-  let r; try { r = ({ home: renderHome, library: renderLibrary, editor: () => Editor.render(), community: () => renderCommunity(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
+  let r; try { r = ({ home: () => renderHome(true), library: renderLibrary, editor: () => Editor.render(), community: () => renderCommunity(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
   Promise.resolve(r).then(() => { if (view === 'settings') oneSection(); if (!['settings', 'hotkeys', 'voice', 'about'].includes(view)) stagger(root); else pop(root); }, (e) => console.error(e));
   $('#main').scrollTop = 0;
 }
@@ -1338,10 +1323,13 @@ document.addEventListener('pointerdown', (e) => {
 
 document.addEventListener('click', (e) => {
   const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
-  const n = e.target.closest('.nav-item'); if (n) go(n.dataset.view);
+  const n = e.target.closest('.nav-item'); if (n) { if (n.dataset.view === 'home' && typeof CM !== 'undefined') CM.view = 'feed'; go(n.dataset.view); }
   const w = e.target.closest('[data-win]'); if (w) window.smrh.win(w.dataset.win);
 });
 
+// page errors go to the engine log, so a broken screen can be explained later
+addEventListener('error', (e) => { try { call('sys:log', 'error: ' + (e.error && e.error.stack || e.message)).catch(() => {}); } catch {} });
+addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection: ' + (e.reason && e.reason.stack || e.reason)).catch(() => {}); } catch {} });
 (async function init() {
   // listen first: a status sent while the page was still loading (engine just started) is never missed
   window.smrh.on('status', (st) => { S.status = st; if (S.settings) renderStatus(); });
@@ -1352,8 +1340,8 @@ document.addEventListener('click', (e) => {
   S.cloud = await call('sys:cloud');
   S.version = await call('sys:version');
   applyLang();
-  renderStatus();
-  await refreshClips();
+  try { renderStatus(); } catch (e) { call('sys:log', 'renderStatus: ' + e.stack).catch(() => {}); }
+  try { await refreshClips(); } catch (e) { call('sys:log', 'refreshClips: ' + (e.stack || e)).catch(() => {}); }
   go('home');
   requestAnimationFrame(moveInk); setTimeout(moveInk, 400);
   if (S.settings.firstRun) showWelcome(); else if (!S.settings.tourDone) setTimeout(showTour, 2900); // after the opening animation

@@ -31,6 +31,8 @@ async function schema(env) {
     `CREATE TABLE IF NOT EXISTS media (key TEXT PRIMARY KEY, uid TEXT, size INTEGER, created INTEGER)`,
   ];
   await env.DB.batch(q.map((s) => env.DB.prepare(s)));
+  for (const c of ['email TEXT DEFAULT \'\'', 'verified INTEGER DEFAULT 0', 'handle_changed INTEGER DEFAULT 0'])
+    await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run().catch(() => {});
   ready = true;
 }
 
@@ -39,20 +41,20 @@ const PROVIDERS = {
   google: {
     auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'openid email profile',
     id: (e) => e.GOOGLE_CLIENT_ID, secret: (e) => e.GOOGLE_CLIENT_SECRET,
-    async me(at) { const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: 'Bearer ' + at } }); const u = await r.json(); return { pid: u.sub, name: u.name || (u.email || '').split('@')[0], avatar: u.picture || '', hint: (u.email || '').split('@')[0] }; },
+    async me(at) { const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: 'Bearer ' + at } }); const u = await r.json(); return { pid: u.sub, name: u.name || (u.email || '').split('@')[0], avatar: u.picture || '', hint: (u.email || '').split('@')[0], email: u.email || '' }; },
   },
   discord: {
-    auth: 'https://discord.com/oauth2/authorize', token: 'https://discord.com/api/oauth2/token', scope: 'identify',
+    auth: 'https://discord.com/oauth2/authorize', token: 'https://discord.com/api/oauth2/token', scope: 'identify email',
     id: (e) => e.DISCORD_CLIENT_ID, secret: (e) => e.DISCORD_CLIENT_SECRET,
-    async me(at) { const r = await fetch('https://discord.com/api/users/@me', { headers: { authorization: 'Bearer ' + at } }); const u = await r.json(); return { pid: u.id, name: u.global_name || u.username, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=256` : '', hint: u.username }; },
+    async me(at) { const r = await fetch('https://discord.com/api/users/@me', { headers: { authorization: 'Bearer ' + at } }); const u = await r.json(); return { pid: u.id, name: u.global_name || u.username, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=256` : '', hint: u.username, email: u.email || '' }; },
   },
 };
 
 async function uniqueHandle(env, hint) {
-  let base = String(hint || 'player').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 15) || 'player';
-  if (base.length < 3) base += 'rw';
+  let base = String(hint || 'player').toLowerCase().replace(/[^a-z0-9_.]/g, '').replace(/^\.+|\.+$/g, '').slice(0, 20) || 'player';
+  while (base.length < 3) base += '_';
   for (let i = 0; i < 20; i++) {
-    const h = i ? base.slice(0, 12) + Math.floor(Math.random() * 900 + 100) : base;
+    const h = i ? base.slice(0, 16) + Math.floor(Math.random() * 900 + 100) : base;
     if (!(await env.DB.prepare('SELECT 1 FROM users WHERE handle = ?').bind(h).first())) return h;
   }
   return 'p' + rnd(9).toLowerCase();
@@ -89,9 +91,9 @@ async function authCallback(env, prov, url) {
   let u = await env.DB.prepare('SELECT id FROM users WHERE provider = ? AND pid = ?').bind(prov, String(me.pid)).first();
   if (!u) {
     const id = rnd(12), handle = await uniqueHandle(env, me.hint);
-    await env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, prov, String(me.pid), handle, clean(me.name, 40) || handle, me.avatar, now()).run();
+    await env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, prov, String(me.pid), handle, clean(me.name, 40) || handle, me.avatar, now(), clean(me.email, 120)).run();
     u = { id };
-  }
+  } else if (me.email) await env.DB.prepare("UPDATE users SET email = ? WHERE id = ? AND (email IS NULL OR email = '')").bind(clean(me.email, 120), u.id).run();
   const token = rnd(40);
   await env.DB.batch([
     env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(token, u.id, now()),
@@ -120,17 +122,17 @@ async function who(env, req) {
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 function userOut(u, origin) {
-  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created };
+  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0 };
 }
 function postOut(p, origin) {
   return { id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked,
-    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar) } };
+    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified } };
 }
-const POST_COLS = `p.*, u.handle, u.name, u.avatar`;
+const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified`;
 
 // ---------------- storage cap ----------------
 async function used(env) {
@@ -187,8 +189,9 @@ export async function social(req, env, url) {
   if ((m = /^\/auth\/(google|discord)\/start$/.exec(p))) return authStart(env, m[1], url);
   if ((m = /^\/auth\/(google|discord)\/callback$/.exec(p))) return authCallback(env, m[1], url);
   if (p === '/auth/poll') return authPoll(env, url);
-  if (p === '/api/s/providers') return J({ google: !!env.GOOGLE_CLIENT_ID, discord: !!env.DISCORD_CLIENT_ID });
+  if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
+  if (p.startsWith('/api/s/admin/')) return admin(req, env, url);
   const uid = await who(env, req);
   const need = () => J({ error: 'sign in first' }, 401);
 
@@ -203,10 +206,15 @@ export async function social(req, env, url) {
       if (b.accent !== undefined) { sets.push('accent = ?'); args.push(/^#[0-9a-f]{6}$/i.test(b.accent) ? b.accent : ''); }
       if (b.handle !== undefined) {
         const h = String(b.handle).toLowerCase();
-        if (!/^[a-z0-9_]{3,20}$/.test(h)) return J({ error: 'handle: 3-20 letters, numbers or _' }, 400);
-        const taken = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND id != ?').bind(h, uid).first();
-        if (taken) return J({ error: 'handle taken' }, 409);
-        sets.push('handle = ?'); args.push(h);
+        if (!/^[a-z0-9_.]{3,20}$/.test(h)) return J({ error: 'handle: 3-20 letters, numbers, . or _' }, 400);
+        const cur = await env.DB.prepare('SELECT handle, handle_changed, created FROM users WHERE id = ?').bind(uid).first();
+        if (cur.handle !== h) {
+          const next = (cur.handle_changed || 0) + 14 * 864e5;
+          if (cur.handle_changed && now() < next) return J({ error: 'handle wait', until: next }, 429);
+          const taken = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND id != ?').bind(h, uid).first();
+          if (taken) return J({ error: 'handle taken' }, 409);
+          sets.push('handle = ?', 'handle_changed = ?'); args.push(h, now());
+        }
       }
       if (sets.length) await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, uid).run();
       return J({ me: userOut(await meOf(env, uid), origin) });
@@ -252,8 +260,12 @@ export async function social(req, env, url) {
     await env.DB.prepare('UPDATE posts SET tkey = ?, size = size + ? WHERE id = ?').bind(tkey, buf.byteLength, m[1]).run();
     return J({ ok: true });
   }
+  if (p === '/api/s/games') {
+    const { results } = await env.DB.prepare("SELECT game, COUNT(*) n, MAX(created) last, (SELECT tkey FROM posts q WHERE q.game = p.game AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey FROM posts p WHERE game != '' GROUP BY game ORDER BY n DESC, last DESC LIMIT 30").all();
+    return J({ games: (results || []).map((g) => ({ name: g.game, posts: g.n, thumb: media(origin, g.tkey) })) });
+  }
   if (p === '/api/s/feed') {
-    const tab = url.searchParams.get('tab') || 'all', before = Number(url.searchParams.get('before')) || now() + 1;
+    const tab = url.searchParams.get('tab') || 'all', before = Number(url.searchParams.get('before')) || now() + 1, game = clean(url.searchParams.get('game'), 60);
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     let q;
     if (tab === 'following') {
@@ -261,12 +273,13 @@ export async function social(req, env, url) {
       q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.created < ? AND (p.uid IN (SELECT b FROM follows WHERE a = ?) OR p.uid = ?) ORDER BY p.created DESC LIMIT 20`).bind(before, uid, uid);
     } else if (tab === 'top') {
       q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 30`).bind(now() - 7 * 864e5);
-    } else q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.created < ? ORDER BY p.created DESC LIMIT 20`).bind(before);
+    } else if (game) q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.created < ? AND p.game = ? ORDER BY p.created DESC LIMIT 20`).bind(before, game);
+    else q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.created < ? ORDER BY p.created DESC LIMIT 20`).bind(before);
     const { results } = await q.all();
     return J({ posts: (results || []).map((x) => postOut(x, origin)) });
   }
-  if ((m = /^\/api\/s\/u\/([a-z0-9_]{1,20})$/.exec(p))) {
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created FROM users WHERE handle = ?').bind(m[1]).first();
+  if ((m = /^\/api\/s\/u\/([a-z0-9_.]{1,20})$/.exec(p))) {
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified FROM users WHERE handle = ?').bind(m[1]).first();
     if (!u) return J({ error: 'not found' }, 404);
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     const [posts, fo, fi, st, me] = await Promise.all([
@@ -289,8 +302,8 @@ export async function social(req, env, url) {
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     const post = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ?`).bind(id).first();
     if (!post) return J({ error: 'not found' }, 404);
-    const { results } = await env.DB.prepare('SELECT c.id, c.body, c.created, u.handle, u.name, u.avatar, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? ORDER BY c.created ASC LIMIT 200').bind(id).all();
-    return J({ post: postOut(post, origin), comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, mine: c.uid === uid, user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar) } })) });
+    const { results } = await env.DB.prepare('SELECT c.id, c.body, c.created, u.handle, u.name, u.avatar, u.verified, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? ORDER BY c.created ASC LIMIT 200').bind(id).all();
+    return J({ post: postOut(post, origin), comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, mine: c.uid === uid, user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified } })) });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/view$/.exec(p)) && M === 'POST') { await env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(m[1]).run(); return J({ ok: true }); }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/like$/.exec(p))) {
@@ -325,11 +338,11 @@ export async function social(req, env, url) {
   }
   if (p === '/api/s/search') {
     const q = clean(url.searchParams.get('q'), 30).toLowerCase(); if (q.length < 2) return J({ users: [] });
-    const { results } = await env.DB.prepare('SELECT id, handle, name, avatar, bio, banner, accent, created FROM users WHERE handle LIKE ? OR lower(name) LIKE ? LIMIT 20').bind(`%${q}%`, `%${q}%`).all();
+    const { results } = await env.DB.prepare('SELECT id, handle, name, avatar, bio, banner, accent, created, verified FROM users WHERE handle LIKE ? OR lower(name) LIKE ? LIMIT 20').bind(`%${q}%`, `%${q}%`).all();
     return J({ users: (results || []).map((u) => userOut(u, origin)) });
   }
   if (p === '/api/s/suggest') {
-    const { results } = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created FROM users u ${uid ? `WHERE u.id != ? AND u.id NOT IN (SELECT b FROM follows WHERE a = ?)` : ''} ORDER BY (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 6`).bind(...(uid ? [uid, uid] : [])).all();
+    const { results } = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified FROM users u ${uid ? `WHERE u.id != ? AND u.id NOT IN (SELECT b FROM follows WHERE a = ?)` : ''} ORDER BY (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 6`).bind(...(uid ? [uid, uid] : [])).all();
     return J({ users: (results || []).map((u) => userOut(u, origin)) });
   }
   return J({ error: 'not found' }, 404);
@@ -338,7 +351,7 @@ export async function social(req, env, url) {
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
 export async function socialPage(req, env, url) {
   const p = url.pathname; let m;
-  if (!(m = /^\/(u|p)\/([A-Za-z0-9_]{1,20})$/.exec(p))) return null;
+  if (!(m = /^\/(u|p)\/([A-Za-z0-9_.]{1,20})$/.exec(p))) return null;
   await schema(env);
   let title = 'Rewynd', desc = 'Clips from Rewynd players.', img = `${url.origin}/og-2.png`, video = '';
   if (m[1] === 'u') {
@@ -352,4 +365,70 @@ export async function socialPage(req, env, url) {
   let html = await page.text();
   html = html.replace('<!--OG-->', `<title>${esc(title)}</title><meta property="og:site_name" content="Rewynd"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">${video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta name="twitter:card" content="player">` : '<meta name="twitter:card" content="summary_large_image">'}`);
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+// ---------------- owner panel: every account and every clip ----------------
+function sameKey(a, b) { const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b)); if (x.length !== y.length) return false; let r = 0; for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i]; return r === 0; }
+async function deleteUser(env, id) {
+  const { results } = await env.DB.prepare('SELECT * FROM posts WHERE uid = ?').bind(id).all();
+  for (const p of results || []) await deletePost(env, p);
+  const { results: ms } = await env.DB.prepare('SELECT key FROM media WHERE uid = ?').bind(id).all();
+  for (const m of ms || []) if (env.CLIPS) await env.CLIPS.delete(m.key).catch(() => {});
+  const cm = await env.DB.prepare('SELECT pid, COUNT(*) n FROM comments WHERE uid = ? GROUP BY pid').bind(id).all();
+  const lk = await env.DB.prepare('SELECT pid FROM likes WHERE uid = ?').bind(id).all();
+  const st = [];
+  for (const c of cm.results || []) st.push(env.DB.prepare('UPDATE posts SET comments = MAX(0, comments - ?) WHERE id = ?').bind(c.n, c.pid));
+  for (const l of lk.results || []) st.push(env.DB.prepare('UPDATE posts SET likes = MAX(0, likes - 1) WHERE id = ?').bind(l.pid));
+  st.push(env.DB.prepare('DELETE FROM comments WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM likes WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
+  await env.DB.batch(st);
+}
+async function admin(req, env, url) {
+  if (!env.ADMIN_KEY || !sameKey(req.headers.get('x-admin-key') || '', env.ADMIN_KEY)) return J({ error: 'forbidden' }, 403);
+  const p = url.pathname.slice('/api/s/admin/'.length), M = req.method, origin = url.origin; let m;
+  if (p === 'users' && M === 'GET') {
+    const q = clean(url.searchParams.get('q'), 60).toLowerCase();
+    const where = q ? `WHERE u.handle LIKE ?1 OR lower(u.name) LIKE ?1 OR lower(u.email) LIKE ?1 OR u.id = ?2` : '';
+    const st = env.DB.prepare(`SELECT u.*, (SELECT COUNT(*) FROM posts p WHERE p.uid = u.id) posts, (SELECT COALESCE(SUM(size),0) FROM posts p WHERE p.uid = u.id) bytes, (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) followers FROM users u ${where} ORDER BY u.created DESC LIMIT 300`);
+    const { results } = await (q ? st.bind(`%${q}%`, q) : st).all();
+    const tot = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM users) users, (SELECT COUNT(*) FROM posts) posts, (SELECT COALESCE(SUM(size),0) FROM posts) bytes').first();
+    return J({ totals: { ...tot, capBytes: CAP }, users: (results || []).map((u) => ({ id: u.id, handle: u.handle, name: u.name, email: u.email || '', provider: u.provider, verified: !!u.verified, avatar: media(origin, u.avatar), created: u.created, posts: u.posts, bytes: u.bytes, followers: u.followers, handleChanged: u.handle_changed || 0 })) });
+  }
+  if ((m = /^users\/([A-Za-z0-9]+)$/.exec(p))) {
+    const id = m[1];
+    if (M === 'PATCH') {
+      const b = await req.json().catch(() => ({})); const sets = [], args = [];
+      if (b.name !== undefined) { sets.push('name = ?'); args.push(clean(b.name, 40) || 'Player'); }
+      if (b.email !== undefined) { sets.push('email = ?'); args.push(clean(b.email, 120)); }
+      if (b.bio !== undefined) { sets.push('bio = ?'); args.push(clean(b.bio, 160)); }
+      if (b.verified !== undefined) { sets.push('verified = ?'); args.push(b.verified ? 1 : 0); }
+      if (b.handle !== undefined) {
+        const h = String(b.handle).toLowerCase();
+        if (!/^[a-z0-9_.]{3,20}$/.test(h)) return J({ error: 'اسم المستخدم من 3 إلى 20 حرفًا: a-z و0-9 و. و_' }, 400);
+        const taken = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND id != ?').bind(h, id).first();
+        if (taken) return J({ error: 'اسم المستخدم مستخدم بالفعل' }, 409);
+        sets.push('handle = ?'); args.push(h);
+      }
+      if (b.avatar === '') { sets.push("avatar = ''"); }
+      if (b.banner === '') { sets.push("banner = ''"); }
+      if (sets.length) await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run();
+      return J({ ok: true });
+    }
+    if (M === 'DELETE') { await deleteUser(env, id); return J({ ok: true }); }
+  }
+  if ((m = /^users\/([A-Za-z0-9]+)\/signout$/.exec(p)) && M === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(m[1]).run(); return J({ ok: true }); }
+  if ((m = /^users\/([A-Za-z0-9]+)\/posts$/.exec(p)) && M === 'GET') {
+    const { results } = await env.DB.prepare(`SELECT ${POST_COLS} FROM posts p JOIN users u ON u.id = p.uid WHERE p.uid = ? ORDER BY p.created DESC LIMIT 200`).bind(m[1]).all();
+    return J({ posts: (results || []).map((x) => ({ ...postOut(x, origin), size: x.size })) });
+  }
+  if (p === 'posts' && M === 'GET') {
+    const { results } = await env.DB.prepare(`SELECT ${POST_COLS} FROM posts p JOIN users u ON u.id = p.uid ORDER BY p.created DESC LIMIT 200`).all();
+    return J({ posts: (results || []).map((x) => ({ ...postOut(x, origin), size: x.size })) });
+  }
+  if ((m = /^posts\/([A-Za-z0-9]+)$/.exec(p))) {
+    if (M === 'DELETE') { const post = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(m[1]).first(); if (post) await deletePost(env, post); return J({ ok: true }); }
+    if (M === 'PATCH') { const b = await req.json().catch(() => ({})); if (b.title !== undefined) await env.DB.prepare('UPDATE posts SET title = ? WHERE id = ?').bind(clean(b.title, 120), m[1]).run(); if (b.game !== undefined) await env.DB.prepare('UPDATE posts SET game = ? WHERE id = ?').bind(clean(b.game, 60), m[1]).run(); return J({ ok: true }); }
+  }
+  return J({ error: 'not found' }, 404);
 }

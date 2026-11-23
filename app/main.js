@@ -533,6 +533,7 @@ function ipc() {
   h('sys:monitorPreview', async (i) => { const out = path.join(app.getPath('temp'), `smrh_mon_${i}.jpg`); return (await recorder.monitorPreview(i, out)) ? pathToFileURL(out).href + '?t=' + Date.now() : ''; });
   h('sys:pickFolder', async (cur) => { const r = await dialog.showOpenDialog(win, { defaultPath: cur, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
   h('sys:version', () => app.getVersion());
+  h('sys:log', (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ui ${String(m).slice(0, 2000)}\n`); } catch {} });
   h('sys:testSound', async (name) => { const t = toastWindow(); await toastReady; if (!t.isDestroyed()) t.webContents.executeJavaScript(`window.rwPlay(${JSON.stringify(String(name))})`).catch(() => {}); return true; });
   h('sys:open', (url) => shell.openExternal(url));
   h('sys:cloud', () => share.cloud());

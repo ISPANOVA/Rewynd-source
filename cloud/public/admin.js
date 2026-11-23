@@ -9,6 +9,14 @@ const api = async (path, method = 'GET', body) => {
   if (!r.ok) throw new Error(j.error || r.status);
   return j;
 };
+const sapi = async (path, method = 'GET', body) => {
+  const r = await fetch('/api/s/admin/' + path, { method, headers: { 'x-admin-key': KEY, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+};
+const VB = '<svg class="vb" aria-label="موثّق"><use href="#vb"/></svg>';
+const dur = (s) => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const mb = (b) => b > 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB';
 const say = (id, t, bad) => { const m = $(id); m.textContent = t; m.classList.toggle('err', !!bad); };
 
@@ -48,7 +56,7 @@ async function login(fromStore) {
     }
     document.body.classList.remove('locked');
     $('login').hidden = true; $('dash').hidden = false; $('logout').hidden = false;
-    load();
+    load(); loadUsers().catch(() => {}); loadPosts().catch(() => {});
   } catch (e) {
     localStorage.removeItem(K); sessionStorage.removeItem(K);
     if (fromStore) { KEY = ''; return lockedFocus(); }
@@ -91,5 +99,69 @@ $('l-go').onclick = async () => {
     say('l-msg', '✓ حُفظت الحدود'); load(); } catch (e) { say('l-msg', '✕ ' + e.message, true); }
 };
 $('l-clean').onclick = async () => { const r = await api('cleanup', 'POST'); say('l-msg', `حُذف ${r.removed}`); load(); };
+
+/* accounts */
+let USERS = [], uq = '', ut;
+const PROV = { google: 'Google', discord: 'Discord' };
+async function loadUsers() {
+  const r = await sapi('users' + (uq ? '?q=' + encodeURIComponent(uq) : ''));
+  USERS = r.users; const t = r.totals;
+  $('u-n').textContent = t.users; $('u-p').textContent = t.posts; $('u-s').textContent = mb(t.bytes); $('u-c').textContent = mb(t.capBytes);
+  $('users').innerHTML = USERS.map((u) => `<div class="u">
+    <img src="${esc(u.avatar || '/icon.png')}" alt="" loading="lazy">
+    <div class="who"><b><bdi>${esc(u.name)}</bdi>${u.verified ? VB : ''}</b><span dir="ltr" style="text-align:start">@${esc(u.handle)}<span class="prov">${PROV[u.provider] || esc(u.provider)}</span></span></div>
+    <div class="meta"><span dir="ltr" style="text-align:start">${esc(u.email || '—')}</span><span>انضم ${new Date(u.created).toLocaleDateString('ar-EG')}</span></div>
+    <div class="nums"><span class="pill">${u.posts} فيديو</span><span class="pill" dir="ltr">${mb(u.bytes)}</span><span class="pill">${u.followers} متابع</span></div>
+    <div class="acts"><button class="ghost" data-uv="${u.id}">الفيديوهات</button><button class="ghost" data-ue="${u.id}">تعديل</button><button class="ghost" data-uo="${u.id}" title="إنهاء كل جلسات الحساب">خروج</button><button class="ghost danger" data-ud="${u.id}">حذف</button></div>
+  </div>`).join('') || '<div class="empty">لا توجد حسابات</div>';
+  const by = (id) => USERS.find((u) => u.id === id);
+  document.querySelectorAll('[data-ue]').forEach((b) => (b.onclick = () => editUser(by(b.dataset.ue))));
+  document.querySelectorAll('[data-uv]').forEach((b) => (b.onclick = () => userVideos(by(b.dataset.uv))));
+  document.querySelectorAll('[data-uo]').forEach((b) => (b.onclick = async () => { const u = by(b.dataset.uo); if (await ask(`تسجيل خروج @${u.handle} من كل الأجهزة؟`)) { await sapi(`users/${u.id}/signout`, 'POST'); b.textContent = '✓'; } }));
+  document.querySelectorAll('[data-ud]').forEach((b) => (b.onclick = async () => { const u = by(b.dataset.ud); if (await ask(`حذف حساب @${u.handle} نهائيًا مع كل فيديوهاته وتعليقاته؟ لا يمكن التراجع.`)) { await sapi('users/' + u.id, 'DELETE'); loadUsers(); loadPosts(); } }));
+}
+$('u-q').oninput = () => { clearTimeout(ut); ut = setTimeout(() => { uq = $('u-q').value.trim(); loadUsers(); }, 250); };
+
+let EU = null;
+function editUser(u) {
+  EU = u; $('e-av').src = u.avatar || '/icon.png'; $('e-title').innerHTML = esc(u.name) + (u.verified ? ' ' + VB : ''); $('e-sub').textContent = '@' + u.handle + ' · ' + (PROV[u.provider] || u.provider);
+  $('e-handle').value = u.handle; $('e-name').value = u.name; $('e-email').value = u.email; $('e-bio').value = ''; $('e-ver').checked = u.verified; say('e-msg', '');
+  $('e-bio').placeholder = 'اتركها فارغة لعدم التغيير'; $('ued').hidden = false; $('e-handle').focus();
+}
+const closeEd = () => { $('ued').hidden = true; EU = null; };
+$('e-cancel').onclick = closeEd;
+$('ued').onclick = (e) => { if (e.target === $('ued')) closeEd(); };
+$('e-save').onclick = async () => {
+  const b = { handle: $('e-handle').value.trim().toLowerCase(), name: $('e-name').value.trim(), email: $('e-email').value.trim(), verified: $('e-ver').checked };
+  if ($('e-bio').value.trim()) b.bio = $('e-bio').value.trim();
+  if (b.handle.length < 3) return say('e-msg', '✕ اسم المستخدم 3 أحرف على الأقل', true);
+  try { await sapi('users/' + EU.id, 'PATCH', b); closeEd(); loadUsers(); loadPosts(); } catch (e) { say('e-msg', '✕ ' + e.message, true); }
+};
+const clear = (k) => async () => { if (await ask(k === 'avatar' ? 'حذف صورة الحساب؟' : 'حذف الغلاف؟')) { await sapi('users/' + EU.id, 'PATCH', { [k]: '' }); say('e-msg', '✓ حُذف'); loadUsers(); } };
+$('e-av0').onclick = clear('avatar'); $('e-bn0').onclick = clear('banner');
+
+const vcard = (p, showUser) => `<div class="vc" data-pid="${p.id}">
+  <div class="th" style="background-image:url('${esc(p.thumb || '')}')" data-play="${esc(p.video)}"><i>${dur(p.dur)}</i></div>
+  <div class="bd"><b title="${esc(p.title)}">${esc(p.title || 'بدون عنوان')}</b>
+  <span>${showUser ? `<bdi dir="ltr">@${esc(p.user.handle)}</bdi>${p.user.verified ? ' ' + VB : ''} · ` : ''}${esc(p.game || '—')}</span>
+  <span>${p.views} مشاهدة · ${p.likes} إعجاب · ${p.comments} تعليق · <bdi dir="ltr">${mb(p.size || 0)}</bdi></span>
+  <div class="row"><a class="ghost" href="/p/${p.id}" target="_blank" rel="noopener">فتح</a><button class="ghost" data-pe="${p.id}">تعديل العنوان</button><button class="ghost danger" data-pd="${p.id}">حذف</button></div></div></div>`;
+function wire(root, reload) {
+  root.querySelectorAll('[data-play]').forEach((t) => (t.onclick = () => { t.innerHTML = `<video src="${t.dataset.play}" controls autoplay></video>`; t.onclick = null; }));
+  root.querySelectorAll('[data-pd]').forEach((b) => (b.onclick = async () => { if (await ask('حذف هذا الفيديو نهائيًا؟')) { await sapi('posts/' + b.dataset.pd, 'DELETE'); reload(); loadUsers(); } }));
+  root.querySelectorAll('[data-pe]').forEach((b) => (b.onclick = async () => {
+    const card = b.closest('.vc'), cur = card.querySelector('b').textContent;
+    const t = prompt('العنوان الجديد', cur); if (t === null) return;
+    await sapi('posts/' + b.dataset.pe, 'PATCH', { title: t.trim() }); reload();
+  }));
+}
+async function loadPosts() { const r = await sapi('posts'); const el = $('allposts'); el.innerHTML = r.posts.map((p) => vcard(p, true)).join('') || '<p class="note">لا توجد فيديوهات منشورة</p>'; wire(el, loadPosts); }
+async function userVideos(u) {
+  $('v-title').innerHTML = `فيديوهات <bdi dir="ltr">@${esc(u.handle)}</bdi>`; $('uvid').hidden = false;
+  const show = async () => { const r = await sapi(`users/${u.id}/posts`); const el = $('v-list'); el.innerHTML = r.posts.map((p) => vcard(p, false)).join('') || '<p class="note">لا توجد فيديوهات لهذا الحساب</p>'; wire(el, () => { show(); loadPosts(); }); };
+  $('v-list').innerHTML = '<p class="note">جارٍ التحميل…</p>'; show();
+}
+const closeV = () => { $('uvid').hidden = true; $('v-list').innerHTML = ''; };
+$('v-close').onclick = closeV; $('uvid').onclick = (e) => { if (e.target === $('uvid')) closeV(); };
 
 if (KEY) login(true); else lockedFocus();

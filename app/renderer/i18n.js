@@ -259,7 +259,7 @@ Object.assign(I18N.ar, { st_wait_game: 'في انتظار لعبة', s_games_onl
 Object.assign(I18N.en, { st_wait_game: 'Waiting for a game', s_games_only: 'Record only while playing', s_games_only_d: 'Recording starts by itself when a game opens and stops when it closes, so Rewynd uses no GPU while you are not playing. You can still start it by hand at any time.' });
 Object.assign(I18N.ar, {
   nav_community: 'المجتمع', cm_title: 'المجتمع', cm_tab_all: 'الأحدث', cm_tab_following: 'من تتابعهم', cm_tab_top: 'الأبرز هذا الأسبوع',
-  cm_post: 'انشر في المجتمع', cm_my_profile: 'ملفي', cm_who: 'لاعبون قد تعرفهم', cm_no_sugg: 'لا يوجد اقتراحات الآن.', cm_follow: 'متابعة', cm_following: 'تتابعه',
+  cm_post: 'انشر لقطة', cm_my_profile: 'ملفي', cm_who: 'لاعبون قد تعرفهم', cm_no_sugg: 'لا يوجد اقتراحات الآن.', cm_follow: 'متابعة', cm_following: 'تتابعه',
   cm_storage_note: 'المقاطع المنشورة مجانية بالكامل. عند امتلاء المساحة تُحذف أقدم المقاطع وأقلها مشاهدة أولًا.',
   cm_empty_all: 'لا توجد مقاطع بعد', cm_empty_following: 'لم ينشر من تتابعهم شيئًا بعد', cm_empty_d: 'كن أول من ينشر لقطة من لعبته.', cm_post_first: 'انشر أول مقطع', cm_more: 'عرض المزيد',
   cm_offline: 'تعذّر تحميل المجتمع', cm_delete: 'حذف', cm_delete_q: 'هل تريد حذف هذا المقطع من المجتمع؟', cm_deleted: 'تم الحذف', cm_copy_link: 'نسخ الرابط',
@@ -267,7 +267,11 @@ Object.assign(I18N.ar, {
   cm_no_user: 'لم نجد هذا الحساب', cm_back: 'رجوع', cm_banner: 'تغيير الغلاف', cm_avatar: 'تغيير الصورة', cm_bio_empty: 'أضف نبذة قصيرة عنك.', cm_edit: 'تعديل الملف', cm_signout: 'تسجيل الخروج',
   cm_st_posts: 'مقطع', cm_st_followers: 'متابِع', cm_st_following_n: 'يتابع', cm_st_likes: 'إعجاب', cm_st_views: 'مشاهدة', cm_since: 'انضم في',
   cm_no_posts_me: 'لم تنشر أي مقطع بعد', cm_no_posts: 'لا توجد مقاطع بعد', cm_f_name: 'الاسم', cm_f_handle: 'اسم المستخدم', cm_f_bio: 'النبذة', cm_f_color: 'لون الملف', cm_save: 'حفظ',
-  cm_handle_taken: 'اسم المستخدم مستخدم بالفعل', cm_handle_bad: 'اسم المستخدم من 3 إلى 20 حرفًا إنجليزيًا أو رقمًا أو _',
+  cm_handle_taken: 'اسم المستخدم مستخدم بالفعل', cm_handle_bad: 'اسم المستخدم من 3 إلى 20 حرفًا: حروف إنجليزية أو أرقام أو . أو _',
+  cm_handle_rule: 'يمكن تغيير اسم المستخدم مرة واحدة كل 14 يومًا.', cm_handle_wait: 'غيّرت اسم المستخدم مؤخرًا. يمكنك تغييره مرة أخرى في {d}.',
+  cm_verified: 'حساب موثّق', cm_signin: 'تسجيل الدخول', cm_signin_comment: 'سجّل الدخول لتكتب تعليقًا', cm_games: 'الألعاب', cm_games_all: 'الكل',
+  cm_no_games: 'ستظهر هنا الألعاب التي نُشرت لقطاتها.', cm_friends: 'من أصدقائك', cm_public: 'أحدث اللقطات', cm_game_empty: 'لا توجد لقطات لهذه اللعبة بعد',
+  cm_gate_short: 'سجّل الدخول لتنشر لقطاتك وتتابع أصدقاءك وتعلّق على لقطاتهم.',
   cm_gate_tag: 'مجتمع Rewynd', cm_gate_h: 'انشر لقطاتك، وتابع أصدقاءك', cm_gate_d: 'شارك أفضل لحظاتك في أي لعبة، واحصل على الإعجابات والتعليقات، وشاهد ما ينشره من تتابعهم في صفحة واحدة.',
   cm_with_google: 'المتابعة بحساب Google', cm_with_discord: 'المتابعة بحساب Discord', cm_gate_fine: 'سيُفتح المتصفح لتسجيل الدخول، ثم تعود إلى Rewynd تلقائيًا.', cm_gate_wait: 'أكمل تسجيل الدخول في المتصفح…', cm_gate_fail: 'لم يكتمل تسجيل الدخول. حاول مرة أخرى.',
   cm_welcome: 'أهلًا {n}', cm_pick: 'اختر مقطعًا لنشره', cm_pick_d: 'يُنشر أول دقيقة من المقطع بدقة 720p.', cm_no_clips: 'لا توجد مقاطع في مكتبتك بعد.',
@@ -277,7 +281,7 @@ Object.assign(I18N.ar, {
 });
 Object.assign(I18N.en, {
   nav_community: 'Community', cm_title: 'Community', cm_tab_all: 'Latest', cm_tab_following: 'Following', cm_tab_top: 'Top this week',
-  cm_post: 'Post to community', cm_my_profile: 'My profile', cm_who: 'Players to follow', cm_no_sugg: 'No suggestions right now.', cm_follow: 'Follow', cm_following: 'Following',
+  cm_post: 'Post a clip', cm_my_profile: 'My profile', cm_who: 'Players to follow', cm_no_sugg: 'No suggestions right now.', cm_follow: 'Follow', cm_following: 'Following',
   cm_storage_note: 'Posting is completely free. When storage fills up, the oldest and least-watched clips are removed first.',
   cm_empty_all: 'No clips yet', cm_empty_following: 'People you follow have not posted yet', cm_empty_d: 'Be the first to share a moment from your game.', cm_post_first: 'Post your first clip', cm_more: 'Show more',
   cm_offline: 'Could not load the community', cm_delete: 'Delete', cm_delete_q: 'Delete this clip from the community?', cm_deleted: 'Deleted', cm_copy_link: 'Copy link',
@@ -285,7 +289,11 @@ Object.assign(I18N.en, {
   cm_no_user: 'We could not find this account', cm_back: 'Back', cm_banner: 'Change cover', cm_avatar: 'Change picture', cm_bio_empty: 'Add a short line about yourself.', cm_edit: 'Edit profile', cm_signout: 'Sign out',
   cm_st_posts: 'Clips', cm_st_followers: 'Followers', cm_st_following_n: 'Following', cm_st_likes: 'Likes', cm_st_views: 'Views', cm_since: 'Joined',
   cm_no_posts_me: 'You have not posted a clip yet', cm_no_posts: 'No clips yet', cm_f_name: 'Name', cm_f_handle: 'Username', cm_f_bio: 'Bio', cm_f_color: 'Profile colour', cm_save: 'Save',
-  cm_handle_taken: 'That username is taken', cm_handle_bad: 'Username: 3–20 letters, numbers or _',
+  cm_handle_taken: 'That username is taken', cm_handle_bad: 'Username: 3–20 letters, numbers, . or _',
+  cm_handle_rule: 'You can change your username once every 14 days.', cm_handle_wait: 'You changed your username recently. You can change it again on {d}.',
+  cm_verified: 'Verified account', cm_signin: 'Sign in', cm_signin_comment: 'Sign in to comment', cm_games: 'Games', cm_games_all: 'All',
+  cm_no_games: 'Games with posted clips show up here.', cm_friends: 'From your friends', cm_public: 'Latest clips', cm_game_empty: 'No clips for this game yet',
+  cm_gate_short: 'Sign in to post your clips, follow your friends and comment on their clips.',
   cm_gate_tag: 'Rewynd community', cm_gate_h: 'Post your clips. Follow your friends.', cm_gate_d: 'Share your best moments from any game, get likes and comments, and see what the people you follow post — all in one feed.',
   cm_with_google: 'Continue with Google', cm_with_discord: 'Continue with Discord', cm_gate_fine: 'Your browser opens to sign in, then you come right back to Rewynd.', cm_gate_wait: 'Finish signing in in your browser…', cm_gate_fail: 'Sign in did not finish. Try again.',
   cm_welcome: 'Welcome, {n}', cm_pick: 'Pick a clip to post', cm_pick_d: 'The first minute of the clip is posted in 720p.', cm_no_clips: 'Your library has no clips yet.',
