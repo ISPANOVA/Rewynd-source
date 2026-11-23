@@ -27,7 +27,21 @@ const ICO = {
 };
 
 const VB = (u) => (u && u.verified ? `<svg class="vb" role="img" aria-label="${cmT('verified')}"><title>${cmT('verified')}</title><use href="#vb"/></svg>` : '');
-const nameHtml = (u) => `<bdi dir="auto">${esc(u.name)}</bdi>${VB(u)}`;
+// the developer of Rewynd: name in the brand colours + a badge; the Rewynd team: a small badge
+const ROLE_B = (u) => (u && u.role === 'dev' ? `<span class="rb dev" title="${cmT('role_dev_t')}"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>${cmT('role_dev')}</span>`
+  : u && u.role === 'team' ? `<span class="rb team">${cmT('role_team')}</span>` : '');
+const nameHtml = (u) => `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''}">${esc(u.name)}</bdi>${VB(u)}${ROLE_B(u)}`;
+const LINKS = {
+  youtube: ['YouTube', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"/></svg>'],
+  twitch: ['Twitch', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4.3 2 3 5.4v13.8h4.7V22h2.6l2.7-2.8h3.9L22 14V2zm16 11.2-2.9 3h-4.7l-2.6 2.6v-2.6H6.2V3.7h14.1zM17.4 7v5h-1.7V7zm-4.7 0v5H11V7z"/></svg>'],
+  tiktok: ['TikTok', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.6 2h-3.4v13.6a3 3 0 1 1-3-3V9.2a6.4 6.4 0 1 0 6.4 6.4V8.8a8 8 0 0 0 4.7 1.5V6.9a4.7 4.7 0 0 1-4.7-4.9z"/></svg>'],
+  x: ['X', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M17.5 3h3.3l-7.2 8.2L22 21h-6.6l-5.2-6.8L4.2 21H.9l7.7-8.8L.5 3h6.8l4.7 6.2zm-1.2 16h1.8L6.3 4.9H4.4z"/></svg>'],
+  instagram: ['Instagram', '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>'],
+  kick: ['Kick', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h6v4.5h1.5V6H12V4.5h1.5V3H21v6h-1.5v1.5H18V12h-1.5v1.5H18V15h1.5v1.5H21V21h-7.5v-1.5H12V18h-1.5v-1.5H9V21H3z"/></svg>'],
+  discord: ['Discord', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1.1a15.6 15.6 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8c-.6-.2-1.2-.5-1.8-.9l.4-.3a12.1 12.1 0 0 0 11.6 0l.4.3c-.6.4-1.2.7-1.8.9l1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.7 14.7c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2zm6.6 0c-1 0-1.9-1-1.9-2.2s.8-2.2 1.9-2.2 1.9 1 1.9 2.2-.8 2.2-1.9 2.2z"/></svg>'],
+};
+const FLAG = '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
+const PIN = '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg>';
 
 async function cmLoadMe() {
   if (!(await call('cm:signedIn'))) { CM.me = null; cmTb(); return null; }
@@ -40,6 +54,47 @@ function cmTb() {
   b.innerHTML = CM.me ? `${avatarHtml(CM.me, 26)}<span>${esc(CM.me.name)}</span>` : `<span>${cmT('signin')}</span>`;
   b.classList.toggle('in', !!CM.me);
   b.onclick = () => (CM.me ? cmProfile(CM.me.handle) : cmSignInModal());
+  const bell = $('#tb-bell'); if (bell) { bell.hidden = !CM.me; bell.onclick = cmNotes; }
+  if (CM.me) cmPollNotes(); else cmSetUnread(0);
+}
+function cmSetUnread(n) { CM.unread = n; const d = $('#tb-bell i'); if (d) { d.textContent = n > 99 ? '99+' : n; d.hidden = !n; } }
+let cmNotesTimer = null;
+function cmPollNotes() {
+  clearInterval(cmNotesTimer);
+  const tick = () => { if (!CM.me || document.hidden) return; call('cm:api', 'GET', '/api/s/notes/count').then((r) => cmSetUnread(r.unread)).catch(() => {}); };
+  tick(); cmNotesTimer = setInterval(tick, 60000);
+}
+window.addEventListener('focus', () => { if (CM.me) call('cm:api', 'GET', '/api/s/notes/count').then((r) => cmSetUnread(r.unread)).catch(() => {}); });
+// the bell: who liked, commented on or followed you
+async function cmNotes() {
+  const old = $('#nt-pop'); if (old) { old.remove(); return; }
+  const pop = document.createElement('div'); pop.id = 'nt-pop'; pop.className = 'nt-pop';
+  pop.innerHTML = `<div class="nt-h"><b>${cmT('notes')}</b></div><div class="nt-list"><div class="cm-load sm"><div class="spin"></div></div></div>`;
+  document.body.appendChild(pop);
+  const br = $('#tb-bell').getBoundingClientRect(); pop.style.top = br.bottom + 8 + 'px'; pop.style.left = Math.max(10, Math.min(innerWidth - 390, br.left + br.width / 2 - 190)) + 'px'; pop.style.insetInlineEnd = 'auto';
+  const close = (e) => { if (!pop.contains(e.target) && !e.target.closest('#tb-bell')) { pop.remove(); document.removeEventListener('pointerdown', close, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
+  let r; try { r = await call('cm:api', 'GET', '/api/s/notes'); } catch (e) { $('.nt-list', pop).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
+  const txt = (n) => cmT('nt_' + n.kind);
+  $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
+      ${avatarHtml(n.user, 36)}<span class="nt-tx"><span><b>${nameHtml(n.user)}</b> ${txt(n)}</span>${n.body ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>
+      ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
+  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
+  if (r.unread) { call('cm:api', 'POST', '/api/s/notes').catch(() => {}); cmSetUnread(0); }
+}
+// report a clip, a comment or an account
+function cmReport(kind, id) {
+  if (!CM.me) return cmSignInModal();
+  const reasons = ['spam', 'nsfw', 'hate', 'violence', 'other'];
+  const m = modal(`<h3>${cmT('rep_h_' + kind)}</h3><p class="hint">${cmT('rep_d')}</p>
+    <div class="rep-r">${reasons.map((k, i) => `<label><input type="radio" name="rr" value="${k}" ${i ? '' : 'checked'}><span>${cmT('rep_' + k)}</span></label>`).join('')}</div>
+    <label class="cm-fl"><span>${cmT('rep_more')}</span><textarea id="rp-t" rows="2" maxlength="250" dir="auto"></textarea></label>
+    <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn red" id="rp-go">${cmT('rep_send')}</button></div>`, { small: true });
+  $('[data-close]', m.el).onclick = m.close;
+  $('#rp-go', m.el).onclick = async () => {
+    const why = cmT('rep_' + $('input[name=rr]:checked', m.el).value) + ($('#rp-t', m.el).value.trim() ? ' — ' + $('#rp-t', m.el).value.trim() : '');
+    try { await call('cm:api', 'POST', '/api/s/report', { kind, id, reason: why }); m.close(); flash(cmT('rep_done'), 3500); } catch (e) { flash(friendly(e.message)); }
+  };
 }
 
 // Home (below the recording strip): games with posts, clips from friends, then everyone's clips
@@ -51,7 +106,8 @@ async function renderCommunity() {
   if (CM.tab === 'following') CM.tab = 'all';
   root.innerHTML = `
     ${CM.me ? '' : `<div class="hf-join"><div class="hf-join-t"><b>${cmT('gate_h')}</b><span>${cmT('gate_short')}</span></div><div class="cm-gate-btns row" id="hf-sso"></div></div>`}
-    <div class="hf-sec"><div class="hf-h"><h2>${cmT('games')}</h2></div><div class="hf-games" id="hf-games">${'<span class="hf-g sk"><i></i><b></b></span>'.repeat(7)}</div></div>
+    <div class="hf-sec"><div class="hf-h"><h2>${cmT('games')}</h2><span class="grow"></span>
+      <div class="hf-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="hf-q" placeholder="${cmT('search_ph')}" dir="auto" autocomplete="off"><div class="hf-res" id="hf-res" hidden></div></div></div><div class="hf-games" id="hf-games">${'<span class="hf-g sk"><i></i><b></b></span>'.repeat(7)}</div></div>
     <div class="hf-sec" id="hf-friends-sec" hidden><div class="hf-h"><h2>${cmT('friends')}</h2></div><div class="hf-row" id="hf-friends"></div></div>
     <div class="hf-sec">
       <div class="hf-h"><h2 id="hf-title">${CM.game ? esc(CM.game) : cmT('public')}</h2>
@@ -63,24 +119,43 @@ async function renderCommunity() {
   if (!CM.me) cmSsoButtons($('#hf-sso', root), () => renderCommunity());
   $$('[data-cmtab]', root).forEach((b) => (b.onclick = () => { CM.tab = b.dataset.cmtab; $$('[data-cmtab]', root).forEach((x) => x.classList.toggle('on', x === b)); cmLoadFeed(); }));
   $('#cm-new', root).onclick = () => cmPickClip();
+  cmBindSearch();
   cmLoadGames(); cmLoadFriends(); cmLoadFeed();
 }
 
+function cmBindSearch() {
+  const q = $('#hf-q'), res = $('#hf-res'); if (!q) return; let tm = null, seq = 0;
+  const hide = () => { res.hidden = true; };
+  q.oninput = () => { clearTimeout(tm); const v = q.value.trim(); if (!v) return hide(); tm = setTimeout(async () => {
+    const my = ++seq; let r; try { r = await call('cm:api', 'GET', '/api/s/search?q=' + encodeURIComponent(v)); } catch { return; } if (my !== seq) return;
+    res.hidden = false;
+    res.innerHTML = (r.games.length ? `<div class="hf-rh">${cmT('games')}</div>` + r.games.map((g) => `<button class="hf-ri" data-sg="${esc(g.name)}"><span class="gi" style="${g.icon ? `background-image:url('${esc(g.icon)}')` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : ''}"></span><b dir="auto">${esc(g.name)}</b><em>${g.posts}</em></button>`).join('') : '')
+      + (r.users.length ? `<div class="hf-rh">${cmT('players')}</div>` + r.users.map((u) => `<button class="hf-ri" data-su="${esc(u.handle)}">${avatarHtml(u, 30)}<b>${nameHtml(u)}</b><em dir="ltr">@${esc(u.handle)}</em></button>`).join('') : '')
+      || `<p class="nt-empty">${cmT('no_results')}</p>`;
+    $$('[data-sg]', res).forEach((b) => (b.onclick = () => { hide(); q.value = ''; cmPickGame(b.dataset.sg); }));
+    $$('[data-su]', res).forEach((b) => (b.onclick = () => { hide(); cmProfile(b.dataset.su); }));
+  }, 220); };
+  q.onkeydown = (e) => { if (e.key === 'Escape') { q.value = ''; hide(); } };
+  q.onblur = () => setTimeout(hide, 180);
+  q.onfocus = () => { if (q.value.trim() && res.innerHTML) res.hidden = false; };
+}
+function cmPickGame(name) {
+  CM.game = name || ''; if (CM.game) CM.tab = 'all';
+  $$('[data-game]').forEach((x) => x.classList.toggle('on', x.dataset.game === CM.game));
+  const h = $('#hf-title'); if (h) h.textContent = CM.game || cmT('public');
+  $$('[data-cmtab]').forEach((x) => { x.hidden = !!CM.game && x.dataset.cmtab === 'top'; x.classList.toggle('on', x.dataset.cmtab === CM.tab); });
+  cmLoadFriends(); cmLoadFeed();
+  $('#hf-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 async function cmLoadGames() {
   const el = $('#hf-games'); if (!el) return;
   let games = []; try { games = (await call('cm:api', 'GET', '/api/s/games')).games; } catch {}
   if (!el.isConnected) return;
   if (CM.game && !games.some((g) => g.name === CM.game)) { CM.game = ''; const h = $('#hf-title'); if (h) h.textContent = cmT('public'); $$('[data-cmtab]').forEach((x) => (x.hidden = false)); cmLoadFeed(); }
   const all = `<button class="hf-g ${CM.game ? '' : 'on'}" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
-  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i style="${g.thumb ? `background-image:url('${esc(g.thumb)}')` : ''}">${g.thumb ? '' : esc(initials(g.name))}</i><b dir="auto">${esc(g.name)}</b></button>`).join('')
+  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i style="${g.thumb ? `background-image:url('${esc(g.thumb)}')` : g.icon ? `background-image:url('${esc(g.icon)}');background-size:60%;background-repeat:no-repeat` : ''}">${g.thumb || g.icon ? '' : esc(initials(g.name))}${g.icon && g.thumb ? `<u style="background-image:url('${esc(g.icon)}')"></u>` : ''}</i><b dir="auto">${esc(g.name)}</b></button>`).join('')
     + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
-  $$('[data-game]', el).forEach((b) => (b.onclick = () => {
-    CM.game = b.dataset.game || ''; if (CM.game) CM.tab = 'all';
-    $$('[data-game]', el).forEach((x) => x.classList.toggle('on', x === b));
-    $('#hf-title').textContent = CM.game || cmT('public');
-    $$('[data-cmtab]').forEach((x) => { x.hidden = !!CM.game && x.dataset.cmtab === 'top'; x.classList.toggle('on', x.dataset.cmtab === CM.tab); });
-    cmLoadFriends(); cmLoadFeed();
-  }));
+  $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
 }
 
 async function cmLoadFriends() {
@@ -196,7 +271,7 @@ async function cmOpenPost(id) {
       <div class="cm-pv-s">
         <header class="cm-ph" data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 40)}<div class="cm-who"><b>${nameHtml(p.user)}</b><span><bdi dir="ltr">@${esc(p.user.handle)}</bdi> · ${ago(p.created)}</span></div></header>
         ${p.title ? `<p class="cm-title" dir="auto">${esc(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
-        <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><span class="grow"></span><button class="cm-a" data-copy="${p.id}">${ICO.link}</button></div>
+        <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><span class="grow"></span><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
         <div class="cm-cs" id="cm-cs">${r.comments.map(cmCommentHtml).join('') || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
         ${CM.me ? `<form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
       </div>`;
@@ -204,6 +279,8 @@ async function cmOpenPost(id) {
     const el = m.el;
     $$('[data-like]', el).forEach((b) => (b.onclick = () => cmLike(b)));
     $$('[data-copy]', el).forEach((b) => (b.onclick = async () => { call('share:copyText', `${await call('cm:cloud')}/p/${p.id}`); flash(t('copied')); }));
+    if ($('[data-rep]', el)) $('[data-rep]', el).onclick = () => cmReport('post', p.id);
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-crep]'); if (b) cmReport('comment', b.dataset.crep); });
     $$('[data-prof]', el).forEach((x) => (x.onclick = () => { m.close(); cmProfile(x.dataset.prof); }));
     const bindDel = () => $$('[data-cdel]', el).forEach((b) => (b.onclick = async () => { try { await call('cm:api', 'DELETE', `/api/s/comments/${b.dataset.cdel}`); b.closest('.cm-c').remove(); } catch (e) { flash(friendly(e.message)); } }));
     bindDel();
@@ -216,7 +293,7 @@ async function cmOpenPost(id) {
     };
   } catch (e) { m.el.querySelector('.cm-pv').innerHTML = `<div class="cm-empty"><h3>${cmT('gone')}</h3></div>`; }
 }
-const cmCommentHtml = (c) => `<div class="cm-c">${avatarHtml(c.user, 32)}<div class="cm-cb"><div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${esc(c.body)}</p></div>${c.mine ? `<button class="cm-x" data-cdel="${c.id}">${icon('i-trash')}</button>` : ''}</div>`;
+const cmCommentHtml = (c) => `<div class="cm-c">${avatarHtml(c.user, 32)}<div class="cm-cb"><div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${esc(c.body)}</p></div>${c.canDelete || c.mine ? `<button class="cm-x" data-cdel="${c.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}${CM.me && !c.mine ? `<button class="cm-x" data-crep="${c.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>`;
 
 // ---------- profile ----------
 async function cmProfile(handle) {
@@ -232,17 +309,21 @@ async function cmProfile(handle) {
       <div class="cm-ban" style="${cmBanStyle(u)}">${u.isMe ? `<button class="cm-ban-ed" id="cm-ban">${icon('i-cam')} ${cmT('banner')}</button>` : ''}</div>
       <div class="cm-pinfo">
         <div class="cm-pav">${avatarHtml(u, 128)}${u.isMe ? `<button class="cm-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
-        <div class="cm-pname"><h1>${nameHtml(u)}</h1><span><bdi dir="ltr">@${esc(u.handle)}</bdi></span>${u.bio ? `<p dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="muted">${cmT('bio_empty')}</p>` : ''}</div>
-        <div class="cm-pbtn">${u.isMe ? `<button class="btn" id="cm-edit">${cmT('edit')}</button><button class="btn ghost" id="cm-out">${cmT('signout')}</button>` : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>`}</div>
+        <div class="cm-pname"><h1>${nameHtml(u)}</h1><span><bdi dir="ltr">@${esc(u.handle)}</bdi></span>${u.bio ? `<p dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="muted">${cmT('bio_empty')}</p>` : ''}
+          ${Object.keys(u.links || {}).length ? `<div class="cm-links">${Object.entries(u.links).map(([k, v]) => LINKS[k] ? `<button class="cm-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>` : ''}</div>
+        <div class="cm-pbtn">${u.isMe ? `<button class="btn" id="cm-edit">${cmT('edit')}</button><button class="btn ghost" id="cm-out">${cmT('signout')}</button>` : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ghost ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button>` : ''}`}</div>
       </div>
       <div class="cm-stats">
         ${[['posts', u.posts], ['followers', u.followers], ['following_n', u.following], ['likes', u.likes], ['views', u.views]].map(([k, v]) => `<div><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></div>`).join('')}
         <div class="cm-since">${cmT('since')} ${new Date(u.created).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { month: 'long', year: 'numeric' })}</div>
       </div>
-      <div class="cm-grid">${r.posts.length ? r.posts.map((p) => `<button class="cm-tile" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('') : `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${cmT(u.isMe ? 'no_posts_me' : 'no_posts')}</h3>${u.isMe ? `<button class="btn brass" id="cm-new3">${ICO.plus} ${cmT('post_first')}</button>` : ''}</div>`}</div>
+      <div class="cm-grid">${r.posts.length ? (u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts).map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('') : `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${cmT(u.isMe ? 'no_posts_me' : 'no_posts')}</h3>${u.isMe ? `<button class="btn brass" id="cm-new3">${ICO.plus} ${cmT('post_first')}</button>` : ''}</div>`}</div>
     </div>`;
   $('#cm-back').onclick = () => { CM.view = 'feed'; renderCommunity(); };
-  $$('[data-open]', root).forEach((b) => (b.onclick = () => cmOpenPost(b.dataset.open)));
+  $$('[data-open]', root).forEach((b) => (b.onclick = (e) => { if (e.target.closest('[data-pin]')) return; cmOpenPost(b.dataset.open); }));
+  $$('[data-pin]', root).forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); try { const r2 = await call('cm:api', 'PATCH', '/api/s/me', { pinned: u.pinned === b.dataset.pin ? '' : b.dataset.pin }); CM.me = r2.me; cmProfile(u.handle); } catch (er) { flash(friendly(er.message)); } }));
+  $$('[data-link]', root).forEach((b) => (b.onclick = () => call('sys:open', b.dataset.link).catch(() => {})));
+  if ($('#cm-repu')) $('#cm-repu').onclick = () => cmReport('user', u.id);
   cmBindFollow(root);
   if ($('#cm-new3')) $('#cm-new3').onclick = () => cmPickClip();
   if (u.isMe) {
@@ -260,13 +341,25 @@ function cmEditProfile(u) {
     <label class="cm-fl"><span>${cmT('f_handle')}</span><div class="cm-at ${lock ? 'locked' : ''}"><b>@</b><input id="pe-h" maxlength="20" value="${esc(u.handle)}" dir="ltr" ${lock ? 'disabled' : ''}></div><em class="cm-hint">${lock ? cmT('handle_wait').replace('{d}', new Date(next).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long' })) : cmT('handle_rule')}</em></label>
     <label class="cm-fl"><span>${cmT('f_bio')}</span><textarea id="pe-bio" maxlength="160" rows="3" dir="auto">${esc(u.bio)}</textarea></label>
     <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${u.accent === c ? 'on' : ''}"></button>`).join('')}</div></div>
-    <div class="row" style="margin-top:18px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pe-save">${cmT('save')}</button></div>`);
+    <div class="cm-fl"><span>${cmT('f_links')}</span><div class="cm-lkf">${Object.entries(LINKS).map(([k, [nm, ic]]) => `<label class="lk-${k}">${ic}<input data-lk="${k}" placeholder="${nm}" value="${esc((u.links || {})[k] || '')}" dir="ltr" maxlength="200"></label>`).join('')}</div></div>
+    <div class="row" style="margin-top:18px"><button class="btn ghost danger-t" id="pe-del">${cmT('del_account')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pe-save">${cmT('save')}</button></div>`);
   let accent = u.accent || '';
   $$('[data-c]', m.el).forEach((b) => (b.onclick = () => { accent = b.dataset.c; $$('[data-c]', m.el).forEach((x) => x.classList.toggle('on', x === b)); }));
   $('[data-close]', m.el).onclick = m.close;
   $('#pe-save', m.el).onclick = async () => {
-    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, handle: $('#pe-h', m.el).value.trim().toLowerCase(), bio: $('#pe-bio', m.el).value, accent }); CM.me = r.me; cmTb(); m.close(); cmProfile(r.me.handle); }
-    catch (e) { flash(/taken/.test(e.message) ? cmT('handle_taken') : /wait/.test(e.message) ? cmT('handle_rule') : /handle/.test(e.message) ? cmT('handle_bad') : friendly(e.message), 4000); }
+    const links = {}; $$('[data-lk]', m.el).forEach((i) => { if (i.value.trim()) links[i.dataset.lk] = i.value.trim(); });
+    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, handle: $('#pe-h', m.el).value.trim().toLowerCase(), bio: $('#pe-bio', m.el).value, accent, links }); CM.me = r.me; cmTb(); m.close(); cmProfile(r.me.handle); }
+    catch (e) { const k = (/bad link: (\w+)/.exec(e.message) || [])[1]; flash(k ? cmT('bad_link').replace('{n}', LINKS[k] ? LINKS[k][0] : k) : /taken/.test(e.message) ? cmT('handle_taken') : /wait/.test(e.message) ? cmT('handle_rule') : /handle/.test(e.message) ? cmT('handle_bad') : friendly(e.message), 4000); }
+  };
+  $('#pe-del', m.el).onclick = async () => {
+    const c = modal(`<h3>${cmT('del_q')}</h3><p class="hint">${cmT('del_d')}</p><label class="cm-fl"><span>${cmT('del_type').replace('{h}', esc(u.handle))}</span><input id="dl-h" dir="ltr"></label>
+      <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-n>${t('cancel')}</button><button class="btn red" id="dl-go" disabled>${cmT('del_account')}</button></div>`, { small: true });
+    $('[data-n]', c.el).onclick = c.close;
+    $('#dl-h', c.el).oninput = (e) => { $('#dl-go', c.el).disabled = e.target.value.trim().toLowerCase() !== u.handle; };
+    $('#dl-go', c.el).onclick = async () => {
+      try { await call('cm:api', 'DELETE', '/api/s/me'); await call('cm:signOut').catch(() => {}); CM.me = null; c.close(); m.close(); cmTb(); CM.view = 'feed'; renderCommunity(); flash(cmT('deleted_acc'), 4000); }
+      catch (e) { flash(friendly(e.message)); }
+    };
   };
 }
 
@@ -290,8 +383,9 @@ function cmSignInModal(then) {
       <span class="cm-gate-tag">${cmT('gate_tag')}</span>
       <h1>${cmT('gate_h')}</h1><p>${cmT('gate_d')}</p>
       <div class="cm-gate-btns" id="sso-m"></div>
-      <p class="cm-gate-fine" data-sso-st>${cmT('gate_fine')}</p></div>`, { small: true, onClose: () => { if (CM.signing) { call('cm:cancelSignIn'); CM.signing = false; } } });
+      <p class="cm-gate-fine" data-sso-st>${cmT('gate_fine')}</p><p class="cm-agree">${cmT('agree').replace('{t}', `<a data-url="/terms">${cmT('terms')}</a>`).replace('{p}', `<a data-url="/privacy">${cmT('privacy')}</a>`)}</p></div>`, { small: true, onClose: () => { if (CM.signing) { call('cm:cancelSignIn'); CM.signing = false; } } });
   cmSsoButtons($('#sso-m', m.el), () => { m.close(); then && then(); });
+  $$('[data-url]', m.el).forEach((x) => (x.onclick = async () => call('sys:open', (await call('cm:cloud')) + x.dataset.url)));
 }
 
 // ---------- posting a clip ----------
@@ -306,17 +400,37 @@ async function cmPublish(c) {
   const long = (c.duration || 0) > 60.5;
   const m = modal(`<h3>${cmT('pub_h')}</h3>
     <div class="cm-pub">
-      <div class="cm-pub-v">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}">` : ''}<span class="cm-dur num">${long ? '0:00 – 1:00' : fmtTime(c.duration || 0)}</span></div>
+      <div class="cm-pub-v">${long ? `<video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata"></video>` : c.thumbUrl ? `<img src="${esc(c.thumbUrl)}">` : ''}<span class="cm-dur num" id="pb-dur">${long ? '0:00 – 1:00' : fmtTime(c.duration || 0)}</span></div>
       <div class="cm-pub-f">
         <label class="cm-fl"><span>${cmT('f_title')}</span><input id="pb-t" maxlength="120" value="${esc(c.name.replace(/\.mp4$/i, '').replace(/ \d{4}-\d\d-\d\d.*$/, ''))}" dir="auto"></label>
         <label class="cm-fl"><span>${cmT('f_game')}</span><input id="pb-g" maxlength="60" value="${esc(c.game || '')}" dir="auto"></label>
-        ${long ? `<p class="cm-warn">${cmT('pub_long')}</p>` : ''}
+        ${long ? `<div class="cm-pick-min"><span>${cmT('pick_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - 60)}" step="1" value="0"><div class="row"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><span class="grow"></span><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div></div>` : ''}
       </div>
     </div>
     <div class="cm-policy">${icon('i-info')}<span>${cmT('policy')}</span></div>
     <div class="cm-pub-prog hidden" id="pb-pr"><div class="bar"><div></div></div><span id="pb-st"></span></div>
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pb-go">${cmT('publish')}</button></div>`);
-  $('[data-close]', m.el).onclick = m.close;
+  $('[data-close]', m.el).onclick = () => { const v = $('#pb-v', m.el); if (v) v.pause(); m.close(); };
+  let from = 0;
+  if (long) {
+    const v = $('#pb-v', m.el), r = $('#pb-s', m.el), lab = $('#pb-dur', m.el);
+    const set = (x) => { from = Math.max(0, Math.min(Math.floor(c.duration - 60), Math.round(x))); r.value = from; lab.textContent = fmtTime(from) + ' – ' + fmtTime(from + 60); v.currentTime = from + 0.1; r.style.setProperty('--p', (from / Math.max(1, c.duration - 60)) * 100 + '%'); };
+    v.addEventListener('loadedmetadata', () => set(0), { once: true });
+    r.oninput = () => { v.pause(); set(Number(r.value)); };
+    v.ontimeupdate = () => { if (!v.paused && v.currentTime >= from + 60) { v.pause(); v.currentTime = from; } };
+    $('#pb-play', m.el).onclick = () => { if (v.paused) { if (v.currentTime < from || v.currentTime >= from + 59.5) v.currentTime = from; v.play(); } else v.pause(); };
+    $('#pb-best', m.el).onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const hs = await call('lib:highlights', c.file);
+        if (!hs || !hs.length) { flash(cmT('no_best')); return; }
+        // the minute that holds the most loud moments
+        let best = 0, bestN = -1;
+        for (const h of hs) { const st = Math.max(0, Math.min(c.duration - 60, h - 8)); const n = hs.filter((x) => x >= st && x <= st + 60).length; if (n > bestN) { bestN = n; best = st; } }
+        set(best); flash(cmT('best_set'));
+      } catch (er) { flash(friendly(er.message)); } finally { b.disabled = false; }
+    };
+  }
   const off = window.smrh.on('progress', ({ kind, p }) => {
     if (!kind.startsWith('publish')) return; const pr = $('#pb-pr', m.el); if (!pr) return;
     if (kind === 'publish-compress') $('#pb-st', m.el).textContent = cmT('st_compress');
@@ -326,7 +440,7 @@ async function cmPublish(c) {
   $('#pb-go', m.el).onclick = async () => {
     const b = $('#pb-go', m.el); b.disabled = true; $('#pb-pr', m.el).classList.remove('hidden');
     try {
-      const r = await call('cm:publish', c.file, { title: $('#pb-t', m.el).value.trim(), game: $('#pb-g', m.el).value.trim(), start: 0, end: long ? 60 : undefined });
+      const r = await call('cm:publish', c.file, { title: $('#pb-t', m.el).value.trim(), game: $('#pb-g', m.el).value.trim(), start: long ? from : 0, end: long ? from + 60 : undefined });
       off(); m.close(); flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
       if (r.removedOld) flash(cmT('pruned'), 5000);
       if (S.view === 'home' && CM.view !== 'profile') renderCommunity();

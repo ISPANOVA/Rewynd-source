@@ -56,7 +56,7 @@ async function login(fromStore) {
     }
     document.body.classList.remove('locked');
     $('login').hidden = true; $('dash').hidden = false; $('logout').hidden = false;
-    load(); loadUsers().catch(() => {}); loadPosts().catch(() => {});
+    load(); loadStats().catch(() => {}); loadReports().catch(() => {}); loadUsers().catch(() => {}); loadBans().catch(() => {}); loadPosts().catch(() => {});
   } catch (e) {
     localStorage.removeItem(K); sessionStorage.removeItem(K);
     if (fromStore) { KEY = ''; return lockedFocus(); }
@@ -103,21 +103,24 @@ $('l-clean').onclick = async () => { const r = await api('cleanup', 'POST'); say
 /* accounts */
 let USERS = [], uq = '', ut;
 const PROV = { google: 'Google', discord: 'Discord' };
+const ROLE = { dev: 'المطوّر', team: 'فريق Rewynd' };
 async function loadUsers() {
   const r = await sapi('users' + (uq ? '?q=' + encodeURIComponent(uq) : ''));
   USERS = r.users; const t = r.totals;
   $('u-n').textContent = t.users; $('u-p').textContent = t.posts; $('u-s').textContent = mb(t.bytes); $('u-c').textContent = mb(t.capBytes);
-  $('users').innerHTML = USERS.map((u) => `<div class="u">
+  $('users').innerHTML = USERS.map((u) => `<div class="u ${u.banned ? 'is-banned' : ''}">
     <img src="${esc(u.avatar || '/icon.png')}" alt="" loading="lazy">
-    <div class="who"><b><bdi>${esc(u.name)}</bdi>${u.verified ? VB : ''}</b><span dir="ltr" style="text-align:start">@${esc(u.handle)}<span class="prov">${PROV[u.provider] || esc(u.provider)}</span></span></div>
+    <div class="who"><b><bdi>${esc(u.name)}</bdi>${u.verified ? VB : ''}${u.role ? ` <span class="pill role">${ROLE[u.role] || esc(u.role)}</span>` : ''}${u.banned ? ' <span class="pill ban">محظور</span>' : ''}</b><span dir="ltr" style="text-align:start">@${esc(u.handle)}<span class="prov">${PROV[u.provider] || esc(u.provider)}</span></span></div>
     <div class="meta"><span dir="ltr" style="text-align:start">${esc(u.email || '—')}</span><span>انضم ${new Date(u.created).toLocaleDateString('ar-EG')}</span></div>
     <div class="nums"><span class="pill">${u.posts} فيديو</span><span class="pill" dir="ltr">${mb(u.bytes)}</span><span class="pill">${u.followers} متابع</span></div>
-    <div class="acts"><button class="ghost" data-uv="${u.id}">الفيديوهات</button><button class="ghost" data-ue="${u.id}">تعديل</button><button class="ghost" data-uo="${u.id}" title="إنهاء كل جلسات الحساب">خروج</button><button class="ghost danger" data-ud="${u.id}">حذف</button></div>
+    <div class="acts"><button class="ghost" data-uv="${u.id}">الفيديوهات</button><button class="ghost" data-ue="${u.id}">تعديل</button><button class="ghost" data-uo="${u.id}" title="إنهاء كل جلسات الحساب">خروج</button>${u.banned ? `<button class="ghost" data-uub="${u.id}">إلغاء الحظر</button>` : `<button class="ghost danger" data-ub="${u.id}">حظر</button>`}<button class="ghost danger" data-ud="${u.id}">حذف</button></div>
   </div>`).join('') || '<div class="empty">لا توجد حسابات</div>';
   const by = (id) => USERS.find((u) => u.id === id);
   document.querySelectorAll('[data-ue]').forEach((b) => (b.onclick = () => editUser(by(b.dataset.ue))));
   document.querySelectorAll('[data-uv]').forEach((b) => (b.onclick = () => userVideos(by(b.dataset.uv))));
   document.querySelectorAll('[data-uo]').forEach((b) => (b.onclick = async () => { const u = by(b.dataset.uo); if (await ask(`تسجيل خروج @${u.handle} من كل الأجهزة؟`)) { await sapi(`users/${u.id}/signout`, 'POST'); b.textContent = '✓'; } }));
+  document.querySelectorAll('[data-ub]').forEach((b) => (b.onclick = () => banUser(by(b.dataset.ub))));
+  document.querySelectorAll('[data-uub]').forEach((b) => (b.onclick = async () => { const u = by(b.dataset.uub); if (await ask(`إلغاء حظر @${u.handle}؟`)) { await sapi(`users/${u.id}/ban`, 'DELETE'); loadUsers(); loadBans(); } }));
   document.querySelectorAll('[data-ud]').forEach((b) => (b.onclick = async () => { const u = by(b.dataset.ud); if (await ask(`حذف حساب @${u.handle} نهائيًا مع كل فيديوهاته وتعليقاته؟ لا يمكن التراجع.`)) { await sapi('users/' + u.id, 'DELETE'); loadUsers(); loadPosts(); } }));
 }
 $('u-q').oninput = () => { clearTimeout(ut); ut = setTimeout(() => { uq = $('u-q').value.trim(); loadUsers(); }, 250); };
@@ -125,14 +128,14 @@ $('u-q').oninput = () => { clearTimeout(ut); ut = setTimeout(() => { uq = $('u-q
 let EU = null;
 function editUser(u) {
   EU = u; $('e-av').src = u.avatar || '/icon.png'; $('e-title').innerHTML = esc(u.name) + (u.verified ? ' ' + VB : ''); $('e-sub').textContent = '@' + u.handle + ' · ' + (PROV[u.provider] || u.provider);
-  $('e-handle').value = u.handle; $('e-name').value = u.name; $('e-email').value = u.email; $('e-bio').value = ''; $('e-ver').checked = u.verified; say('e-msg', '');
+  $('e-handle').value = u.handle; $('e-name').value = u.name; $('e-email').value = u.email; $('e-bio').value = ''; $('e-ver').checked = u.verified; $('e-role').value = u.role || ''; say('e-msg', '');
   $('e-bio').placeholder = 'اتركها فارغة لعدم التغيير'; $('ued').hidden = false; $('e-handle').focus();
 }
 const closeEd = () => { $('ued').hidden = true; EU = null; };
 $('e-cancel').onclick = closeEd;
 $('ued').onclick = (e) => { if (e.target === $('ued')) closeEd(); };
 $('e-save').onclick = async () => {
-  const b = { handle: $('e-handle').value.trim().toLowerCase(), name: $('e-name').value.trim(), email: $('e-email').value.trim(), verified: $('e-ver').checked };
+  const b = { handle: $('e-handle').value.trim().toLowerCase(), name: $('e-name').value.trim(), email: $('e-email').value.trim(), verified: $('e-ver').checked, role: $('e-role').value };
   if ($('e-bio').value.trim()) b.bio = $('e-bio').value.trim();
   if (b.handle.length < 3) return say('e-msg', '✕ اسم المستخدم 3 أحرف على الأقل', true);
   try { await sapi('users/' + EU.id, 'PATCH', b); closeEd(); loadUsers(); loadPosts(); } catch (e) { say('e-msg', '✕ ' + e.message, true); }
@@ -163,5 +166,52 @@ async function userVideos(u) {
 }
 const closeV = () => { $('uvid').hidden = true; $('v-list').innerHTML = ''; };
 $('v-close').onclick = closeV; $('uvid').onclick = (e) => { if (e.target === $('uvid')) closeV(); };
+
+/* ban */
+let BU = null;
+function banUser(u) { BU = u; $('b-title').innerHTML = `حظر <bdi dir="ltr">@${esc(u.handle)}</bdi>`; $('b-reason').value = ''; $('b-purge').checked = false; say('b-msg', ''); $('uban').hidden = false; $('b-reason').focus(); }
+const closeBan = () => { $('uban').hidden = true; BU = null; };
+$('b-cancel').onclick = closeBan; $('uban').onclick = (e) => { if (e.target === $('uban')) closeBan(); };
+$('b-go').onclick = async () => {
+  try { await sapi(`users/${BU.id}/ban`, 'POST', { reason: $('b-reason').value.trim(), purge: $('b-purge').checked }); closeBan(); loadUsers(); loadPosts(); loadBans(); loadStats(); }
+  catch (e) { say('b-msg', '✕ ' + e.message, true); }
+};
+async function loadBans() {
+  const r = await sapi('bans'); $('bans-panel').hidden = !r.bans.length;
+  $('bans').innerHTML = r.bans.map((b) => `<tr><td dir="ltr" style="text-align:start">${b.handle ? '@' + esc(b.handle) : '<span class="pill">حساب محذوف</span>'}${b.email ? `<br><small style="color:var(--muted)">${esc(b.email)}</small>` : ''}</td><td>${PROV[b.provider] || esc(b.provider)}</td><td>${esc(b.reason || '—')}</td><td>${new Date(b.created).toLocaleDateString('ar-EG')}</td><td><button class="ghost" data-unban="${esc(b.provider)}/${esc(b.pid)}">إلغاء الحظر</button></td></tr>`).join('');
+  document.querySelectorAll('[data-unban]').forEach((b) => (b.onclick = async () => { if (await ask('إلغاء هذا الحظر؟')) { await sapi('bans/' + b.dataset.unban, 'DELETE'); loadBans(); loadUsers(); } }));
+}
+
+/* reports */
+let RST = 'open';
+const KIND = { post: 'فيديو', comment: 'تعليق', user: 'حساب' };
+async function loadReports() {
+  const r = await sapi('reports?status=' + RST);
+  const el = $('reports');
+  el.innerHTML = r.reports.map((x) => `<div class="rp">
+    <div class="th" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')" data-rv="${esc(x.video)}"` : ''}>${x.thumb ? '' : esc(KIND[x.kind])}</div>
+    <div class="bd"><b>${esc(KIND[x.kind])}${x.owner && x.owner.handle ? ` من <bdi dir="ltr">@${esc(x.owner.handle)}</bdi>` : ''}${x.count > 1 ? ` <span class="pill hot">${x.count} بلاغات</span>` : ''}${x.gone ? ' <span class="pill">حُذف</span>' : ''}</b>
+      ${x.kind === 'comment' && x.comment ? `<q dir="auto">${esc(x.comment)}</q>` : ''}${x.postTitle ? `<span>الفيديو: ${esc(x.postTitle)}</span>` : ''}
+      <em>السبب: ${esc(x.reason || '—')} · من <bdi dir="ltr">@${esc(x.by || '?')}</bdi> · ${new Date(x.created).toLocaleString('ar-EG')}</em></div>
+    <div class="acts">${x.status === 'open' ? `${x.kind !== 'user' && !x.gone ? `<button class="ghost danger" data-rr="${x.id}">حذف ${esc(KIND[x.kind])}</button>` : ''}${x.owner && x.owner.id ? `<button class="ghost danger" data-rb="${x.owner.id}">حظر صاحبه</button>` : ''}<button class="ghost" data-rd="${x.id}">تجاهل</button>` : ''}${x.post ? `<a class="ghost" href="/p/${esc(x.post)}" target="_blank" rel="noopener">فتح</a>` : ''}</div>
+  </div>`).join('') || `<div class="empty">${RST === 'open' ? 'لا توجد بلاغات مفتوحة' : 'لا توجد بلاغات مغلقة'}</div>`;
+  el.querySelectorAll('[data-rv]').forEach((t) => (t.onclick = () => { t.innerHTML = `<video src="${t.dataset.rv}" controls autoplay></video>`; t.onclick = null; }));
+  el.querySelectorAll('[data-rr]').forEach((b) => (b.onclick = async () => { if (await ask('حذف هذا المحتوى نهائيًا؟')) { await sapi('reports/' + b.dataset.rr, 'POST', { action: 'remove' }); loadReports(); loadStats(); loadPosts(); } }));
+  el.querySelectorAll('[data-rd]').forEach((b) => (b.onclick = async () => { await sapi('reports/' + b.dataset.rd, 'POST', { action: 'dismiss' }); loadReports(); loadStats(); }));
+  el.querySelectorAll('[data-rb]').forEach((b) => (b.onclick = async () => { let u = USERS.find((x) => x.id === b.dataset.rb); if (!u) { const r2 = await sapi('users?q=' + encodeURIComponent(b.dataset.rb)); u = r2.users[0]; } if (u) banUser(u); }));
+}
+document.querySelectorAll('[data-rst]').forEach((b) => (b.onclick = () => { RST = b.dataset.rst; document.querySelectorAll('[data-rst]').forEach((x) => x.classList.toggle('on', x === b)); loadReports(); }));
+
+/* community numbers */
+async function loadStats() {
+  const s = await sapi('stats'), t = s.totals;
+  $('cs-tot').innerHTML = `<span><b>${t.users}</b> حساب</span><span><b>${t.signins7}</b> نشط هذا الأسبوع</span><span><b>${t.posts}</b> فيديو</span><span><b>${t.views}</b> مشاهدة</span><span><b>${t.likes}</b> إعجاب</span><span><b>${t.comments}</b> تعليق</span><span><b dir="ltr">${mb(t.bytes)}</b> / <i dir="ltr">${mb(t.capBytes)}</i></span>${t.banned ? `<span><b>${t.banned}</b> محظور</span>` : ''}`;
+  const day = (i) => new Date(s.start + i * 864e5).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+  const bars = (a) => { const mx = Math.max(1, ...a); return a.map((n, i) => `<i data-n="${n}" data-t="${day(i)}: ${n}" style="height:${Math.max(2, (n / mx) * 100)}%"></i>`).join(''); };
+  $('ch-users').innerHTML = bars(s.newUsers); $('ch-posts').innerHTML = bars(s.newPosts);
+  $('cs-games').innerHTML = s.games.map((g) => `<li>${esc(g.game)} <span>· ${g.n} فيديو · ${g.v} مشاهدة</span></li>`).join('') || '<li><span>لا يوجد بعد</span></li>';
+  $('cs-heavy').innerHTML = s.heavy.map((u) => `<li><bdi dir="ltr">@${esc(u.handle)}</bdi> <span>· ${u.posts} فيديو · <bdi dir="ltr">${mb(u.bytes)}</bdi></span></li>`).join('') || '<li><span>لا يوجد بعد</span></li>';
+  $('rep-n').hidden = !t.openReports; $('rep-n').textContent = t.openReports;
+}
 
 if (KEY) login(true); else lockedFocus();

@@ -14,3 +14,10 @@ function applyTheme(id, root = document.documentElement) {
   const hex = c[8].replace('#', ''), r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16);
   st.setProperty('--line-gold', `rgba(${r},${g},${b},.4)`); st.setProperty('--accent-rgb', `${r},${g},${b}`);
 }
+
+// interface motion: 'on' (default) keeps the animations even when Windows has its own animations turned off,
+// 'auto' follows Windows, 'off' turns them off
+function applyMotion(m) {
+  const off = m === 'off' || (m === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  document.documentElement.classList.toggle('rm', off);
+}

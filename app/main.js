@@ -18,6 +18,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 const bin = require('./src/bin');
 const settings = require('./src/settings');
 const recorder = require('./src/recorder');
+const games = require('./src/games');
 const library = require('./src/library');
 const share = require('./src/share');
 const community = require('./src/community');
@@ -314,7 +315,7 @@ async function onGameSeen(exe) {
     if (!gameRun) { clearInterval(gameCheck); return; }
     if (await exeAlive(gameRun)) { missing = 0; return; }
     if (++missing < 2 || recorder.rec || recorder.saving) return; // a moment of grace, and never cut a long recording or a save
-    recorder.emit('log', 'game ' + gameRun + ' closed -> stop'); gameRun = null; clearInterval(gameCheck);
+    recorder.emit('log', 'game ' + gameRun + ' closed -> stop'); if (recorder.lastGame === gameRun) recorder.lastGame = null; gameRun = null; clearInterval(gameCheck);
     if (!manualOn && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
   }, 5000);
 }
@@ -337,6 +338,7 @@ function startFgWatch() {
       if (!NOT_GAMES.test(exe) && full === '1' && title) {
         const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
+        recorder.lastGame = exe; games.learn(exe).catch(() => {});
         onGameSeen(exe);
       }
       if (full !== '1' || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;

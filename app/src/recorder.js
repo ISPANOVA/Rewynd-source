@@ -434,8 +434,14 @@ class Recorder extends EventEmitter {
   // ---------- clips ----------
   async gameName() {
     try {
+      const games = require('./games');
       const { exe, title } = await this.foreground();
-      if (!exe || /^(explorer|SearchHost|ShellExperienceHost|Rewynd|electron)$/i.test(exe)) return 'Desktop';
+      if (!exe || /^(explorer|SearchHost|ShellExperienceHost|Rewynd|electron)$/i.test(exe)) {
+        // Rewynd or the desktop is in front, but a game is still open: the clip is from that game
+        const g = this.lastGame && games.byExe(this.lastGame);
+        return (g && g.name) || 'Desktop';
+      }
+      const known = games.byExe(exe); if (known && known.name) return known.name;
       const pretty = (title && title.length < 40 ? title : exe).replace(/[\\/:*?"<>|]/g, '').trim();
       return pretty || exe;
     } catch { return 'Desktop'; }

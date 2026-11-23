@@ -68,6 +68,14 @@ async function publish(file, { title, game, start = 0, end }, onProgress, onStag
       await share.request(`${cloud()}/api/s/posts/${j.id}/thumb`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/jpeg', 'content-length': buf.length }, body: buf }).catch(() => {});
       try { fs.unlinkSync(pic); } catch {}
     }
+    // the game's own icon (once per game for everyone): shown on the game's circle on the home page
+    try {
+      const g = require('./games').byName(game);
+      if (g && g.icon && fs.existsSync(g.icon)) {
+        const ib = fs.readFileSync(g.icon);
+        await share.request(`${cloud()}/api/s/games/icon?name=${encodeURIComponent(game)}`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/png', 'content-length': ib.length }, body: ib }).catch(() => {});
+      }
+    } catch {}
     onProgress && onProgress(1);
     return j;
   } finally { try { fs.unlinkSync(tmp); } catch {} }

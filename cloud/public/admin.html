@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0e1014">
-<title>Rewynd</title><link rel="icon" href="/icon.png?v=2"><link rel="stylesheet" href="/admin.css?v=4">
+<title>Rewynd</title><link rel="icon" href="/icon.png?v=2"><link rel="stylesheet" href="/admin.css?v=5">
 </head>
 <body class="locked">
 <input id="gate" class="gate" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-hidden="true" tabindex="-1">
@@ -42,10 +42,28 @@
     <p class="note" id="st-r2"></p>
 
     <section class="panel">
+      <header class="hrow"><div><h2>المجتمع في آخر 14 يومًا</h2><p>الحسابات الجديدة والفيديوهات المنشورة كل يوم.</p></div>
+        <div class="ustat" id="cs-tot"></div></header>
+      <div class="charts"><div class="chart"><b>حسابات جديدة</b><div class="bars" id="ch-users"></div></div><div class="chart"><b>فيديوهات منشورة</b><div class="bars" id="ch-posts"></div></div></div>
+      <div class="grid two-lists"><div><h3>أكثر الألعاب</h3><ol class="rank" id="cs-games"></ol></div><div><h3>أكثر الحسابات استهلاكًا للمساحة</h3><ol class="rank" id="cs-heavy"></ol></div></div>
+    </section>
+
+    <section class="panel" id="rep-panel">
+      <header class="hrow"><div><h2>البلاغات <span class="pill hot" id="rep-n" hidden></span></h2><p>ما أبلغ عنه اللاعبون. «حذف» يزيل المحتوى ويغلق كل البلاغات عنه، و«تجاهل» يغلقها فقط.</p></div>
+        <div class="seg" id="rep-tabs"><button class="on" data-rst="open">مفتوحة</button><button data-rst="done">مغلقة</button></div></header>
+      <div class="reports" id="reports"></div>
+    </section>
+
+    <section class="panel">
       <header class="hrow"><div><h2>الحسابات</h2><p>كل حسابات البرنامج. الدخول بحساب Google أو Discord فقط، لذلك لا توجد كلمات مرور لتغييرها — يمكنك إنهاء جلسات الحساب بدلًا من ذلك.</p></div>
         <div class="ustat"><span><b id="u-n">0</b> حساب</span><span><b id="u-p">0</b> فيديو</span><span><b id="u-s" dir="ltr">0</b> / <i dir="ltr" id="u-c"></i></span></div></header>
       <label class="field search"><input id="u-q" placeholder="ابحث باسم المستخدم أو الاسم أو البريد…"></label>
       <div class="users" id="users"></div>
+    </section>
+
+    <section class="panel" id="bans-panel" hidden>
+      <header><h2>المحظورون</h2><p>يشمل الحسابات المحظورة التي حُذفت.</p></header>
+      <div class="tbl"><table><thead><tr><th>الحساب</th><th>الطريقة</th><th>السبب</th><th>التاريخ</th><th></th></tr></thead><tbody id="bans"></tbody></table></div>
     </section>
 
     <section class="panel">
@@ -102,13 +120,20 @@
     <label class="field"><span>الاسم الظاهر</span><input id="e-name" maxlength="40"></label>
     <label class="field"><span>البريد الإلكتروني</span><input id="e-email" dir="ltr" maxlength="120"></label>
     <label class="field"><span>النبذة</span><input id="e-bio" maxlength="160"></label>
+    <label class="field"><span>الشارة</span><select id="e-role"><option value="">بدون</option><option value="dev">المطوّر — اسم ملوّن وشارة خاصة</option><option value="team">فريق Rewynd</option></select></label>
   </div>
   <label class="check"><input type="checkbox" id="e-ver"><i></i><span>حساب موثّق <svg class="vb"><use href="#vb"/></svg></span></label>
   <div class="row"><button class="ghost" id="e-av0">حذف الصورة</button><button class="ghost" id="e-bn0">حذف الغلاف</button></div>
   <div class="row"><button class="btn" id="e-save">حفظ</button><button class="ghost" id="e-cancel">إلغاء</button><span class="msg" id="e-msg"></span></div>
 </div></div>
+<div class="dlg" id="uban" hidden><div class="box wide">
+  <h2 id="b-title"></h2><p class="note" style="margin:6px 0 16px">لن يستطيع الدخول إلى المجتمع مرة أخرى، حتى لو أنشأ الحساب من جديد بنفس حساب Google أو Discord أو بنفس البريد.</p>
+  <label class="field"><span>السبب (يظهر له عند محاولة الدخول)</span><input id="b-reason" maxlength="200" placeholder="مثال: نشر محتوى مخالف"></label>
+  <label class="check"><input type="checkbox" id="b-purge"><i></i><span>احذف أيضًا كل فيديوهاته وتعليقاته وحسابه</span></label>
+  <div class="row"><button class="btn danger-btn" id="b-go">حظر</button><button class="ghost" id="b-cancel">إلغاء</button><span class="msg" id="b-msg"></span></div>
+</div></div>
 <div class="dlg" id="uvid" hidden><div class="box xl"><div class="hrow"><h2 id="v-title"></h2><button class="ghost" id="v-close">إغلاق</button></div><div class="vgrid" id="v-list"></div></div></div>
 <div class="dlg" id="dlg" hidden><div class="box"><p id="dlg-t"></p><div class="row"><button class="btn" id="dlg-y">نعم</button><button class="ghost" id="dlg-n">لا</button></div></div></div>
-<script src="/admin.js?v=4"></script>
+<script src="/admin.js?v=5"></script>
 </body>
 </html>

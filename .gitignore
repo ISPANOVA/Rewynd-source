@@ -3,3 +3,6 @@ dist/
 app/bin/
 app/obs/
 cloud/.wrangler/
+
+# local build logs (can contain secrets printed by tools)
+*-log.txt

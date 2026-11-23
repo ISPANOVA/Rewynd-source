@@ -183,3 +183,4 @@ html[dir=rtl] .demo .note { --dir: -1; }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 .logo { flex: none; display: block; overflow: visible; }
 .demo .note .logo { width: clamp(20px, 3vw, 28px); height: auto; }
+.foot-links { display: inline-flex; gap: 16px; } .foot-links a { color: var(--muted); text-decoration: none; } .foot-links a:hover { color: var(--text-2); }
