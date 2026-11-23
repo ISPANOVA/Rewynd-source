@@ -68,7 +68,7 @@ async function renderCommunity() {
 
 function cmBanStyle(u) {
   if (u.banner) return `background-image:url('${esc(u.banner)}')`;
-  const a = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : 'var(--gold)';
+  const a = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ff5b3a';
   return `background:radial-gradient(120% 140% at 0% 0%, ${a} 0%, transparent 55%), radial-gradient(90% 120% at 100% 100%, ${a}55 0%, transparent 60%), var(--surface-3)`;
 }
 
