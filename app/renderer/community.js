@@ -272,9 +272,9 @@ async function cmOpenPost(id) {
       <div class="cm-pv-s">
         <header class="cm-ph" data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 40)}<div class="cm-who"><b>${nameHtml(p.user)}</b><span><bdi dir="ltr">@${esc(p.user.handle)}</bdi> · ${ago(p.created)}</span></div></header>
         ${p.title ? `<p class="cm-title" dir="auto">${esc(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
-        <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><span class="grow"></span><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
-        <div class="cm-cs" id="cm-cs">${r.comments.map(cmCommentHtml).join('') || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
-        ${CM.me ? `<form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
+        <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><span class="grow"></span><button class="cm-a dc" data-dshare="${p.id}" title="${cmT('share_dc')}">${ICO.discord}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
+        <div class="cm-cs" id="cm-cs">${cmThread(r.comments) || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
+        ${CM.me ? `<div class="cm-rto" id="cm-rto" hidden><span></span><button type="button" class="cm-x" id="cm-rto-x">✕</button></div><form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
       </div>`;
     call('cm:api', 'POST', `/api/s/posts/${p.id}/view`).catch(() => {});
     const el = m.el;
@@ -283,18 +283,38 @@ async function cmOpenPost(id) {
     if ($('[data-rep]', el)) $('[data-rep]', el).onclick = () => cmReport('post', p.id);
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-crep]'); if (b) cmReport('comment', b.dataset.crep); });
     $$('[data-prof]', el).forEach((x) => (x.onclick = () => { m.close(); cmProfile(x.dataset.prof); }));
-    const bindDel = () => $$('[data-cdel]', el).forEach((b) => (b.onclick = async () => { try { await call('cm:api', 'DELETE', `/api/s/comments/${b.dataset.cdel}`); b.closest('.cm-c').remove(); } catch (e) { flash(friendly(e.message)); } }));
+    const bindDel = () => $$('[data-cdel]', el).forEach((b) => (b.onclick = async () => { try { await call('cm:api', 'DELETE', `/api/s/comments/${b.dataset.cdel}`); const c = b.closest('.cm-c'); const kids = c.nextElementSibling && c.nextElementSibling.classList.contains('cm-replies') ? c.nextElementSibling : null; if (kids && !c.classList.contains('rp')) kids.remove(); c.remove(); } catch (e) { flash(friendly(e.message)); } }));
     bindDel();
+    let replyTo = null;
+    const setReply = (cid, handle) => { replyTo = cid; const bx = $('#cm-rto', el); if (!bx) return; bx.hidden = !cid; $('span', bx).innerHTML = cid ? cmT('replying').replace('{h}', `<bdi>@${esc(handle)}</bdi>`) : ''; const inp = $('#cm-cf input', el); if (cid) { if (!inp.value.includes('@' + handle)) inp.value = `@${handle} ` + inp.value; inp.focus(); } };
+    if ($('#cm-rto-x', el)) $('#cm-rto-x', el).onclick = () => setReply(null);
+    el.addEventListener('click', (e) => {
+      const rb = e.target.closest('[data-creply]'); if (rb) { if (!CM.me) { m.close(); return cmSignInModal(); } setReply(rb.dataset.creply, rb.dataset.h); }
+      const mb = e.target.closest('[data-mention]'); if (mb) { m.close(); cmProfile(mb.dataset.mention); }
+    });
+    $$('[data-dshare]', el).forEach((b) => (b.onclick = () => cmShareDiscord(p.id)));
     if ($('#cm-cf-in', el)) $('#cm-cf-in', el).onclick = () => { m.close(); cmSignInModal(); };
     if ($('#cm-cf', el)) $('#cm-cf', el).onsubmit = async (e) => {
       e.preventDefault(); const inp = $('input', e.target); const body = inp.value.trim(); if (!body) return; inp.disabled = true;
-      try { const c = (await call('cm:api', 'POST', `/api/s/posts/${p.id}/comments`, { body })).comment; const cs = $('#cm-cs', el); $('.cm-nocs', cs)?.remove(); cs.insertAdjacentHTML('beforeend', cmCommentHtml(c)); cs.scrollTop = cs.scrollHeight; inp.value = ''; bindDel();
-        const f = CM.feed.find((x) => x.id === p.id); if (f) f.comments++; } catch (er) { flash(friendly(er.message)); }
+      try { const c = (await call('cm:api', 'POST', `/api/s/posts/${p.id}/comments`, { body, replyTo })).comment; const cs = $('#cm-cs', el); $('.cm-nocs', cs)?.remove();
+        if (c.replyTo) { const top = $(`.cm-c[data-cid="${c.replyTo}"]`, cs); let box = top && top.nextElementSibling && top.nextElementSibling.classList.contains('cm-replies') ? top.nextElementSibling : null;
+          if (top && !box) { top.insertAdjacentHTML('afterend', '<div class="cm-replies"></div>'); box = top.nextElementSibling; }
+          if (box) { box.insertAdjacentHTML('beforeend', cmCommentHtml(c, true)); box.lastElementChild.scrollIntoView({ block: 'nearest' }); } else cs.insertAdjacentHTML('beforeend', cmCommentHtml(c)); }
+        else { cs.insertAdjacentHTML('beforeend', cmCommentHtml(c)); cs.scrollTop = cs.scrollHeight; }
+        inp.value = ''; setReply(null); bindDel();
+        const f = CM.feed.find((x) => x.id === p.id); if (f) f.comments++; } catch (er) { flash(/slow down/.test(er.message) ? cmT('slow') : /duplicate/.test(er.message) ? cmT('dup') : friendly(er.message), 3500); }
       inp.disabled = false; inp.focus();
     };
   } catch (e) { m.el.querySelector('.cm-pv').innerHTML = `<div class="cm-empty"><h3>${cmT('gone')}</h3></div>`; }
 }
-const cmCommentHtml = (c) => `<div class="cm-c">${avatarHtml(c.user, 32)}<div class="cm-cb"><div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${esc(c.body)}</p></div>${c.canDelete || c.mine ? `<button class="cm-x" data-cdel="${c.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}${CM.me && !c.mine ? `<button class="cm-x" data-crep="${c.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>`;
+// @someone becomes a link to their profile
+const cmBody = (t0) => esc(t0).replace(/@([\p{L}\p{N}_.]{1,30})/gu, (all, h) => `<a class="cm-men" data-mention="${h}">@${h}</a>`);
+function cmThread(list) {
+  const kids = {}; for (const c of list) if (c.replyTo) (kids[c.replyTo] = kids[c.replyTo] || []).push(c);
+  const tops = list.filter((c) => !c.replyTo || !list.some((x) => x.id === c.replyTo));
+  return tops.map((c) => cmCommentHtml(c) + (kids[c.id] ? `<div class="cm-replies">${kids[c.id].map((r) => cmCommentHtml(r, true)).join('')}</div>` : '')).join('');
+}
+const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''}" data-cid="${c.id}">${avatarHtml(c.user, isReply ? 26 : 32)}<div class="cm-cb"><div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${cmBody(c.body)}</p><button class="cm-rb" data-creply="${isReply ? c.replyTo || c.id : c.id}" data-h="${esc(c.user.handle)}">${cmT('reply')}</button></div>${c.canDelete || c.mine ? `<button class="cm-x" data-cdel="${c.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}${CM.me && !c.mine ? `<button class="cm-x" data-crep="${c.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>`;
 
 // ---------- profile ----------
 async function cmProfile(handle) {
@@ -315,7 +335,7 @@ async function cmProfile(handle) {
         <div class="cm-pbtn">${u.isMe ? `<button class="btn" id="cm-edit">${cmT('edit')}</button><button class="btn ghost" id="cm-out">${cmT('signout')}</button>` : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ghost ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button>` : ''}`}</div>
       </div>
       <div class="cm-stats">
-        ${[['posts', u.posts], ['followers', u.followers], ['following_n', u.following], ['likes', u.likes], ['views', u.views]].map(([k, v]) => `<div><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></div>`).join('')}
+        ${[['posts', u.posts], ['followers', u.followers], ['following_n', u.following], ['likes', u.likes], ['views', u.views]].map(([k, v]) => `<div ${k === 'followers' || k === 'following_n' ? `class="clk" data-flist="${k === 'followers' ? 'followers' : 'following'}"` : ''}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></div>`).join('')}
         <div class="cm-since">${cmT('since')} ${new Date(u.created).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { month: 'long', year: 'numeric' })}</div>
       </div>
       <div class="cm-grid">${r.posts.length ? (u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts).map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('') : `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${cmT(u.isMe ? 'no_posts_me' : 'no_posts')}</h3>${u.isMe ? `<button class="btn brass" id="cm-new3">${ICO.plus} ${cmT('post_first')}</button>` : ''}</div>`}</div>
@@ -325,6 +345,7 @@ async function cmProfile(handle) {
   $$('[data-pin]', root).forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); try { const r2 = await call('cm:api', 'PATCH', '/api/s/me', { pinned: u.pinned === b.dataset.pin ? '' : b.dataset.pin }); CM.me = r2.me; cmProfile(u.handle); } catch (er) { flash(friendly(er.message)); } }));
   $$('[data-link]', root).forEach((b) => (b.onclick = () => call('sys:open', b.dataset.link).catch(() => {})));
   if ($('#cm-repu')) $('#cm-repu').onclick = () => cmReport('user', u.id);
+  $$('[data-flist]', root).forEach((b) => (b.onclick = () => cmFollowList(u, b.dataset.flist)));
   cmBindFollow(root);
   if ($('#cm-new3')) $('#cm-new3').onclick = () => cmPickClip();
   if (u.isMe) {
@@ -339,10 +360,11 @@ function cmEditProfile(u) {
   const colors = ['#ff5b3a', '#f4b740', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
   const m = modal(`<h3>${cmT('edit')}</h3>
     <label class="cm-fl"><span>${cmT('f_name')}</span><input id="pe-name" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
-    <label class="cm-fl"><span>${cmT('f_handle')}</span><div class="cm-at ${lock ? 'locked' : ''}"><b>@</b><input id="pe-h" maxlength="${own ? 30 : 20}" value="${esc(u.handle)}" dir="${own ? 'auto' : 'ltr'}" ${lock ? 'disabled' : ''}></div><em class="cm-hint">${lock ? cmT('handle_wait').replace('{d}', new Date(next).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long' })) : cmT('handle_rule')}</em></label>
+    <label class="cm-fl"><span>${cmT('f_handle')}</span><div class="cm-at ${lock ? 'locked' : ''}"><b>@</b><input id="pe-h" maxlength="${own ? 30 : 20}" value="${esc(u.handle)}" dir="${own ? 'auto' : 'ltr'}" ${lock ? 'disabled' : ''}></div><em class="cm-hint">${lock ? cmT('handle_wait').replace('{d}', new Date(next).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long' })) : own ? cmT('handle_free') : cmT('handle_rule')}</em></label>
     <label class="cm-fl"><span>${cmT('f_bio')}</span><textarea id="pe-bio" maxlength="160" rows="3" dir="auto">${esc(u.bio)}</textarea></label>
     <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${u.accent === c ? 'on' : ''}"></button>`).join('')}</div></div>
     <div class="cm-fl"><span>${cmT('f_links')}</span><div class="cm-lkf">${Object.entries(LINKS).map(([k, [nm, ic]]) => `<label class="lk-${k}">${ic}<input data-lk="${k}" placeholder="${nm}" value="${esc((u.links || {})[k] || '')}" dir="ltr" maxlength="200"></label>`).join('')}</div></div>
+    ${cmLinksBox(CM.me || u)}
     <div class="row" style="margin-top:18px"><button class="btn ghost danger-t" id="pe-del">${cmT('del_account')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pe-save">${cmT('save')}</button></div>`);
   let accent = u.accent || '';
   $$('[data-c]', m.el).forEach((b) => (b.onclick = () => { accent = b.dataset.c; $$('[data-c]', m.el).forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -352,6 +374,7 @@ function cmEditProfile(u) {
     try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, handle: own ? $('#pe-h', m.el).value.trim() : $('#pe-h', m.el).value.trim().toLowerCase(), bio: $('#pe-bio', m.el).value, accent, links }); CM.me = r.me; cmTb(); m.close(); cmProfile(r.me.handle); }
     catch (e) { const k = (/bad link: (\w+)/.exec(e.message) || [])[1]; flash(k ? cmT('bad_link').replace('{n}', LINKS[k] ? LINKS[k][0] : k) : /taken/.test(e.message) ? cmT('handle_taken') : /wait/.test(e.message) ? cmT('handle_rule') : /handle/.test(e.message) ? cmT('handle_bad') : friendly(e.message), 4000); }
   };
+  cmBindLinks(m.el, () => { m.close(); cmEditProfile({ ...u, ...CM.me }); });
   $('#pe-del', m.el).onclick = async () => {
     const c = modal(`<h3>${cmT('del_q')}</h3><p class="hint">${cmT('del_d')}</p><label class="cm-fl"><span>${cmT('del_type').replace('{h}', esc(u.handle))}</span><input id="dl-h" dir="ltr"></label>
       <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-n>${t('cancel')}</button><button class="btn red" id="dl-go" disabled>${cmT('del_account')}</button></div>`, { small: true });
@@ -448,3 +471,54 @@ async function cmPublish(c) {
     } catch (e) { b.disabled = false; $('#pb-st', m.el).textContent = /daily/.test(e.message) ? cmT('daily') : /401|sign in/.test(e.message) ? cmT('need_signin') : friendly(e.message); }
   };
 }
+
+// ---------- people who follow / are followed ----------
+async function cmFollowList(u, kind) {
+  const m = modal(`<h3>${cmT(kind === 'followers' ? 'st_followers' : 'st_following_n')} · <bdi>${esc(u.name)}</bdi></h3><div class="cm-fl-list" id="fl-l"><div class="cm-load sm"><div class="spin"></div></div></div>`, { small: true });
+  m.el.classList.add('cm-flm');
+  let r; try { r = await call('cm:api', 'GET', `/api/s/u/${encodeURIComponent(u.handle)}/${kind}`); } catch (e) { $('#fl-l', m.el).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
+  const el = $('#fl-l', m.el);
+  el.innerHTML = r.users.map((x) => `<div class="cm-sg" data-prof="${esc(x.handle)}">${avatarHtml(x, 40)}<div><b>${nameHtml(x)}</b><span><bdi dir="ltr">@${esc(x.handle)}</bdi></span></div>${CM.me && !x.isMe ? `<button class="btn sm ${x.followed ? 'on' : 'brass'} cm-follow" data-follow="${esc(x.id)}">${cmT(x.followed ? 'following' : 'follow')}</button>` : ''}</div>`).join('') || `<p class="nt-empty">${cmT(kind === 'followers' ? 'no_followers' : 'no_following')}</p>`;
+  $$('[data-prof]', el).forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-follow]')) return; m.close(); cmProfile(x.dataset.prof); }));
+  cmBindFollow(el);
+}
+
+// ---------- share to Discord: the link shows the clip playing right inside the chat ----------
+async function cmShareDiscord(id) {
+  call('share:copyText', `${await call('cm:cloud')}/p/${id}`);
+  flash(cmT('dc_copied'), 3500);
+}
+
+// ---------- sign-in accounts linked to this profile (Google + Discord) ----------
+function cmLinksBox(me) {
+  const ids = (me.identities || []);
+  return `<div class="cm-fl"><span>${cmT('signins')}</span><div class="cm-idl">${['google', 'discord'].map((pv) => { const x = ids.find((i) => i.provider === pv);
+    return `<div class="cm-id ${pv}">${ICO[pv]}<div><b>${pv === 'google' ? 'Google' : 'Discord'}</b><span>${x ? (x.email ? `<bdi dir="ltr">${esc(x.email)}</bdi>` : cmT('linked')) : cmT('not_linked')}</span></div>
+      ${x ? (ids.length > 1 ? `<button class="btn sm ghost" data-unlink="${pv}">${cmT('unlink')}</button>` : `<span class="cm-id-ok">✓</span>`) : `<button class="btn sm" data-link="${pv}">${cmT('link')}</button>`}</div>`; }).join('')}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
+}
+function cmBindLinks(el, reopen) {
+  $$('[data-link]', el).forEach((b) => (b.onclick = async () => {
+    b.disabled = true; b.textContent = cmT('gate_wait');
+    try { CM.me = await call('cm:link', b.dataset.link); flash(cmT('linked_ok'), 3500); reopen(); }
+    catch (e) { b.disabled = false; b.textContent = cmT('link'); if (!/CANCELLED/.test(e.message)) flash(/already linked/.test(e.message) ? cmT('linked') : friendly(e.message), 4000); }
+  }));
+  $$('[data-unlink]', el).forEach((b) => (b.onclick = async () => {
+    try { await call('cm:api', 'DELETE', `/api/s/link/${b.dataset.unlink}`); await cmLoadMe(); reopen(); } catch (e) { flash(friendly(e.message)); }
+  }));
+}
+
+// ---------- announcement from the Rewynd team: a strip at the top until closed ----------
+async function cmAnnounce() {
+  let a = null; try { a = (await call('cm:api', 'GET', '/api/s/announce')).announce; } catch { return; }
+  const old = $('#ann'); if (old && (!a || old.dataset.id !== a.id)) old.remove();
+  if (!a || S.settings.annSeen === a.id || $('#ann')) return;
+  const ICN = { info: '<path d="M12 8v.5M12 11v5"/><circle cx="12" cy="12" r="9"/>', update: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>', event: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>', warn: '<path d="M12 9v4M12 16.5v.5M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>' };
+  const b = document.createElement('div'); b.id = 'ann'; b.className = 'ann k-' + a.kind; b.dataset.id = a.id;
+  b.innerHTML = `<span class="ann-ic"><svg viewBox="0 0 24 24">${ICN[a.kind] || ICN.info}</svg></span><p dir="auto">${esc(a.text)}</p>${a.link ? `<button class="btn sm" id="ann-go">${cmT('ann_open')}</button>` : ''}<button class="ann-x" id="ann-x" title="${t('cancel')}">✕</button>`;
+  $('#main').prepend(b);
+  if ($('#ann-go', b)) $('#ann-go', b).onclick = () => call('sys:open', a.link);
+  $('#ann-x', b).onclick = () => { b.classList.add('out'); setTimeout(() => b.remove(), 200); saveSettings({ annSeen: a.id }); };
+}
+setTimeout(() => { cmAnnounce(); setInterval(cmAnnounce, 30 * 60e3); }, 4000);
+// a Windows notification was clicked
+window.smrh.on('open-note', (n) => { if (!n) return; if (n.post) cmOpenPost(n.post); else if (n.handle) cmProfile(n.handle); });

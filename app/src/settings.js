@@ -73,6 +73,7 @@ function defaults() {
     noOverlap: true,             // a new clip never repeats footage already in the previous one
     cooldownSeconds: 6,          // same trigger fired again within this time = one clip
     autoStartBuffer: true,
+    desktopNotes: true, // Windows notifications for likes, comments and follows
     motion: 'on', // interface animations even if Windows animations are off
     recordWhen: 'games', // 'games' = only while a game runs (lightest), 'always' = the whole time
     skipVersion: '',

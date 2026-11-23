@@ -3,6 +3,7 @@
 // Storage is kept under a hard cap: when it is close to full, the oldest and least-watched clips are removed first
 // (the person who uploads is told this before posting).
 
+import { clean as filterText } from './filter.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
@@ -40,14 +41,27 @@ async function schema(env) {
     `CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, uid TEXT, actor TEXT, kind TEXT, post TEXT, body TEXT, created INTEGER, seen INTEGER DEFAULT 0)`,
     `CREATE INDEX IF NOT EXISTS notes_uid ON notes (uid, created)`,
     `CREATE TABLE IF NOT EXISTS game_icons (name TEXT PRIMARY KEY, key TEXT, created INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS identities (provider TEXT, pid TEXT, uid TEXT, email TEXT, created INTEGER, PRIMARY KEY (provider, pid))`,
+    `CREATE INDEX IF NOT EXISTS identities_uid ON identities (uid)`,
+    `CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT)`,
+    `CREATE TABLE IF NOT EXISTS views (pid TEXT, viewer TEXT, created INTEGER, PRIMARY KEY (pid, viewer))`,
   ];
   await env.DB.batch(q.map((s) => env.DB.prepare(s)));
   for (const c of ['email TEXT DEFAULT \'\'', 'verified INTEGER DEFAULT 0', 'handle_changed INTEGER DEFAULT 0', 'banned INTEGER DEFAULT 0', 'ban_reason TEXT DEFAULT \'\'', 'role TEXT DEFAULT \'\'', 'links TEXT DEFAULT \'\'', 'pinned TEXT DEFAULT \'\''])
     await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE auth_states ADD COLUMN link_uid TEXT').run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE comments ADD COLUMN reply_to TEXT').run().catch(() => {});
+  // every account's own sign-in becomes its first identity (Google or Discord); more can be linked later
+  await env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) SELECT provider, pid, id, email, created FROM users').run().catch(() => {});
   // the owner's account is marked as the developer of Rewynd (can be changed from the admin panel)
   await env.DB.prepare("UPDATE users SET role = 'dev' WHERE id = 'X6t3gn9eXyfw' AND (role IS NULL OR role = '')").run().catch(() => {});
   ready = true;
 }
+
+// ---------------- community settings (set from the control panel) ----------------
+const DEFAULTS = { filter: true, perMinute: 5, announce: null };
+async function sget(env) { const r = await env.DB.prepare("SELECT v FROM s_settings WHERE k = 'main'").first(); try { return { ...DEFAULTS, ...(r ? JSON.parse(r.v) : {}) }; } catch { return { ...DEFAULTS }; } }
+async function sput(env, patch) { const v = { ...(await sget(env)), ...patch }; await env.DB.prepare("INSERT OR REPLACE INTO s_settings (k, v) VALUES ('main', ?)").bind(JSON.stringify(v)).run(); return v; }
 
 // ---------------- sign in ----------------
 const PROVIDERS = {
@@ -85,7 +99,8 @@ async function authStart(env, prov, url) {
   const P = PROVIDERS[prov]; if (!P || !P.id(env)) return J({ error: 'provider not set up' }, 400);
   const state = clean(url.searchParams.get('s'), 64);
   if (!/^[A-Za-z0-9]{24,64}$/.test(state)) return J({ error: 'bad state' }, 400);
-  await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token) VALUES (?, ?, NULL)').bind(state, now()).run();
+  const had = await env.DB.prepare('SELECT link_uid FROM auth_states WHERE state = ?').bind(state).first();
+  if (!had || !had.link_uid) await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token) VALUES (?, ?, NULL)').bind(state, now()).run();
   const q = new URLSearchParams({ client_id: P.id(env), redirect_uri: `${url.origin}/auth/${prov}/callback`, response_type: 'code', scope: P.scope, state, prompt: prov === 'google' ? 'select_account' : 'consent' });
   return Response.redirect(`${P.auth}?${q}`, 302);
 }
@@ -93,7 +108,7 @@ async function authStart(env, prov, url) {
 async function authCallback(env, prov, url) {
   const P = PROVIDERS[prov]; if (!P) return donePage(false, 'Unknown provider');
   const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
-  const st = await env.DB.prepare('SELECT created FROM auth_states WHERE state = ?').bind(state).first();
+  const st = await env.DB.prepare('SELECT created, link_uid FROM auth_states WHERE state = ?').bind(state).first();
   if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This sign-in link expired. Try again from Rewynd.');
   const tr = await fetch(P.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: `${url.origin}/auth/${prov}/callback` }) });
@@ -102,11 +117,25 @@ async function authCallback(env, prov, url) {
   const me = await P.me(tj.access_token);
   if (!me.pid) return donePage(false, 'Could not read your account.');
   const ban = await env.DB.prepare('SELECT reason FROM bans WHERE (provider = ? AND pid = ?) OR (email != \'\' AND email = ?)').bind(prov, String(me.pid), clean(me.email, 120) || '-').first();
-  let u = await env.DB.prepare('SELECT id, banned, ban_reason FROM users WHERE provider = ? AND pid = ?').bind(prov, String(me.pid)).first();
+  const idn = await env.DB.prepare('SELECT uid FROM identities WHERE provider = ? AND pid = ?').bind(prov, String(me.pid)).first();
+  // linking a second sign-in (Google or Discord) to an account that is already signed in
+  if (st.link_uid) {
+    if (ban) return donePage(false, 'This account is banned. هذا الحساب محظور.');
+    if (idn && idn.uid !== st.link_uid) return donePage(false, 'This ' + prov + ' account already belongs to another Rewynd account. Delete that account first, or use another one. هذا الحساب مرتبط بحساب Rewynd آخر.');
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), st.link_uid, clean(me.email, 120), now()),
+      env.DB.prepare("UPDATE auth_states SET token = 'linked' WHERE state = ?").bind(state),
+    ]);
+    return donePage(true, 'Linked. You can sign in with it from now on. تم الربط، ويمكنك الدخول به من الآن.');
+  }
+  let u = idn ? await env.DB.prepare('SELECT id, banned, ban_reason FROM users WHERE id = ?').bind(idn.uid).first() : null;
   if (ban || (u && u.banned)) return donePage(false, 'This account is banned from the Rewynd community. هذا الحساب محظور من مجتمع Rewynd.' + ((ban && ban.reason) || (u && u.ban_reason) ? ' — ' + ((ban && ban.reason) || u.ban_reason) : ''));
   if (!u) {
     const id = rnd(12), handle = await uniqueHandle(env, me.hint);
-    await env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, prov, String(me.pid), handle, clean(me.name, 40) || handle, me.avatar, now(), clean(me.email, 120)).run();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, prov, String(me.pid), handle, clean(me.name, 40) || handle, me.avatar, now(), clean(me.email, 120)),
+      env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), id, clean(me.email, 120), now()),
+    ]);
     u = { id };
   } else if (me.email) await env.DB.prepare("UPDATE users SET email = ? WHERE id = ? AND (email IS NULL OR email = '')").bind(clean(me.email, 120), u.id).run();
   const token = rnd(40);
@@ -122,6 +151,7 @@ async function authPoll(env, url) {
   const r = await env.DB.prepare('SELECT token FROM auth_states WHERE state = ?').bind(state).first();
   if (!r) return J({ error: 'expired' }, 404);
   if (!r.token) return J({ waiting: true });
+  if (r.token === 'linked') { await env.DB.prepare('DELETE FROM auth_states WHERE state = ?').bind(state).run(); return J({ linked: true }); }
   await env.DB.prepare('DELETE FROM auth_states WHERE state = ?').bind(state).run();
   return J({ token: r.token, me: await meOf(env, (await env.DB.prepare('SELECT uid FROM sessions WHERE token = ?').bind(r.token).first()).uid) });
 }
@@ -139,6 +169,10 @@ const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${orig
 async function meOf(env, uid) {
   const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, pinned FROM users WHERE id = ?').bind(uid).first();
   return u;
+}
+async function meFull(env, uid, origin) {
+  const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
+  return { ...userOut(u, origin), owner: uid === OWNER_ID, identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), pinned: u.pinned || '' };
@@ -229,7 +263,7 @@ export async function social(req, env, url) {
 
   if (p === '/api/s/me') {
     if (!uid) return need();
-    if (M === 'GET') { const u = await meOf(env, uid); return J({ me: { ...userOut(u, origin), owner: uid === OWNER_ID }, usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
+    if (M === 'GET') { return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
     if (M === 'PATCH') {
       const b = await req.json().catch(() => ({}));
       const sets = [], args = [];
@@ -256,9 +290,41 @@ export async function social(req, env, url) {
         }
       }
       if (sets.length) await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, uid).run();
-      return J({ me: userOut(await meOf(env, uid), origin) });
+      return J({ me: await meFull(env, uid, origin) });
     }
     if (M === 'DELETE') { await deleteUser(env, uid); return J({ ok: true }); }
+  }
+  // link another sign-in to this account: the app opens the returned address in the browser, then polls /auth/poll
+  if (p === '/api/s/link' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})); const prov = b.provider;
+    if (!PROVIDERS[prov] || !PROVIDERS[prov].id(env)) return J({ error: 'provider not set up' }, 400);
+    if (await env.DB.prepare('SELECT 1 x FROM identities WHERE uid = ? AND provider = ?').bind(uid, prov).first()) return J({ error: 'already linked' }, 409);
+    const state = rnd(32);
+    await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token, link_uid) VALUES (?, ?, NULL, ?)').bind(state, now(), uid).run();
+    return J({ url: `${origin}/auth/${prov}/start?s=${state}`, state });
+  }
+  if ((m = /^\/api\/s\/link\/(google|discord)$/.exec(p)) && M === 'DELETE') {
+    if (!uid) return need();
+    const ids = (await env.DB.prepare('SELECT provider, pid FROM identities WHERE uid = ?').bind(uid).all()).results || [];
+    if (ids.length < 2) return J({ error: 'last sign-in' }, 400);
+    const gone = ids.find((x) => x.provider === m[1]); if (!gone) return J({ ok: true });
+    const keep = ids.find((x) => x.provider !== m[1]);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM identities WHERE uid = ? AND provider = ?').bind(uid, m[1]),
+      env.DB.prepare('UPDATE users SET provider = ?, pid = ? WHERE id = ? AND provider = ?').bind(keep.provider, keep.pid, uid, m[1]),
+    ]);
+    return J({ ok: true });
+  }
+  if (p === '/api/s/announce') { const st = await sget(env); return J({ announce: st.announce || null }); }
+  if ((m = /^\/api\/s\/u\/([^/]{1,120})\/(followers|following)$/.exec(p))) {
+    let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
+    const u = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND COALESCE(banned, 0) = 0').bind(hd).first(); if (!u) return J({ error: 'not found' }, 404);
+    const q = m[2] === 'followers' ? 'SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM follows f JOIN users u ON u.id = f.a WHERE f.b = ? AND COALESCE(u.banned, 0) = 0 ORDER BY f.created DESC LIMIT 300'
+      : 'SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM follows f JOIN users u ON u.id = f.b WHERE f.a = ? AND COALESCE(u.banned, 0) = 0 ORDER BY f.created DESC LIMIT 300';
+    const { results } = await env.DB.prepare(q).bind(u.id).all();
+    const mine = uid ? new Set(((await env.DB.prepare('SELECT b FROM follows WHERE a = ?').bind(uid).all()).results || []).map((x) => x.b)) : new Set();
+    return J({ users: (results || []).map((x) => ({ ...userOut(x, origin), followed: mine.has(x.id), isMe: x.id === uid })) });
   }
   // notifications
   if (p === '/api/s/notes') {
@@ -306,7 +372,7 @@ export async function social(req, env, url) {
     await env.CLIPS.put(key, buf, { httpMetadata: { contentType: ct } });
     await env.DB.batch([env.DB.prepare(`UPDATE users SET ${m[1]} = ? WHERE id = ?`).bind(key, uid), env.DB.prepare('INSERT INTO media (key, uid, size, created) VALUES (?, ?, ?, ?)').bind(key, uid, buf.byteLength, now())]);
     if (old && old.k && old.k.startsWith('s/')) { await env.CLIPS.delete(old.k).catch(() => {}); await env.DB.prepare('DELETE FROM media WHERE key = ?').bind(old.k).run(); }
-    return J({ me: userOut(await meOf(env, uid), origin) });
+    return J({ me: await meFull(env, uid, origin) });
   }
   if (p === '/api/s/signout' && M === 'POST') { const h = (req.headers.get('authorization') || '').slice(7); await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return J({ ok: true }); }
 
@@ -323,7 +389,7 @@ export async function social(req, env, url) {
     const id = rnd(10), vkey = `s/v/${id}.mp4`;
     await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)')
-      .bind(id, uid, clean(url.searchParams.get('title'), 120) || 'Clip', clean(url.searchParams.get('game'), 60), vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now()).run();
+      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', clean(url.searchParams.get('game'), 60), vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now()).run();
     return J({ id, removedOld: removed });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/thumb$/.exec(p)) && M === 'PUT') {
@@ -379,10 +445,19 @@ export async function social(req, env, url) {
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     const post = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ${OK_USER}`).bind(id).first();
     if (!post) return J({ error: 'not found' }, 404);
-    const { results } = await env.DB.prepare(`SELECT c.id, c.body, c.created, u.handle, u.name, u.avatar, u.verified, u.role, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? AND ${OK_USER} ORDER BY c.created ASC LIMIT 200`).bind(id).all();
-    return J({ post: postOut(post, origin), comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, mine: c.uid === uid, canDelete: !!uid && (c.uid === uid || post.uid === uid), user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '' } })) });
+    const { results } = await env.DB.prepare(`SELECT c.id, c.body, c.created, c.reply_to, u.handle, u.name, u.avatar, u.verified, u.role, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? AND ${OK_USER} ORDER BY c.created ASC LIMIT 200`).bind(id).all();
+    return J({ post: postOut(post, origin), comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, replyTo: c.reply_to || null, mine: c.uid === uid, canDelete: !!uid && (c.uid === uid || post.uid === uid), user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '' } })) });
   }
-  if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/view$/.exec(p)) && M === 'POST') { await env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(m[1]).run(); return J({ ok: true }); }
+  // one view per person (signed in: the account; otherwise the network address, hashed), never the clip's own owner
+  if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/view$/.exec(p)) && M === 'POST') {
+    const post = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (!post) return J({ ok: true });
+    if (uid && uid === post.uid) return J({ ok: true, own: true });
+    let viewer = uid ? 'u:' + uid : '';
+    if (!viewer) { const ip = req.headers.get('cf-connecting-ip') || ''; const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip + '|' + (req.headers.get('user-agent') || '') + '|rw')); viewer = 'a:' + [...new Uint8Array(d)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join(''); }
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO views (pid, viewer, created) VALUES (?, ?, ?)').bind(m[1], viewer, now()).run();
+    if (r.meta.changes) await env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(m[1]).run();
+    return J({ ok: true, counted: !!r.meta.changes });
+  }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/like$/.exec(p))) {
     if (!uid) return need();
     if (M === 'POST') { const r = await env.DB.prepare('INSERT OR IGNORE INTO likes (pid, uid, created) VALUES (?, ?, ?)').bind(m[1], uid, now()).run(); if (r.meta.changes) { await env.DB.prepare('UPDATE posts SET likes = likes + 1 WHERE id = ?').bind(m[1]).run(); const o = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (o) await notify(env, o.uid, uid, 'like', m[1]); } }
@@ -392,19 +467,37 @@ export async function social(req, env, url) {
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/comments$/.exec(p)) && M === 'POST') {
     if (!uid) return need();
-    const b = await req.json().catch(() => ({})); const body = clean(b.body, 500); if (!body) return J({ error: 'empty' }, 400);
+    const b = await req.json().catch(() => ({})); let body = clean(b.body, 500); if (!body) return J({ error: 'empty' }, 400);
+    const o = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (!o) return J({ error: 'not found' }, 404);
+    const cfg = await sget(env);
+    // slow down spam: a few comments a minute, and never the same words twice in a row
+    if (uid !== OWNER_ID) {
+      const recent = await env.DB.prepare('SELECT COUNT(*) n FROM comments WHERE uid = ? AND created > ?').bind(uid, now() - 60e3).first();
+      if (recent.n >= Math.max(1, Number(cfg.perMinute) || 5)) return J({ error: 'slow down' }, 429);
+      if (await env.DB.prepare('SELECT 1 x FROM comments WHERE uid = ? AND pid = ? AND body = ? AND created > ?').bind(uid, m[1], body, now() - 10 * 60e3).first()) return J({ error: 'duplicate' }, 429);
+    }
+    if (cfg.filter) body = filterText(body).text;
+    // a reply always hangs under the first comment of its thread
+    let replyTo = null, parent = null;
+    if (b.replyTo) { parent = await env.DB.prepare('SELECT id, uid, reply_to FROM comments WHERE id = ? AND pid = ?').bind(String(b.replyTo), m[1]).first(); if (parent) replyTo = parent.reply_to || parent.id; }
     const id = rnd(10);
-    await env.DB.batch([env.DB.prepare('INSERT INTO comments (id, pid, uid, body, created) VALUES (?, ?, ?, ?, ?)').bind(id, m[1], uid, body, now()), env.DB.prepare('UPDATE posts SET comments = comments + 1 WHERE id = ?').bind(m[1])]);
+    await env.DB.batch([env.DB.prepare('INSERT INTO comments (id, pid, uid, body, created, reply_to) VALUES (?, ?, ?, ?, ?, ?)').bind(id, m[1], uid, body, now(), replyTo), env.DB.prepare('UPDATE posts SET comments = comments + 1 WHERE id = ?').bind(m[1])]);
     const u = await meOf(env, uid);
-    const o = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (o) await notify(env, o.uid, uid, 'comment', m[1], body);
-    return J({ comment: { id, body, created: now(), mine: true, canDelete: true, user: { handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '' } } });
+    const told = new Set([uid]);
+    if (parent && !told.has(parent.uid)) { await notify(env, parent.uid, uid, 'reply', m[1], body); told.add(parent.uid); }
+    // @mentions (up to 5 people)
+    const tags = [...new Set([...body.matchAll(/@([\p{L}\p{N}_.]{1,30})/gu)].map((x) => x[1]))].slice(0, 5);
+    for (const tg of tags) { const mu = await env.DB.prepare('SELECT id FROM users WHERE lower(handle) = lower(?) AND COALESCE(banned, 0) = 0').bind(tg).first(); if (mu && !told.has(mu.id)) { await notify(env, mu.id, uid, 'mention', m[1], body); told.add(mu.id); } }
+    if (!told.has(o.uid)) await notify(env, o.uid, uid, 'comment', m[1], body);
+    return J({ comment: { id, body, created: now(), replyTo, mine: true, canDelete: true, user: { handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '' } } });
   }
   if ((m = /^\/api\/s\/comments\/([A-Za-z0-9]+)$/.exec(p)) && M === 'DELETE') {
     if (!uid) return need();
     const c = await env.DB.prepare('SELECT c.uid, c.pid, p.uid owner FROM comments c JOIN posts p ON p.id = c.pid WHERE c.id = ?').bind(m[1]).first();
     if (!c || (c.uid !== uid && c.owner !== uid)) return J({ error: 'not yours' }, 403);
-    await env.DB.batch([env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(m[1]), env.DB.prepare('UPDATE posts SET comments = MAX(0, comments - 1) WHERE id = ?').bind(c.pid)]);
-    return J({ ok: true });
+    const kids = await env.DB.prepare('SELECT COUNT(*) n FROM comments WHERE reply_to = ?').bind(m[1]).first();
+    await env.DB.batch([env.DB.prepare('DELETE FROM comments WHERE id = ? OR reply_to = ?').bind(m[1], m[1]), env.DB.prepare('UPDATE posts SET comments = MAX(0, comments - ?) WHERE id = ?').bind(1 + kids.n, c.pid)]);
+    return J({ ok: true, removed: 1 + kids.n });
   }
   if ((m = /^\/api\/s\/follow\/([A-Za-z0-9]+)$/.exec(p))) {
     if (!uid) return need();
@@ -446,7 +539,7 @@ export async function socialPage(req, env, url) {
   }
   const page = await env.ASSETS.fetch(new Request(new URL('/community.html', url.origin)));
   let html = await page.text();
-  html = html.replace('<!--OG-->', `<title>${esc(title)}</title><meta property="og:site_name" content="Rewynd"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}">${video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta name="twitter:card" content="player">` : '<meta name="twitter:card" content="summary_large_image">'}`);
+  html = html.replace('<!--OG-->', `<title>${esc(title)}</title><meta property="og:site_name" content="Rewynd"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ff5b3a">${video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="1280"><meta property="og:video:height" content="720"><meta property="og:image:width" content="640"><meta property="og:image:height" content="360"><meta name="twitter:card" content="player"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">` : '<meta name="twitter:card" content="summary_large_image">'}`);
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
@@ -465,6 +558,7 @@ async function deleteUser(env, id) {
   st.push(env.DB.prepare('DELETE FROM comments WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM likes WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
+    env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }
@@ -514,12 +608,13 @@ async function admin(req, env, url) {
         env.DB.prepare('UPDATE users SET banned = 1, ban_reason = ? WHERE id = ?').bind(reason, u.id),
         env.DB.prepare('INSERT OR REPLACE INTO bans (provider, pid, email, reason, created) VALUES (?, ?, ?, ?, ?)').bind(u.provider, u.pid, u.email || '', reason, now()),
         env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(u.id),
+        env.DB.prepare("INSERT OR REPLACE INTO bans (provider, pid, email, reason, created) SELECT provider, pid, COALESCE(email, ''), ?, ? FROM identities WHERE uid = ?").bind(reason, now(), u.id),
       ]);
       if (b.purge) await deleteUser(env, u.id);
       return J({ ok: true });
     }
     if (M === 'DELETE') {
-      await env.DB.batch([env.DB.prepare("UPDATE users SET banned = 0, ban_reason = '' WHERE id = ?").bind(u.id), env.DB.prepare('DELETE FROM bans WHERE provider = ? AND pid = ?').bind(u.provider, u.pid)]);
+      await env.DB.batch([env.DB.prepare("UPDATE users SET banned = 0, ban_reason = '' WHERE id = ?").bind(u.id), env.DB.prepare('DELETE FROM bans WHERE provider = ? AND pid = ?').bind(u.provider, u.pid), env.DB.prepare('DELETE FROM bans WHERE EXISTS (SELECT 1 FROM identities i WHERE i.uid = ? AND i.provider = bans.provider AND i.pid = bans.pid)').bind(u.id)]);
       return J({ ok: true });
     }
   }
@@ -552,6 +647,16 @@ async function admin(req, env, url) {
     // every open report about the same thing is closed together
     await env.DB.prepare("UPDATE reports SET status = 'done' WHERE kind = ? AND target = ?").bind(r.kind, r.target).run();
     return J({ ok: true });
+  }
+  if (p === 'settings') {
+    if (M === 'GET') return J(await sget(env));
+    if (M === 'POST') {
+      const b = await req.json().catch(() => ({})); const patch = {};
+      if (b.filter !== undefined) patch.filter = !!b.filter;
+      if (b.perMinute !== undefined) patch.perMinute = Math.max(1, Math.min(60, Math.round(Number(b.perMinute) || 5)));
+      if (b.announce !== undefined) patch.announce = b.announce && clean(b.announce.text, 400) ? { id: rnd(8), text: clean(b.announce.text, 400), kind: ['info', 'update', 'event', 'warn'].includes(b.announce.kind) ? b.announce.kind : 'info', link: /^https:\/\//.test(b.announce.link || '') ? clean(b.announce.link, 300) : '', created: now() } : null;
+      return J(await sput(env, patch));
+    }
   }
   if (p === 'stats' && M === 'GET') {
     const day = 864e5, since = now() - 14 * day;

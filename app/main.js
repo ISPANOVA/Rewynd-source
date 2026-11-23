@@ -1,5 +1,5 @@
 // Rewynd — main process
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, dialog, shell, clipboard, screen, nativeImage, desktopCapturer } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, dialog, shell, clipboard, screen, nativeImage, desktopCapturer, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -474,6 +474,7 @@ function ipc() {
   h('cm:signOut', () => community.signOut());
   h('cm:api', (method, p, body) => community.api(method, p, body));
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
+  h('cm:link', (prov) => community.link(prov));
   h('cm:image', async (kind) => {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] });
     if (r.canceled || !r.filePaths[0]) return null;
@@ -651,6 +652,33 @@ async function startupUpdate(hidden) {
   return false;
 }
 
+// ---- Windows notifications: likes, comments, replies, mentions and new followers while Rewynd is not in front ----
+let noteTimer = null;
+async function noteWatch() {
+  clearTimeout(noteTimer); noteTimer = setTimeout(noteWatch, 90e3);
+  try {
+    const s = settings.load();
+    if (s.desktopNotes === false || !community.signedIn() || !Notification.isSupported()) return;
+    if (win && !win.isDestroyed() && win.isVisible() && win.isFocused()) return; // the bell in the app shows them
+    const r = await community.api('GET', '/api/s/notes');
+    const last = s.lastNoteToast || 0;
+    const fresh = (r.notes || []).filter((n) => !n.seen && n.created > last).sort((a, b) => a.created - b.created);
+    if (!fresh.length) return;
+    settings.save({ lastNoteToast: fresh[fresh.length - 1].created });
+    if (!last) return; // first run: don't flood with old ones
+    const ar = s.language !== 'en';
+    const what = (n) => ({ like: L('أعجبه مقطعك', 'liked your clip'), comment: L('علّق على مقطعك', 'commented on your clip'), reply: L('ردّ على تعليقك', 'replied to your comment'), mention: L('أشار إليك في تعليق', 'mentioned you in a comment'), follow: L('بدأ متابعتك', 'started following you') }[n.kind] || '');
+    const show = (title, body, n) => {
+      const nt = new Notification({ title, body, icon: icon(), silent: false });
+      nt.on('click', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } if (n) send('open-note', { post: n.post, handle: n.user.handle }); });
+      nt.show();
+    };
+    if (fresh.length > 3) show('Rewynd', ar ? `لديك ${fresh.length} إشعارات جديدة` : `You have ${fresh.length} new notifications`, null);
+    else for (const n of fresh) show(n.user.name, `${what(n)}${n.body ? ': ' + n.body : ''}`.slice(0, 180), n);
+    void ar;
+  } catch {}
+}
+
 app.whenReady().then(async () => {
   ipc();
   const s0 = settings.load();
@@ -668,6 +696,7 @@ app.whenReady().then(async () => {
   watchClips();
   phone.start();
   startFgWatch();
+  setTimeout(noteWatch, 20000);
   setTimeout(checkDisk, 20000); setInterval(checkDisk, 10 * 60e3);
   runCommand(process.argv);
   setTimeout(() => library.cleanup().catch(() => {}), 60000); setInterval(() => library.cleanup().catch(() => {}), 3600 * 1000);

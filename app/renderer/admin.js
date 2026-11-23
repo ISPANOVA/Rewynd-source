@@ -16,9 +16,10 @@ const ICA = {
   clips: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>',
   bans: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>',
   updates: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
+  community: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="M18 11v2M18 19v2M22.3 13.5l-1.7 1M15.4 17.5l-1.7 1M22.3 18.5l-1.7-1M15.4 14.5l-1.7-1"/></svg>',
   links: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
 };
-const TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+const TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
 // the rail item appears only for the owner
 function adRail() {
@@ -47,7 +48,7 @@ function adHead(title, sub, right = '') { return `<header class="ad-h"><div><h1>
 async function adShow() {
   const el = $('#ad-main'); if (!el) return;
   el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
-  try { await ({ overview: adOverview, reports: adReports, users: adUsers, clips: adClips, bans: adBans, updates: adUpdates, links: adLinks })[AD.tab](el); }
+  try { await ({ overview: adOverview, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks })[AD.tab](el); }
   catch (e) { el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   pop(el);
 }
@@ -269,4 +270,30 @@ async function adLinks(el) {
   $('#l-clean', el).onclick = async () => { const r = await oapi('cleanup', 'POST'); flash(A(`حُذف ${r.removed}`, `Removed ${r.removed}`)); adShow(); };
   $$('[data-lo]', el).forEach((b) => (b.onclick = async () => call('sys:open', (await call('cm:cloud')) + '/v/' + b.dataset.lo)));
   $$('[data-ld]', el).forEach((b) => (b.onclick = async () => { if (await adConfirm(A('حذف هذا الرابط؟', 'Delete this link?'), A('حذف', 'Delete'))) { await oapi('clip/' + b.dataset.ld, 'DELETE'); adShow(); } }));
+}
+
+// ---------- announcement + comment filter ----------
+async function adCommunity(el) {
+  const st = await sapi('settings'), a = st.announce;
+  const KN = { info: A('معلومة', 'Info'), update: A('تحديث', 'Update'), event: A('مسابقة أو حدث', 'Event'), warn: A('تنبيه', 'Warning') };
+  el.innerHTML = adHead(A('الإعلانات والإشراف', 'Announcements & moderation'), A('رسالة تظهر أعلى البرنامج عند كل المستخدمين، وفلتر الكلام السيئ في التعليقات.', 'A message shown at the top of Rewynd for everyone, and the bad-word filter for comments.')) + `
+    <div class="ad-card"><h3>${A('إعلان للجميع', 'Announcement for everyone')}</h3>
+      ${a ? `<div class="ann k-${a.kind} preview"><span class="ann-ic"></span><p dir="auto">${esc(a.text)}</p><span class="ad-tag">${A('منشور الآن', 'Live now')}</span></div>` : ''}
+      <div class="ad-form">
+        <label class="cm-fl wide"><span>${A('النص', 'Text')}</span><textarea id="an-t" rows="3" maxlength="400" dir="auto" placeholder="${A('مثال: مسابقة أفضل لقطة هذا الأسبوع!', 'e.g. Best clip of the week contest!')}">${esc(a ? a.text : '')}</textarea></label>
+        <label class="cm-fl"><span>${A('النوع', 'Type')}</span><select id="an-k" class="ad-in">${Object.entries(KN).map(([k, v]) => `<option value="${k}" ${a && a.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="cm-fl"><span>${A('رابط (اختياري)', 'Link (optional)')}</span><input id="an-l" dir="ltr" placeholder="https://" value="${esc(a ? a.link : '')}"></label>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="btn brass" id="an-go">${a ? A('تحديث الإعلان', 'Update') : A('نشر الإعلان', 'Publish')}</button>${a ? `<button class="btn ghost" id="an-x">${A('إزالة الإعلان', 'Remove')}</button>` : ''}<span class="ad-note" style="margin:0">${A('يظهر حتى يغلقه كل مستخدم بنفسه.', 'Stays until each person closes it.')}</span></div></div>
+    <div class="ad-card"><h3>${A('التعليقات', 'Comments')}</h3>
+      <label class="ad-opt"><input type="checkbox" id="mf-on" ${st.filter ? 'checked' : ''}><span>${A('إخفاء الكلام السيئ تلقائيًا (عربي وإنجليزي) في التعليقات وعناوين الفيديوهات', 'Hide bad words automatically (Arabic and English) in comments and clip titles')}</span></label>
+      <div class="ad-form" style="margin-top:6px"><label class="cm-fl"><span>${A('أقصى عدد تعليقات للشخص في الدقيقة', 'Most comments per person per minute')}</span><input type="number" id="mf-n" min="1" max="60" value="${st.perMinute}"></label></div>
+      <div class="row" style="margin-top:14px"><button class="btn brass" id="mf-go">${A('حفظ', 'Save')}</button></div></div>`;
+  $('#an-go', el).onclick = async () => {
+    const text = $('#an-t', el).value.trim(); if (!text) return flash(A('اكتب نص الإعلان', 'Type the announcement'));
+    const link = $('#an-l', el).value.trim(); if (link && !/^https:\/\//.test(link)) return flash(A('الرابط يجب أن يبدأ بـ https://', 'The link must start with https://'));
+    await sapi('settings', 'POST', { announce: { text, kind: $('#an-k', el).value, link } }); flash(A('نُشر الإعلان', 'Announcement published')); saveSettings({ annSeen: '' }, true); setTimeout(cmAnnounce, 300); adShow();
+  };
+  if ($('#an-x', el)) $('#an-x', el).onclick = async () => { await sapi('settings', 'POST', { announce: null }); $('#ann')?.remove(); flash(A('أُزيل الإعلان', 'Removed')); adShow(); };
+  $('#mf-go', el).onclick = async () => { await sapi('settings', 'POST', { filter: $('#mf-on', el).checked, perMinute: +$('#mf-n', el).value }); flash(A('حُفظ', 'Saved')); };
 }

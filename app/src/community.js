@@ -94,4 +94,22 @@ async function image(kind, file) {
   return j.me;
 }
 
-module.exports = { api, signIn, cancelSignIn, signOut, publish, image, signedIn: () => !!token() };
+/** Link Google or Discord to the account that is signed in (sign in with either one afterwards). */
+async function link(provider) {
+  const r = await api('POST', '/api/s/link', { provider });
+  if (signing) signing.cancelled = true;
+  const job = signing = { cancelled: false };
+  await shell.openExternal(r.url);
+  const end = Date.now() + 5 * 60e3;
+  while (Date.now() < end && !job.cancelled) {
+    await new Promise((res) => setTimeout(res, 1800));
+    const p = await share.request(`${cloud()}/auth/poll?s=${r.state}`).catch(() => null);
+    if (!p) continue;
+    const j = p.json() || {};
+    if (j.linked) return (await api('GET', '/api/s/me')).me;
+    if (p.status === 404 && Date.now() > end - 4 * 60e3) throw new Error('EXPIRED');
+  }
+  throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
+}
+
+module.exports = { api, signIn, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };

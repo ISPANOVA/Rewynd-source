@@ -1042,6 +1042,7 @@ async function renderSettings() {
           return `<button class="tc ${(s.theme || 'rewynd') === k ? 'on' : ''}" data-theme="${k}" title="${nm}" data-pc="${[c[0], c[2], c[4], c[5], c[7], c[8]].join(',')}">
             <svg class="pvs" viewBox="0 0 160 96" preserveAspectRatio="none"><rect width="160" height="96" fill="${c[0]}"/><rect width="160" height="10" fill="${c[2]}"/><circle cx="6" cy="5" r="2.5" fill="${c[8]}"/><rect y="10" width="24" height="86" fill="${c[2]}"/><rect x="7" y="17" width="10" height="5" rx="2" fill="${c[8]}"/><rect x="7" y="27" width="10" height="5" rx="2" fill="${c[4]}"/><rect x="7" y="37" width="10" height="5" rx="2" fill="${c[4]}"/><rect x="7" y="47" width="10" height="5" rx="2" fill="${c[4]}"/><rect x="32" y="17" width="54" height="5" rx="2" fill="${c[5]}"/><rect x="32" y="26" width="34" height="3" rx="1.5" fill="${c[7]}"/><rect x="122" y="15" width="30" height="10" rx="5" fill="${c[8]}"/><rect x="32" y="36" width="58" height="26" rx="4" fill="${c[8]}" opacity=".55"/><circle cx="61" cy="49" r="4" fill="${c[5]}"/><rect x="95" y="36" width="57" height="26" rx="4" fill="${c[4]}"/><rect x="32" y="66" width="58" height="24" rx="4" fill="${c[4]}"/><rect x="95" y="66" width="57" height="24" rx="4" fill="${c[4]}"/></svg><span class="nm"><i class="dt"></i>${nm}<svg class="ok"><use href="#i-check"/></svg></span></button>`; }).join('')}</div></div>
       ${setting(t('s_motion'), t('s_motion_d'), sw('g-motion', (s.motion || 'on') !== 'off'))}
+      ${setting(t('s_dnotes'), t('s_dnotes_d'), sw('g-dnotes', s.desktopNotes !== false))}
       ${setting(t('s_gamehint'), t('s_gamehint_d'), sw('g-hint', s.gameHint !== false))}
       ${setting(t('s_lang'), '', `<select id="g-lang">${opt('ar', s.language, 'العربية')}${opt('en', s.language, 'English')}</select>`)}
       ${setting(t('s_startup'), '', sw('g-start', s.startWithWindows))}
@@ -1129,6 +1130,7 @@ async function renderSettings() {
   $('#g-start').onchange = (e) => saveSettings({ startWithWindows: e.target.checked });
   $('#g-min').onchange = (e) => saveSettings({ startMinimized: e.target.checked });
   $('#g-auto').onchange = (e) => saveSettings({ autoStartBuffer: e.target.checked });
+  $('#g-dnotes').onchange = (e) => saveSettings({ desktopNotes: e.target.checked });
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
   $('#g-games').onchange = (e) => { saveSettings({ recordWhen: e.target.checked ? 'games' : 'always' }); renderStatus(); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
