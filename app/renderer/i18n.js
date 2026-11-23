@@ -255,3 +255,5 @@ Object.assign(I18N.ar, { save_new: 'حفظ كمقطع جديد', save_new_d: 'ي
 Object.assign(I18N.en, { save_new: 'Save as a new clip', save_new_d: 'The original stays as it is', save_replace: 'Save to this clip', save_replace_d: 'The edit replaces the original; the original goes to the Recycle Bin', replacing: 'Replacing the clip…', replaced: 'Edit saved to the same clip' });
 Object.assign(I18N.ar, { save_edit: 'حفظ' }); Object.assign(I18N.en, { save_edit: 'Save' });
 Object.assign(I18N.ar, { v_listen: 'استمع للنطق' }); Object.assign(I18N.en, { v_listen: 'Hear it' });
+Object.assign(I18N.ar, { st_wait_game: 'في انتظار لعبة', s_games_only: 'التسجيل أثناء اللعب فقط', s_games_only_d: 'يبدأ التسجيل تلقائيًا عند فتح لعبة ويتوقف عند إغلاقها، فلا يستهلك البرنامج كرت الشاشة وأنت لا تلعب. يمكنك تشغيله يدويًا في أي وقت.' });
+Object.assign(I18N.en, { st_wait_game: 'Waiting for a game', s_games_only: 'Record only while playing', s_games_only_d: 'Recording starts by itself when a game opens and stops when it closes, so Rewynd uses no GPU while you are not playing. You can still start it by hand at any time.' });

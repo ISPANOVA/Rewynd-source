@@ -283,7 +283,7 @@ function renderChips() {
     const c = $('#tb-clock'), l = $('#tb-st'); if (!c) return;
     if (st.recording) { l.textContent = t('st_rec'); c.textContent = clock((Date.now() - st.recording.since) / 1000); }
     else if (st.running) { l.textContent = t('st_since'); c.textContent = clock((Date.now() - (st.startedAt || Date.now())) / 1000); }
-    else { l.textContent = t('st_off'); c.textContent = ''; }
+    else { l.textContent = (S.settings.recordWhen || 'games') === 'games' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
     const hc = $('#h-clock'); if (hc) hc.textContent = c.textContent;
   };
   clearInterval(chipTimer); tick(); if (st.running) chipTimer = setInterval(tick, 1000);
@@ -353,7 +353,7 @@ function renderHome() {
       <div class="card h-main">
         <div class="h-body">
           <div class="h-left">
-            <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
+            <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : (S.settings.recordWhen || 'games') === 'games' ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
             <div class="h-big">${t('home_big')}</div>
             <div class="save-buttons" style="--n:${Math.max(1, s.hotkeys.length)}">
               ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}>
@@ -387,7 +387,7 @@ function renderHome() {
     <div class="day-head">${t('recent')} <button class="btn sm ghost" data-go="library">${t('see_all')}</button></div>
     ${recent.length ? latestHtml(recent[0]) + `<div class="clips">${recent.slice(1, 5).map(clipCard).join('')}</div>` : emptyHtml('home')}`;
   $$('[data-save]').forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
-  $('#btn-buffer').onclick = async () => { $('#status-text').textContent = t('st_starting'); S.status = await call('rec:toggleBuffer'); renderStatus(); };
+  $('#btn-buffer').onclick = async () => { const b = $('#btn-buffer'); b.disabled = true; S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); };
   $('#btn-rec').onclick = () => call('rec:toggleRecord');
   if ($('#btn-recpause')) $('#btn-recpause').onclick = () => call('rec:pause');
   $('#btn-shot').onclick = () => call('rec:screenshot').then(() => flash(t('saved'))).catch((e) => flash(e.message));
@@ -1060,6 +1060,7 @@ async function renderSettings() {
       ${setting(t('s_lang'), '', `<select id="g-lang">${opt('ar', s.language, 'العربية')}${opt('en', s.language, 'English')}</select>`)}
       ${setting(t('s_startup'), '', sw('g-start', s.startWithWindows))}
       ${setting(t('s_minimized'), '', sw('g-min', s.startMinimized))}
+      ${setting(t('s_games_only'), t('s_games_only_d'), sw('g-games', (s.recordWhen || 'games') === 'games'))}
       ${setting(t('s_autobuf'), '', sw('g-auto', s.autoStartBuffer))}
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
       ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
@@ -1142,6 +1143,7 @@ async function renderSettings() {
   $('#g-start').onchange = (e) => saveSettings({ startWithWindows: e.target.checked });
   $('#g-min').onchange = (e) => saveSettings({ startMinimized: e.target.checked });
   $('#g-auto').onchange = (e) => saveSettings({ autoStartBuffer: e.target.checked });
+  $('#g-games').onchange = (e) => { saveSettings({ recordWhen: e.target.checked ? 'games' : 'always' }); renderStatus(); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
   $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
 }

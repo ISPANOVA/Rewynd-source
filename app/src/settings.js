@@ -73,6 +73,7 @@ function defaults() {
     noOverlap: true,             // a new clip never repeats footage already in the previous one
     cooldownSeconds: 6,          // same trigger fired again within this time = one clip
     autoStartBuffer: true,
+    recordWhen: 'games', // 'games' = only while a game runs (lightest), 'always' = the whole time
     skipVersion: '',
     whatsNew: null
   };

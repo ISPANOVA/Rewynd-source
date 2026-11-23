@@ -295,6 +295,29 @@ function showOverlay(d) {
   ovWin.webContents.executeJavaScript('window.rwOpen && window.rwOpen()').catch(() => {});
 }
 
+// ---- record only while a game runs (default): no game = nothing captured, nothing encoded, ~0% GPU ----
+let gameRun = null;      // exe of the game we started recording for
+let manualOn = false;    // the person started the replay by hand: never stop it on our own
+let gameCheck = null;
+const gamesOnly = () => (settings.load().recordWhen || 'games') === 'games';
+function exeAlive(exe) {
+  return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
+}
+async function onGameSeen(exe) {
+  if (!gamesOnly() || recorder.running || settings.load().firstRun) return;
+  gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
+  try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
+  clearInterval(gameCheck);
+  let missing = 0;
+  gameCheck = setInterval(async () => {
+    if (!gameRun) { clearInterval(gameCheck); return; }
+    if (await exeAlive(gameRun)) { missing = 0; return; }
+    if (++missing < 2 || recorder.rec || recorder.saving) return; // a moment of grace, and never cut a long recording or a save
+    recorder.emit('log', 'game ' + gameRun + ' closed -> stop'); gameRun = null; clearInterval(gameCheck);
+    if (!manualOn && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
+  }, 5000);
+}
+
 // ---- when a game opens: a short reminder of the shortcuts (once per game, per run) ----
 let fgWatch = null; const hinted = new Set();
 const NOT_GAMES = /^(explorer|rewynd|electron|chrome|msedge|firefox|brave|opera|vlc|mpc-hc64|mpv|powerpnt|winword|excel|code|devenv|discord|telegram|whatsapp|obs64|photos|video\.ui|applicationframehost|searchhost|shellexperiencehost|startmenuexperiencehost|lockapp|claude|steamwebhelper|dwm|taskmgr|mstsc|zoom|teams|ms-teams|notepad)$/i;
@@ -313,8 +336,9 @@ function startFgWatch() {
       if (!NOT_GAMES.test(exe) && full === '1' && title) {
         const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
+        onGameSeen(exe);
       }
-      if (full !== '1' || !s.gameHint || !recorder.running || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
+      if (full !== '1' || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
       hinted.add(exe.toLowerCase());
       const first = s.hotkeys[0];
       // one row per shortcut: the keys, then what they do
@@ -361,7 +385,7 @@ function buildTray() {
     ...s.hotkeys.map((h) => ({ label: `${L('احفظ آخر', 'Save last')} ${fmtDur(h.seconds)}  (${h.accel})`, click: () => saveClip(h.seconds, 'tray') })),
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
     { label: recorder.running ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
-      click: async () => { recorder.running ? await recorder.stop() : await recorder.start(); buildTray(); } },
+      click: async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); } },
     { type: 'separator' },
     { label: L('إغلاق البرنامج', 'Quit'), click: () => { app.isQuitting = true; app.quit(); } }
   ]));
@@ -400,7 +424,7 @@ function ipc() {
   h('rec:toggleRecord', () => toggleRecording());
   h('rec:pause', () => recorder.recordPause());
   h('rec:screenshot', () => recorder.screenshot());
-  h('rec:toggleBuffer', async () => { recorder.running ? await recorder.stop() : await recorder.start(); buildTray(); return recorder.status(); });
+  h('rec:toggleBuffer', async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); return recorder.status(); });
   h('rec:redetect', async () => { recorder.encoder = null; recorder.capture = null; await recorder.restart(); return recorder.status(); });
 
   h('lib:list', async () => (await library.list()).map(withUrl));
@@ -632,7 +656,7 @@ app.whenReady().then(async () => {
   setTimeout(() => library.cleanup().catch(() => {}), 60000); setInterval(() => library.cleanup().catch(() => {}), 3600 * 1000);
   setTimeout(toastWindow, 400); // warm up the overlay so the first notice is instant
 
-  if (s.autoStartBuffer && !s.firstRun) recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
+  if (s.autoStartBuffer && !s.firstRun && !gamesOnly()) recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
   voice.start();
   // shown once after an update, only when the owner wrote "what's new"
   const wn = s.whatsNew;
