@@ -296,6 +296,7 @@ class Recorder extends EventEmitter {
       `window=${s.captureWindow || ''}`, `pics=${pics.length}`, ...pics.map((p, i) => `pic.${i}=${p.line}`), `fps=${s.fps}`, `kbps=${s.bitrate * 1000}`,
       `cursor=${s.showCursor ? 1 : 0}`, `noise=${s.audio.noiseSuppression ? 1 : 0}`,
       `encoder=${({ h264_nvenc: 'obs_nvenc_h264_tex', h264_amf: 'h264_texture_amf', h264_qsv: 'obs_qsv11_v2', libx264: 'obs_x264' })[s.encoder] || 'auto'}`,
+      `gpu=${this.forceAutoGpu ? 'auto' : (({ h264_nvenc: 'nvenc', h264_amf: 'amf', h264_qsv: 'qsv', libx264: 'x264', obs_nvenc_h264_tex: 'nvenc', h264_texture_amf: 'amf', obs_qsv11_v2: 'qsv', obs_x264: 'x264' })[s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)] || 'auto')}`,
     ];
     for (const a of audioInputs) {
       if (a.mode === 'silence') continue;
@@ -318,7 +319,7 @@ class Recorder extends EventEmitter {
         buf += dd.toString(); let i;
         while ((i = buf.indexOf('\n')) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; this.obsFailures = 0; this.emit('log', 'obs engine ' + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
+          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; if (settings.load().lastEncoder !== this.encoder) try { settings.save({ lastEncoder: this.encoder }); } catch {} this.obsFailures = 0; this.emit('log', 'obs engine ' + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
           else if (line.startsWith('ERROR')) { err = line; this.emit('log', 'obs engine ' + line); }
           else if (line.startsWith('LOG apptrack ')) { // "<track number>|<app name>": that track now belongs to this app
             const [n, label] = line.slice(13).split('|'); const kind = this.tracks[Number(n)];
@@ -344,6 +345,7 @@ class Recorder extends EventEmitter {
     this.emit('log', `${this.engine === 'obs' ? 'obs engine' : 'ffmpeg'} exited (${code}): ${err}`);
     if (this.engine === 'obs') {
       this.obsFailures = (this.obsFailures || 0) + 1;
+      if (/no video encoder/i.test(err)) this.forceAutoGpu = true; // the chosen GPU encoder did not start: let the engine try all of them
       // safety net: if the engine stops while "a track per app" is on, that option is switched off and recording carries on the usual way
       // emergency only: if the engine stops twice in a row, sound is recorded the simple way until Rewynd is restarted (better than no recording)
       if (this.perApp && this.obsFailures >= 2 && !this.perAppFailed) { this.perAppFailed = true; this.emit('log', 'per-app sound paused until restart after engine stops'); this.emit('perapp-off'); }

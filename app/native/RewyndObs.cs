@@ -213,7 +213,15 @@ namespace Smrh
             int vr = O.obs_reset_video(ref vi);
             if (vr != 0) throw new Exception("obs_reset_video failed " + vr);
 
-            foreach (var m in new[] { "win-capture", "obs-nvenc", "obs-ffmpeg", "obs-x264", "obs-qsv11", "obs-filters", "win-dshow", "obs-outputs" })
+            // load only what this PC needs: every plugin loaded costs memory for the whole session
+            string gpu = Get("gpu", "auto");
+            var mods = new List<string> { "win-capture", "obs-ffmpeg", "obs-outputs" };
+            if (gpu == "nvenc" || gpu == "auto") mods.Add("obs-nvenc");
+            if (gpu == "qsv" || gpu == "auto") mods.Add("obs-qsv11");
+            if (gpu == "x264" || gpu == "auto") mods.Add("obs-x264");
+            if (Get("noise", "1") == "1" && Get("audio.mic", "").Length > 0) mods.Add("obs-filters");
+            if (Get("cam", "").Length > 0) mods.Add("win-dshow");
+            foreach (var m in mods)
             {
                 string bin = Path.Combine(root, "obs-plugins", "64bit", m + ".dll"), data = Path.Combine(root, "data", "obs-plugins", m) + "\\";
                 if (!File.Exists(bin)) continue;
@@ -318,7 +326,8 @@ namespace Smrh
             var encoders = new List<string>();
             string wanted = Get("encoder", "auto");
             if (wanted != "auto") encoders.Add(wanted);
-            encoders.AddRange(new[] { "obs_nvenc_h264_tex", "h264_texture_amf", "obs_qsv11_v2", "obs_x264" });
+            encoders.AddRange(gpu == "nvenc" ? new[] { "obs_nvenc_h264_tex" } : gpu == "amf" ? new[] { "h264_texture_amf" } : gpu == "qsv" ? new[] { "obs_qsv11_v2" } : gpu == "x264" ? new[] { "obs_x264" }
+                : new[] { "obs_nvenc_h264_tex", "h264_texture_amf", "obs_qsv11_v2", "obs_x264" });
             string used = null;
             var aencs = new List<IntPtr>();
             for (int t = 0; t <= tracks.Count; t++)
