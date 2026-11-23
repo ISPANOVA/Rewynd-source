@@ -28,7 +28,7 @@ const ICO = {
 
 const VB = (u) => (u && u.verified ? `<svg class="vb" role="img" aria-label="${cmT('verified')}"><title>${cmT('verified')}</title><use href="#vb"/></svg>` : '');
 // the developer of Rewynd: name in the brand colours + a badge; the Rewynd team: a small badge
-const ROLE_B = (u) => (u && u.role === 'dev' ? `<span class="rb dev" title="${cmT('role_dev_t')}"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>${cmT('role_dev')}</span>`
+const ROLE_B = (u) => (u && u.role === 'dev' ? `<span class="rb dev" title="${cmT('role_dev_t')}" aria-label="${cmT('role_dev_t')}"><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg></span>`
   : u && u.role === 'team' ? `<span class="rb team">${cmT('role_team')}</span>` : '');
 const nameHtml = (u) => `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''}">${esc(u.name)}</bdi>${VB(u)}${ROLE_B(u)}`;
 const LINKS = {
@@ -56,6 +56,7 @@ function cmTb() {
   b.onclick = () => (CM.me ? cmProfile(CM.me.handle) : cmSignInModal());
   const bell = $('#tb-bell'); if (bell) { bell.hidden = !CM.me; bell.onclick = cmNotes; }
   if (CM.me) cmPollNotes(); else cmSetUnread(0);
+  if (typeof adRail === 'function') adRail();
 }
 function cmSetUnread(n) { CM.unread = n; const d = $('#tb-bell i'); if (d) { d.textContent = n > 99 ? '99+' : n; d.hidden = !n; } }
 let cmNotesTimer = null;
@@ -334,11 +335,11 @@ async function cmProfile(handle) {
   }
 }
 function cmEditProfile(u) {
-  const hc = (CM.me && CM.me.handleChanged) || 0, next = hc + 14 * 864e5, lock = hc && Date.now() < next;
+  const own = !!(CM.me && CM.me.owner), hc = (CM.me && CM.me.handleChanged) || 0, next = hc + 14 * 864e5, lock = !own && hc && Date.now() < next;
   const colors = ['#ff5b3a', '#f4b740', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
   const m = modal(`<h3>${cmT('edit')}</h3>
     <label class="cm-fl"><span>${cmT('f_name')}</span><input id="pe-name" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
-    <label class="cm-fl"><span>${cmT('f_handle')}</span><div class="cm-at ${lock ? 'locked' : ''}"><b>@</b><input id="pe-h" maxlength="20" value="${esc(u.handle)}" dir="ltr" ${lock ? 'disabled' : ''}></div><em class="cm-hint">${lock ? cmT('handle_wait').replace('{d}', new Date(next).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long' })) : cmT('handle_rule')}</em></label>
+    <label class="cm-fl"><span>${cmT('f_handle')}</span><div class="cm-at ${lock ? 'locked' : ''}"><b>@</b><input id="pe-h" maxlength="${own ? 30 : 20}" value="${esc(u.handle)}" dir="${own ? 'auto' : 'ltr'}" ${lock ? 'disabled' : ''}></div><em class="cm-hint">${lock ? cmT('handle_wait').replace('{d}', new Date(next).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long' })) : cmT('handle_rule')}</em></label>
     <label class="cm-fl"><span>${cmT('f_bio')}</span><textarea id="pe-bio" maxlength="160" rows="3" dir="auto">${esc(u.bio)}</textarea></label>
     <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${u.accent === c ? 'on' : ''}"></button>`).join('')}</div></div>
     <div class="cm-fl"><span>${cmT('f_links')}</span><div class="cm-lkf">${Object.entries(LINKS).map(([k, [nm, ic]]) => `<label class="lk-${k}">${ic}<input data-lk="${k}" placeholder="${nm}" value="${esc((u.links || {})[k] || '')}" dir="ltr" maxlength="200"></label>`).join('')}</div></div>
@@ -348,7 +349,7 @@ function cmEditProfile(u) {
   $('[data-close]', m.el).onclick = m.close;
   $('#pe-save', m.el).onclick = async () => {
     const links = {}; $$('[data-lk]', m.el).forEach((i) => { if (i.value.trim()) links[i.dataset.lk] = i.value.trim(); });
-    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, handle: $('#pe-h', m.el).value.trim().toLowerCase(), bio: $('#pe-bio', m.el).value, accent, links }); CM.me = r.me; cmTb(); m.close(); cmProfile(r.me.handle); }
+    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, handle: own ? $('#pe-h', m.el).value.trim() : $('#pe-h', m.el).value.trim().toLowerCase(), bio: $('#pe-bio', m.el).value, accent, links }); CM.me = r.me; cmTb(); m.close(); cmProfile(r.me.handle); }
     catch (e) { const k = (/bad link: (\w+)/.exec(e.message) || [])[1]; flash(k ? cmT('bad_link').replace('{n}', LINKS[k] ? LINKS[k][0] : k) : /taken/.test(e.message) ? cmT('handle_taken') : /wait/.test(e.message) ? cmT('handle_rule') : /handle/.test(e.message) ? cmT('handle_bad') : friendly(e.message), 4000); }
   };
   $('#pe-del', m.el).onclick = async () => {

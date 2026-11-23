@@ -1,0 +1,272 @@
+// Rewynd control panel: only for the owner's account (the server checks this on every request too).
+// Community numbers, reports, accounts, posted clips, bans, app updates and share links — all in one place.
+const AD = { tab: 'overview', rst: 'open', q: '', users: [], busy: false };
+const A = (ar, en) => (S.settings.language === 'en' ? en : ar);
+const adApi = (method, path, body) => call('cm:api', method, path, body);
+const sapi = (path, method = 'GET', body) => adApi(method, '/api/s/admin/' + path, body);
+const oapi = (path, method = 'GET', body) => adApi(method, '/api/admin/' + path, body);
+const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const PROV_N = { google: 'Google', discord: 'Discord' };
+const ROLE_N = () => ({ dev: A('المطوّر', 'Developer'), team: A('فريق Rewynd', 'Rewynd team') });
+const KIND_N = () => ({ post: A('فيديو', 'Clip'), comment: A('تعليق', 'Comment'), user: A('حساب', 'Account') });
+const ICA = {
+  overview: '<svg viewBox="0 0 24 24"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>',
+  reports: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>',
+  clips: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>',
+  bans: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>',
+  updates: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
+  links: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+};
+const TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+
+// the rail item appears only for the owner
+function adRail() {
+  const n = $('#nav-admin'); if (!n) return;
+  n.hidden = !(CM.me && CM.me.owner);
+  if (n.hidden && S.view === 'admin') go('home');
+}
+
+async function renderAdmin() {
+  const root = $('#view-admin');
+  if (!CM.me || !CM.me.owner) { root.innerHTML = ''; return go('home'); }
+  root.innerHTML = `
+    <div class="ad">
+      <aside class="ad-side">
+        <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${A('لوحة التحكم', 'Control panel')}</span></div></div>
+        <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : ''}</button>`).join('')}</nav>
+      </aside>
+      <section class="ad-main" id="ad-main"><div class="cm-load"><div class="spin"></div></div></section>
+    </div>`;
+  $$('[data-adt]', root).forEach((b) => (b.onclick = () => { AD.tab = b.dataset.adt; $$('[data-adt]', root).forEach((x) => x.classList.toggle('on', x === b)); adShow(); }));
+  adShow();
+  sapi('stats').then((s) => adBadge(s.totals.openReports)).catch(() => {});
+}
+function adBadge(n) { const b = $('#ad-rn'); if (b) { b.hidden = !n; b.textContent = n; } }
+function adHead(title, sub, right = '') { return `<header class="ad-h"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`; }
+async function adShow() {
+  const el = $('#ad-main'); if (!el) return;
+  el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
+  try { await ({ overview: adOverview, reports: adReports, users: adUsers, clips: adClips, bans: adBans, updates: adUpdates, links: adLinks })[AD.tab](el); }
+  catch (e) { el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
+  pop(el);
+}
+
+// ---------- overview ----------
+async function adOverview(el) {
+  const [s, o] = await Promise.all([sapi('stats'), oapi('stats').catch(() => null)]);
+  const t0 = s.totals; adBadge(t0.openReports);
+  const day = (i) => new Date(s.start + i * 864e5).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short' });
+  const chart = (a, label) => { const mx = Math.max(1, ...a), sum = a.reduce((x, y) => x + y, 0);
+    return `<div class="ad-card ad-chart"><div class="ad-ch-h"><span>${label}</span><b class="num">${sum}</b></div><div class="ad-bars">${a.map((n, i) => `<i style="--h:${Math.max(3, (n / mx) * 100)}%" class="${n ? '' : 'z'}"><em>${day(i)} · ${n}</em></i>`).join('')}</div><div class="ad-ch-f"><span>${day(0)}</span><span>${day(13)}</span></div></div>`; };
+  const pct = Math.min(100, (t0.bytes / t0.capBytes) * 100);
+  const kpi = (k, v, sub) => `<div class="ad-card ad-kpi"><span>${k}</span><b class="num">${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+  el.innerHTML = adHead(A('نظرة عامة', 'Overview'), A('المجتمع في آخر 14 يومًا', 'The community over the last 14 days')) + `
+    <div class="ad-kpis">
+      ${kpi(A('الحسابات', 'Accounts'), nfmt(t0.users), t0.banned ? `${t0.banned} ${A('محظور', 'banned')}` : '')}
+      ${kpi(A('نشطون هذا الأسبوع', 'Active this week'), nfmt(t0.signins7))}
+      ${kpi(A('الفيديوهات', 'Clips'), nfmt(t0.posts), `${nfmt(t0.views)} ${A('مشاهدة', 'views')}`)}
+      ${kpi(A('التفاعل', 'Engagement'), nfmt(t0.likes + t0.comments), `${nfmt(t0.likes)} ${A('إعجاب', 'likes')} · ${nfmt(t0.comments)} ${A('تعليق', 'comments')}`)}
+    </div>
+    <div class="ad-grid2">${chart(s.newUsers, A('حسابات جديدة', 'New accounts'))}${chart(s.newPosts, A('فيديوهات منشورة', 'Clips posted'))}</div>
+    <div class="ad-grid3">
+      <div class="ad-card"><h3>${A('المساحة', 'Storage')}</h3><div class="ad-meter"><i style="width:${pct}%" class="${pct > 85 ? 'hot' : ''}"></i></div>
+        <p class="ad-mt"><b class="num">${fmtSize(t0.bytes)}</b> ${A('من', 'of')} <span class="num">${fmtSize(t0.capBytes)}</span></p>
+        <p class="ad-note">${A('عند الامتلاء تُحذف الفيديوهات الأقدم والأقل مشاهدة تلقائيًا.', 'When full, the oldest, least-watched clips are removed automatically.')}</p>
+        ${o ? `<p class="ad-note">${A('روابط المشاركة', 'Share links')}: <b class="num">${o.clips}</b> · <span class="num">${fmtSize(o.bytes)}</span></p>` : ''}</div>
+      <div class="ad-card"><h3>${A('أكثر الألعاب', 'Top games')}</h3><ol class="ad-rank">${s.games.map((g) => `<li><b dir="auto">${esc(g.game)}</b><span class="num">${g.n} · ${nfmt(g.v)} ${A('مشاهدة', 'views')}</span></li>`).join('') || `<li class="mt">${A('لا يوجد بعد', 'Nothing yet')}</li>`}</ol></div>
+      <div class="ad-card"><h3>${A('أكثر استهلاكًا للمساحة', 'Using the most space')}</h3><ol class="ad-rank">${s.heavy.map((u) => `<li><b><bdi>@${esc(u.handle)}</bdi></b><span class="num">${u.posts} · ${fmtSize(u.bytes)}</span></li>`).join('') || `<li class="mt">${A('لا يوجد بعد', 'Nothing yet')}</li>`}</ol></div>
+    </div>`;
+}
+
+// ---------- reports ----------
+async function adReports(el) {
+  const r = await sapi('reports?status=' + AD.rst), K = KIND_N();
+  el.innerHTML = adHead(A('البلاغات', 'Reports'), A('«حذف» يزيل المحتوى ويغلق كل البلاغات عنه، و«تجاهل» يغلقها فقط.', '“Remove” deletes the content and closes every report about it; “Dismiss” only closes them.'),
+    `<div class="cm-tabs"><button class="${AD.rst === 'open' ? 'on' : ''}" data-rst="open">${A('مفتوحة', 'Open')}</button><button class="${AD.rst === 'done' ? 'on' : ''}" data-rst="done">${A('مغلقة', 'Closed')}</button></div>`)
+    + `<div class="ad-list">${r.reports.map((x) => `<div class="ad-card ad-rep">
+      <div class="ad-rth" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')" data-vid="${esc(x.video)}"` : ''}>${x.thumb ? '<span class="hf-pl">' + ICO.play + '</span>' : `<span class="ad-kind">${K[x.kind]}</span>`}</div>
+      <div class="ad-rb"><div class="ad-rt"><span class="ad-tag k-${x.kind}">${K[x.kind]}</span>${x.owner && x.owner.handle ? `<b data-adprof="${esc(x.owner.handle)}"><bdi>@${esc(x.owner.handle)}</bdi></b>` : ''}${x.count > 1 ? `<span class="ad-tag hot">${x.count} ${A('بلاغات', 'reports')}</span>` : ''}${x.gone ? `<span class="ad-tag">${A('محذوف', 'Removed')}</span>` : ''}</div>
+        ${x.kind === 'comment' && x.comment ? `<q dir="auto">${esc(x.comment)}</q>` : ''}${x.postTitle ? `<p dir="auto">${esc(x.postTitle)}</p>` : ''}
+        <em>${esc(x.reason || '—')} · ${A('من', 'by')} <bdi>@${esc(x.by || '?')}</bdi> · ${adDate(x.created, true)}</em></div>
+      <div class="ad-acts">${x.status === 'open' ? `${x.kind !== 'user' && !x.gone ? `<button class="btn sm red" data-rr="${x.id}">${A('حذف', 'Remove')}</button>` : ''}${x.owner && x.owner.id ? `<button class="btn sm ghost danger-t" data-rb="${x.owner.id}">${A('حظر صاحبه', 'Ban owner')}</button>` : ''}<button class="btn sm ghost" data-rd="${x.id}">${A('تجاهل', 'Dismiss')}</button>` : ''}</div>
+    </div>`).join('') || adEmpty(ICA.reports, AD.rst === 'open' ? A('لا توجد بلاغات مفتوحة', 'No open reports') : A('لا توجد بلاغات مغلقة', 'No closed reports'))}</div>`;
+  $$('[data-rst]', el).forEach((b) => (b.onclick = () => { AD.rst = b.dataset.rst; adShow(); }));
+  adBindVid(el);
+  $$('[data-adprof]', el).forEach((b) => (b.onclick = () => cmProfile(b.dataset.adprof)));
+  $$('[data-rr]', el).forEach((b) => (b.onclick = async () => { if (!(await adConfirm(A('حذف هذا المحتوى نهائيًا؟', 'Delete this content for good?')))) return; await sapi('reports/' + b.dataset.rr, 'POST', { action: 'remove' }); flash(A('حُذف', 'Removed')); adShow(); }));
+  $$('[data-rd]', el).forEach((b) => (b.onclick = async () => { await sapi('reports/' + b.dataset.rd, 'POST', { action: 'dismiss' }); adShow(); }));
+  $$('[data-rb]', el).forEach((b) => (b.onclick = async () => { const r2 = await sapi('users?q=' + encodeURIComponent(b.dataset.rb)); if (r2.users[0]) adBan(r2.users[0], adShow); }));
+  sapi('stats').then((s) => adBadge(s.totals.openReports)).catch(() => {});
+}
+const adEmpty = (ic, txt) => `<div class="ad-empty"><span>${ic}</span><p>${txt}</p></div>`;
+function adBindVid(el) { $$('[data-vid]', el).forEach((t) => (t.onclick = () => { if (!t.dataset.vid) return; t.innerHTML = `<video src="${esc(t.dataset.vid)}" controls autoplay></video>`; t.onclick = null; })); }
+function adConfirm(q, yes) {
+  return new Promise((res) => {
+    const m = modal(`<div class="cm-confirm"><p>${esc(q)}</p><div class="row"><span class="grow"></span><button class="btn ghost" data-n>${t('cancel')}</button><button class="btn red" data-y>${yes || A('تأكيد', 'Confirm')}</button></div></div>`, { small: true, onClose: () => res(false) });
+    $('[data-n]', m.el).onclick = () => m.close(); $('[data-y]', m.el).onclick = () => { res(true); m.close(); };
+  });
+}
+
+// ---------- accounts ----------
+async function adUsers(el) {
+  el.innerHTML = adHead(A('الحسابات', 'Accounts'), A('الدخول بحساب Google أو Discord فقط، فلا توجد كلمات مرور. «إنهاء الجلسات» يخرج الحساب من كل الأجهزة.', 'Sign-in is with Google or Discord only, so there are no passwords. “Sign out everywhere” ends all of an account’s sessions.'),
+    `<div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="ad-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}" value="${esc(AD.q)}"></div>`)
+    + `<div class="ad-card ad-table" id="ad-users"><div class="cm-load sm"><div class="spin"></div></div></div>`;
+  let tm; $('#ad-q', el).oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { AD.q = e.target.value.trim(); adUserList(); }, 250); };
+  await adUserList();
+}
+async function adUserList() {
+  const box = $('#ad-users'); if (!box) return;
+  const r = await sapi('users' + (AD.q ? '?q=' + encodeURIComponent(AD.q) : '')); AD.users = r.users; const RN = ROLE_N();
+  box.innerHTML = r.users.map((u) => `<div class="ad-row ${u.banned ? 'banned' : ''}">
+    <span data-adprof="${esc(u.handle)}">${avatarHtml(u, 40)}</span>
+    <div class="ad-u"><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${PROV_N[u.provider] || esc(u.provider)}${u.banned ? ` · <i class="ad-tag ban">${A('محظور', 'Banned')}</i>` : ''}</span></div>
+    <div class="ad-u2"><span dir="ltr">${esc(u.email || '—')}</span><span>${A('انضم', 'Joined')} ${adDate(u.created)}</span></div>
+    <div class="ad-nums"><span><b class="num">${u.posts}</b>${A('فيديو', 'clips')}</span><span><b class="num">${nfmt(u.followers)}</b>${A('متابع', 'followers')}</span><span><b class="num">${fmtSize(u.bytes)}</b></span></div>
+    <div class="ad-acts"><button class="btn sm" data-ue="${u.id}">${A('تعديل', 'Edit')}</button><button class="btn sm ghost ad-more" data-um="${u.id}" title="${A('المزيد', 'More')}">⋯</button></div>
+  </div>`).join('') || adEmpty(ICA.users, A('لا توجد حسابات', 'No accounts'));
+  const by = (id) => AD.users.find((u) => u.id === id);
+  $$('[data-adprof]', box).forEach((b) => (b.onclick = () => cmProfile(b.dataset.adprof)));
+  $$('[data-ue]', box).forEach((b) => (b.onclick = () => adEdit(by(b.dataset.ue))));
+  $$('[data-um]', box).forEach((b) => (b.onclick = (e) => adMenu(e.currentTarget, by(b.dataset.um))));
+}
+function adMenu(anchor, u) {
+  $('#ad-menu')?.remove();
+  const m = document.createElement('div'); m.id = 'ad-menu'; m.className = 'ad-menu';
+  m.innerHTML = `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button><button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button><button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>
+    <hr>${u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`}<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>`;
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.bottom + 6) + 'px'; m.style.left = Math.max(10, Math.min(innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth)) + 'px';
+  const close = (e) => { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', close, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
+  $$('[data-a]', m).forEach((b) => (b.onclick = async () => {
+    m.remove(); const a = b.dataset.a;
+    if (a === 'clips') return adUserClips(u);
+    if (a === 'prof') return cmProfile(u.handle);
+    if (a === 'out') { if (await adConfirm(A(`إخراج @${u.handle} من كل الأجهزة؟`, `Sign @${u.handle} out everywhere?`))) { await sapi(`users/${u.id}/signout`, 'POST'); flash(A('تم', 'Done')); } return; }
+    if (a === 'ban') return adBan(u, adUserList);
+    if (a === 'unban') { await sapi(`users/${u.id}/ban`, 'DELETE'); flash(A('أُلغي الحظر', 'Unbanned')); return adUserList(); }
+    if (a === 'del') { if (await adConfirm(A(`حذف حساب @${u.handle} نهائيًا مع كل فيديوهاته وتعليقاته؟`, `Delete @${u.handle} with all their clips and comments?`), A('حذف', 'Delete'))) { await sapi('users/' + u.id, 'DELETE'); flash(A('حُذف الحساب', 'Account deleted')); adUserList(); } }
+  }));
+}
+function adEdit(u) {
+  const RN = ROLE_N(), d = new Date(u.created), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const m = modal(`<div class="ad-ed">
+    <div class="ad-ed-h">${avatarHtml(u, 52)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${PROV_N[u.provider] || esc(u.provider)}</span></div></div>
+    <div class="ad-form">
+      <label class="cm-fl"><span>${A('اسم المستخدم', 'Username')}</span><div class="cm-at"><b>@</b><input id="ae-h" maxlength="30" value="${esc(u.handle)}" dir="auto"></div><em class="cm-hint">${A('أي شيء تريده: عربي، إنجليزي، حرف واحد أو رقم.', 'Anything you like: Arabic, English, one letter or a number.')}</em></label>
+      <label class="cm-fl"><span>${A('الاسم الظاهر', 'Display name')}</span><input id="ae-n" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
+      <label class="cm-fl"><span>${A('البريد الإلكتروني', 'Email')}</span><input id="ae-e" maxlength="120" value="${esc(u.email)}" dir="ltr"></label>
+      <label class="cm-fl"><span>${A('تاريخ الانضمام', 'Joined on')}</span><input id="ae-d" type="date" value="${iso}" max="${new Date().toISOString().slice(0, 10)}"></label>
+      <label class="cm-fl wide"><span>${A('النبذة', 'Bio')}</span><input id="ae-b" maxlength="160" placeholder="${A('اتركها فارغة لعدم التغيير', 'Leave empty to keep it')}" dir="auto"></label>
+    </div>
+    <div class="ad-sw">
+      <label class="ad-opt"><input type="checkbox" id="ae-v" ${u.verified ? 'checked' : ''}><span><svg class="vb"><use href="#vb"/></svg>${A('حساب موثّق', 'Verified')}</span></label>
+      <label class="ad-opt"><span>${A('الشارة', 'Badge')}</span><select id="ae-r"><option value="">${A('بدون', 'None')}</option><option value="dev" ${u.role === 'dev' ? 'selected' : ''}>${RN.dev}</option><option value="team" ${u.role === 'team' ? 'selected' : ''}>${RN.team}</option></select></label>
+    </div>
+    <div class="row ad-ed-f"><button class="btn sm ghost" id="ae-av">${A('حذف الصورة', 'Remove picture')}</button><button class="btn sm ghost" id="ae-bn">${A('حذف الغلاف', 'Remove cover')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ae-go">${A('حفظ', 'Save')}</button></div>
+  </div>`);
+  m.el.classList.add('ad-modal');
+  $('[data-close]', m.el).onclick = m.close;
+  const clear = (k) => async () => { await sapi('users/' + u.id, 'PATCH', { [k]: '' }); flash(A('حُذف', 'Removed')); };
+  $('#ae-av', m.el).onclick = clear('avatar'); $('#ae-bn', m.el).onclick = clear('banner');
+  $('#ae-go', m.el).onclick = async () => {
+    const b = { handle: $('#ae-h', m.el).value.trim(), name: $('#ae-n', m.el).value.trim(), email: $('#ae-e', m.el).value.trim(), verified: $('#ae-v', m.el).checked, role: $('#ae-r', m.el).value };
+    const dv = $('#ae-d', m.el).value; if (dv && dv !== iso) { const [y, mo, da] = dv.split('-').map(Number); b.created = new Date(y, mo - 1, da, 12).getTime(); }
+    if ($('#ae-b', m.el).value.trim()) b.bio = $('#ae-b', m.el).value.trim();
+    if (!b.handle) return flash(A('اكتب اسم مستخدم', 'Type a username'));
+    try { await sapi('users/' + u.id, 'PATCH', b); m.close(); flash(A('حُفظ', 'Saved')); if (u.id === CM.me.id) await cmLoadMe(); adUserList(); }
+    catch (e) { flash(/taken/.test(e.message) ? cmT('handle_taken') : friendly(e.message), 3500); }
+  };
+}
+function adBan(u, after) {
+  const m = modal(`<h3>${A('حظر', 'Ban')} <bdi>@${esc(u.handle)}</bdi></h3><p class="hint">${A('لن يستطيع الدخول إلى المجتمع مرة أخرى، حتى لو أنشأ الحساب من جديد بنفس Google أو Discord أو بنفس البريد.', 'They can no longer sign in, even with a new account from the same Google, Discord or email.')}</p>
+    <label class="cm-fl"><span>${A('السبب (يظهر له عند محاولة الدخول)', 'Reason (shown when they try to sign in)')}</span><input id="bn-r" maxlength="200" dir="auto"></label>
+    <label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="bn-p"><span>${A('احذف أيضًا كل فيديوهاته وتعليقاته وحسابه', 'Also delete all their clips, comments and the account')}</span></label>
+    <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn red" id="bn-go">${A('حظر', 'Ban')}</button></div>`, { small: true });
+  $('[data-close]', m.el).onclick = m.close;
+  $('#bn-go', m.el).onclick = async () => { try { await sapi(`users/${u.id}/ban`, 'POST', { reason: $('#bn-r', m.el).value.trim(), purge: $('#bn-p', m.el).checked }); m.close(); flash(A('تم الحظر', 'Banned')); after && after(); } catch (e) { flash(friendly(e.message)); } };
+}
+async function adUserClips(u) {
+  const m = modal(`<div class="ad-uc"><h3>${A('فيديوهات', 'Clips by')} <bdi>@${esc(u.handle)}</bdi></h3><div class="ad-vgrid" id="uc-g"><div class="cm-load sm"><div class="spin"></div></div></div></div>`, { paper: false });
+  m.el.classList.add('ad-modal', 'wide');
+  const load = async () => { const r = await sapi(`users/${u.id}/posts`); $('#uc-g', m.el).innerHTML = r.posts.map((p) => adClipCard(p, false)).join('') || adEmpty(ICA.clips, A('لا توجد فيديوهات', 'No clips')); adBindClips(m.el, load); };
+  load();
+}
+
+// ---------- clips ----------
+const adClipCard = (p, who) => `<div class="ad-clip" data-cid="${p.id}">
+  <div class="ad-cth" style="background-image:url('${esc(p.thumb || '')}')" data-vid="${esc(p.video)}"><span class="hf-pl">${ICO.play}</span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</div>
+  <div class="ad-cb"><b dir="auto" title="${esc(p.title)}">${esc(p.title || '—')}</b>
+    <span>${who ? `<bdi>@${esc(p.user.handle)}</bdi> · ` : ''}${esc(p.game || '—')}</span>
+    <span class="num">${nfmt(p.views)} ${A('مشاهدة', 'views')} · ${nfmt(p.likes)} ♥ · ${nfmt(p.comments)} 💬 · ${fmtSize(p.size || 0)}</span>
+    <div class="row"><button class="btn sm ghost" data-ce="${p.id}">${A('تعديل', 'Edit')}</button><button class="btn sm ghost" data-co="${p.id}">${A('فتح', 'Open')}</button><span class="grow"></span><button class="btn sm ghost danger-t" data-cd="${p.id}">${A('حذف', 'Delete')}</button></div></div></div>`;
+function adBindClips(root, reload) {
+  adBindVid(root);
+  $$('[data-co]', root).forEach((b) => (b.onclick = () => cmOpenPost(b.dataset.co)));
+  $$('[data-cd]', root).forEach((b) => (b.onclick = async () => { if (!(await adConfirm(A('حذف هذا الفيديو نهائيًا؟', 'Delete this clip for good?'), A('حذف', 'Delete')))) return; await sapi('posts/' + b.dataset.cd, 'DELETE'); flash(A('حُذف', 'Deleted')); reload(); }));
+  $$('[data-ce]', root).forEach((b) => (b.onclick = () => {
+    const card = b.closest('.ad-clip'), title = $('.ad-cb b', card).textContent, game = ($('.ad-cb span', card).textContent.split(' · ').pop() || '').replace(/^—$/, '');
+    const m = modal(`<h3>${A('تعديل الفيديو', 'Edit clip')}</h3><label class="cm-fl"><span>${cmT('f_title')}</span><input id="ce-t" maxlength="120" value="${esc(title)}" dir="auto"></label><label class="cm-fl"><span>${cmT('f_game')}</span><input id="ce-g" maxlength="60" value="${esc(game)}" dir="auto"></label>
+      <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ce-go">${A('حفظ', 'Save')}</button></div>`, { small: true });
+    $('[data-close]', m.el).onclick = m.close;
+    $('#ce-go', m.el).onclick = async () => { await sapi('posts/' + b.dataset.ce, 'PATCH', { title: $('#ce-t', m.el).value.trim(), game: $('#ce-g', m.el).value.trim() }); m.close(); reload(); };
+  }));
+}
+async function adClips(el) {
+  const r = await sapi('posts');
+  el.innerHTML = adHead(A('الفيديوهات', 'Clips'), A('أحدث 200 فيديو من كل الحسابات', 'The latest 200 clips from every account')) + `<div class="ad-vgrid">${r.posts.map((p) => adClipCard(p, true)).join('') || adEmpty(ICA.clips, A('لا توجد فيديوهات منشورة', 'No posted clips'))}</div>`;
+  adBindClips(el, adShow);
+}
+
+// ---------- bans ----------
+async function adBans(el) {
+  const r = await sapi('bans');
+  el.innerHTML = adHead(A('المحظورون', 'Banned'), A('يشمل الحسابات المحظورة التي حُذفت.', 'Includes banned accounts that were deleted.'))
+    + `<div class="ad-card ad-table">${r.bans.map((b) => `<div class="ad-row"><div class="ad-u"><b>${b.handle ? `<bdi>@${esc(b.handle)}</bdi>` : A('حساب محذوف', 'Deleted account')}</b><span>${PROV_N[b.provider] || esc(b.provider)}${b.email ? ` · <bdi dir="ltr">${esc(b.email)}</bdi>` : ''}</span></div>
+      <div class="ad-u2"><span>${esc(b.reason || '—')}</span><span>${adDate(b.created)}</span></div><div class="ad-acts"><button class="btn sm ghost" data-ub="${esc(b.provider)}/${esc(b.pid)}">${A('إلغاء الحظر', 'Unban')}</button></div></div>`).join('') || adEmpty(ICA.bans, A('لا يوجد محظورون', 'Nobody is banned'))}</div>`;
+  $$('[data-ub]', el).forEach((b) => (b.onclick = async () => { await sapi('bans/' + b.dataset.ub, 'DELETE'); flash(A('أُلغي الحظر', 'Unbanned')); adShow(); }));
+}
+
+// ---------- app updates ----------
+async function adUpdates(el) {
+  const [s, h] = await Promise.all([oapi('stats'), oapi('history')]); const u = s.update || {};
+  el.innerHTML = adHead(A('التحديثات', 'Updates'), A('ارفع ملف التثبيت على GitHub Releases ثم الصق رابطه هنا. يحدّث البرنامج نفسه عند المستخدمين.', 'Upload the installer to GitHub Releases, then paste its link here. Rewynd updates itself for everyone.')) + `
+    <div class="ad-card"><div class="ad-form">
+      <label class="cm-fl"><span>${A('رقم الإصدار', 'Version')}</span><input id="up-v" dir="ltr" placeholder="1.1.9" value="${esc(u.version || '')}"></label>
+      <label class="cm-fl"><span>${A('رابط ملف التحديث', 'Installer link')}</span><input id="up-u" dir="ltr" placeholder="https://github.com/…/Rewynd-Setup.exe" value="${esc(u.url || '')}"></label>
+      <label class="cm-fl"><span>${A('ما الجديد (عربي)', 'What’s new (Arabic)')}</span><textarea id="up-ar" rows="4" dir="rtl">${esc((u.notes || {}).ar || '')}</textarea></label>
+      <label class="cm-fl"><span>${A('ما الجديد (إنجليزي)', 'What’s new (English)')}</span><textarea id="up-en" rows="4" dir="ltr">${esc((u.notes || {}).en || '')}</textarea></label>
+    </div>
+    <label class="ad-opt" style="margin-top:14px"><input type="checkbox" id="up-m" ${u.mandatory ? 'checked' : ''}><span>${A('تحديث إجباري — لا يُستخدم البرنامج قبل التحديث', 'Required — the app can’t be used until it updates')}</span></label>
+    <div class="row" style="margin-top:16px"><button class="btn brass" id="up-go">${A('نشر التحديث', 'Publish update')}</button>${u.version ? `<button class="btn ghost" id="up-x">${A('إلغاء التحديث المنشور', 'Withdraw update')}</button>` : ''}</div></div>
+    <div class="ad-card"><h3>${A('رابط التحميل في الموقع', 'Website download link')}</h3><p class="ad-note">${A('اتركه فارغًا ليستخدم زر «تحميل» رابط آخر تحديث.', 'Leave empty to use the latest update’s link.')}</p>
+      <div class="row"><input id="up-dl" dir="ltr" class="ad-in" placeholder="https://" value="${esc((s.site || {}).downloadUrl || '')}"><button class="btn" id="up-dlgo">${A('حفظ', 'Save')}</button></div></div>
+    <div class="ad-card ad-table"><h3 class="ad-th">${A('سجل التحديثات', 'Update history')}</h3>${h.map((x) => `<div class="ad-row"><div class="ad-u"><b class="num" dir="ltr">${esc(x.version)}</b><span>${adDate(new Date(x.date).getTime(), true)}</span></div><div class="ad-acts"><span class="ad-tag ${x.mandatory ? 'hot' : ''}">${x.mandatory ? A('إجباري', 'Required') : A('اختياري', 'Optional')}</span></div></div>`).join('') || adEmpty(ICA.updates, A('لا يوجد سجل بعد', 'No history yet'))}</div>`;
+  $('#up-go', el).onclick = async () => {
+    try { await oapi('update', 'POST', { version: $('#up-v', el).value.trim(), url: $('#up-u', el).value.trim(), notes_ar: $('#up-ar', el).value, notes_en: $('#up-en', el).value, mandatory: $('#up-m', el).checked }); flash(A('نُشر التحديث', 'Update published'), 3000); adShow(); }
+    catch (e) { flash(friendly(e.message), 4000); }
+  };
+  if ($('#up-x', el)) $('#up-x', el).onclick = async () => { if (await adConfirm(A('إلغاء التحديث المنشور؟', 'Withdraw the published update?'))) { await oapi('update', 'DELETE'); adShow(); } };
+  $('#up-dlgo', el).onclick = async () => { await oapi('site', 'POST', { downloadUrl: $('#up-dl', el).value.trim() }); flash(A('حُفظ', 'Saved')); };
+}
+
+// ---------- share links ----------
+async function adLinks(el) {
+  const [s, clips] = await Promise.all([oapi('stats'), oapi('clips')]); const l = s.limits;
+  el.innerHTML = adHead(A('روابط المشاركة', 'Share links'), A('الروابط المؤقتة التي يرسلها اللاعبون لأصدقائهم، وحدودها على الخطة المجانية.', 'The temporary links players send their friends, and their free-plan limits.')) + `
+    <div class="ad-kpis">${[[A('روابط نشطة', 'Active links'), s.clips], [A('المساحة', 'Storage'), fmtSize(s.bytes)], [A('المشاهدات', 'Views'), nfmt(s.views)]].map(([k, v]) => `<div class="ad-card ad-kpi"><span>${k}</span><b class="num">${v}</b></div>`).join('')}</div>
+    <div class="ad-card"><h3>${A('الحدود', 'Limits')}</h3><div class="ad-form f4">
+      <label class="cm-fl"><span>${A('بقاء الرابط (أيام)', 'Link lifetime (days)')}</span><input type="number" id="l-ttl" min="1" max="30" value="${l.ttlDays}"></label>
+      <label class="cm-fl"><span>${A('أقصى حجم (MB)', 'Max size (MB)')}</span><input type="number" id="l-max" min="5" max="95" value="${l.maxMB}"></label>
+      <label class="cm-fl"><span>${A('أقصى مساحة (GB)', 'Total cap (GB)')}</span><input type="number" id="l-cap" min="1" max="9.5" step="0.5" value="${l.capGB}"></label>
+      <label class="cm-fl"><span>${A('رفع لكل مستخدم يوميًا', 'Uploads per user per day')}</span><input type="number" id="l-ip" min="1" max="500" value="${l.perIpDay}"></label>
+    </div><label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="l-up" ${l.uploads ? 'checked' : ''}><span>${A('السماح بالرفع على خادم Rewynd', 'Allow uploads to the Rewynd server')}</span></label>
+    <div class="row" style="margin-top:14px"><button class="btn brass" id="l-go">${A('حفظ الحدود', 'Save limits')}</button><button class="btn ghost" id="l-clean">${A('حذف المنتهي الآن', 'Remove expired now')}</button></div></div>
+    <div class="ad-card ad-table"><h3 class="ad-th">${A('الروابط الحالية', 'Current links')}</h3>${clips.map((c) => `<div class="ad-row"><div class="ad-u"><b dir="auto">${esc(c.title || c.id)}</b><span>${c.hosted ? fmtSize(c.size) : A('مضيف خارجي', 'External host')} · ${nfmt(c.views)} ${A('مشاهدة', 'views')} · ${A('ينتهي', 'expires')} ${adDate(c.expires)}</span></div><div class="ad-acts"><button class="btn sm ghost" data-lo="${esc(c.id)}">${A('فتح', 'Open')}</button><button class="btn sm ghost danger-t" data-ld="${esc(c.id)}">${A('حذف', 'Delete')}</button></div></div>`).join('') || adEmpty(ICA.links, A('لا توجد روابط حاليًا', 'No links right now'))}</div>`;
+  $('#l-go', el).onclick = async () => { try { await oapi('limits', 'POST', { ttlDays: +$('#l-ttl', el).value, maxMB: +$('#l-max', el).value, capGB: +$('#l-cap', el).value, perIpDay: +$('#l-ip', el).value, uploads: $('#l-up', el).checked }); flash(A('حُفظت الحدود', 'Limits saved')); } catch (e) { flash(friendly(e.message)); } };
+  $('#l-clean', el).onclick = async () => { const r = await oapi('cleanup', 'POST'); flash(A(`حُذف ${r.removed}`, `Removed ${r.removed}`)); adShow(); };
+  $$('[data-lo]', el).forEach((b) => (b.onclick = async () => call('sys:open', (await call('cm:cloud')) + '/v/' + b.dataset.lo)));
+  $$('[data-ld]', el).forEach((b) => (b.onclick = async () => { if (await adConfirm(A('حذف هذا الرابط؟', 'Delete this link?'), A('حذف', 'Delete'))) { await oapi('clip/' + b.dataset.ld, 'DELETE'); adShow(); } }));
+}

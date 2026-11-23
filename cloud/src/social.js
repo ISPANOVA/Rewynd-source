@@ -13,6 +13,11 @@ const CAP = 5.5 * 1024 ** 3;   // social videos + pictures, total (the share lin
 const FLOOR = 5.0 * 1024 ** 3; // when over CAP, remove until under this
 const MAX_VIDEO = 40 * 1024 ** 2, MAX_IMG = 3 * 1024 ** 2, MAX_SEC = 65;
 
+// the owner of Rewynd: the only account that sees the control panel inside the app
+export const OWNER_ID = 'X6t3gn9eXyfw';
+export async function isOwnerReq(env, req) { await schema(env); return (await who(env, req)) === OWNER_ID; }
+// handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
+const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\/\\?#%&+@\s<>"'`]/g, '').slice(0, 30);
 let ready = false;
 async function schema(env) {
   if (ready) return;
@@ -224,7 +229,7 @@ export async function social(req, env, url) {
 
   if (p === '/api/s/me') {
     if (!uid) return need();
-    if (M === 'GET') { const u = await meOf(env, uid); return J({ me: userOut(u, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
+    if (M === 'GET') { const u = await meOf(env, uid); return J({ me: { ...userOut(u, origin), owner: uid === OWNER_ID }, usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
     if (M === 'PATCH') {
       const b = await req.json().catch(() => ({}));
       const sets = [], args = [];
@@ -238,15 +243,16 @@ export async function social(req, env, url) {
         sets.push('pinned = ?'); args.push(pid);
       }
       if (b.handle !== undefined) {
-        const h = String(b.handle).toLowerCase();
-        if (!/^[a-z0-9_.]{3,20}$/.test(h)) return J({ error: 'handle: 3-20 letters, numbers, . or _' }, 400);
+        const own = uid === OWNER_ID;
+        const h = own ? ownerHandle(b.handle) : String(b.handle).toLowerCase();
+        if (own ? !h : !/^[a-z0-9_.]{3,20}$/.test(h)) return J({ error: 'handle: 3-20 letters, numbers, . or _' }, 400);
         const cur = await env.DB.prepare('SELECT handle, handle_changed, created FROM users WHERE id = ?').bind(uid).first();
         if (cur.handle !== h) {
           const next = (cur.handle_changed || 0) + 14 * 864e5;
-          if (cur.handle_changed && now() < next) return J({ error: 'handle wait', until: next }, 429);
-          const taken = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND id != ?').bind(h, uid).first();
+          if (!own && cur.handle_changed && now() < next) return J({ error: 'handle wait', until: next }, 429);
+          const taken = await env.DB.prepare('SELECT id FROM users WHERE lower(handle) = lower(?) AND id != ?').bind(h, uid).first();
           if (taken) return J({ error: 'handle taken' }, 409);
-          sets.push('handle = ?', 'handle_changed = ?'); args.push(h, now());
+          sets.push('handle = ?', 'handle_changed = ?'); args.push(h, own ? 0 : now());
         }
       }
       if (sets.length) await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, uid).run();
@@ -348,8 +354,9 @@ export async function social(req, env, url) {
     const { results } = await q.all();
     return J({ posts: (results || []).map((x) => postOut(x, origin)) });
   }
-  if ((m = /^\/api\/s\/u\/([a-z0-9_.]{1,20})$/.exec(p))) {
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, pinned, banned FROM users WHERE handle = ?').bind(m[1]).first();
+  if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
+    let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, pinned, banned FROM users WHERE handle = ?').bind(hd).first();
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     const [posts, fo, fi, st, me] = await Promise.all([
@@ -426,7 +433,8 @@ export async function social(req, env, url) {
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
 export async function socialPage(req, env, url) {
   const p = url.pathname; let m;
-  if (!(m = /^\/(u|p)\/([A-Za-z0-9_.]{1,20})$/.exec(p))) return null;
+  if (!(m = /^\/(u|p)\/([^/]{1,120})$/.exec(p))) return null;
+  try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
   let title = 'Rewynd', desc = 'Clips from Rewynd players.', img = `${url.origin}/og-2.png`, video = '';
   if (m[1] === 'u') {
@@ -461,7 +469,8 @@ async function deleteUser(env, id) {
   await env.DB.batch(st);
 }
 async function admin(req, env, url) {
-  if (!env.ADMIN_KEY || !sameKey(req.headers.get('x-admin-key') || '', env.ADMIN_KEY)) return J({ error: 'forbidden' }, 403);
+  const keyOk = env.ADMIN_KEY && sameKey(req.headers.get('x-admin-key') || '', env.ADMIN_KEY);
+  if (!keyOk && (await who(env, req)) !== OWNER_ID) return J({ error: 'forbidden' }, 403);
   const p = url.pathname.slice('/api/s/admin/'.length), M = req.method, origin = url.origin; let m;
   if (p === 'users' && M === 'GET') {
     const raw = clean(url.searchParams.get('q'), 60), q = raw.toLowerCase();
@@ -479,11 +488,12 @@ async function admin(req, env, url) {
       if (b.email !== undefined) { sets.push('email = ?'); args.push(clean(b.email, 120)); }
       if (b.bio !== undefined) { sets.push('bio = ?'); args.push(clean(b.bio, 160)); }
       if (b.verified !== undefined) { sets.push('verified = ?'); args.push(b.verified ? 1 : 0); }
+      if (b.created !== undefined) { const c = Number(b.created); if (!(c > Date.UTC(2000, 0, 1) && c < now() + 864e5)) return J({ error: 'bad date' }, 400); sets.push('created = ?'); args.push(Math.round(c)); }
       if (b.role !== undefined) { sets.push('role = ?'); args.push(['', 'dev', 'team'].includes(b.role) ? b.role : ''); }
       if (b.handle !== undefined) {
-        const h = String(b.handle).toLowerCase();
-        if (!/^[a-z0-9_.]{3,20}$/.test(h)) return J({ error: 'اسم المستخدم من 3 إلى 20 حرفًا: a-z و0-9 و. و_' }, 400);
-        const taken = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND id != ?').bind(h, id).first();
+        const h = ownerHandle(b.handle);
+        if (!h) return J({ error: 'handle empty' }, 400);
+        const taken = await env.DB.prepare('SELECT id FROM users WHERE lower(handle) = lower(?) AND id != ?').bind(h, id).first();
         if (taken) return J({ error: 'اسم المستخدم مستخدم بالفعل' }, 409);
         sets.push('handle = ?'); args.push(h);
       }

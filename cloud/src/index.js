@@ -1,4 +1,4 @@
-import { social, socialPage } from './social.js';
+import { social, socialPage, isOwnerReq } from './social.js';
 // Rewynd cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
@@ -198,7 +198,7 @@ export default {
 
       // ---- owner-only admin API ----
       if (p.startsWith('/api/admin/')) {
-        if (!isAdmin(req, env)) return json({ error: 'wrong password' }, 401);
+        if (!isAdmin(req, env) && !(await isOwnerReq(env, req))) return json({ error: 'wrong password' }, 401);
         const a = p.slice('/api/admin/'.length);
         if (a === 'login') return json({ ok: true });
         if (a === 'stats') {
