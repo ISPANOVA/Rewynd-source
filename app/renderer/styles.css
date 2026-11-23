@@ -1252,3 +1252,6 @@ html[data-mode=light] .save-btn, html[data-mode=light] .btn.brass { color: #fff;
 .h-body { align-items: center !important; }
 .h-left { justify-content: center; }
 .h-left .save-btn { height: 104px !important; }
+
+/* the app is in the background: no animation work at all */
+html.idle *, html.idle *::before, html.idle *::after { animation-play-state: paused !important; transition: none !important; }

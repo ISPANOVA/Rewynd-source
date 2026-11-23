@@ -298,7 +298,7 @@ async function liveOpen(kind, key) {
   if (have) return have.stream;
   const id = await call('sys:sourceId', kind, key).catch(() => '');
   if (!id) return null;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.round(screen.width * devicePixelRatio), maxHeight: Math.round(screen.height * devicePixelRatio), maxFrameRate: 30 } } }).catch(() => null);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: S.view === 'home' ? 960 : Math.round(screen.width * devicePixelRatio), maxHeight: S.view === 'home' ? 540 : Math.round(screen.height * devicePixelRatio), maxFrameRate: S.view === 'home' ? 12 : 24 } } }).catch(() => null);
   if (!stream) return null;
   if (LIVE.has(k)) { stream.getTracks().forEach((x) => x.stop()); return LIVE.get(k).stream; }
   LIVE.set(k, { stream }); return stream;
@@ -317,6 +317,9 @@ async function liveInto(el, kind, key, still) {
   return true;
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) liveStop(); else if (S.view === 'home') loadSrcPic(); });
+// while you play, Rewynd is behind the game: stop the live picture and every animation so the app costs nothing on screen
+window.addEventListener('blur', () => { document.documentElement.classList.add('idle'); if (!document.querySelector('.modal-bg')) liveStop(); });
+window.addEventListener('focus', () => { document.documentElement.classList.remove('idle'); if (S.view === 'home' && !document.hidden) loadSrcPic(); });
 
 const srcKey = () => { const s = S.settings; return (s.captureMode || 'screen') + '|' + (s.captureMode === 'window' ? s.captureWindow : (s.monitors || [0])[0]); };
 async function loadSrcPic() {

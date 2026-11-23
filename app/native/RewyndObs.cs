@@ -335,7 +335,16 @@ namespace Smrh
                 string prefix = pics[i][0];
                 foreach (var id in used != null ? new List<string> { used } : encoders)
                 {
-                    IntPtr ve = O.obs_video_encoder_create(O.U(id), O.U("video" + i), Data("rate_control", "CBR", "bitrate", (long)kbps, "keyint_sec", 2L, "preset2", "p3", "tune", "ll", "bf", 0L, "preset", "veryfast", "usage", "lowlatency"), IntPtr.Zero);
+                    // lightest settings for each GPU encoder: fastest preset, no second pass, no look-ahead, no extra quality filters.
+                    // A replay buffer runs all the time, so every bit of encoder work saved here is saved for hours.
+                    IntPtr settings = id.Contains("nvenc")
+                        ? Data("rate_control", "CBR", "bitrate", (long)kbps, "keyint_sec", 2L, "preset2", "p1", "tune", "ll", "multipass", "disabled", "lookahead", false, "psycho_aq", false, "bf", 0L, "profile", "high")
+                        : id.Contains("amf")
+                        ? Data("rate_control", "CBR", "bitrate", (long)kbps, "keyint_sec", 2L, "preset", "speed", "usage", "lowlatency", "bf", 0L, "profile", "high")
+                        : id.Contains("qsv")
+                        ? Data("rate_control", "CBR", "bitrate", (long)kbps, "keyint_sec", 2L, "target_usage", "TU7", "latency", "ultra-low", "bframes", 0L, "profile", "high")
+                        : Data("rate_control", "CBR", "bitrate", (long)kbps, "keyint_sec", 2L, "preset", "superfast", "tune", "zerolatency", "bf", 0L);
+                    IntPtr ve = O.obs_video_encoder_create(O.U(id), O.U("video" + i), settings, IntPtr.Zero);
                     if (ve == IntPtr.Zero) continue;
                     O.obs_encoder_set_video(ve, videos[i]);
                     // the files are written inside this process (no extra helper process); the older external writer is only a fallback
