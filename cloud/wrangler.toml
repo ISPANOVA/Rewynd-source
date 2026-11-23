@@ -10,7 +10,7 @@ binding = "ASSETS"
 [vars]
 TTL_DAYS = "7"
 MAX_MB = "95"
-STORAGE_CAP_GB = "9"
+STORAGE_CAP_GB = "2"
 
 [triggers]
 crons = ["17 */6 * * *"]

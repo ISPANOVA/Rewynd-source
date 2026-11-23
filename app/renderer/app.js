@@ -271,7 +271,7 @@ function renderStatus() {
   if (S.view === 'home' && hk !== S._homeKey) { S._homeKey = hk; renderHome(); }
 }
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const VIEW_NAME = { home: 'nav_home', library: 'nav_library', editor: 'nav_editor', settings: 'nav_settings', hotkeys: 'nav_hotkeys', voice: 'nav_voice', about: 'nav_about' };
+const VIEW_NAME = { home: 'nav_home', library: 'nav_library', editor: 'nav_editor', community: 'nav_community', settings: 'nav_settings', hotkeys: 'nav_hotkeys', voice: 'nav_voice', about: 'nav_about' };
 let chipTimer = null;
 function renderChips() {
   const el = $('#tb-chips'); if (!el || !S.settings) return;
@@ -507,12 +507,12 @@ function doneScreen(file, title) {
   const m = modal(`<div class="done"><div class="dn-media">${isImg ? `<img src="${url}">` : `<video src="${url}" controls autoplay muted playsinline></video>`}</div>
     <div class="dn-info"><span class="dn-ok">${icon('i-check')}</span><div><h2>${title || t('done_h')}</h2><p class="hint" style="word-break:break-all">${esc(name)}${c ? ` · <span class="num">${fmtSize(c.size)}</span>` : ''}</p></div></div>
     <div class="row wrap dn-acts">${c ? `<button class="btn brass" data-dn="share">${icon('i-share')} ${t('share')}</button>` : ''}
-      <button class="btn" data-dn="copy">${icon('i-copy')} ${t('copy_file')}</button><button class="btn" data-dn="reveal">${icon('i-folder')} ${t('reveal')}</button>
+      ${c && c.type === 'video' ? `<button class="btn" data-dn="post">${icon('i-star')} ${t('cm_post')}</button>` : ''}<button class="btn" data-dn="copy">${icon('i-copy')} ${t('copy_file')}</button><button class="btn" data-dn="reveal">${icon('i-folder')} ${t('reveal')}</button>
       ${c && c.type === 'video' ? `<button class="btn" data-dn="edit">${icon('i-edit')} ${t('lt_edit')}</button>` : ''}<span class="grow"></span><button class="btn ghost" data-dn="x">${t('ok')}</button></div></div>`);
   m.el.classList.add('done-modal');
   const dx = m.el.querySelector('[data-close]'); if (dx) dx.onclick = (e) => { e.stopPropagation(); m.close(); };
   $$('[data-dn]', m.el).forEach((b) => (b.onclick = () => { const a = b.dataset.dn;
-    if (a === 'share') { m.close(); openShare(c); } else if (a === 'copy') call('share:copyFile', file).then(() => flash(t('copied'))).catch((e) => flash(t('error') + ': ' + e.message));
+    if (a === 'share') { m.close(); openShare(c); } else if (a === 'post') { m.close(); cmPublish(c); } else if (a === 'copy') call('share:copyFile', file).then(() => flash(t('copied'))).catch((e) => flash(t('error') + ': ' + e.message));
     else if (a === 'reveal') call('lib:reveal', file); else if (a === 'edit') { m.close(); Editor.open(c); } else m.close(); }));
 }
 
@@ -522,7 +522,7 @@ function latestHtml(c) {
     <div class="lt-media">${img ? `<img src="${esc(c.url)}">` : `<video id="lt-v" src="${esc(c.url)}" poster="${esc(c.thumbUrl || '')}" preload="metadata" playsinline></video><button class="lt-play" id="lt-play">${icon('i-play')}</button>`}</div>
     <div class="lt-info"><span class="lt-tag">${t('latest')}</span><h3 title="${esc(c.name)}">${esc(c.name.replace(/\.(mp4|png)$/i, ''))}</h3>
       <div class="lt-meta num">${esc(c.game)} · ${c.duration ? fmtTime(c.duration) + ' · ' : ''}${fmtSize(c.size)} · ${dayLabel(c.created)}</div>
-      <div class="row wrap lt-acts"><button class="btn sm brass" data-la="edit">${icon('i-edit')} ${t('lt_edit')}</button><button class="btn sm" data-la="share">${icon('i-share')} ${t('share')}</button>
+      <div class="row wrap lt-acts"><button class="btn sm brass" data-la="edit">${icon('i-edit')} ${t('lt_edit')}</button><button class="btn sm" data-la="share">${icon('i-share')} ${t('share')}</button>${img ? '' : `<button class="btn sm" data-la="post">${icon('i-star')} ${t('cm_post')}</button>`}
         <button class="btn sm" data-la="reveal">${icon('i-folder')}</button></div></div></div>`;
 }
 function bindLatest() {
@@ -530,7 +530,7 @@ function bindLatest() {
   const c = S.clips.find((x) => x.file === el.dataset.latest); if (!c) return;
   const v = $('#lt-v', el), pb = $('#lt-play', el);
   if (v) { pb.onclick = () => { el.classList.add('playing'); v.controls = true; v.play(); pb.classList.add('hidden'); }; v.onpause = () => { if (v.ended || v.currentTime === 0) { el.classList.remove('playing'); v.controls = false; pb.classList.remove('hidden'); } }; v.onended = () => { el.classList.remove('playing'); v.controls = false; v.currentTime = 0; pb.classList.remove('hidden'); }; }
-  $$('[data-la]', el).forEach((b) => (b.onclick = () => { const a = b.dataset.la; if (a === 'edit') return c.type === 'image' ? viewImage(c) : Editor.open(c); if (a === 'share') return openShare(c); if (a === 'reveal') call('lib:reveal', c.file); }));
+  $$('[data-la]', el).forEach((b) => (b.onclick = () => { const a = b.dataset.la; if (a === 'edit') return c.type === 'image' ? viewImage(c) : Editor.open(c); if (a === 'share') return openShare(c); if (a === 'post') return cmPublish(c); if (a === 'reveal') call('lib:reveal', c.file); }));
 }
 /** empty pages: a small drawing + what to do next */
 function emptyHtml(kind) {
@@ -1315,7 +1315,7 @@ function go(view) {
   moveInk();
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
   const root = $('#view-' + view);
-  let r; try { r = ({ home: renderHome, library: renderLibrary, editor: () => Editor.render(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
+  let r; try { r = ({ home: renderHome, library: renderLibrary, editor: () => Editor.render(), community: () => renderCommunity(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
   Promise.resolve(r).then(() => { if (view === 'settings') oneSection(); if (!['settings', 'hotkeys', 'voice', 'about'].includes(view)) stagger(root); else pop(root); }, (e) => console.error(e));
   $('#main').scrollTop = 0;
 }

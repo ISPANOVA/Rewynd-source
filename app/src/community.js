@@ -1,0 +1,89 @@
+// Rewynd community (main process side): sign in with Google / Discord in the browser, then talk to the cloud API with the saved key.
+// Clips are made small before posting (720p, up to 60 s) so the free storage lasts.
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { shell } = require('electron');
+const settings = require('./settings');
+const share = require('./share');
+const library = require('./library');
+
+const cloud = () => share.cloud();
+const token = () => settings.load().socialToken || '';
+
+async function api(method, p, body) {
+  const headers = { authorization: 'Bearer ' + token() };
+  let payload = null;
+  if (body !== undefined && body !== null) { payload = Buffer.from(JSON.stringify(body)); headers['content-type'] = 'application/json'; headers['content-length'] = payload.length; }
+  const r = await share.request(cloud() + p, { method, headers, body: payload });
+  const j = r.json() || {};
+  if (r.status === 401 && token()) { settings.save({ socialToken: '' }); }
+  if (r.status >= 400) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
+  return j;
+}
+
+let signing = null;
+async function signIn(provider) {
+  if (signing) signing.cancelled = true;
+  const job = signing = { cancelled: false };
+  const state = crypto.randomBytes(24).toString('hex').slice(0, 40);
+  await shell.openExternal(`${cloud()}/auth/${provider}/start?s=${state}`);
+  const end = Date.now() + 5 * 60e3;
+  while (Date.now() < end && !job.cancelled) {
+    await new Promise((r) => setTimeout(r, 1800));
+    const r = await share.request(`${cloud()}/auth/poll?s=${state}`).catch(() => null);
+    if (!r) continue;
+    const j = r.json() || {};
+    if (j.token) { settings.save({ socialToken: j.token }); return j.me; }
+    if (r.status === 404 && Date.now() > end - 4 * 60e3) throw new Error('EXPIRED');
+  }
+  throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
+}
+function cancelSignIn() { if (signing) signing.cancelled = true; }
+async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); return true; }
+
+/** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
+async function publish(file, { title, game, start = 0, end }, onProgress, onStage) {
+  const info = await library.probe(file);
+  const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
+  if (to - from > 60.5) throw new Error('TOO_LONG');
+  const tmp = path.join(os.tmpdir(), `rewynd-post-${Date.now()}.mp4`);
+  onStage && onStage('compress');
+  const dur = to - from, targetMB = Math.min(24, Math.max(4, Math.round(dur * 0.42))); // ~3.4 Mbps: sharp 720p, small file
+  await library.exportClip(file, { start: from, end: to, targetMB, height: 720, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4));
+  const size = fs.statSync(tmp).size;
+  const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', dur: String(Math.round(dur)), w: '1280', h: '720' });
+  onStage && onStage('upload');
+  try {
+    const r = await share.request(`${cloud()}/api/s/posts?${q}`, { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'video/mp4' }, stream: [tmp], size, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.58) });
+    const j = r.json() || {};
+    if (r.status >= 400 || !j.id) throw new Error(j.error || 'HTTP ' + r.status);
+    // the picture shown before the video plays
+    const pic = path.join(os.tmpdir(), `rewynd-post-${j.id}.jpg`);
+    const bin = require('./bin');
+    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(1, dur / 3)), '-i', tmp, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', pic], { timeout: 20000 });
+    if (fs.existsSync(pic)) {
+      const buf = fs.readFileSync(pic);
+      await share.request(`${cloud()}/api/s/posts/${j.id}/thumb`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/jpeg', 'content-length': buf.length }, body: buf }).catch(() => {});
+      try { fs.unlinkSync(pic); } catch {}
+    }
+    onProgress && onProgress(1);
+    return j;
+  } finally { try { fs.unlinkSync(tmp); } catch {} }
+}
+
+/** Profile picture or banner from a file the person picked (made smaller first). */
+async function image(kind, file) {
+  const bin = require('./bin');
+  const out = path.join(os.tmpdir(), `rewynd-${kind}-${Date.now()}.jpg`);
+  const vf = kind === 'avatar' ? "scale=320:320:force_original_aspect_ratio=increase,crop=320:320" : "scale=1500:500:force_original_aspect_ratio=increase,crop=1500:500";
+  const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-frames:v', '1', '-vf', vf, '-q:v', '3', out], { timeout: 20000 });
+  if (!r.ok || !fs.existsSync(out)) throw new Error('IMAGE');
+  const buf = fs.readFileSync(out); try { fs.unlinkSync(out); } catch {}
+  const res = await share.request(`${cloud()}/api/s/me/${kind}`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/jpeg', 'content-length': buf.length }, body: buf });
+  const j = res.json() || {}; if (res.status >= 400) throw new Error(j.error || 'HTTP ' + res.status);
+  return j.me;
+}
+
+module.exports = { api, signIn, cancelSignIn, signOut, publish, image, signedIn: () => !!token() };

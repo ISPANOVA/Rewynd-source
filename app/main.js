@@ -20,6 +20,7 @@ const settings = require('./src/settings');
 const recorder = require('./src/recorder');
 const library = require('./src/library');
 const share = require('./src/share');
+const community = require('./src/community');
 const voice = require('./src/voice');
 const updater = require('./src/updater');
 const phone = require('./src/phone');
@@ -463,6 +464,19 @@ function ipc() {
   h('share:social', (net, link, text) => share.social(net, link, text));
   h('share:copyFile', (file) => share.copyFile(file));
   h('share:copyText', (t) => clipboard.writeText(t));
+  // ---- community ----
+  h('cm:cloud', () => share.cloud());
+  h('cm:signedIn', () => community.signedIn());
+  h('cm:signIn', (prov) => community.signIn(prov));
+  h('cm:cancelSignIn', () => community.cancelSignIn());
+  h('cm:signOut', () => community.signOut());
+  h('cm:api', (method, p, body) => community.api(method, p, body));
+  h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
+  h('cm:image', async (kind) => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    return community.image(kind, r.filePaths[0]);
+  });
 
   h('voice:state', () => voice.state());
   h('voice:download', () => voice.download());

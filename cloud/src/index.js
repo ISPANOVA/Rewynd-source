@@ -1,3 +1,4 @@
+import { social, socialPage } from './social.js';
 // Rewynd cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
@@ -109,6 +110,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': '*' } });
 
     try {
+      const sres = await social(req, env, url); if (sres) return sres;
+      const spage = await socialPage(req, env, url); if (spage) return spage;
       // ---- public app API ----
       if (p === '/api/config') {
         const l = await limits(env);
