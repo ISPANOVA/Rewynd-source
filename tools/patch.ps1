@@ -1,9 +1,10 @@
 # Qumrh - make the small update (patch) from the build in dist\win-unpacked:
 #   the app itself + Qumrh's own small programs, and manifest.json with the fingerprint of every other file.
-# Called by UPDATE.bat / PUBLISH-UPDATE.bat after the installer is built. Output: dist\Qumrh-Patch-<version>.zip
-param([string]$Root = (Split-Path -Parent $PSScriptRoot))
+# Called by UPDATE.bat / PUBLISH-UPDATE.bat after the installer is built. Output: <build folder>\Qumrh-Patch-<version>.zip
+param([string]$Root = (Split-Path -Parent $PSScriptRoot), [string]$Out = '')
+if (-not $Out) { $Out = Join-Path $Root 'dist' }
 $ErrorActionPreference = 'Stop'
-$wu = Join-Path $Root 'dist\win-unpacked'
+$wu = Join-Path $Out 'win-unpacked'
 if (-not (Test-Path $wu)) { Write-Host '    !!  no build to make a small update from' -ForegroundColor DarkYellow; return }
 $ver = (Get-Content (Join-Path $Root 'app\package.json') -Raw | ConvertFrom-Json).version
 function IsPatched($rel) { return ($rel -eq 'resources/app.asar') -or ($rel -match '^resources/bin/rewynd-[a-z]+\.exe$') -or ($rel -eq 'resources/obs/bin/64bit/rewynd-record.exe') }
@@ -23,7 +24,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 foreach ($r in $files) { $t = Join-Path $stage $r; New-Item -ItemType Directory -Force -Path (Split-Path $t) | Out-Null; Copy-Item -LiteralPath (Join-Path $wu $r) -Destination $t -Force }
 @{ version = $ver; base = $base; files = @($files | ForEach-Object { $_.Replace('\', '/') }) } | ConvertTo-Json | Set-Content -Path (Join-Path $stage 'manifest.json') -Encoding UTF8
-$zip = Join-Path $Root "dist\Qumrh-Patch-$ver.zip"
+$zip = Join-Path $Out "Qumrh-Patch-$ver.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
 Remove-Item $stage -Recurse -Force

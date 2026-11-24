@@ -19,12 +19,15 @@ $mand = (Read-Host 'Mandatory update? (y/N)') -eq 'y'
 $pkg = [regex]::Replace($pkg, '"version":\s*"[^"]+"', "`"version`": `"$ver`"", 1)
 [IO.File]::WriteAllText($pkgPath, $pkg)
 
+$Out = Join-Path $Root 'dist'
+try { if (Test-Path (Join-Path $Out 'win-unpacked')) { Remove-Item (Join-Path $Out 'win-unpacked') -Recurse -Force -ErrorAction Stop } }
+catch { $Out = Join-Path $Root ('dist\build-' + (Get-Date -Format 'MMddHHmmss')) }
 Push-Location $App
-& npx electron-builder --win nsis --x64
+& npx electron-builder --win nsis --x64 "-c.directories.output=$Out"
 Pop-Location
-$file = Join-Path $Root "dist\Qumrh-Setup-$ver.exe"
-& (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root
-$patchFile = Join-Path $Root "dist\Qumrh-Patch-$ver.zip"
+$file = Join-Path $Out "Qumrh-Setup-$ver.exe"
+& (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root -Out $Out
+$patchFile = Join-Path $Out "Qumrh-Patch-$ver.zip"
 if (-not (Test-Path $file)) { Write-Host 'Build failed.' -ForegroundColor Red; exit 1 }
 
 $cfgPath = Join-Path $PSScriptRoot 'publish.json'

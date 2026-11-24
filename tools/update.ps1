@@ -132,11 +132,15 @@ Push-Location $Cloud
 Pop-Location
 
 Write-Host "[3] Installer" -ForegroundColor Yellow
+# the last build folder can be locked by another program; then this build goes into a fresh folder
+$Out = Join-Path $Root 'dist'
+try { if (Test-Path (Join-Path $Out 'win-unpacked')) { Remove-Item (Join-Path $Out 'win-unpacked') -Recurse -Force -ErrorAction Stop } }
+catch { $Out = Join-Path $Root ('dist\build-' + (Get-Date -Format 'MMddHHmmss')); Warn "previous build folder is in use, building into $Out" }
 Push-Location $App
-& npx electron-builder --win nsis --x64
+& npx electron-builder --win nsis --x64 "-c.directories.output=$Out"
 Pop-Location
-& (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root
-$setup = Get-ChildItem (Join-Path $Root 'dist') -Filter 'Qumrh-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+& (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root -Out $Out
+$setup = Get-ChildItem $Out -Filter 'Qumrh-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 Write-Host "[4] Reinstalling on this PC" -ForegroundColor Yellow
 Get-Process -Name 'Rewynd', 'Qumrh' -ErrorAction SilentlyContinue | Stop-Process -Force
