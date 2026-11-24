@@ -269,7 +269,7 @@ async function cmOpenPost(id) {
   try {
     const r = await call('cm:api', 'GET', `/api/s/posts/${id}`); const p = r.post;
     m.el.querySelector('.cm-pv').innerHTML = `
-      <div class="cm-pv-v"><video src="${esc(p.video)}" controls autoplay playsinline poster="${esc(p.thumb)}"></video></div>
+      <div class="cm-pv-v"><video src="${esc(p.video)}" autoplay playsinline poster="${esc(p.thumb)}"></video></div>
       <div class="cm-pv-s">
         <header class="cm-ph" data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 40)}<div class="cm-who"><b>${nameHtml(p.user)}</b><span><bdi dir="ltr">@${esc(p.user.handle)}</bdi> · ${ago(p.created)}</span></div></header>
         ${p.title ? `<p class="cm-title" dir="auto">${esc(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
@@ -279,6 +279,7 @@ async function cmOpenPost(id) {
       </div>`;
     call('cm:api', 'POST', `/api/s/posts/${p.id}/view`).catch(() => {});
     const el = m.el;
+    { const pv = $('.cm-pv-v video', el); if (pv) qPlayer(pv, { keys: true }); }
     $$('[data-like]', el).forEach((b) => (b.onclick = () => cmLike(b)));
     $$('[data-copy]', el).forEach((b) => (b.onclick = async () => { call('share:copyText', `${await call('cm:cloud')}/p/${p.id}`); flash(t('copied')); }));
     if ($('[data-rep]', el)) $('[data-rep]', el).onclick = () => cmReport('post', p.id);

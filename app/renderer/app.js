@@ -224,7 +224,10 @@ async function openSource() {
 
   // ---- capture card (or any video input): the devices on this PC, with a live look at the chosen one ----
   let devStream = null;
-  const devStop = () => { if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } };
+  let devHeld = false; // the recording let go of the card so it can be shown here
+  const devStop = () => { if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } if (devHeld) { devHeld = false; call('rec:devHold', false).catch(() => {}); } };
+  // the preview: the card's full picture — 1080p at 60 frames when it can
+  const DEV_HQ = (id) => ({ video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } }, audio: false });
   const cleanName = (l) => String(l || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
   async function loadDevs() {
     try {
@@ -246,9 +249,18 @@ async function openSource() {
     $('#dev-rf', body).onclick = () => { devStop(); P.devs = null; drawDevices(); };
     $$('[data-dev]', body).forEach((x) => { x.onclick = () => { if (P.dev === x.dataset.dev) return; P.dev = x.dataset.dev; drawDevices(); }; x.ondblclick = () => { P.dev = x.dataset.dev; save(); }; });
     const d = P.devs.find((z) => z.name === P.dev); devStop();
-    if (d) navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.id }, width: { ideal: 1280 }, frameRate: { ideal: 30 } }, audio: false }).then((st) => {
+    const open = async () => {
+      // the recording is using this card: it lets go while you look, and takes it back when this window closes
+      if (S.settings.captureMode === 'device' && S.settings.captureDevice === d.name && S.status && S.status.running && !devHeld) {
+        devHeld = !!(await call('rec:devHold', true).catch(() => false)); if (devHeld) await new Promise((r) => setTimeout(r, 700));
+      }
+      try { return await navigator.mediaDevices.getUserMedia(DEV_HQ(d.id)); } catch { await new Promise((r) => setTimeout(r, 900)); return navigator.mediaDevices.getUserMedia(DEV_HQ(d.id)); }
+    };
+    if (d) open().then((st) => {
       const lv = $('#dev-lv', body); if (!lv || P.mode !== 'device') { st.getTracks().forEach((x) => x.stop()); return; }
       devStream = st; const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true; v.srcObject = st; lv.innerHTML = ''; lv.appendChild(v);
+      const q = st.getVideoTracks()[0]?.getSettings() || {}; const qb = document.createElement('span'); qb.className = 'lv-q num'; qb.textContent = `${q.width || '?'}×${q.height || '?'} · ${Math.round(q.frameRate || 0)} fps`; lv.appendChild(qb);
+      v.ondblclick = () => livePreview('device', d.name, d.name, st);
     }).catch(() => { const lv = $('#dev-lv', body); if (lv) lv.innerHTML = `<div class="msg">${t('src_dev_busy')}</div>`; });
   }
 
@@ -256,11 +268,12 @@ async function openSource() {
   $('#src-pv', m.el).onclick = () => {
     if (P.mode === 'screen') { const d = DISP.find((x) => x.index === P.mons[0]) || DISP[0]; if (d) livePreview('screen', String(d.index), `${t('screen_n')} ${d.index + 1} — ${d.width}×${d.height}`); }
     else if (P.mode === 'window') { const cur = (P.wins || []).find((w) => w.value === P.win); if (!P.win) { err.textContent = t('src_win_need'); return; } livePreview('window', winKey(cur), cur ? cur.title : winName(P.win)); }
+    else if (P.mode === 'device') { if (!devStream) { err.textContent = t('src_dev_busy'); return; } livePreview('device', P.dev, P.dev, devStream); }
   };
   const draw = () => {
     err.textContent = '';
     $$('.src-tab', m.el).forEach((x) => x.classList.toggle('on', x.dataset.m === P.mode));
-    $('#src-pv', m.el).classList.toggle('hidden', P.mode !== 'screen' && P.mode !== 'window');
+    $('#src-pv', m.el).classList.toggle('hidden', P.mode === 'game');
     clearInterval(poll);
     if (P.mode !== 'device') devStop();
     if (P.mode === 'screen') drawScreens();
@@ -343,7 +356,7 @@ async function liveOpen(kind, key) {
   if (have) return have.stream;
   const id = await call('sys:sourceId', kind, key).catch(() => '');
   if (!id) return null;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: S.view === 'home' ? 960 : Math.round(screen.width * devicePixelRatio), maxHeight: S.view === 'home' ? 540 : Math.round(screen.height * devicePixelRatio), maxFrameRate: S.view === 'home' ? 12 : 24 } } }).catch(() => null);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.min(1920, Math.round(screen.width * devicePixelRatio)), maxHeight: Math.min(1080, Math.round(screen.height * devicePixelRatio)), maxFrameRate: 60 } } }).catch(() => null);
   if (!stream) return null;
   if (LIVE.has(k)) { stream.getTracks().forEach((x) => x.stop()); return LIVE.get(k).stream; }
   LIVE.set(k, { stream }); return stream;

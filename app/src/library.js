@@ -300,13 +300,17 @@ async function extractTracks(file) {
   return { ...p, trackFiles: outs };
 }
 
-/** Timeline strip: 12 small frames in one image. */
+/** Timeline frames: one small picture every ~half second (up to 240) in one sheet, so the editor can show sharp frames at any zoom. */
 async function filmstrip(file, duration) {
   const dir = path.join(os.tmpdir(), 'smrh-editor'); fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, `strip_${Date.now()}.jpg`);
-  const every = Math.max(0.5, duration / 12);
-  await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vf', `fps=1/${every.toFixed(3)},scale=160:-2,tile=12x1`, '-frames:v', '1', '-q:v', '5', out], { timeout: 60000 });
-  return bin.has(out) ? out : '';
+  const d = Math.max(1, Number(duration) || 1);
+  const n = Math.max(24, Math.min(240, Math.ceil(d / 0.5))), every = d / n, cols = 20, rows = Math.ceil(n / cols);
+  // long clips: read only the key frames (much faster); short clips: every frame, for exact pictures
+  const pre = d > 90 ? ['-skip_frame', 'nokey'] : [];
+  await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', ...pre, '-i', file, '-an',
+    '-vf', `fps=1/${every.toFixed(4)},scale=192:108:force_original_aspect_ratio=increase,crop=192:108,tile=${cols}x${rows}`, '-frames:v', '1', '-q:v', '4', out], { timeout: 120000 });
+  return bin.has(out) ? { file: out, n, cols, rows, every } : null;
 }
 
 function encoderFor(enc) {

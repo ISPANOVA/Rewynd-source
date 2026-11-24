@@ -6,7 +6,7 @@ const Editor = {
 
   async open(clip) {
     this.pause();
-    this.clip = clip; this.info = null; this.strip = ''; this.speed = 1; this.crop = false;
+    this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
     this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.cropRect = null; this.cropEdit = false;
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
@@ -18,7 +18,7 @@ const Editor = {
       this.marks = [...(clip.markers || [])]; this.hl = [];
       this.render();
       if ((this.end || 0) >= 20) call('lib:highlights', clip.file).then((h) => { if (this.clip === clip) { this.hl = h || []; this.drawMarks(); } }).catch(() => {});
-      call('lib:strip', clip.file, this.end).then((u) => { this.strip = u; const tl = $('#ed-tl'); if (tl && u) tl.style.backgroundImage = `url("${u}")`; });
+      call('lib:strip', clip.file, this.end).then((st) => { if (this.clip !== clip || !st) return; this.strip = st; this.drawStrip(); }).catch(() => {});
     } catch (e) { flash(t('error') + ': ' + e.message, 4000); }
   },
 
@@ -138,9 +138,9 @@ const Editor = {
           </aside>
         </div>
         <div class="ed2-tl" dir="ltr" id="ed-tlw" style="--z:${this.zoom || 1}">
-          <div class="lane ruler"><div class="lh"><span class="zoom num" id="ed-zoom">${Math.round((this.zoom || 1) * 100)}%</span></div><div class="lb"><div class="rul" id="ed-rul"></div></div></div>
+          <div class="lane ruler"><div class="lh"><div class="ed-zm" title="${t('ed_zoom_t')}"><button type="button" data-zm="-">−</button><input type="range" id="ed-zr" min="0" max="1" step="0.001" value="${Math.log(this.zoom || 1) / Math.log(40)}"><button type="button" data-zm="+">+</button><button type="button" class="fit" data-zm="fit" title="${t('ed_zoom_fit')}">⤢</button><span class="zoom num" id="ed-zoom">${Math.round((this.zoom || 1) * 100)}%</span></div></div><div class="lb"><div class="rul" id="ed-rul"></div></div></div>
           <div class="lane vid"><div class="lh"><span class="ico">${ED_ICONS.video}</span><div class="names"><b>${t('lane_video')}</b></div></div>
-            <div class="lb"><div class="timeline" id="ed-tl" style="${this.strip ? `background-image:url('${this.strip}')` : ''}">
+            <div class="lb"><div class="timeline" id="ed-tl"><div class="fstrip" id="ed-fstrip"></div>
               <div class="slowmark hidden" id="ed-slowmark"></div><div class="shade" id="ed-sl"></div><div class="shade" id="ed-sr"></div><div class="range" id="ed-range"></div>
               <div class="segs" id="ed-segs"></div>
               <div class="marks" id="ed-marks"></div><div class="handle" id="ed-hs"></div><div class="handle" id="ed-he"></div><div class="playhead" id="ed-ph"></div></div></div></div>
@@ -217,7 +217,12 @@ const Editor = {
     $('#ed-in').onclick = () => { this.start = Math.min(v.currentTime, this.end - 0.1); this.updateTl(); };
     $('#ed-out').onclick = () => { this.end = Math.max(v.currentTime, this.start + 0.1); this.updateTl(); };
     $('#ed-speed').onchange = (e) => { this.speed = Number(e.target.value); v.playbackRate = this.speed; sync(); };
-    const fs = () => (document.fullscreenElement ? document.exitFullscreen() : $('#ed-stage').requestFullscreen());
+    // full screen: the same player as the library (seek bar with the cut-out parts, frame steps, speed)
+    if (this.qp) this.qp.destroy();
+    this.qp = qPlayer(v, { frame: $('#ed-stage'), onlyFullscreen: true, click: false, keys: 'fs', frames: true, fps, noAudio: true,
+      gaps: () => this.segs().filter((x) => x.gone).map((x) => [x.a, x.b]),
+      onRate: (r) => { this.speed = r; const sp = $('#ed-speed'); if (sp) { if (![...sp.options].some((o) => Number(o.value) === r)) sp.add(new Option(r + '×', r)); sp.value = r; } sync(); } });
+    const fs = () => this.qp.fs();
     $('#ed-fs').onclick = fs; $('#ed-fs2').onclick = fs;
     $$('[data-mute]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.mute); this.muted[i] = !this.muted[i]; b.classList.toggle('on', this.muted[i]); b.innerHTML = this.muted[i] ? icon('i-mute') : icon('i-sound'); const row = b.closest('.lane'); if (row) row.classList.toggle('off', this.muted[i]); applyVol(); }));
     // tabs: one group of tools at a time
@@ -284,13 +289,18 @@ const Editor = {
     $('#ed-dc').onclick = (e) => this.discord(e.currentTarget);
     $('#ed-gif').onclick = (e) => this.gif(e.currentTarget);
     this.drawMarks(); this.drawRuler();
-    $('#ed-tlw').onwheel = (e) => {
-      if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; e.preventDefault();
-      const w = $('#ed-tlw'), z0 = this.zoom || 1, z = Math.max(1, Math.min(20, z0 * (e.deltaY < 0 ? 1.25 : 0.8)));
-      if (z === z0) return; const r = w.getBoundingClientRect(), fx = (e.clientX - r.left + w.scrollLeft) / w.scrollWidth;
-      this.zoom = z; w.style.setProperty('--z', z); $('#ed-zoom').textContent = Math.round(z * 100) + '%';
-      w.scrollLeft = fx * w.scrollWidth - (e.clientX - r.left); this.drawRuler();
+    // timeline like a pro editor: the wheel scrolls the page; Ctrl/Alt + wheel zooms smoothly around the mouse;
+    // Shift + wheel (or a sideways swipe) moves along the timeline. The frames are redrawn sharp at every zoom.
+    const tlw = $('#ed-tlw'); this.zoomT = this.zoom || 1;
+    tlw.onwheel = (e) => {
+      if (e.ctrlKey || e.altKey) { e.preventDefault(); this.zoomTo((this.zoomT || this.zoom || 1) * Math.exp(-e.deltaY * (e.deltaMode ? 0.06 : 0.0022)), e.clientX); return; }
+      if ((e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) && (this.zoom || 1) > 1) { e.preventDefault(); tlw.scrollLeft += (e.shiftKey ? e.deltaY : e.deltaX); }
     };
+    $('#ed-zr').oninput = (e) => this.zoomTo(Math.pow(40, Number(e.target.value)), null, true);
+    $$('[data-zm]').forEach((b) => (b.onclick = () => { const z = this.zoomT || this.zoom || 1; this.zoomTo(b.dataset.zm === 'fit' ? 1 : z * (b.dataset.zm === '+' ? 1.5 : 1 / 1.5), null); }));
+    if (this._ro) this._ro.disconnect();
+    this._ro = new ResizeObserver(() => { this.drawStrip(); this.drawRuler(); }); this._ro.observe(tlw);
+    if (this.strip) this.drawStrip();
     $('#ed-save').onclick = (e) => this.saveMenu(e.currentTarget);
     $('#ed-share').onclick = () => openShare(this.clip);
     $('#ed-cmp').onclick = () => this.compressDialog();
@@ -521,6 +531,52 @@ const Editor = {
   },
 
 /** seconds ruler above the lanes (more ticks when zoomed in) */
+  /** smooth zoom of the timeline toward z, keeping the time under the mouse (or the playhead) in place */
+  zoomTo(z, clientX, instant) {
+    const w = $('#ed-tlw'); if (!w) return;
+    z = Math.max(1, Math.min(40, z)); this.zoomT = z;
+    const tl = $('#ed-tl'), r = w.getBoundingClientRect(), v = $('#ed-video'), D = this.end0() || 1;
+    const t0 = tl.getBoundingClientRect();
+    // the point that stays still: under the mouse, else the playhead (if it is on screen), else the middle
+    let ax = clientX;
+    if (ax == null) { const px = t0.left + (v ? v.currentTime / D : 0) * t0.width; ax = px > r.left + 40 && px < r.right - 20 ? px : (Math.max(t0.left, r.left) + r.right) / 2; }
+    const frac = Math.min(1, Math.max(0, (ax - t0.left) / t0.width));
+    const apply = (zz) => {
+      this.zoom = zz; w.style.setProperty('--z', zz);
+      const t1 = tl.getBoundingClientRect();
+      w.scrollLeft += (t1.left + frac * t1.width) - ax;
+      const zl = $('#ed-zoom'); if (zl) zl.textContent = Math.round(zz * 100) + '%';
+      const zr = $('#ed-zr'); if (zr && document.activeElement !== zr) zr.value = Math.log(zz) / Math.log(40);
+      this.drawRuler(); this.drawStrip();
+    };
+    cancelAnimationFrame(this._zraf);
+    if (instant) return apply(z);
+    const tick = () => {
+      const cur = this.zoom || 1, nz = cur + (this.zoomT - cur) * 0.28;
+      if (Math.abs(nz - this.zoomT) < 0.002 * this.zoomT) return apply(this.zoomT);
+      apply(nz); this._zraf = requestAnimationFrame(tick);
+    };
+    this._zraf = requestAnimationFrame(tick);
+  },
+
+  /** the video lane: real frames side by side (like a pro editor), each at its own size — never one stretched picture */
+  drawStrip() {
+    const host = $('#ed-fstrip'), st = this.strip; if (!host || !st) return;
+    cancelAnimationFrame(this._sraf);
+    this._sraf = requestAnimationFrame(() => {
+      const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return;
+      const tw = Math.round(H * 16 / 9), count = Math.ceil(W / tw), D = this.end0() || 1;
+      let h = '';
+      for (let i = 0; i < count; i++) {
+        const tm = Math.min(D - 0.001, ((i + 0.5) * tw / W) * D), k = Math.min(st.n - 1, Math.floor(tm / st.every));
+        const c = k % st.cols, r = Math.floor(k / st.cols);
+        h += `<i style="left:${i * tw}px;width:${tw}px;background-position:${-c * tw}px ${-r * H}px"></i>`;
+      }
+      host.style.setProperty('--sheet', `url("${st.url}")`); host.style.setProperty('--sw', `${st.cols * tw}px`); host.style.setProperty('--sh', `${st.rows * H}px`);
+      host.innerHTML = h;
+    });
+  },
+
   drawRuler() {
     const el = $('#ed-rul'); if (!el) return;
     const D = this.end0(), px = el.getBoundingClientRect().width || 800;

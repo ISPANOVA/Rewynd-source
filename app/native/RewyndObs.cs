@@ -160,6 +160,13 @@ namespace Smrh
             gameWin = win; O.obs_source_update(gameSrc, GameData(win));
             Out("LOG game target " + (win.Length > 0 ? win : "any full screen"));
         }
+        // the capture card is let go for a moment while the app shows its live preview (only one program can open it), then taken back
+        static void SetDev(bool on)
+        {
+            if (devSrc == IntPtr.Zero) return;
+            var d = Data("active", on); O.obs_source_update(devSrc, d); O.obs_data_release(d);
+            Out("LOG capture card " + (on ? "back" : "released for the preview"));
+        }
         static IntPtr Data(params object[] kv)
         {
             var d = O.obs_data_create();
@@ -179,7 +186,7 @@ namespace Smrh
             {
                 Smrh.OutFix.Utf8();
                 foreach (var raw in File.ReadAllLines(args[0], Encoding.UTF8)) { int eq = raw.IndexOf('='); if (eq > 0) cfg[raw.Substring(0, eq).Trim()] = raw.Substring(eq + 1).Trim(); }
-                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); } } catch { } running = false; }) { IsBackground = true }.Start();
+                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
                 return Run();
             }
             catch (Exception e) { Out("ERROR " + e.Message.Replace('\n', ' ')); return 1; }

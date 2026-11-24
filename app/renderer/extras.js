@@ -156,31 +156,14 @@ function viewClip(c) {
   const vids = S.clips.filter((x) => x.type === 'video'); let i = Math.max(0, vids.findIndex((x) => x.file === c.file));
   const old = $('.cv'); if (old) old.remove();
   const v = document.createElement('div'); v.className = 'cv';
-  const SV = { play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>', pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
-    vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>', mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>',
-    full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', back5: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 4 12l7 7M20 5l-7 7 7 7"/></svg>', fwd5: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5 7 7-7 7M4 5l7 7-7 7"/></svg>' };
   const row = (a, ic, label, cls = '') => `<button class="cv-act ${cls}" data-cv="${a}">${icon(ic)}<span>${label}</span></button>`;
   const big = (a, ic, label) => `<button class="cv-big" data-cv="${a}"><i>${icon(ic)}</i><span>${label}</span></button>`;
   const when = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  let hideT = 0, vol = Number(S.settings.playerVol ?? 1), muted = false;
   const draw = () => {
     const x = vids[i]; if (!x) return close();
     v.innerHTML = `<div class="cv-stage">
         <div class="cv-frame" id="cv-frame">
-          <video class="cv-v" id="cv-v" src="${esc(x.url)}" poster="${esc(x.thumbUrl || '')}" autoplay playsinline></video>
-          <div class="cv-big-play" id="cv-bp">${SV.play}</div>
-          <div class="cv-ctl" id="cv-ctl">
-            <div class="cv-bar" id="cv-bar"><div class="cv-buf" id="cv-buf"></div><div class="cv-fill" id="cv-fill"></div><div class="cv-knob" id="cv-knob"></div><div class="cv-tip num" id="cv-tip"></div></div>
-            <div class="cv-row" dir="ltr">
-              <button class="cv-b" data-cv="pp" id="cv-pp">${SV.pause}</button>
-              <button class="cv-b sm" data-cv="b5" title="-5s">${SV.back5}</button><button class="cv-b sm" data-cv="f5" title="+5s">${SV.fwd5}</button>
-              <span class="cv-time num" id="cv-time">0:00 / 0:00</span>
-              <span class="grow"></span>
-              <button class="cv-b sm" data-cv="mute" id="cv-mute">${SV.vol}</button><input type="range" class="cv-vol" id="cv-vol" min="0" max="1" step="0.02" value="${vol}">
-              <button class="cv-b sm cv-rate" data-cv="rate" id="cv-rate">1×</button>
-              <button class="cv-b sm" data-cv="fs">${SV.full}</button>
-            </div>
-          </div>
+          <video id="cv-v" src="${esc(x.url)}" poster="${esc(x.thumbUrl || '')}" autoplay playsinline></video>
         </div>
         ${vids.length > 1 ? '<button class="cv-nav prev" data-cv="prev">‹</button><button class="cv-nav next" data-cv="next">›</button>' : ''}
       </div>
@@ -205,68 +188,25 @@ function viewClip(c) {
       </aside>`;
     bindPlayer();
   };
-  const fmt = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+  let player = null;
   function bindPlayer() {
-    const vid = $('#cv-v', v), bar = $('#cv-bar', v), fr = $('#cv-frame', v);
-    vid.volume = vol; vid.muted = muted;
-    const paint = () => {
-      const d = vid.duration || 0, p = d ? vid.currentTime / d : 0;
-      $('#cv-fill', v).style.width = (p * 100) + '%'; $('#cv-knob', v).style.left = (p * 100) + '%';
-      $('#cv-time', v).textContent = `${fmt(vid.currentTime)} / ${fmt(d)}`;
-      try { const b = vid.buffered; $('#cv-buf', v).style.width = b.length && d ? (b.end(b.length - 1) / d * 100) + '%' : '0'; } catch {}
-    };
-    const setPP = () => { $('#cv-pp', v).innerHTML = vid.paused ? SV.play : SV.pause; fr.classList.toggle('paused', vid.paused); };
-    vid.ontimeupdate = paint; vid.onloadedmetadata = paint; vid.onprogress = paint; vid.onplay = setPP; vid.onpause = setPP; vid.onended = setPP;
-    vid.onclick = () => (vid.paused ? vid.play() : vid.pause());
-    vid.ondblclick = () => toggleFs();
-    $('#cv-bp', v).onclick = () => vid.play();
-    const at = (e) => { const r = bar.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
-    bar.onmousemove = (e) => { const p = at(e), tip = $('#cv-tip', v); tip.textContent = fmt(p * (vid.duration || 0)); tip.style.left = (p * 100) + '%'; };
-    bar.onmousedown = (e) => {
-      e.preventDefault(); const was = !vid.paused; vid.pause(); bar.classList.add('drag');
-      const mv = (ev) => { vid.currentTime = at(ev) * (vid.duration || 0); paint(); };
-      const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); bar.classList.remove('drag'); if (was) vid.play(); };
-      mv(e); window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
-    };
-    $('#cv-vol', v).oninput = (e) => { vol = Number(e.target.value); vid.volume = vol; vid.muted = muted = vol === 0; $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol; S.settings.playerVol = vol; };
-    $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol;
-    // the controls hide while it plays and the mouse is still
-    const wake = () => { fr.classList.remove('idle'); clearTimeout(hideT); hideT = setTimeout(() => { if (!vid.paused) fr.classList.add('idle'); }, 2200); };
-    fr.onmousemove = wake; wake(); setPP();
-    // a clip this PC can't show directly is played from a browser-friendly copy (made once)
-    const file = vids[i].file;
-    const proxy = async () => { if (vid._px) return; vid._px = true; const u = await call('lib:proxy', file).catch(() => ''); if (u && vid.isConnected) { const ct = vid.currentTime; vid.src = u; vid.currentTime = ct; vid.play().catch(() => {}); } };
-    vid.onerror = proxy;
-    setTimeout(() => { if (vid.isConnected && vid.readyState >= 1 && !vid.videoWidth) proxy(); }, 2500);
+    if (player) player.destroy();
+    player = qPlayer($('#cv-v', v), { frame: $('#cv-frame', v), keys: true, file: vids[i].file });
   }
-  const toggleFs = () => { const fr = $('#cv-frame', v); if (document.fullscreenElement) document.exitFullscreen(); else fr.requestFullscreen().catch(() => {}); };
-  const stop = () => { const vv = $('#cv-v', v); if (vv) { vv.pause(); vv.removeAttribute('src'); vv.load(); } };
-  function close() { stop(); clearTimeout(hideT); v.classList.add('out'); setTimeout(() => v.remove(), 180); removeEventListener('keydown', key); }
+  const stop = () => { if (player) { player.destroy(); player = null; } const vv = $('#cv-v', v); if (vv) { vv.pause(); vv.removeAttribute('src'); vv.load(); } };
+  function close() { stop(); v.classList.add('out'); setTimeout(() => v.remove(), 180); removeEventListener('keydown', key); }
   const step = (k) => { stop(); i = (i + k + vids.length) % vids.length; draw(); };
   const key = (e) => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
-    const vid = $('#cv-v', v); if (!vid) return;
     if (e.key === 'Escape' && !$('.modal-bg') && !document.fullscreenElement) close();
-    else if (e.key === ' ' || e.key === 'k' || e.key === 'K') { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
-    else if (e.key === 'ArrowRight' && !e.altKey) vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 5);
-    else if (e.key === 'ArrowLeft' && !e.altKey) vid.currentTime = Math.max(0, vid.currentTime - 5);
     else if (e.key === 'ArrowRight' && e.altKey) step(document.dir === 'rtl' ? -1 : 1);
     else if (e.key === 'ArrowLeft' && e.altKey) step(document.dir === 'rtl' ? 1 : -1);
-    else if (e.key === 'f' || e.key === 'F') toggleFs();
-    else if (e.key === 'm' || e.key === 'M') { muted = !muted; vid.muted = muted; $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol; }
   };
-  const RATES = [1, 1.5, 2, 0.5, 0.25];
   v.onclick = (e) => {
     const a = e.target.closest('[data-cv]')?.dataset.cv, x = vids[i], vid = $('#cv-v', v);
     if (!a) { if (e.target === v) close(); return; }
     if (a === 'x') return close();
     if (a === 'prev') return step(-1); if (a === 'next') return step(1);
-    if (a === 'pp') return vid.paused ? vid.play() : vid.pause();
-    if (a === 'b5') { vid.currentTime = Math.max(0, vid.currentTime - 5); return; }
-    if (a === 'f5') { vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 5); return; }
-    if (a === 'mute') { muted = !muted; vid.muted = muted; $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol; return; }
-    if (a === 'rate') { const r = RATES[(RATES.indexOf(vid.playbackRate) + 1) % RATES.length]; vid.playbackRate = r; $('#cv-rate', v).textContent = r + '×'; return; }
-    if (a === 'fs') return toggleFs();
     if (a === 'edit') { close(); return Editor.open(x); }
     if (a === 'share') return openShare(x);
     if (a === 'post') return cmPublish(x);
@@ -281,17 +221,22 @@ function viewClip(c) {
 }
 
 // ---------- live preview: the screen or window being recorded, big and sharp; right-click (or Esc) closes it ----------
-async function livePreview(kind, key, label) {
-  const id = await call('sys:sourceId', kind, key).catch(() => '');
-  if (!id) { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
-  let stream = null;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.round(screen.width * devicePixelRatio), maxHeight: Math.round(screen.height * devicePixelRatio), maxFrameRate: 30 } } });
-  } catch { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
+async function livePreview(kind, key, label, given) {
+  let stream = given || null;
+  if (!stream) {
+    const id = await call('sys:sourceId', kind, key).catch(() => '');
+    if (!id) { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.round(screen.width * devicePixelRatio), maxHeight: Math.round(screen.height * devicePixelRatio), maxFrameRate: 60 } } });
+    } catch { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
+  }
   const o = document.createElement('div'); o.className = 'lp';
-  o.innerHTML = `<video autoplay muted playsinline></video><div class="lp-bar"><span class="lp-dot"></span><b dir="auto">${esc(label || '')}</b><span class="lp-hint">${t('lp_hint')}</span></div>`;
+  o.innerHTML = `<video autoplay muted playsinline></video><div class="lp-bar"><span class="lp-dot"></span><b dir="auto">${esc(label || '')}</b><span class="lp-q num"></span><span class="lp-hint">${t('lp_hint')}</span></div>`;
   const vid = o.querySelector('video'); vid.srcObject = stream;
-  const close = () => { stream.getTracks().forEach((x) => x.stop()); o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key2); };
+  // what you see, honestly: the real size and frame rate of the picture
+  const qs = () => { const q = stream.getVideoTracks()[0]?.getSettings() || {}; const el = o.querySelector('.lp-q'); if (el) el.textContent = `${q.width || vid.videoWidth || '?'}×${q.height || vid.videoHeight || '?'} · ${Math.round(q.frameRate || 0)} fps`; };
+  vid.onloadedmetadata = qs; setTimeout(qs, 800);
+  const close = () => { if (!given) stream.getTracks().forEach((x) => x.stop()); o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key2, true); };
   const key2 = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   o.oncontextmenu = (e) => { e.preventDefault(); close(); };
   o.ondblclick = () => (document.fullscreenElement ? document.exitFullscreen() : o.requestFullscreen().catch(() => {}));

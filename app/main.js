@@ -457,7 +457,8 @@ function ipc() {
   h('lib:openFolder', () => shell.openPath(settings.load().clipsDir));
   h('lib:proxy', async (file) => { const f = await library.proxy(file); return f ? pathToFileURL(f).href : ''; });
   h('lib:extract', async (file) => { const r = await library.extractTracks(file); return { ...r, trackFiles: r.trackFiles.map((t) => ({ ...t, url: pathToFileURL(t.file).href, waveUrl: t.wave ? pathToFileURL(t.wave).href : '' })) }; });
-  h('lib:strip', async (file, dur) => { const f = await library.filmstrip(file, dur); return f ? pathToFileURL(f).href : ''; });
+  h('rec:devHold', (on) => recorder.devHold(!!on));
+  h('lib:strip', async (file, dur) => { const f = await library.filmstrip(file, dur); return f ? { url: pathToFileURL(f.file).href, n: f.n, cols: f.cols, rows: f.rows, every: f.every } : null; });
   h('lib:export', async (file, opts) => { const out = await library.exportEdit(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'export', p })); await library.register({ file: out, game: opts.game, source: 'edit' }); return out; });
   h('lib:replace', (orig, edited) => library.replaceClip(orig, edited));
   h('lib:exportAudio', (file, track, a, b) => library.exportAudio(file, track, a, b));

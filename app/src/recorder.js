@@ -401,6 +401,12 @@ class Recorder extends EventEmitter {
       recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid };
   }
 
+  /** capture card: let it go for the app's live preview (on = hold off), or take it back. */
+  devHold(on) {
+    const p = this.engineProc; if (!p || p.killed || (settings.load().captureMode || 'screen') !== 'device') return false;
+    try { p.stdin.write(on ? 'dev off\n' : 'dev on\n'); return true; } catch { return false; }
+  }
+
   /** game only: point the game capture at this window ("title:class:exe" in the engine's format). */
   aimGame(win, force) {
     if (!force && win === this.gameWin) return; this.gameWin = win;

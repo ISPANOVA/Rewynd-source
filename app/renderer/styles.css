@@ -2047,3 +2047,33 @@ html[data-mode=light] ::-webkit-scrollbar-thumb { background: rgba(90,40,25,.22)
 .lp-hint { color: rgba(255,255,255,.65); font-size: 12px; }
 @keyframes lpPulse { 50% { opacity: .45; } }
 .src-pv { gap: 6px; } .src-pv svg { width: 15px; height: 15px; }
+
+/* ---- one player everywhere (player.js) ---- */
+.qp-gaps { position: absolute; left: 0; right: 0; top: 6px; height: 4px; pointer-events: none; transition: height .15s, top .15s; }
+.qp-gaps i { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(0,0,0,.85) 0 3px, rgba(255,91,58,.55) 3px 6px); border-radius: 2px; }
+.cv-bar:hover .qp-gaps, .cv-bar.drag .qp-gaps { top: 5px; height: 6px; }
+.cv-frame.qp-isfs, .qp.qp-isfs { cursor: default; }
+/* a community post plays in the same player as the library */
+.cm-pv-v > .cv-frame { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+@media (max-width: 900px) { .cm-pv-v > .cv-frame { aspect-ratio: 16 / 9; height: auto; } }
+/* the editor: its own transport under the picture; in full screen the same controls as the player, with seeking and frame steps */
+.stage.qp-fsonly > .qp-ui { display: none; }
+.stage.qp-fsonly:fullscreen { background: #000; border-radius: 0; display: block; }
+.stage.qp-fsonly:fullscreen > .qp-ui { display: block; }
+.stage.qp-fsonly:fullscreen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; max-height: none; }
+.stage.qp-fsonly:fullscreen .overlay-controls, .stage.qp-fsonly:fullscreen .cropbox, .stage.qp-fsonly:fullscreen .crop-guide, .stage.qp-fsonly:fullscreen .boxes { display: none !important; }
+.stage.qp-fsonly:fullscreen .cv-ctl { z-index: 5; }
+.stage.qp-fsonly:fullscreen.idle .cv-ctl { opacity: 0; } .stage.qp-fsonly:fullscreen.idle { cursor: none; }
+.stage.qp-fsonly:fullscreen.paused .cv-big-play { opacity: 1; transform: scale(1); pointer-events: auto; }
+/* the video lane: real frames side by side, redrawn sharp at every zoom */
+.timeline .fstrip { position: absolute; inset: 0; overflow: hidden; border-radius: 13px; pointer-events: none; }
+.timeline .fstrip i { position: absolute; top: 0; bottom: 0; background-image: var(--sheet); background-size: var(--sw) var(--sh); background-repeat: no-repeat; box-shadow: inset -1px 0 0 rgba(0,0,0,.45); }
+/* zoom control in the ruler's head */
+.ed-zm { display: flex; align-items: center; gap: 4px; height: 18px; }
+.ed-zm button { width: 20px; height: 18px; padding: 0; border: 1px solid var(--line-2); border-radius: 5px; background: var(--surface-2); color: var(--text-2); font: 700 12px/1 var(--font); cursor: pointer; display: grid; place-items: center; }
+.ed-zm button:hover { color: var(--text); border-color: rgba(var(--accent-rgb), .6); }
+.ed-zm input[type=range] { width: 110px; height: 4px; accent-color: var(--gold); }
+.ed-zm .zoom { margin-inline-start: 4px; min-width: 38px; }
+/* the real size and frame rate of a live picture */
+.lv-q, .lp-q { position: absolute; top: 8px; inset-inline-end: 8px; padding: 3px 8px; border-radius: 7px; background: rgba(0,0,0,.72); color: #fff; font-size: 11.5px; font-weight: 600; pointer-events: none; z-index: 2; }
+.lp-q { position: static; background: rgba(255,255,255,.1); }
