@@ -462,7 +462,11 @@ function ipc() {
   h('share:unshare', (file) => share.unshare(file));
   h('share:cancel', () => share.cancel());
   h('share:openDiscord', (file) => share.openDiscord(file));
-  h('share:discord', (file, msg) => share.discord(file, { message: msg }));
+  h('share:discord', (file, msg, hook) => share.discord(file, { message: msg, webhook: hook }));
+  h('share:hookInfo', (url) => share.hookInfo(url));
+  h('lib:importScan', (dir) => library.importScan(dir));
+  h('lib:importPick', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] }); if (r.canceled || !r.filePaths[0]) return null; return library.importScan(r.filePaths[0]); });
+  h('lib:import', async (items) => { const n = await library.importClips(items, {}, (p) => send('progress', { kind: 'import', p })); send('clips-changed', true); return n; });
   h('share:social', (net, link, text) => share.social(net, link, text));
   h('share:copyFile', (file) => share.copyFile(file));
   h('share:copyText', (t) => clipboard.writeText(t));

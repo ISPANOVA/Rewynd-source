@@ -594,4 +594,62 @@ async function compress(file, { targetMB, height, encoder, out }, onProgress) {
     out: out || file.replace(/\.mp4$/i, ` (${targetMB ? targetMB + 'MB' : height + 'p'}).mp4`) }, onProgress);
 }
 
-module.exports = { replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+// ---------------- bring in clips from other recording apps ----------------
+// Looks in the usual places other clipping / recording apps keep their videos (inside the Videos folder) and groups what it finds by game.
+const GENERIC_DIRS = /^(clips?|captures?|videos?|recordings?|highlights?|moments?|replays?|instant replays?|medal|outplayed|overwolf|nvidia|radeon relive|amd|steelseries moments|steelseries|insights capture|geforce experience|shadowplay|xbox|game bar|screenshots?|rewynd|obs|desktop)$/i;
+function gameOfImport(file, root) {
+  let dir = path.dirname(file);
+  while (dir && dir.length > root.length) { const b = path.basename(dir); if (!GENERIC_DIRS.test(b)) return b.slice(0, 60); dir = path.dirname(dir); }
+  // "Game Name 2024-05-01 18-30-12.mp4" / "Game_Name_20240501.mp4"
+  const n = path.basename(file).replace(/\.(mp4|mkv|mov)$/i, '').replace(/[_]+/g, ' ').replace(/\s*[-–]?\s*\(?\d{4}[-_. ]?\d{2}[-_. ]?\d{2}.*$/, '').replace(/\s*(clip|replay|highlight)\s*\d*$/i, '').trim();
+  return n && n.length > 1 && !/^\d+$/.test(n) ? n.slice(0, 60) : 'Imported';
+}
+async function importScan(extraDir) {
+  const s = settings.load(), mine = path.resolve(s.clipsDir).toLowerCase();
+  const { app } = require('electron');
+  let vids = ''; try { vids = app.getPath('videos'); } catch { vids = path.join(os.homedir(), 'Videos'); }
+  const roots = extraDir ? [extraDir] : [vids];
+  const known = new Set(Object.keys(loadDb()));
+  const found = [];
+  const walk = (dir, depth, root) => {
+    if (found.length > 4000) return;
+    let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) { if (depth < 4 && !e.name.startsWith('.') && !path.resolve(f).toLowerCase().startsWith(mine) && !/^(\$recycle|node_modules|appdata)/i.test(e.name)) walk(f, depth + 1, root); continue; }
+      if (!/\.(mp4|mkv|mov)$/i.test(e.name) || / \((edit|vertical|Discord)[^)]*\)\.mp4$/i.test(e.name)) continue;
+      if (path.resolve(dir).toLowerCase() === path.resolve(root).toLowerCase() && !extraDir) continue; // loose videos right in Videos are the person's own files, not clips
+      let st; try { st = fs.statSync(f); } catch { continue; }
+      if (st.size < 200 * 1024 || known.has(e.name)) continue;
+      found.push({ file: f, size: st.size, mtime: st.mtimeMs, game: gameOfImport(f, root) });
+    }
+  };
+  for (const r of roots) walk(r, 0, r);
+  const groups = {};
+  for (const x of found) { const g = groups[x.game] || (groups[x.game] = { game: x.game, files: [], size: 0, newest: 0 }); g.files.push(x.file); g.size += x.size; g.newest = Math.max(g.newest, x.mtime); }
+  return { total: found.length, size: found.reduce((a, b) => a + b.size, 0), groups: Object.values(groups).sort((a, b) => b.files.length - a.files.length) };
+}
+// copies only: the originals always stay where they are
+async function importClips(items, _opts, onProgress) {
+  const s = settings.load(); let done = 0, ok = 0;
+  for (const { file, game } of items) {
+    try {
+      const dir = path.join(s.clipsDir, safeDir(game)); fs.mkdirSync(dir, { recursive: true });
+      const base = path.basename(file).replace(/\.(mkv|mov)$/i, '.mp4');
+      let to = path.join(dir, base);
+      for (let i = 2; fs.existsSync(to); i++) to = path.join(dir, base.replace(/\.mp4$/i, ` (${i}).mp4`));
+      if (/\.(mkv|mov)$/i.test(file)) { // the library plays .mp4: re-wrap without re-encoding
+        const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-map', '0', '-c', 'copy', '-movflags', '+faststart', to], { timeout: 600000 });
+        if (!r.ok) throw new Error('remux');
+      } else fs.copyFileSync(file, to);
+      const st = fs.statSync(file);
+      await register({ file: to, game, source: 'import' });
+      try { const t0 = new Date(st.mtimeMs); fs.utimesSync(to, t0, t0); update(path.basename(to), { created: st.mtimeMs }); } catch {}
+      ok++;
+    } catch {}
+    done++; if (onProgress) onProgress(done / items.length);
+  }
+  return ok;
+}
+
+module.exports = { importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };

@@ -392,7 +392,7 @@ function clipCard(c) {
       ${isImg ? `<span class="dur img">${icon('i-cam')}</span>` : d ? `<span class="dur">${d}</span>` : ''}${c.share && c.share.url ? `<span class="shared">${t('shared')}</span>` : ''}</div>
     ${c.favorite ? '<span class="fav">★</span>' : ''}
     <div class="acts">
-      ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button>`}<button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
+      ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button><button class="btn" data-act="vert" title="${t('x_v_h')}">${icon('i-vert')}</button>`}<button class="btn" data-act="dc" title="${t('x_dc_send')}">${icon('i-discord')}</button><button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
       <button class="btn" data-act="fav" title="${t('fav')}">${icon('i-star')}</button>
       <button class="btn" data-act="reveal" title="${t('reveal')}">${icon('i-folder')}</button>
       <button class="btn" data-act="ren" title="${t('rename')}">${icon('i-edit')}</button>
@@ -427,6 +427,8 @@ function bindClipCards(root) {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'share') return openShare(c);
       if (act === 'post') return cmPublish(c);
+      if (act === 'vert') return vertExport(c);
+      if (act === 'dc') return dcSend(c);
       if (act === 'fav') { const was = c.favorite; return call('lib:favorite', c.name, !was).then(refreshClips).then(() => flash(was ? t('fav_off') : t('fav_on'), 2600, { action: { label: t('undo'), run: () => call('lib:favorite', c.name, was).then(refreshClips) } })); }
       if (act === 'reveal') return call('lib:reveal', c.file);
       if (act === 'ren') return renameClip(c);
@@ -492,12 +494,12 @@ function doneScreen(file, title) {
   const m = modal(`<div class="done"><div class="dn-media">${isImg ? `<img src="${url}">` : `<video src="${url}" controls autoplay muted playsinline></video>`}</div>
     <div class="dn-info"><span class="dn-ok">${icon('i-check')}</span><div><h2>${title || t('done_h')}</h2><p class="hint" style="word-break:break-all">${esc(name)}${c ? ` · <span class="num">${fmtSize(c.size)}</span>` : ''}</p></div></div>
     <div class="row wrap dn-acts">${c ? `<button class="btn brass" data-dn="share">${icon('i-share')} ${t('share')}</button>` : ''}
-      ${c && c.type === 'video' ? `<button class="btn" data-dn="post">${icon('i-star')} ${t('cm_post')}</button>` : ''}<button class="btn" data-dn="copy">${icon('i-copy')} ${t('copy_file')}</button><button class="btn" data-dn="reveal">${icon('i-folder')} ${t('reveal')}</button>
+      ${c && c.type === 'video' ? `<button class="btn" data-dn="post">${icon('i-star')} ${t('cm_post')}</button><button class="btn" data-dn="vert">${icon('i-vert')} ${t('x_v_short')}</button>` : ''}${c ? `<button class="btn" data-dn="dc">${icon('i-discord')} ${t('x_dc_send')}</button>` : ''}<button class="btn" data-dn="copy">${icon('i-copy')} ${t('copy_file')}</button><button class="btn" data-dn="reveal">${icon('i-folder')} ${t('reveal')}</button>
       ${c && c.type === 'video' ? `<button class="btn" data-dn="edit">${icon('i-edit')} ${t('lt_edit')}</button>` : ''}<span class="grow"></span><button class="btn ghost" data-dn="x">${t('ok')}</button></div></div>`);
   m.el.classList.add('done-modal');
   const dx = m.el.querySelector('[data-close]'); if (dx) dx.onclick = (e) => { e.stopPropagation(); m.close(); };
   $$('[data-dn]', m.el).forEach((b) => (b.onclick = () => { const a = b.dataset.dn;
-    if (a === 'share') { m.close(); openShare(c); } else if (a === 'post') { m.close(); cmPublish(c); } else if (a === 'copy') call('share:copyFile', file).then(() => flash(t('copied'))).catch((e) => flash(t('error') + ': ' + e.message));
+    if (a === 'share') { m.close(); openShare(c); } else if (a === 'post') { m.close(); cmPublish(c); } else if (a === 'vert') { m.close(); vertExport(c); } else if (a === 'dc') { dcSend(c); } else if (a === 'copy') call('share:copyFile', file).then(() => flash(t('copied'))).catch((e) => flash(t('error') + ': ' + e.message));
     else if (a === 'reveal') call('lib:reveal', file); else if (a === 'edit') { m.close(); Editor.open(c); } else m.close(); }));
 }
 
@@ -603,7 +605,7 @@ function renderLibrary() {
       <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
       <button class="btn sm ${S.delSel ? 'brass' : ''}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
       <button class="btn sm ${S.selecting ? 'brass' : ''}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
-      <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
+      <button class="btn sm" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button><button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
     </div>
     ${S.delSel ? `<div class="selbar"><b>${t('sel_n')}: ${S.delSel.size}</b><span class="grow"></span>
       <button class="btn sm" id="sel-all">${t('sel_all')}</button>
@@ -623,6 +625,7 @@ function renderLibrary() {
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $('#lib-folder').onclick = () => call('lib:openFolder');
+  $('#lib-import').onclick = () => importFlow(false);
   $('#lib-dur').onchange = (e) => { S.libDur = e.target.value; renderLibrary(); };
   $('#lib-sort').onchange = (e) => { S.libSort = e.target.value; renderLibrary(); };
   $$('[data-vm]').forEach((b) => (b.onclick = () => { S.libView = b.dataset.vm; try { localStorage.setItem('libView', S.libView); } catch {} renderLibrary(); }));
@@ -739,8 +742,7 @@ async function openShare(c) {
     <h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${icon('i-discord')} ${t('sh_discord')}</h3>
     <button class="btn brass" id="sh-dopen" style="width:100%">${icon('i-discord')} ${t('discord_open')}</button>
     <div class="hint" style="margin-top:6px">${t('discord_open_d')}</div>
-    ${S.settings.discordWebhook ? `<div class="linkbox" style="margin-top:10px"><input type="text" id="sh-dmsg" placeholder="${t('discord_msg')}"><button class="btn" id="sh-discord">${icon('i-discord')} ${t('send_discord')}</button></div>`
-      : `<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">${t('webhook_add')}</summary><div class="linkbox" style="margin-top:8px"><input type="url" id="sh-hook" dir="ltr" placeholder="https://discord.com/api/webhooks/..."><button class="btn" id="sh-hooksave">${t('ok')}</button></div><div class="hint">${t('s_webhook_d')}</div></details>`}
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn grow" id="sh-mydc">${icon('i-discord')} ${dcList().length ? t('x_dc_send') : t('x_dc_setup')}</button><button class="btn ghost" id="sh-dcm" title="${t('x_dc_manage')}">${icon('i-gear')}</button></div>
     <h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${t('sh_social')}</h3>
     <div class="share-grid">
       ${[['x', 'i-x', 'X'], ['facebook', 'i-fb', 'Facebook'], ['whatsapp', 'i-wa', 'WhatsApp'], ['telegram', 'i-tg', 'Telegram'], ['reddit', 'i-rd', 'Reddit'], ['tiktok', 'i-tt', 'TikTok'], ['youtube', 'i-yt', 'YouTube'], ['instagram', 'i-ig', 'Instagram']]
@@ -771,6 +773,8 @@ async function openShare(c) {
   bindLink(); paint();
   if ($('#sh-get', el)) $('#sh-get', el).onclick = () => ensureLink().catch(() => {});
   $('#sh-dopen', el).onclick = async () => { await call('share:openDiscord', c.file); flash(t('discord_paste'), 5000); };
+  $('#sh-mydc', el).onclick = () => { m.close(); dcSend(c); };
+  $('#sh-dcm', el).onclick = () => { m.close(); dcManage(); };
   if ($('#sh-hooksave', el)) $('#sh-hooksave', el).onclick = async () => {
     const v = $('#sh-hook', el).value.trim();
     if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(v)) return flash(t('webhook_bad'), 3500);
@@ -786,7 +790,7 @@ async function openShare(c) {
   };
   $$('[data-net]', el).forEach((b) => (b.onclick = async () => {
     const net = b.dataset.net;
-    if (['tiktok', 'youtube', 'instagram'].includes(net)) { await call('share:copyFile', c.file); flash(t('file_copied')); return call('share:social', net, '', ''); }
+    if (['tiktok', 'youtube', 'instagram'].includes(net)) { if (c.type === 'video') { m.close(); return vertExport(c); } await call('share:copyFile', c.file); flash(t('file_copied')); return call('share:social', net, '', ''); }
     const url = await ensureLink().catch(() => null); if (url) call('share:social', net, url, c.name.replace(/\.mp4$/i, ''));
   }));
   $('#sh-copyfile', el).onclick = async () => { await call('share:copyFile', c.file); flash(t('file_copied')); };
@@ -1043,6 +1047,8 @@ async function renderSettings() {
             <svg class="pvs" viewBox="0 0 160 96" preserveAspectRatio="none"><rect width="160" height="96" fill="${c[0]}"/><rect width="160" height="10" fill="${c[2]}"/><circle cx="6" cy="5" r="2.5" fill="${c[8]}"/><rect y="10" width="24" height="86" fill="${c[2]}"/><rect x="7" y="17" width="10" height="5" rx="2" fill="${c[8]}"/><rect x="7" y="27" width="10" height="5" rx="2" fill="${c[4]}"/><rect x="7" y="37" width="10" height="5" rx="2" fill="${c[4]}"/><rect x="7" y="47" width="10" height="5" rx="2" fill="${c[4]}"/><rect x="32" y="17" width="54" height="5" rx="2" fill="${c[5]}"/><rect x="32" y="26" width="34" height="3" rx="1.5" fill="${c[7]}"/><rect x="122" y="15" width="30" height="10" rx="5" fill="${c[8]}"/><rect x="32" y="36" width="58" height="26" rx="4" fill="${c[8]}" opacity=".55"/><circle cx="61" cy="49" r="4" fill="${c[5]}"/><rect x="95" y="36" width="57" height="26" rx="4" fill="${c[4]}"/><rect x="32" y="66" width="58" height="24" rx="4" fill="${c[4]}"/><rect x="95" y="66" width="57" height="24" rx="4" fill="${c[4]}"/></svg><span class="nm"><i class="dt"></i>${nm}<svg class="ok"><use href="#i-check"/></svg></span></button>`; }).join('')}</div></div>
       ${setting(t('s_motion'), t('s_motion_d'), sw('g-motion', (s.motion || 'on') !== 'off'))}
       ${setting(t('s_dnotes'), t('s_dnotes_d'), sw('g-dnotes', s.desktopNotes !== false))}
+      ${setting(t('x_dc_h'), t('x_dc_set_d'), `<button class="btn sm" id="g-dc">${icon('i-discord')} ${t('x_dc_manage')}</button>`)}
+      ${setting(t('x_im_title'), t('x_im_set_d'), `<button class="btn sm" id="g-imp">${icon('i-dl')} ${t('x_im_btn')}</button>`)}
       ${setting(t('s_gamehint'), t('s_gamehint_d'), sw('g-hint', s.gameHint !== false))}
       ${setting(t('s_lang'), '', `<select id="g-lang">${opt('ar', s.language, 'العربية')}${opt('en', s.language, 'English')}</select>`)}
       ${setting(t('s_startup'), '', sw('g-start', s.startWithWindows))}
@@ -1131,6 +1137,8 @@ async function renderSettings() {
   $('#g-min').onchange = (e) => saveSettings({ startMinimized: e.target.checked });
   $('#g-auto').onchange = (e) => saveSettings({ autoStartBuffer: e.target.checked });
   $('#g-dnotes').onchange = (e) => saveSettings({ desktopNotes: e.target.checked });
+  $('#g-dc').onclick = () => dcManage();
+  $('#g-imp').onclick = () => importFlow(false);
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
   $('#g-games').onchange = (e) => { saveSettings({ recordWhen: e.target.checked ? 'games' : 'always' }); renderStatus(); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
