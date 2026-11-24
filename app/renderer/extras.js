@@ -227,16 +227,19 @@ async function livePreview(kind, key, label, given) {
     const id = await call('sys:sourceId', kind, key).catch(() => '');
     if (!id) { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.round(screen.width * devicePixelRatio), maxHeight: Math.round(screen.height * devicePixelRatio), maxFrameRate: 60 } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 1920, maxHeight: 1080, maxFrameRate: 60 } } });
     } catch { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
   }
+  // a capture card's stream is shared with the small preview: raise it to 1080p at 60 while full screen, then back to 720p at 30
+  const track = given && given.getVideoTracks()[0];
+  if (track) await track.applyConstraints({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } }).catch(() => {});
   const o = document.createElement('div'); o.className = 'lp';
   o.innerHTML = `<video autoplay muted playsinline></video><div class="lp-bar"><span class="lp-dot"></span><b dir="auto">${esc(label || '')}</b><span class="lp-q num"></span><span class="lp-hint">${t('lp_hint')}</span></div>`;
   const vid = o.querySelector('video'); vid.srcObject = stream;
   // what you see, honestly: the real size and frame rate of the picture
   const qs = () => { const q = stream.getVideoTracks()[0]?.getSettings() || {}; const el = o.querySelector('.lp-q'); if (el) el.textContent = `${q.width || vid.videoWidth || '?'}×${q.height || vid.videoHeight || '?'} · ${Math.round(q.frameRate || 0)} fps`; };
   vid.onloadedmetadata = qs; setTimeout(qs, 800);
-  const close = () => { if (!given) stream.getTracks().forEach((x) => x.stop()); o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key2, true); };
+  const close = () => { if (!given) stream.getTracks().forEach((x) => x.stop()); else if (track && track.readyState === 'live') track.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }).catch(() => {}); o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key2, true); };
   const key2 = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   o.oncontextmenu = (e) => { e.preventDefault(); close(); };
   o.ondblclick = () => (document.fullscreenElement ? document.exitFullscreen() : o.requestFullscreen().catch(() => {}));

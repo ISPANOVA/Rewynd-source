@@ -226,8 +226,8 @@ async function openSource() {
   let devStream = null;
   let devHeld = false; // the recording let go of the card so it can be shown here
   const devStop = () => { if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } if (devHeld) { devHeld = false; call('rec:devHold', false).catch(() => {}); } };
-  // the preview: the card's full picture — 1080p at 60 frames when it can
-  const DEV_HQ = (id) => ({ video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } }, audio: false });
+  // the small preview: 720p at 30 frames (the full-screen preview button raises it to 1080p at 60)
+  const DEV_HQ = (id) => ({ video: { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
   const cleanName = (l) => String(l || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
   async function loadDevs() {
     try {
@@ -356,7 +356,7 @@ async function liveOpen(kind, key) {
   if (have) return have.stream;
   const id = await call('sys:sourceId', kind, key).catch(() => '');
   if (!id) return null;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.min(1920, Math.round(screen.width * devicePixelRatio)), maxHeight: Math.min(1080, Math.round(screen.height * devicePixelRatio)), maxFrameRate: 60 } } }).catch(() => null);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } }).catch(() => null);
   if (!stream) return null;
   if (LIVE.has(k)) { stream.getTracks().forEach((x) => x.stop()); return LIVE.get(k).stream; }
   LIVE.set(k, { stream }); return stream;
