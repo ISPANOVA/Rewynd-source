@@ -595,7 +595,7 @@ export async function socialPage(req, env, url) {
   if (!(m = /^\/(u|p)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-3.png`, video = '';
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-4.png`, video = '';
   if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }

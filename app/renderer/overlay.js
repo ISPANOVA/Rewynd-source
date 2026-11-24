@@ -27,7 +27,7 @@ async function render() {
   const first = hk[0] || { seconds: 60, accel: '' };
   const recOn = !!ST.recording;
   const I = {
-    logo: '<svg viewBox="0 0 256 256"><g transform="translate(7 8)"><path d="M158.2 56.9 A72 72 0 1 1 81.8 56.9" fill="none" stroke="currentColor" stroke-width="32"/><path d="M127.6 37.9 L175.1 29.8 L141.2 84.1Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M152 150 194 192" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round"/></g></svg>',
+    logo: '<svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>',
     save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     shot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',

@@ -93,7 +93,7 @@ function render() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = lang === 'ar' ? 'Qumrh — سجّل لعبك واحفظ لقطاتك' : 'Qumrh — record your games, keep your clips';
   $$('[data-t]').forEach((e) => { if (L[e.dataset.t] != null) e.textContent = L[e.dataset.t]; });
-  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp?v=5`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
+  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp?v=6`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
   $('#faqs').innerHTML = L.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="ans"><p>${esc(a)}</p></div></details>`).join('');
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}?lang=${lang}`));
