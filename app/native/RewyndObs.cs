@@ -53,6 +53,8 @@ namespace Smrh
         [DllImport(L, CallingConvention = C)] public static extern IntPtr obs_source_create(byte[] id, byte[] name, IntPtr settings, IntPtr hk);
         [DllImport(L, CallingConvention = C)] public static extern IntPtr obs_source_create_private(byte[] id, byte[] name, IntPtr settings);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_update(IntPtr src, IntPtr settings);
+        [DllImport(L, CallingConvention = C)] public static extern uint obs_source_get_width(IntPtr src);
+        [DllImport(L, CallingConvention = C)] public static extern uint obs_source_get_height(IntPtr src);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_set_audio_mixers(IntPtr s, uint mixers);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_set_volume(IntPtr s, float v);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_filter_add(IntPtr s, IntPtr f);
@@ -160,10 +162,36 @@ namespace Smrh
             gameWin = win; O.obs_source_update(gameSrc, GameData(win));
             Out("LOG game target " + (win.Length > 0 ? win : "any full screen"));
         }
+        // the capture card must give a picture: if none comes (the card was still busy for a moment, or it doesn't like its own
+        // default mode), it is opened again, then in common modes — 1080p60, 1080p30, 720p60, 720p30 — until a picture comes.
+        static void DevWatch(int fps)
+        {
+            long[][] modes = { null, new long[] { 1920, 1080, 60 }, new long[] { 1920, 1080, 30 }, new long[] { 1280, 720, 60 }, new long[] { 1280, 720, 30 } };
+            int mode = 0, wait = 0; bool had = false;
+            while (running && devSrc != IntPtr.Zero)
+            {
+                Thread.Sleep(1000);
+                if (devOff) { wait = 0; continue; }
+                uint w = O.obs_source_get_width(devSrc), h = O.obs_source_get_height(devSrc);
+                if (w > 0) { if (!had) { had = true; Out("LOG capture card picture " + w + "x" + h + (mode > 0 ? " (mode " + mode + ")" : "")); } wait = 0; continue; }
+                if (had) { had = false; Out("LOG capture card picture lost"); }
+                if (++wait < 4) continue;
+                wait = 0; mode = (mode + 1) % modes.Length; var m = modes[mode];
+                IntPtr off = Data("active", false); O.obs_source_update(devSrc, off); O.obs_data_release(off);
+                Thread.Sleep(400);
+                IntPtr d = m == null ? Data("res_type", 0L, "active", true)
+                    : Data("res_type", 1L, "resolution", m[0] + "x" + m[1], "frame_interval", 10000000L / m[2], "video_format", 0L, "active", true);
+                O.obs_source_update(devSrc, d); O.obs_data_release(d);
+                Out("LOG capture card no picture, opening again" + (m == null ? " (its own mode)" : " at " + m[0] + "x" + m[1] + " " + m[2] + "fps"));
+            }
+        }
+
         // the capture card is let go for a moment while the app shows its live preview (only one program can open it), then taken back
+        static volatile bool devOff = false;
         static void SetDev(bool on)
         {
             if (devSrc == IntPtr.Zero) return;
+            devOff = !on;
             var d = Data("active", on); O.obs_source_update(devSrc, d); O.obs_data_release(d);
             Out("LOG capture card " + (on ? "back" : "released for the preview"));
         }
@@ -255,7 +283,7 @@ namespace Smrh
                 {
                     // capture card (console, camera...): its picture fills the frame; its sound goes on the game track (set below)
                     devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", FindDshow(Get("device", "")), "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
-                    if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); }
+                    if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); int dfps = fps; new Thread(() => DevWatch(dfps)) { IsBackground = true, Name = "card" }.Start(); }
                 }
                 else if (kind == "game")
                 {

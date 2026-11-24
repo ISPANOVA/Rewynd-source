@@ -225,13 +225,17 @@ async function openSource() {
   // ---- capture card (or any video input): the devices on this PC, with a live look at the chosen one ----
   let devStream = null;
   let devHeld = false; // the recording let go of the card so it can be shown here
-  const devStop = () => { if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } if (devHeld) { devHeld = false; call('rec:devHold', false).catch(() => {}); } };
+  // only the newest preview may keep the card: any older one that opens late is closed at once,
+  // and saving waits until the card is really free — else the recording can't open it and records black
+  let devGen = 0, devBusy = Promise.resolve();
+  const devTrack = (p) => { devBusy = Promise.all([devBusy, p.catch(() => {})]); return p; };
+  const devStop = () => { devGen++; if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } if (devHeld) { devHeld = false; call('rec:devHold', false).catch(() => {}); } };
   // the small preview: 720p at 30 frames (the full-screen preview button raises it to 1080p at 60)
   const DEV_HQ = (id) => ({ video: { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
   const cleanName = (l) => String(l || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
   async function loadDevs() {
     try {
-      const st = await navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null); if (st) st.getTracks().forEach((x) => x.stop());
+      const st = await devTrack(navigator.mediaDevices.getUserMedia({ video: true })).catch(() => null); if (st) st.getTracks().forEach((x) => x.stop());
       P.devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.label).map((d) => ({ id: d.deviceId, name: cleanName(d.label), card: /capture|cam link|elgato|avermedia|hdmi|usb video|game ?capture|live gamer|razer ripsaw|magewell|hd60|4k60|uvc/i.test(d.label) }));
       P.devs.sort((a, b) => b.card - a.card);
     } catch { P.devs = []; }
@@ -249,19 +253,26 @@ async function openSource() {
     $('#dev-rf', body).onclick = () => { devStop(); P.devs = null; drawDevices(); };
     $$('[data-dev]', body).forEach((x) => { x.onclick = () => { if (P.dev === x.dataset.dev) return; P.dev = x.dataset.dev; drawDevices(); }; x.ondblclick = () => { P.dev = x.dataset.dev; save(); }; });
     const d = P.devs.find((z) => z.name === P.dev); devStop();
+    const gen = devGen;
     const open = async () => {
       // the recording is using this card: it lets go while you look, and takes it back when this window closes
       if (S.settings.captureMode === 'device' && S.settings.captureDevice === d.name && S.status && S.status.running && !devHeld) {
-        devHeld = !!(await call('rec:devHold', true).catch(() => false)); if (devHeld) await new Promise((r) => setTimeout(r, 700));
+        const held = !!(await call('rec:devHold', true).catch(() => false));
+        if (held && gen !== devGen) { call('rec:devHold', false).catch(() => {}); throw new Error('closed'); } // closed meanwhile: give it straight back
+        devHeld = held; if (held) await new Promise((r) => setTimeout(r, 700));
       }
-      try { return await navigator.mediaDevices.getUserMedia(DEV_HQ(d.id)); } catch { await new Promise((r) => setTimeout(r, 900)); return navigator.mediaDevices.getUserMedia(DEV_HQ(d.id)); }
+      if (gen !== devGen) throw new Error('closed');
+      try { return await navigator.mediaDevices.getUserMedia(DEV_HQ(d.id)); } catch (e) {
+        await new Promise((r) => setTimeout(r, 900)); if (gen !== devGen) throw e;
+        return navigator.mediaDevices.getUserMedia(DEV_HQ(d.id));
+      }
     };
-    if (d) open().then((st) => {
-      const lv = $('#dev-lv', body); if (!lv || P.mode !== 'device') { st.getTracks().forEach((x) => x.stop()); return; }
+    if (d) devTrack(open()).then((st) => {
+      const lv = $('#dev-lv', body); if (gen !== devGen || !lv || !lv.isConnected || P.mode !== 'device') { st.getTracks().forEach((x) => x.stop()); return; }
       devStream = st; const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true; v.srcObject = st; lv.innerHTML = ''; lv.appendChild(v);
       const q = st.getVideoTracks()[0]?.getSettings() || {}; const qb = document.createElement('span'); qb.className = 'lv-q num'; qb.textContent = `${q.width || '?'}×${q.height || '?'} · ${Math.round(q.frameRate || 0)} fps`; lv.appendChild(qb);
       v.ondblclick = () => livePreview('device', d.name, d.name, st);
-    }).catch(() => { const lv = $('#dev-lv', body); if (lv) lv.innerHTML = `<div class="msg">${t('src_dev_busy')}</div>`; });
+    }).catch(() => { const lv = $('#dev-lv', body); if (lv && gen === devGen) lv.innerHTML = `<div class="msg">${t('src_dev_busy')}</div>`; });
   }
 
   // live preview of what is picked (whole screen / one window), big and sharp
@@ -284,8 +295,9 @@ async function openSource() {
   async function save() {
     if (P.mode === 'window' && (!P.win || (P.wins && !P.wins.find((w) => w.value === P.win)))) { err.textContent = t('src_win_need'); return; }
     if (P.mode === 'device' && !P.dev) { err.textContent = t('src_dev_need'); return; }
-    const hadDev = !!devStream; devStop();
-    if (hadDev) await new Promise((r) => setTimeout(r, 800)); // the card is free again before the recording opens it
+    const hadDev = !!devStream || P.mode === 'device'; devStop();
+    await devBusy; // a preview still opening is closed first
+    if (hadDev) await new Promise((r) => setTimeout(r, 1000)); // the card is free again before the recording opens it
     const patch = { captureMode: P.mode };
     if (P.mode === 'window') patch.captureWindow = P.win;
     if (P.mode === 'device') patch.captureDevice = P.dev;
