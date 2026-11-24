@@ -282,7 +282,7 @@ namespace Smrh
                 else if (kind == "device")
                 {
                     // capture card (console, camera...): its picture fills the frame; its sound goes on the game track (set below)
-                    devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", FindDshow(Get("device", "")), "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
+                    devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", FindDshow(Get("device", ""), true), "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
                     if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); int dfps = fps; new Thread(() => DevWatch(dfps)) { IsBackground = true, Name = "card" }.Start(); }
                 }
                 else if (kind == "game")
@@ -435,27 +435,56 @@ namespace Smrh
 
         /// The screen whose "@ x,y" in OBS's list matches the one Rewynd asked for (else the first).
         // a camera / capture card by its name, as libobs knows it ("name:device path"); the name alone is not enough for many cards
-        static string FindDshow(string want)
+        [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr r, uint coinit);
+        [DllImport("ole32.dll")] static extern void CoUninitialize();
+        // Like OBS: the card is opened by its full id (name + its path in Windows) taken from the device list — a name alone is refused
+        // (that gave a black picture). The list is read on a thread made ready for Windows devices (as OBS's own window is);
+        // if the exact name isn't there, the nearest name, then the one capture card / the only device is used.
+        static string FindDshow(string want, bool guess = false)
         {
-            IntPtr props = O.obs_get_source_properties(O.U("dshow_input"));
-            if (props == IntPtr.Zero) return want + ":";
-            IntPtr p = O.obs_properties_get(props, O.U("video_device_id"));
-            string exact = null, near = null, first = null;
-            if (p != IntPtr.Zero)
+            for (int attempt = 0; attempt < 4; attempt++)
             {
-                ulong n = (ulong)O.obs_property_list_item_count(p);
-                for (ulong i = 0; i < n; i++)
+                var list = new List<KeyValuePair<string, string>>();
+                var th = new Thread(() =>
                 {
-                    string name = O.S(O.obs_property_list_item_name(p, (UIntPtr)i)), val = O.S(O.obs_property_list_item_string(p, (UIntPtr)i));
-                    if (val.Length == 0) continue;
-                    Out("LOG video device " + name);
-                    if (first == null) first = val;
-                    if (exact == null && string.Equals(name.Trim(), want.Trim(), StringComparison.OrdinalIgnoreCase)) exact = val;
-                    if (near == null && (name.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0 || want.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)) near = val;
+                    int hr = CoInitializeEx(IntPtr.Zero, 0 /*multithreaded*/);
+                    try
+                    {
+                        IntPtr props = O.obs_get_source_properties(O.U("dshow_input"));
+                        if (props == IntPtr.Zero) return;
+                        IntPtr p = O.obs_properties_get(props, O.U("video_device_id"));
+                        if (p != IntPtr.Zero)
+                        {
+                            ulong n = (ulong)O.obs_property_list_item_count(p);
+                            for (ulong i = 0; i < n; i++)
+                            {
+                                string name = O.S(O.obs_property_list_item_name(p, (UIntPtr)i)), val = O.S(O.obs_property_list_item_string(p, (UIntPtr)i));
+                                if (val.Length > 0) list.Add(new KeyValuePair<string, string>(name, val));
+                            }
+                        }
+                        O.obs_properties_destroy(props);
+                    }
+                    finally { if (hr >= 0) CoUninitialize(); }
+                });
+                th.Start(); th.Join(15000);
+                foreach (var d in list) Out("LOG video device " + d.Key);
+                if (list.Count == 0) { Out("LOG no video devices yet"); Thread.Sleep(1500); continue; }
+                string w = (want ?? "").Trim();
+                Func<string, string> norm = (x) => System.Text.RegularExpressions.Regex.Replace(x.ToLowerInvariant(), @"\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$|[^a-z0-9]", "");
+                string pick = null, why = "";
+                foreach (var d in list) if (pick == null && string.Equals(d.Key.Trim(), w, StringComparison.OrdinalIgnoreCase)) { pick = d.Value; why = "exact"; }
+                foreach (var d in list) if (pick == null && w.Length > 0 && norm(d.Key) == norm(w)) { pick = d.Value; why = "same name"; }
+                foreach (var d in list) if (pick == null && w.Length > 0 && (d.Key.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0 || w.IndexOf(d.Key, StringComparison.OrdinalIgnoreCase) >= 0)) { pick = d.Value; why = "near"; }
+                if (pick == null && guess)
+                {
+                    var cards = list.FindAll((d) => System.Text.RegularExpressions.Regex.IsMatch(d.Key, "capture|cam link|elgato|avermedia|hdmi|usb video|game ?capture|live gamer|ripsaw|magewell|hd60|4k60|uvc|video", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                    if (cards.Count == 1) { pick = cards[0].Value; why = "the capture card"; }
+                    else if (list.Count == 1) { pick = list[0].Value; why = "the only device"; }
                 }
+                if (pick != null) { Out("LOG capture card chosen (" + why + ")"); return pick; }
+                Out("LOG capture card not found: " + w); return w + ":";
             }
-            O.obs_properties_destroy(props);
-            return exact ?? near ?? (want + ":");
+            Out("LOG no video devices"); return (want ?? "") + ":";
         }
         static string FindMonitor(string mx, string my) { return FindMonitor(mx, my, -1); }
         static string FindMonitor(string mx, string my, int idx)
