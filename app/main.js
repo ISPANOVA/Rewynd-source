@@ -702,7 +702,35 @@ async function noteWatch() {
   } catch {}
 }
 
+// a new logo: the shortcuts (desktop, Start menu, pinned to the taskbar) point at a copy of the current icon,
+// so the small update (which doesn't replace the .exe) still shows the new logo everywhere
+function refreshShortcutIcons() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try {
+    const ico = path.join(app.getPath('userData'), `qumrh-icon-${app.getVersion()}.ico`);
+    if (!fs.existsSync(ico)) {
+      fs.writeFileSync(ico, fs.readFileSync(path.join(__dirname, 'assets', 'icon.ico')));
+      for (const f of fs.readdirSync(app.getPath('userData'))) if (/^qumrh-icon-.*\.ico$/.test(f) && path.join(app.getPath('userData'), f) !== ico) { try { fs.unlinkSync(path.join(app.getPath('userData'), f)); } catch {} }
+    }
+    const ad = app.getPath('appData');
+    const dirs = [app.getPath('desktop'), path.join(ad, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), path.join(ad, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar')];
+    const exe = process.execPath.toLowerCase();
+    for (const d of dirs) {
+      let list = []; try { list = fs.readdirSync(d).filter((f) => f.toLowerCase().endsWith('.lnk')); } catch { continue; }
+      for (const f of list) {
+        const lnk = path.join(d, f);
+        try {
+          const l = shell.readShortcutLink(lnk);
+          if (String(l.target || '').toLowerCase() !== exe || String(l.icon || '').toLowerCase() === ico.toLowerCase()) continue;
+          shell.writeShortcutLink(lnk, 'update', { icon: ico, iconIndex: 0 });
+        } catch {}
+      }
+    }
+  } catch {}
+}
+
 app.whenReady().then(async () => {
+  setTimeout(refreshShortcutIcons, 4000);
   ipc();
   const s0 = settings.load();
   const hidden0 = (process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240)) && s0.startMinimized && !s0.firstRun;
