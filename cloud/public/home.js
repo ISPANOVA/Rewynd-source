@@ -93,7 +93,7 @@ function render() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = lang === 'ar' ? 'Qumrh — سجّل لعبك واحفظ لقطاتك' : 'Qumrh — record your games, keep your clips';
   $$('[data-t]').forEach((e) => { if (L[e.dataset.t] != null) e.textContent = L[e.dataset.t]; });
-  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp?v=4`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
+  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp?v=5`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
   $('#faqs').innerHTML = L.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="ans"><p>${esc(a)}</p></div></details>`).join('');
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}?lang=${lang}`));
@@ -141,10 +141,12 @@ function scrollMoments() {
     const p = Math.max(0, Math.min(1, -r.top / Math.max(1, total)));
     const open = span(p, 0, 0.3);                       // the window tilts up and grows, like opening the app
     tour.style.setProperty('--o', open.toFixed(4));
+    tour.classList.toggle('open', open >= 0.999);
     const shots = $$('.tz', tour), steps = $$('.tour-steps li', tour);
-    const a = span(p, 0.42, 0.52), b = span(p, 0.72, 0.82); // home -> clips -> editor
+    const a = span(p, 0.4, 0.5), b = span(p, 0.7, 0.8); // home -> clips -> editor
     const vis = [1 - a, a * (1 - b), b];
-    shots.forEach((s, i) => { s.style.opacity = i === 0 ? 1 : vis[i].toFixed(3); s.style.transform = `scale(${(1.04 - 0.04 * vis[i]).toFixed(4)})`; });
+    // each page simply fades in over the one before (sharp, no scaling, never three at once)
+    shots.forEach((s, i) => { s.style.opacity = i === 0 ? '1' : i === 1 ? a.toFixed(3) : b.toFixed(3); });
     const cur = vis.indexOf(Math.max(...vis)); steps.forEach((li, i) => li.classList.toggle('on', i === cur));
   }
   // the app opens up as you scroll: the window starts tilted back and a little smaller, and settles flat at full size

@@ -2,7 +2,7 @@
 // [bg, bg-2, surface, surface-2, surface-3, text, text-2, muted, accent, accent-hi, accent-lo]
 const THEMES = {
   rewynd: { name: 'Dark',  ar: 'داكن', mode: 'dark',  c: ['#0e1014', '#12151a', '#171a21', '#1d2129', '#262b35', '#eceef2', '#a7adb9', '#717887', '#ff5b3a', '#ff8466', '#d9442a'] },
-  light:  { name: 'Light', ar: 'فاتح', mode: 'light', c: ['#f3f4f7', '#eceef2', '#ffffff', '#f6f7f9', '#e9ebf0', '#14161b', '#3d424d', '#6b7180', '#f0502e', '#ff7556', '#cf3d20'] },
+  light:  { name: 'Light', ar: 'فاتح', mode: 'light', c: ['#efe2da', '#e9d9cf', '#f8eee8', '#f2e4dc', '#e8d3c8', '#2b1a15', '#5c4239', '#8a6f65', '#e14b2a', '#f26a49', '#c13a1e'] }, // warm: a soft peach, not white
 };
 // older theme names keep working
 ['ice','lime','grape','sand','mint','rose','mono','gold','crimson','dracula','mocha','macchiato','cappuccino','nord','tokyo','gruvbox','onedark','rosepine','monokai','solarized','midnight','emerald','sakura'].forEach((k) => Object.defineProperty(THEMES, k, { value: THEMES.rewynd, enumerable: false }));

@@ -368,12 +368,16 @@ async function exportClip(file, opts, onProgress) {
   const dur = Math.max(0.1, end - start);
   const finalOut = opts.out || file.replace(/\.mp4$/i, ` (edit ${Date.now().toString(36)}).mp4`);
   const out = finalOut + '.part'; // hidden from the library until it is complete
-  const W = p.width || 1920, H = p.height || 1080;
+  let W = p.width || 1920, H = p.height || 1080;
+  // the picture cut down to a part of the frame (drawn on the video in the editor); boxes and text follow it
+  const cr = opts.cropRect && (opts.cropRect.w < 0.995 || opts.cropRect.h < 0.995) ? opts.cropRect : null;
+  const cropF = cr ? (() => { const cw = Math.max(16, Math.round(cr.w * W / 2) * 2), ch = Math.max(16, Math.round(cr.h * H / 2) * 2), cx = Math.min(W - cw, Math.max(0, Math.round(cr.x * W))), cy = Math.min(H - ch, Math.max(0, Math.round(cr.y * H))); W = cw; H = ch; return `crop=${cw}:${ch}:${cx}:${cy}`; })() : '';
+  if (cr) opts = { ...opts, blurs: (opts.blurs || []).map((b) => ({ ...b, x: (b.x - cr.x) / cr.w, y: (b.y - cr.y) / cr.h, w: b.w / cr.w, h: b.h / cr.h })).filter((b) => b.x < 1 && b.y < 1 && b.x + b.w > 0 && b.y + b.h > 0).map((b) => ({ ...b, x: Math.max(0, b.x), y: Math.max(0, b.y), w: Math.min(1 - Math.max(0, b.x), b.w), h: Math.min(1 - Math.max(0, b.y), b.h) })) };
   let slow = opts.slow && opts.slow.rate && opts.slow.rate !== 1 ? { from: Math.max(start, opts.slow.from) - start, to: Math.min(end, opts.slow.to) - start, rate: opts.slow.rate } : null;
   if (slow && slow.to - slow.from < 0.1) slow = null;
   const speed = slow ? 1 : (opts.speed || 1);
   const texts = (opts.texts || []).filter((x) => String(x.text || '').trim());
-  const blurs = opts.blurs || [];
+  let blurs = opts.blurs || [];
   const caps = (opts.captions || []).filter((c) => c.end > start && c.start < end);
   const vertical = opts.vertical && opts.vertical.mode ? opts.vertical : opts.crop === '9:16' ? { mode: 'center' } : null;
   const vols = opts.volumes || p.tracks.map(() => 1);
@@ -381,7 +385,7 @@ async function exportClip(file, opts, onProgress) {
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
   const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved;
-  const needsEncode = !!(vertical || speed !== 1 || slow || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
+  const needsEncode = !!(cropF || vertical || speed !== 1 || slow || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
   const outDur = slow ? dur + (slow.to - slow.from) * (1 / slow.rate - 1) : dur / speed;
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
@@ -395,6 +399,7 @@ async function exportClip(file, opts, onProgress) {
 
   const fc = []; let v = '[0:v]'; let n = 0;
   const next = () => `[v${++n}]`;
+  if (cropF) { const o = next(); fc.push(`${v}${cropF}${o}`); v = o; }
   // 1) blur boxes (only during their time range)
   for (const b of blurs) {
     const bw = Math.max(8, Math.round(b.w * W / 2) * 2), bh = Math.max(8, Math.round(b.h * H / 2) * 2), bx = Math.round(b.x * W), by = Math.round(b.y * H);
@@ -488,6 +493,44 @@ async function exportClip(file, opts, onProgress) {
     r = await bin.ffmpegProgress(args, outDur, onProgress, job);
   }
   return done(r);
+}
+// ---------------- cut out parts: keep only these pieces, joined in order (frame-accurate) ----------------
+/** Joins the kept pieces [[from, to], ...] of a clip into one file with the same sound tracks (names kept). */
+async function cutJoin(file, ranges, encoder, onProgress) {
+  const p = await probe(file), nA = p.tracks.length, K = ranges.length;
+  const out = path.join(require('os').tmpdir(), `qumrh-cut-${Date.now()}.mp4`);
+  const fc = [];
+  ranges.forEach(([a, b], k) => {
+    fc.push(`[0:v]trim=start=${f3(a)}:end=${f3(b)},setpts=PTS-STARTPTS[cv${k}]`);
+    for (let j = 0; j < nA; j++) fc.push(`[0:a:${j}]atrim=start=${f3(a)}:end=${f3(b)},asetpts=PTS-STARTPTS[ca${j}_${k}]`);
+  });
+  fc.push(`${ranges.map((_, k) => `[cv${k}]`).join('')}concat=n=${K}:v=1:a=0[cvo]`);
+  for (let j = 0; j < nA; j++) fc.push(`${ranges.map((_, k) => `[ca${j}_${k}]`).join('')}concat=n=${K}:v=0:a=1[cao${j}]`);
+  const total = ranges.reduce((t, [a, b]) => t + (b - a), 0);
+  const args = ['-i', file, '-filter_complex', fc.join(';'), '-map', '[cvo]'];
+  for (let j = 0; j < nA; j++) args.push('-map', `[cao${j}]`);
+  const enc = /nvenc|amf|qsv/.test(encoder || '') ? encoder : 'libx264';
+  args.push(...encoderFor(enc), '-b:v', '40M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k');
+  for (let j = 0; j < nA; j++) args.push(`-metadata:s:a:${j}`, `title=${p.tracks[j]}`, `-metadata:s:a:${j}`, `handler_name=${p.tracks[j]}`);
+  args.push('-movflags', '+faststart', '-f', 'mp4', out);
+  let r = await bin.ffmpegProgress(args, total, onProgress);
+  if (!r.ok && enc !== 'libx264') { const i = args.indexOf(encoderFor(enc)[1]); args.splice(i - 1, encoderFor(enc).length, ...encoderFor('libx264')); r = await bin.ffmpegProgress(args, total, onProgress); }
+  if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); }
+  return { file: out, total };
+}
+/** An edit with parts cut out: join the kept pieces first, then the usual export on the joined file (all times moved along). */
+async function exportEdit(file, opts, onProgress) {
+  const ranges = (opts.ranges || []).filter(([a, b]) => b - a > 0.04).sort((x, y) => x[0] - y[0]);
+  if (ranges.length < 2) return exportClip(file, ranges.length ? { ...opts, start: ranges[0][0], end: ranges[0][1] } : opts, onProgress);
+  const at = (t) => { let acc = 0; for (const [a, b] of ranges) { if (t < a) return acc; if (t <= b) return acc + (t - a); acc += b - a; } return acc; };
+  const span = (s, e) => { const ns = at(s), ne = at(e); return ne - ns > 0.04 ? [ns, ne] : null; };
+  const moveAll = (list, ks = 'start', ke = 'end') => (list || []).map((x) => { const sp = span(x[ks] ?? 0, x[ke] ?? 1e9); return sp ? { ...x, [ks]: sp[0], [ke]: sp[1] } : null; }).filter(Boolean);
+  const cut = await cutJoin(file, ranges, opts.encoder, (p) => onProgress && onProgress(p * 0.5));
+  try {
+    const sl = opts.slow ? span(opts.slow.from, opts.slow.to) : null;
+    return await exportClip(cut.file, { ...opts, ranges: null, start: 0, end: cut.total, out: opts.out || file.replace(/\.mp4$/i, ` (edit ${Date.now().toString(36)}).mp4`),
+      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), captions: moveAll(opts.captions), slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
+  } finally { try { fs.unlinkSync(cut.file); } catch {} }
 }
 function cleanErr(e) { const l = String(e || '').trim().split(/\r?\n/).filter(Boolean); return (l[l.length - 1] || 'failed').slice(0, 160); }
 
@@ -652,4 +695,4 @@ async function importClips(items, _opts, onProgress) {
   return ok;
 }
 
-module.exports = { importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+module.exports = { exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };

@@ -1,13 +1,14 @@
-const ED_ICONS = {"mic": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg>", "chat": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>", "game": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"11\" rx=\"5\"/><path d=\"M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01\"/></svg>", "mix": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M17 10l4-2v8l-4-2\"/></svg>", "vert": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/></svg>", "fx": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 4.7L19 9l-4.2 2.9L16 17l-4-2.8L8 17l1.2-5.1L5 9l5.2-1.3z\"/></svg>", "caps": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M7 12h4M13 12h4M7 15h10\"/></svg>", "save": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v12m0 0-4-4m4 4 4-4M5 21h14\"/></svg>"};
+const ED_ICONS = {"cut": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/></svg>", "undo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 0 12h-3\"/></svg>", "crop": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M2 6h14a2 2 0 0 1 2 2v14\"/></svg>", "mic": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg>", "chat": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>", "game": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"11\" rx=\"5\"/><path d=\"M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01\"/></svg>", "mix": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M17 10l4-2v8l-4-2\"/></svg>", "vert": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/></svg>", "fx": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 4.7L19 9l-4.2 2.9L16 17l-4-2.8L8 17l1.2-5.1L5 9l5.2-1.3z\"/></svg>", "caps": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M7 12h4M13 12h4M7 15h10\"/></svg>", "save": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v12m0 0-4-4m4 4 4-4M5 21h14\"/></svg>"};
 /* Qumrh — editor: frame-accurate trim, separate audio tracks, 9:16 crop, speed, compress, share */
 const Editor = {
   clip: null, info: null, start: 0, end: 0, vols: [], muted: [], speed: 1, crop: false, keepTracks: true, strip: '', audios: [], syncTimer: null,
-  vmode: 'none', camCorner: 'br', camSize: 24, slow: null, slowRate: 0.5, texts: [], blurs: [], caps: [], burnCaps: true, capLang: 'auto', drawing: false, tab: 'audio', offs: [],
+  vmode: 'none', camCorner: 'br', camSize: 24, slow: null, slowRate: 0.5, texts: [], blurs: [], caps: [], burnCaps: true, capLang: 'auto', drawing: false, tab: 'audio', offs: [], cuts: [], removed: [], selSeg: null, hist: [], cropRect: null, cropEdit: false,
 
   async open(clip) {
     this.pause();
     this.clip = clip; this.info = null; this.strip = ''; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
+    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.cropRect = null; this.cropEdit = false;
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
     try {
@@ -55,13 +56,20 @@ const Editor = {
     const tabs = [['audio', ED_ICONS.mix, t('tab_audio')], ['vertical', ED_ICONS.vert, t('tab_vertical')], ['fx', ED_ICONS.fx, t('tab_fx')], ['caps', ED_ICONS.caps, t('tab_caps')], ['out', ED_ICONS.save, t('tab_out')]];
     const lanes = sep ? inf.tracks.map((n, i) => i).filter((i) => i > 0 && !((inf.trackFiles[i] || {}).silent && !/^Micro(phone)?$|Game|^Mix/i.test(inf.tracks[i] || ''))) : inf.tracks.length ? [0] : [];
     root.innerHTML = `
-      <div class="page-head"><div><h1>${t('ed_title')}</h1><div class="sub">${esc(c.name)}</div></div></div><div class="rule"></div>
+      <div class="ed-head">
+        <button class="ed-back" id="ed-back" title="${t('cm_back')}">${icon('i-arrow')}</button>
+        <div class="ed-ht"><h1>${t('ed_title')}</h1><div class="sub" dir="auto" title="${esc(c.name)}">${esc(c.name.replace(/\.mp4$/i, ''))}</div></div>
+        <span class="grow"></span>
+        <span class="ed-meta num" dir="ltr">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps</span>
+        <button class="btn brass ed-savetop" id="ed-save">${icon('i-dl')} ${t('save_edit')}</button>
+      </div>
       <div class="ed2">
         <div class="ed2-top">
           <div class="ed2-view">
             <div class="stage" id="ed-stage">
               <video id="ed-video" src="${esc(c.url)}" preload="auto"></video>
               <div class="crop-guide ${this.vmode !== 'none' ? '' : 'hidden'}" id="ed-crop"></div>
+              <div class="cropbox hidden" id="ed-cropbox">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-h="${h}"></i>`).join('')}<span class="cb-size num" id="ed-cbsize"></span></div>
               <div class="boxes" id="ed-boxes"></div>
               <div class="overlay-controls"><button class="btn sm" id="ed-play2">${icon('i-play')}</button><span class="grow"></span><button class="btn sm" id="ed-fs2">${icon('i-full')}</button></div>
             </div>
@@ -70,32 +78,35 @@ const Editor = {
               <button class="btn icon brass" id="ed-play">${icon('i-play')}</button>
               <button class="btn icon" id="ed-fnext" title="${t('frame_next')}">${icon('i-fnext')}</button>
               <span class="timecode" id="ed-tc">0:00.000</span>
-              <button class="btn sm" id="ed-in">[ ${t('set_in')}</button>
-              <button class="btn sm" id="ed-out">${t('set_out')} ]</button>
-              <button class="btn sm" id="ed-mark" title="M">◆ ${t('mk_add')}</button>
+              <span class="tp-sep"></span>
+              <button class="btn sm tool" id="ed-split" title="S">${ED_ICONS.cut}<span>${t('ed_split')}</span></button>
+              <button class="btn sm tool" id="ed-del" title="Delete" disabled>${ED_ICONS.trash}<span id="ed-del-l">${t('ed_del_part')}</span></button>
+              <button class="btn sm tool" id="ed-undo" title="Ctrl+Z" disabled>${ED_ICONS.undo}<span>${t('ed_undo')}</span></button>
+              <span class="tp-sep"></span>
+              <button class="btn sm tool ${this.cropRect ? 'on' : ''}" id="ed-cropbtn" title="C">${ED_ICONS.crop}<span>${t('ed_crop')}</span></button>
+              <button class="btn sm tool" id="ed-mark" title="M">◆ <span>${t('mk_add')}</span></button>
+              <button class="hidden" id="ed-in"></button><button class="hidden" id="ed-out"></button>
               <span class="grow"></span>
               <select id="ed-speed" title="${t('speed')}">${[0.25, 0.5, 1, 1.5, 2].map((x) => `<option value="${x}" ${x === this.speed ? 'selected' : ''}>${x}×</option>`).join('')}</select>
               <button class="btn icon" id="ed-fs" title="${t('fullscreen')}">${icon('i-full')}</button>
             </div>
           </div>
           <aside class="ed2-side card ed-tools">
+            <div class="ed2-tabs">${tabs.map(([k, ic, lb]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}"><i>${ic}</i><span>${lb}</span></button>`).join('')}</div>
             <div class="ed2-acc">
-            <button class="acc-h ${this.tab === 'audio' ? 'on' : ''}" data-tab="audio"><i>${tabs.find((x) => x[0] === 'audio')[1]}</i><span>${tabs.find((x) => x[0] === 'audio')[2]}</span><svg class="chev"><use href="#i-chev"/></svg></button>
-            <div class="ed2-pane acc-b ${this.tab === 'audio' ? 'open' : ''}" data-pane="audio">
+            <div class="ed2-pane ${this.tab === 'audio' ? '' : 'hidden'}" data-pane="audio">
               <h3>${t('audio_tracks')}</h3><div class="hint" style="margin-top:0">${t('lanes_d')}</div>
               ${sep ? `<label class="row" style="margin-top:10px;font-size:14px"><input type="checkbox" id="ed-keep" ${this.keepTracks ? 'checked' : ''}> ${t('keep_tracks')}</label>` : `<div class="hint">${t('single_track')}</div>`}
               <div class="spacer"></div><button class="btn sm" id="ed-offreset">${t('offs_reset')}</button>
             </div>
-            <button class="acc-h ${this.tab === 'vertical' ? 'on' : ''}" data-tab="vertical"><i>${tabs.find((x) => x[0] === 'vertical')[1]}</i><span>${tabs.find((x) => x[0] === 'vertical')[2]}</span><svg class="chev"><use href="#i-chev"/></svg></button>
-            <div class="ed2-pane acc-b ${this.tab === 'vertical' ? 'open' : ''}" data-pane="vertical">
+            <div class="ed2-pane ${this.tab === 'vertical' ? '' : 'hidden'}" data-pane="vertical">
               <h3>${t('ed_vertical')}</h3>
               <select id="ed-vmode" style="width:100%">${['none', 'center', 'blur', 'cam'].map((m) => `<option value="${m}" ${this.vmode === m ? 'selected' : ''}>${t('v_' + m)}</option>`).join('')}</select>
               <div class="item ${this.vmode === 'cam' ? '' : 'hidden'}" id="ed-camopts" style="margin-top:8px"><span class="muted">${t('s_cam_corner')}</span>
                 <select id="ed-camc">${['br', 'bl', 'tr', 'tl'].map((k) => `<option value="${k}" ${this.camCorner === k ? 'selected' : ''}>${t('c_' + k)}</option>`).join('')}</select>
                 <select id="ed-cams">${[16, 20, 24, 30, 36].map((x) => `<option value="${x}" ${this.camSize === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></div>
             </div>
-            <button class="acc-h ${this.tab === 'fx' ? 'on' : ''}" data-tab="fx"><i>${tabs.find((x) => x[0] === 'fx')[1]}</i><span>${tabs.find((x) => x[0] === 'fx')[2]}</span><svg class="chev"><use href="#i-chev"/></svg></button>
-            <div class="ed2-pane acc-b ${this.tab === 'fx' ? 'open' : ''}" data-pane="fx">
+            <div class="ed2-pane ${this.tab === 'fx' ? '' : 'hidden'}" data-pane="fx">
               <div class="sec"><h3>${t('ed_slow')}</h3><div class="item">
                 <button class="btn sm" id="ed-slowa">${t('slow_from')}</button><button class="btn sm" id="ed-slowb">${t('slow_to')}</button>
                 <select id="ed-slowr">${[0.25, 0.5, 0.75].map((x) => `<option value="${x}" ${this.slowRate === x ? 'selected' : ''}>${x}×</option>`).join('')}</select>
@@ -103,8 +114,7 @@ const Editor = {
               <div class="sec"><h3>${t('ed_text')}</h3><div id="ed-texts"></div><button class="btn sm" id="ed-tadd">${t('text_add')}</button></div>
               <div class="sec"><h3>${t('ed_blur')}</h3><div id="ed-blurs"></div><button class="btn sm" id="ed-badd">${t('blur_add')}</button></div>
             </div>
-            <button class="acc-h ${this.tab === 'caps' ? 'on' : ''}" data-tab="caps"><i>${tabs.find((x) => x[0] === 'caps')[1]}</i><span>${tabs.find((x) => x[0] === 'caps')[2]}</span><svg class="chev"><use href="#i-chev"/></svg></button>
-            <div class="ed2-pane acc-b ${this.tab === 'caps' ? 'open' : ''}" data-pane="caps">
+            <div class="ed2-pane ${this.tab === 'caps' ? '' : 'hidden'}" data-pane="caps">
               <h3>${t('ed_caps')}</h3>
               <div class="item"><select id="ed-clang">${['auto', 'ar', 'en'].map((l) => `<option value="${l}" ${this.capLang === l ? 'selected' : ''}>${t('lang_' + l)}</option>`).join('')}</select>
                 ${inf.tracks.length > 1 ? `<select id="ed-ctrack" title="${t('track_src')}">${inf.tracks.map((n, i) => `<option value="${i}" ${/^Micro(phone)?$/i.test(n) ? 'selected' : ''}>${esc(trName(n))}</option>`).join('')}</select>` : ''}
@@ -113,22 +123,18 @@ const Editor = {
               <div class="cues" id="ed-cues"></div>
               <label class="row ${this.caps.length ? '' : 'hidden'}" id="ed-cburnl" style="font-size:14px;margin-top:6px"><input type="checkbox" id="ed-cburn" ${this.burnCaps ? 'checked' : ''}> ${t('caps_burn')}</label>
             </div>
-            <button class="acc-h ${this.tab === 'out' ? 'on' : ''}" data-tab="out"><i>${tabs.find((x) => x[0] === 'out')[1]}</i><span>${tabs.find((x) => x[0] === 'out')[2]}</span><svg class="chev"><use href="#i-chev"/></svg></button>
-            <div class="ed2-pane acc-b ${this.tab === 'out' ? 'open' : ''}" data-pane="out">
-              <button class="btn brass" id="ed-save" style="width:100%">${t('save_edit')}</button>
-              <div class="spacer"></div>
-              <div class="row"><button class="btn grow" id="ed-share">${icon('i-share')} ${t('share')}</button><button class="btn grow" id="ed-cmp">${icon('i-zip')} ${t('compress')}</button></div>
-              <div class="spacer"></div>
-              <div class="row"><button class="btn grow" id="ed-dc">${icon('i-discord')} ${t('dc_small')}</button><button class="btn grow" id="ed-gif">GIF</button></div>
-              <div class="hint" style="margin-top:6px">${t('gif_hint')}</div>
-              <div class="spacer"></div>
-              <div class="row"><button class="btn sm grow" id="ed-reveal">${icon('i-folder')} ${t('reveal')}</button><button class="btn sm grow" id="ed-rename">${t('rename')}</button></div>
-              <div class="spacer"></div>
-              <div class="muted" style="font-size:13px">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps · ${fmtSize(c.size)}</div>
+            <div class="ed2-pane ${this.tab === 'out' ? '' : 'hidden'}" data-pane="out">
+              <div class="ed-tiles">
+                <button class="ed-tile" id="ed-share">${icon('i-share')}<b>${t('share')}</b><span>${t('ed_t_share')}</span></button>
+                <button class="ed-tile" id="ed-dc">${icon('i-discord')}<b>${t('ed_t_dc')}</b><span>${t('ed_t_dc_d')}</span></button>
+                <button class="ed-tile" id="ed-cmp">${icon('i-zip')}<b>${t('compress')}</b><span>${t('ed_t_cmp')}</span></button>
+                <button class="ed-tile" id="ed-gif"><em>GIF</em><b>GIF</b><span>${t('ed_t_gif')}</span></button>
+              </div>
+              <div class="row ed-small"><button class="btn sm ghost grow" id="ed-reveal">${icon('i-folder')} ${t('reveal')}</button><button class="btn sm ghost grow" id="ed-rename">${icon('i-edit')} ${t('rename')}</button></div>
+              <div class="muted" style="font-size:12.5px;margin-top:10px">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps · ${fmtSize(c.size)}</div>
             </div>
             </div>
-            <div class="ed2-foot"><div class="progress hidden" id="ed-prog"><div></div></div><div class="hint" id="ed-msg" style="margin:0"></div>
-              ${this.tab === 'out' ? '' : `<button class="btn brass sm" id="ed-save2" style="width:100%">${t('save_edit')}</button>`}</div>
+            <div class="ed2-foot"><div class="progress hidden" id="ed-prog"><div></div></div><div class="hint" id="ed-msg" style="margin:0"></div></div>
           </aside>
         </div>
         <div class="ed2-tl" dir="ltr" id="ed-tlw" style="--z:${this.zoom || 1}">
@@ -136,6 +142,7 @@ const Editor = {
           <div class="lane vid"><div class="lh"><span class="ico">${ED_ICONS.video}</span><div class="names"><b>${t('lane_video')}</b></div></div>
             <div class="lb"><div class="timeline" id="ed-tl" style="${this.strip ? `background-image:url('${this.strip}')` : ''}">
               <div class="slowmark hidden" id="ed-slowmark"></div><div class="shade" id="ed-sl"></div><div class="shade" id="ed-sr"></div><div class="range" id="ed-range"></div>
+              <div class="segs" id="ed-segs"></div>
               <div class="marks" id="ed-marks"></div><div class="handle" id="ed-hs"></div><div class="handle" id="ed-he"></div><div class="playhead" id="ed-ph"></div></div></div></div>
           <div class="moments" id="ed-moments"></div>
           ${lanes.map((i) => this.lane(inf.tracks[i], i, sep)).join('')}
@@ -196,13 +203,14 @@ const Editor = {
     v.onerror = useProxy;
     setTimeout(() => { if (document.body.contains(v) && v.readyState >= 1 && !v.videoWidth) useProxy(); }, 2500);
     const loop = () => {
-      if (v.currentTime >= this.end - 0.01 && !v.paused) { v.currentTime = this.start; }
+      if (v.currentTime >= this.end - 0.01 && !v.paused) { v.currentTime = this.firstKept(); }
+      if (!v.paused && this.removed.length) { const g = this.segs().find((x) => x.gone && v.currentTime >= x.a - 0.001 && v.currentTime < x.b - 0.02); if (g) v.currentTime = g.b >= this.end - 0.02 ? this.firstKept() : g.b; }
       this.updateTl();
       if (document.body.contains(v)) requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
 
-    const toggle = () => (v.paused ? (v.currentTime >= this.end - 0.05 && (v.currentTime = this.start), v.play()) : v.pause());
+    const toggle = () => (v.paused ? (v.currentTime >= this.end - 0.05 && (v.currentTime = this.firstKept()), v.play()) : v.pause());
     const step = (d) => { v.pause(); v.currentTime = Math.min(this.end, Math.max(0, v.currentTime + d)); };
     $('#ed-play').onclick = toggle; $('#ed-play2').onclick = toggle; v.onclick = toggle;
     $('#ed-fprev').onclick = () => step(-1 / fps); $('#ed-fnext').onclick = () => step(1 / fps);
@@ -213,8 +221,7 @@ const Editor = {
     $('#ed-fs').onclick = fs; $('#ed-fs2').onclick = fs;
     $$('[data-mute]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.mute); this.muted[i] = !this.muted[i]; b.classList.toggle('on', this.muted[i]); b.innerHTML = this.muted[i] ? icon('i-mute') : icon('i-sound'); const row = b.closest('.lane'); if (row) row.classList.toggle('off', this.muted[i]); applyVol(); }));
     // tabs: one group of tools at a time
-    $$('[data-tab]').forEach((b) => (b.onclick = () => { this.tab = this.tab === b.dataset.tab ? '' : b.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === this.tab)); $$('[data-pane]').forEach((x) => x.classList.toggle('open', x.dataset.pane === this.tab)); const s2 = $('#ed-save2'); if (s2) s2.classList.toggle('hidden', this.tab === 'out'); }));
-    if ($('#ed-save2')) $('#ed-save2').onclick = (e) => this.saveMenu(e.currentTarget);
+    $$('[data-tab]').forEach((b) => (b.onclick = () => { this.tab = b.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === this.tab)); $$('[data-pane]').forEach((x) => x.classList.toggle('hidden', x.dataset.pane !== this.tab)); }));
     // drag a sound's block left / right to move it in time (double-click puts it back)
     const offLabel = (i) => { const o = this.offs[i] || 0, el = $(`[data-off="${i}"]`), ab = $(`[data-ab="${i}"]`); if (el) el.textContent = o ? `${o > 0 ? '+' : ''}${o.toFixed(2)}s` : ''; if (ab) { ab.style.left = (o / this.end0() * 100).toFixed(3) + '%'; ab.classList.toggle('moved', !!o); } };
     $$('.ablock:not(.fixed)').forEach((ab) => {
@@ -222,7 +229,7 @@ const Editor = {
       ab.onmousedown = (e) => {
         if (e.button !== 0) return; e.preventDefault();
         const w = ab.parentElement.getBoundingClientRect().width, x0 = e.clientX, o0 = this.offs[i] || 0, D = this.end0(), lim = Math.min(10, D / 2);
-        const mv = (ev) => { let o = o0 + (ev.clientX - x0) / w * D; if (Math.abs(o) < 0.03) o = 0; this.offs[i] = Math.max(-lim, Math.min(lim, Math.round(o * 100) / 100)); offLabel(i); sync(); };
+        const mv = (ev) => { let o = o0 + (ev.clientX - x0) / w * D; if (Math.abs(o) < 0.03) o = 0; this.offs[i] = Math.max(0, Math.min(lim, Math.round(o * 100) / 100)); /* never before the start of the video */ offLabel(i); sync(); };
         const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
         window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
       };
@@ -244,7 +251,7 @@ const Editor = {
     const pos = (e) => { const r = tl.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * this.end0(); };
     let drag = null;
     tl.onmousedown = (e) => {
-      if (e.target.id === 'ed-hs') drag = 's'; else if (e.target.id === 'ed-he') drag = 'e'; else { drag = 'p'; v.currentTime = pos(e); }
+      if (e.target.id === 'ed-hs') drag = 's'; else if (e.target.id === 'ed-he') drag = 'e'; else { drag = 'p'; const x = pos(e); v.currentTime = x; const sg = this.segs().find((g) => x >= g.a && x < g.b); this.selSeg = this.cuts.length && sg ? sg.a : null; this.drawSegs(); }
       const mv = (ev) => {
         const x = pos(ev);
         if (drag === 's') { this.start = Math.min(x, this.end - 0.1); v.currentTime = this.start; }
@@ -266,6 +273,11 @@ const Editor = {
       else if (k === 'i' || k === 'I') $('#ed-in').click(); else if (k === 'o' || k === 'O') $('#ed-out').click();
       else if (k === 'f' || k === 'F') fs();
       else if (k === 'm' || k === 'M') $('#ed-mark').click();
+      else if (k === 's' || k === 'S') $('#ed-split').click();
+      else if (k === 'Delete' || k === 'Backspace') { if (!$('#ed-del').disabled) $('#ed-del').click(); }
+      else if ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#ed-undo').click(); }
+      else if (k === 'c' || k === 'C') $('#ed-cropbtn').click();
+      else if (k === 'Escape' && this.cropEdit) $('#ed-cropbtn').click();
     };
 
     $('#ed-mark').onclick = () => { const x = +v.currentTime.toFixed(2); if (!this.marks.some((m) => Math.abs(m - x) < 0.3)) { this.marks.push(x); this.marks.sort((a, b) => a - b); call('lib:markers', this.clip.name, this.marks).catch(() => {}); } this.drawMarks(); };
@@ -284,7 +296,72 @@ const Editor = {
     $('#ed-cmp').onclick = () => this.compressDialog();
     $('#ed-reveal').onclick = () => call('lib:reveal', this.clip.file);
     $('#ed-rename').onclick = () => this.renameDialog();
+    $('#ed-back').onclick = () => { this.pause(); go(S.prevView && !['editor'].includes(S.prevView) ? S.prevView : 'library'); };
+    // cut the clip into parts at the playhead, take parts out, see the result before saving
+    $('#ed-split').onclick = () => { const x = +v.currentTime.toFixed(3), D = this.end0(); if (x < 0.05 || x > D - 0.05 || this.cuts.some((c) => Math.abs(c - x) < 0.05)) return; const parent = this.segs().find((g) => x > g.a && x < g.b); this.cuts.push(x); this.cuts.sort((a, b) => a - b); if (parent && parent.gone) this.removed.push(x); this.hist.push({ k: 'split', x, gone: !!(parent && parent.gone) }); this.selSeg = x; this.drawSegs(); };
+    $('#ed-del').onclick = () => { const a = this.selSeg; if (a === null || a === undefined) return; const was = this.removed.includes(a); if (!was && this.segs().filter((g) => !g.gone).length <= 1) { flash(t('ed_keep_one'), 2500, { kind: 'err' }); return; } this.removed = was ? this.removed.filter((r) => r !== a) : [...this.removed, a]; this.hist.push({ k: was ? 'back' : 'del', a }); this.drawSegs(); };
+    $('#ed-undo').onclick = () => { const h = this.hist.pop(); if (!h) return; if (h.k === 'split') { this.cuts = this.cuts.filter((c) => c !== h.x); this.removed = this.removed.filter((r) => r !== h.x); if (this.selSeg === h.x) this.selSeg = null; } else if (h.k === 'del') this.removed = this.removed.filter((r) => r !== h.a); else if (h.k === 'back') this.removed.push(h.a); else if (h.k === 'crop') { this.cropRect = h.r; this.applyCrop(); } this.drawSegs(); };
+    // crop: draw the part of the picture to keep, right on the video
+    $('#ed-cropbtn').onclick = () => { this.cropEdit = !this.cropEdit; if (this.cropEdit) { this._cropBefore = this.cropRect; if (!this.cropRect) this.cropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }; } else if (JSON.stringify(this._cropBefore) !== JSON.stringify(this.cropRect)) this.hist.push({ k: 'crop', r: this._cropBefore }); this.applyCrop(); this.drawSegs(); };
+    this.bindCrop(v);
+    new ResizeObserver(() => { if (this.cropEdit) this.placeCrop(); }).observe($('#ed-stage'));
+    this.applyCrop(); this.drawSegs();
     this.updateTl();
+  },
+
+  // ---------------- parts (cut points) ----------------
+  segs() { const D = this.end0(), pts = [0, ...this.cuts.filter((c) => c > 0 && c < D), D]; const out = []; for (let i = 0; i < pts.length - 1; i++) out.push({ a: pts[i], b: pts[i + 1], gone: this.removed.includes(pts[i]) }); return out; },
+  kept() { return this.segs().filter((g) => !g.gone).map((g) => [Math.max(g.a, this.start), Math.min(g.b, this.end)]).filter(([a, b]) => b - a > 0.04); },
+  firstKept() { const k = this.kept(); return k.length ? k[0][0] : this.start; },
+  drawSegs() {
+    const host = $('#ed-segs'); if (!host) return;
+    const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%', sg = this.segs();
+    host.innerHTML = this.cuts.length || this.removed.length ? sg.map((g) => `<div class="seg ${g.gone ? 'gone' : ''} ${this.selSeg === g.a ? 'sel' : ''}" style="left:${pc(g.a)};width:${pc(g.b - g.a)}">${g.gone ? `<span>${t('ed_cut_out')}</span>` : ''}</div>`).join('') + this.cuts.map((c) => `<i class="cutl" style="left:${pc(c)}"></i>`).join('') : '';
+    const sel = sg.find((g) => g.a === this.selSeg), del = $('#ed-del');
+    if (del) { del.disabled = !sel; $('#ed-del-l').textContent = sel && sel.gone ? t('ed_restore_part') : t('ed_del_part'); del.classList.toggle('on', !!(sel && sel.gone)); }
+    const un = $('#ed-undo'); if (un) un.disabled = !this.hist.length;
+    const cb = $('#ed-cropbtn'); if (cb) cb.classList.toggle('on', this.cropEdit || !!this.cropRect);
+    const total = this.kept().reduce((t0, [a, b]) => t0 + (b - a), 0), l = $('#ed-l'); if (l && (this.cuts.length || this.removed.length)) l.textContent = fmtTime(total);
+  },
+
+  // ---------------- crop ----------------
+  applyCrop() {
+    const v = $('#ed-video'), box = $('#ed-cropbox'); if (!v || !box) return;
+    const r = this.cropRect;
+    v.style.objectViewBox = r && !this.cropEdit ? `inset(${(r.y * 100).toFixed(3)}% ${((1 - r.x - r.w) * 100).toFixed(3)}% ${((1 - r.y - r.h) * 100).toFixed(3)}% ${(r.x * 100).toFixed(3)}%)` : '';
+    box.classList.toggle('hidden', !this.cropEdit);
+    $('#ed-stage').classList.toggle('cropping', this.cropEdit);
+    if (this.cropEdit) this.placeCrop();
+  },
+  placeCrop() {
+    const box = $('#ed-cropbox'), stage = $('#ed-stage'); if (!box || !stage || !this.cropRect) return;
+    const vr = this.videoRect(), sb = stage.getBoundingClientRect(), r = this.cropRect;
+    box.style.left = (vr.left - sb.left + r.x * vr.width) + 'px'; box.style.top = (vr.top - sb.top + r.y * vr.height) + 'px';
+    box.style.width = (r.w * vr.width) + 'px'; box.style.height = (r.h * vr.height) + 'px';
+    const W = this.info.width || 1920, H = this.info.height || 1080;
+    $('#ed-cbsize').textContent = `${Math.round(r.w * W / 2) * 2}×${Math.round(r.h * H / 2) * 2}`;
+  },
+  bindCrop(v) {
+    const box = $('#ed-cropbox'); if (!box) return;
+    box.onmousedown = (e) => {
+      if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+      const h = e.target.dataset.h || 'move', vr = this.videoRect(), r0 = { ...this.cropRect }, x0 = e.clientX, y0 = e.clientY, MIN = 0.08;
+      const mv = (ev) => {
+        const dx = (ev.clientX - x0) / vr.width, dy = (ev.clientY - y0) / vr.height; let { x, y, w, h: hh } = r0;
+        if (h === 'move') { x = Math.min(1 - w, Math.max(0, x + dx)); y = Math.min(1 - hh, Math.max(0, y + dy)); }
+        else {
+          if (h.includes('w')) { const nx = Math.min(x + w - MIN, Math.max(0, x + dx)); w += x - nx; x = nx; }
+          if (h.includes('e')) w = Math.min(1 - x, Math.max(MIN, w + dx));
+          if (h.includes('n')) { const ny = Math.min(y + hh - MIN, Math.max(0, y + dy)); hh += y - ny; y = ny; }
+          if (h.includes('s')) hh = Math.min(1 - y, Math.max(MIN, hh + dy));
+        }
+        this.cropRect = { x, y, w, h: hh }; this.placeCrop();
+      };
+      const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
+      window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+    };
+    // double-click: the whole picture again
+    box.ondblclick = () => { this.cropRect = { x: 0, y: 0, w: 1, h: 1 }; this.placeCrop(); };
   },
 
   // ---------------- tools: vertical, slow part, text, blur, captions ----------------
@@ -402,7 +479,7 @@ const Editor = {
     const tc = (x) => { const m = Math.floor(x / 60), s = (x % 60).toFixed(3).padStart(6, '0'); return `${m}:${s}`; };
     const fr = Math.round((v.currentTime || 0) * (this.info.fps || 60));
     $('#ed-tc').textContent = `${tc(v.currentTime || 0)}  ·  #${fr}`;
-    $('#ed-s').textContent = tc(this.start); $('#ed-e').textContent = tc(this.end); $('#ed-l').textContent = tc(this.end - this.start);
+    $('#ed-s').textContent = tc(this.start); $('#ed-e').textContent = tc(this.end); $('#ed-l').textContent = tc(this.cuts.length ? this.kept().reduce((t0, [x, y]) => t0 + (y - x), 0) : this.end - this.start);
   },
 
   progress(kindWanted, label) {
@@ -431,7 +508,7 @@ const Editor = {
       const texts = this.texts.filter((x) => x.text.trim()).map((x) => ({ ...x, x: 0.5, y: x.y }));
       const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null };
       const slow = this.slow ? { from: this.slow.from, to: this.slow.to, rate: this.slowRate } : null;
-      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, slow,
+      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, slow,
         texts, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game });
       if (replace) {
         $('#ed-msg').textContent = t('replacing');
@@ -521,5 +598,5 @@ const Editor = {
 
 function trName(n) {
   const ar = S.settings.language === 'ar';
-  return ({ 'Mix (all sounds)': ar ? 'كل الأصوات' : 'All sounds', 'Mix': ar ? 'كل الأصوات' : 'All sounds', 'Game & PC': ar ? 'اللعبة والجهاز' : 'Game & PC', 'Discord': ar ? 'ديسكورد' : 'Discord', 'Microphone': ar ? 'الميكروفون' : 'Microphone', 'Voice chat': ar ? 'المحادثة الصوتية' : 'Voice chat', 'Other sounds': ar ? 'اللعبة وباقي الأصوات' : 'Game & other sounds' })[n] || n;
+  return ({ 'Mix (all sounds)': ar ? 'كل الأصوات' : 'All sounds', 'Mix': ar ? 'كل الأصوات' : 'All sounds', 'Game & PC': ar ? 'اللعبة والجهاز' : 'Game & PC', 'Discord': 'Discord', 'Microphone': ar ? 'الميكروفون' : 'Microphone', 'Voice chat': ar ? 'المحادثة الصوتية' : 'Voice chat', 'Other sounds': ar ? 'اللعبة وباقي الأصوات' : 'Game & other sounds' })[n] || n;
 }

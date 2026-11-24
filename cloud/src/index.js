@@ -66,7 +66,7 @@ function sharePage(c, origin) {
   const w = c.w || 1920, h = c.h || 1080;
   const exp = new Date(c.expires).toISOString().slice(0, 10);
   const mm = c.dur ? Math.floor(c.dur / 60) + ':' + String(c.dur % 60).padStart(2, '0') : '';
-  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-6 -6)"><g fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><circle cx="124" cy="118" r="76"/><path d="M150 146 194 194"/></g><path d="M216 222 168 210 204 174z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></g></svg>`;
+  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(7 8)"><path d="M158.2 56.9 A72 72 0 1 1 81.8 56.9" fill="none" stroke="currentColor" stroke-width="32"/><path d="M127.6 37.9 L175.1 29.8 L141.2 84.1Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M152 150 194 192" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round"/></g></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} — Qumrh</title>
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
@@ -74,7 +74,7 @@ function sharePage(c, origin) {
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
 <meta property="og:image" content="${origin}/og-3.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
-<meta name="theme-color" content="#0e1014"><link rel="icon" href="/icon.png?v=3">
+<meta name="theme-color" content="#0e1014"><link rel="icon" href="/icon.png?v=4">
 <style>
 @font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}html,body{margin:0;background:#0e1014;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}

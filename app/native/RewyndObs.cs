@@ -247,7 +247,7 @@ namespace Smrh
                 else if (kind == "device")
                 {
                     // capture card (console, camera...): its picture fills the frame; its sound goes on the game track (set below)
-                    devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", Get("device", "") + ":", "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
+                    devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", FindDshow(Get("device", "")), "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
                     if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); }
                 }
                 else if (kind == "game")
@@ -277,7 +277,7 @@ namespace Smrh
                     var c = cam.Split('|'); string corner = c.Length > 1 ? c[1] : "br"; float pct = c.Length > 2 ? float.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture) : 24f;
                     float cw = bw * pct / 100f, chh = cw * 9f / 16f, mg = bw * 0.02f;
                     float cx = corner.EndsWith("r") ? bw - cw - mg : mg, cy = corner.StartsWith("b") ? bh - chh - mg : mg;
-                    IntPtr camSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Facecam"), Data("video_device_id", c[0] + ":", "active", true, "res_type", 0L, "deactivate_when_not_showing", false));
+                    IntPtr camSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Facecam"), Data("video_device_id", FindDshow(c[0]), "active", true, "res_type", 0L, "deactivate_when_not_showing", false));
                     if (camSrc == IntPtr.Zero) Out("LOG facecam failed"); else { place(camSrc, cx, cy, cw, chh); Out("LOG facecam " + c[0]); }
                 }
                 if (i == 0) { O.obs_set_output_source(0, O.obs_scene_get_source(scene)); videos.Add(O.obs_get_video()); }
@@ -399,6 +399,29 @@ namespace Smrh
         }
 
         /// The screen whose "@ x,y" in OBS's list matches the one Rewynd asked for (else the first).
+        // a camera / capture card by its name, as libobs knows it ("name:device path"); the name alone is not enough for many cards
+        static string FindDshow(string want)
+        {
+            IntPtr props = O.obs_get_source_properties(O.U("dshow_input"));
+            if (props == IntPtr.Zero) return want + ":";
+            IntPtr p = O.obs_properties_get(props, O.U("video_device_id"));
+            string exact = null, near = null, first = null;
+            if (p != IntPtr.Zero)
+            {
+                ulong n = (ulong)O.obs_property_list_item_count(p);
+                for (ulong i = 0; i < n; i++)
+                {
+                    string name = O.S(O.obs_property_list_item_name(p, (UIntPtr)i)), val = O.S(O.obs_property_list_item_string(p, (UIntPtr)i));
+                    if (val.Length == 0) continue;
+                    Out("LOG video device " + name);
+                    if (first == null) first = val;
+                    if (exact == null && string.Equals(name.Trim(), want.Trim(), StringComparison.OrdinalIgnoreCase)) exact = val;
+                    if (near == null && (name.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0 || want.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)) near = val;
+                }
+            }
+            O.obs_properties_destroy(props);
+            return exact ?? near ?? (want + ":");
+        }
         static string FindMonitor(string mx, string my) { return FindMonitor(mx, my, -1); }
         static string FindMonitor(string mx, string my, int idx)
         {

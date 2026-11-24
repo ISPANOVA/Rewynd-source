@@ -51,13 +51,15 @@ async function signOut() { try { await api('POST', '/api/s/signout'); } catch {}
 
 /** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
 async function publish(file, { title, game, start = 0, end }, onProgress, onStage) {
+  share.begin();
   const info = await library.probe(file);
   const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
   if (to - from > 60.5) throw new Error('TOO_LONG');
   const tmp = path.join(os.tmpdir(), `rewynd-post-${Date.now()}.mp4`);
   onStage && onStage('compress');
   const dur = to - from, targetMB = Math.min(24, Math.max(4, Math.round(dur * 0.42))); // ~3.4 Mbps: sharp 720p, small file
-  await library.exportClip(file, { start: from, end: to, targetMB, height: 720, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4));
+  await library.exportClip(file, { start: from, end: to, targetMB, height: 720, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4)).catch((e) => { throw share.isCancelled() ? new Error('CANCELLED') : e; });
+  if (share.isCancelled()) { try { fs.unlinkSync(tmp); } catch {} throw new Error('CANCELLED'); }
   const size = fs.statSync(tmp).size;
   const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', dur: String(Math.round(dur)), w: '1280', h: '720' });
   onStage && onStage('upload');

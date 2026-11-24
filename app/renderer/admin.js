@@ -169,7 +169,7 @@ function adEdit(u) {
     <div class="row ad-ed-f"><button class="btn sm ghost" id="ae-av">${A('حذف الصورة', 'Remove picture')}</button><button class="btn sm ghost" id="ae-bn">${A('حذف الغلاف', 'Remove cover')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ae-go">${A('حفظ', 'Save')}</button></div>
   </div>`);
   m.el.classList.add('ad-modal');
-  $('[data-close]', m.el).onclick = m.close;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   const clear = (k) => async () => { await sapi('users/' + u.id, 'PATCH', { [k]: '' }); flash(A('حُذف', 'Removed')); };
   $('#ae-av', m.el).onclick = clear('avatar'); $('#ae-bn', m.el).onclick = clear('banner');
   $('#ae-go', m.el).onclick = async () => {
@@ -186,7 +186,7 @@ function adBan(u, after) {
     <label class="cm-fl"><span>${A('السبب (يظهر له عند محاولة الدخول)', 'Reason (shown when they try to sign in)')}</span><input id="bn-r" maxlength="200" dir="auto"></label>
     <label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="bn-p"><span>${A('احذف أيضًا كل فيديوهاته وتعليقاته وحسابه', 'Also delete all their clips, comments and the account')}</span></label>
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn red" id="bn-go">${A('حظر', 'Ban')}</button></div>`, { small: true });
-  $('[data-close]', m.el).onclick = m.close;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#bn-go', m.el).onclick = async () => { try { await sapi(`users/${u.id}/ban`, 'POST', { reason: $('#bn-r', m.el).value.trim(), purge: $('#bn-p', m.el).checked }); m.close(); flash(A('تم الحظر', 'Banned')); after && after(); } catch (e) { flash(friendly(e.message)); } };
 }
 async function adUserClips(u) {
@@ -211,7 +211,7 @@ function adBindClips(root, reload) {
     const card = b.closest('.ad-clip'), title = $('.ad-cb b', card).textContent, game = ($('.ad-cb span', card).textContent.split(' · ').pop() || '').replace(/^—$/, '');
     const m = modal(`<h3>${A('تعديل الفيديو', 'Edit clip')}</h3><label class="cm-fl"><span>${cmT('f_title')}</span><input id="ce-t" maxlength="120" value="${esc(title)}" dir="auto"></label><label class="cm-fl"><span>${cmT('f_game')}</span><input id="ce-g" maxlength="60" value="${esc(game)}" dir="auto"></label>
       <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ce-go">${A('حفظ', 'Save')}</button></div>`, { small: true });
-    $('[data-close]', m.el).onclick = m.close;
+    $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
     $('#ce-go', m.el).onclick = async () => { await sapi('posts/' + b.dataset.ce, 'PATCH', { title: $('#ce-t', m.el).value.trim(), game: $('#ce-g', m.el).value.trim() }); m.close(); reload(); };
   }));
 }

@@ -61,20 +61,22 @@ p { text-wrap: pretty; }
 .hero .window { margin-bottom: -1px; }
 
 /* the tour: the app tilts up and opens as you scroll, then its pages change */
-.tour { position: relative; height: 320vh; margin-top: 40px; }
+.tour { position: relative; height: 440vh; margin-top: 40px; }
 .tour-pin { position: sticky; top: 64px; height: calc(100vh - 64px); display: flex; align-items: center; overflow: hidden; perspective: 1400px; }
 .tour-in { display: grid; gap: clamp(14px, 3vh, 28px); justify-items: center; }
 .tour-win { position: relative; width: min(100%, calc((100vh - 230px) * 1.6)); aspect-ratio: 16 / 10; transform-origin: 50% 100%;
   transform: translateY(calc((1 - var(--o, 0)) * 40px)) rotateX(calc((1 - var(--o, 0)) * 22deg)) scale(calc(.78 + var(--o, 0) * .22));
-  border-radius: calc(22px - var(--o, 0) * 8px); box-shadow: 0 calc(20px + var(--o, 0) * 30px) calc(40px + var(--o, 0) * 60px) -30px rgba(0,0,0,.85); will-change: transform; }
-.tour-win .tz { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; will-change: opacity, transform; }
+  border-radius: calc(22px - var(--o, 0) * 8px); box-shadow: 0 calc(20px + var(--o, 0) * 30px) calc(40px + var(--o, 0) * 60px) -30px rgba(0,0,0,.85); }
+/* once open, nothing is scaled any more: the pictures stay sharp */
+.tour.open .tour-win { transform: none; }
+.tour-win .tz { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; will-change: opacity; image-rendering: auto; }
 .tour-win .tz + .tz { opacity: 0; }
 .tour-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 760px); }
 .tour-steps li { display: grid; gap: 2px; text-align: center; padding: 10px 8px 0; border-top: 2px solid var(--line-2); color: var(--muted); transition: color .3s, border-color .3s; }
 .tour-steps li b { font-size: 15px; } .tour-steps li span { font-size: 13px; }
 .tour-steps li.on { color: var(--text); border-color: var(--accent); } .tour-steps li.on span { color: var(--text-2); }
 @media (max-width: 700px) {
-  .tour { height: 260vh; margin-top: 24px; }
+  .tour { height: 360vh; margin-top: 24px; }
   .tour-pin { top: 56px; height: calc(100vh - 56px); }
   .tour-win { width: 100%; }
   .tour-steps li span { display: none; } .tour-steps li b { font-size: 13px; }
@@ -143,7 +145,7 @@ html[dir=rtl] .demo .note { --dir: -1; }
 #demo-lanes .head { position: absolute; z-index: 2; top: 0; bottom: 0; width: 2px; background: var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,.25); left: calc(31% + var(--h, 0) * 68%); opacity: var(--ho, 0); will-change: left; }
 /* hero: the app opens up as you scroll */
 .hero .wrap:last-child { perspective: 1600px; }
-.hero .window { transform-origin: 50% 0; transform: rotateX(calc(var(--t, 0) * 14deg)) scale(calc(1 - var(--t, 0) * .1)); will-change: transform; }
+.hero .window { transform-origin: 50% 0; transform: rotateX(calc(var(--t, 0) * 14deg)) scale(calc(1 - var(--t, 0) * .1)); }
 /* phones: the lanes are shown up close and slide past a fixed playhead as you scroll */
 @media (max-width: 700px) {
   #demo-lanes { aspect-ratio: 16 / 9; }

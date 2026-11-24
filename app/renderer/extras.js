@@ -83,7 +83,7 @@ async function vertExport(c) {
   $$('[data-lang]', m.el).forEach((b) => (b.onclick = () => { st.lang = b.dataset.lang; $$('[data-lang]', m.el).forEach((x) => x.classList.toggle('on', x === b)); }));
   $$('[data-len]', m.el).forEach((b) => (b.onclick = () => { st.len = +b.dataset.len; $$('[data-len]', m.el).forEach((x) => x.classList.toggle('on', x === b)); paint(); }));
   if ($('#vx-from', m.el)) $('#vx-from', m.el).oninput = (e) => { st.from = +e.target.value; paint(); };
-  $('[data-close]', m.el).onclick = m.close;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   const pr = $('#vx-pr', m.el), bar = () => pr.firstElementChild.firstElementChild, say = (x) => ($('#vx-st', m.el).textContent = x);
   $('#vx-go', m.el).onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true; pr.classList.remove('hidden');
@@ -125,7 +125,7 @@ async function importFlow(auto, pre) {
     <div class="vx-prog hidden" id="im-pr"><div class="bar"><div></div></div><span id="im-st"></span></div>
     <div class="row" style="margin-top:16px"><button class="btn ghost" id="im-pick">${icon('i-folder')} ${X('im_pick')}</button><span class="grow"></span><button class="btn ghost" data-close>${auto ? X('im_later') : t('cancel')}</button>${r.total ? `<button class="btn brass" id="im-go">${X('im_go')}</button>` : ''}</div></div>`);
   m.el.classList.add('im-modal');
-  $('[data-close]', m.el).onclick = m.close;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#im-pick', m.el).onclick = async () => { const r2 = await call('lib:importPick').catch(() => null); if (!r2) return; m.close(); importFlow(false, r2); };
   if (!r.total) return;
   const sel = () => $$('[data-gi]', m.el).filter((x) => x.checked).map((x) => r.groups[+x.dataset.gi]);
@@ -151,50 +151,122 @@ setTimeout(async () => {
   } catch {}
 }, 6000);
 
-// ---------- a clip opens in a player, with everything you can do with it on the side ----------
+// ---------- a clip opens in our own player, with its details and everything you can do with it on the side ----------
 function viewClip(c) {
   const vids = S.clips.filter((x) => x.type === 'video'); let i = Math.max(0, vids.findIndex((x) => x.file === c.file));
   const old = $('.cv'); if (old) old.remove();
   const v = document.createElement('div'); v.className = 'cv';
+  const SV = { play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>', pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+    vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>', mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>',
+    full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', back5: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 4 12l7 7M20 5l-7 7 7 7"/></svg>', fwd5: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5 7 7-7 7M4 5l7 7-7 7"/></svg>' };
   const row = (a, ic, label, cls = '') => `<button class="cv-act ${cls}" data-cv="${a}">${icon(ic)}<span>${label}</span></button>`;
+  const big = (a, ic, label) => `<button class="cv-big" data-cv="${a}"><i>${icon(ic)}</i><span>${label}</span></button>`;
+  const when = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  let hideT = 0, vol = Number(S.settings.playerVol ?? 1), muted = false;
   const draw = () => {
     const x = vids[i]; if (!x) return close();
     v.innerHTML = `<div class="cv-stage">
-        <video class="cv-v" src="${esc(x.url)}" poster="${esc(x.thumbUrl || '')}" controls autoplay playsinline></video>
-        ${vids.length > 1 ? '<button class="iv-nav prev" data-cv="prev">‹</button><button class="iv-nav next" data-cv="next">›</button>' : ''}
+        <div class="cv-frame" id="cv-frame">
+          <video class="cv-v" id="cv-v" src="${esc(x.url)}" poster="${esc(x.thumbUrl || '')}" autoplay playsinline></video>
+          <div class="cv-big-play" id="cv-bp">${SV.play}</div>
+          <div class="cv-ctl" id="cv-ctl">
+            <div class="cv-bar" id="cv-bar"><div class="cv-buf" id="cv-buf"></div><div class="cv-fill" id="cv-fill"></div><div class="cv-knob" id="cv-knob"></div><div class="cv-tip num" id="cv-tip"></div></div>
+            <div class="cv-row" dir="ltr">
+              <button class="cv-b" data-cv="pp" id="cv-pp">${SV.pause}</button>
+              <button class="cv-b sm" data-cv="b5" title="-5s">${SV.back5}</button><button class="cv-b sm" data-cv="f5" title="+5s">${SV.fwd5}</button>
+              <span class="cv-time num" id="cv-time">0:00 / 0:00</span>
+              <span class="grow"></span>
+              <button class="cv-b sm" data-cv="mute" id="cv-mute">${SV.vol}</button><input type="range" class="cv-vol" id="cv-vol" min="0" max="1" step="0.02" value="${vol}">
+              <button class="cv-b sm cv-rate" data-cv="rate" id="cv-rate">1×</button>
+              <button class="cv-b sm" data-cv="fs">${SV.full}</button>
+            </div>
+          </div>
+        </div>
+        ${vids.length > 1 ? '<button class="cv-nav prev" data-cv="prev">‹</button><button class="cv-nav next" data-cv="next">›</button>' : ''}
       </div>
       <aside class="cv-side">
-        <div class="cv-head"><button class="cv-x" data-cv="x" title="${t('cancel')}">✕</button></div>
+        <div class="cv-head"><span class="cv-count num">${i + 1} / ${vids.length}</span><span class="grow"></span><button class="cv-x" data-cv="x" title="${t('cancel')}">✕</button></div>
         <h3 class="cv-title" dir="auto" title="${esc(x.name)}">${esc(x.name.replace(/\.mp4$/i, ''))}</h3>
-        <div class="cv-meta"><span>${esc(x.game || '')}</span>${x.duration ? `<span class="num">${fmtTime(x.duration)}</span>` : ''}<span class="num">${fmtSize(x.size)}</span><span>${dayLabel(x.created)}</span></div>
+        <dl class="cv-info">
+          <div><dt>${t('cv_game')}</dt><dd dir="auto">${esc(x.game || '—')}</dd></div>
+          <div><dt>${t('cv_len')}</dt><dd class="num">${x.duration ? fmtTime(x.duration) : '—'}</dd></div>
+          <div><dt>${t('cv_size')}</dt><dd class="num">${fmtSize(x.size)}</dd></div>
+          <div><dt>${t('cv_date')}</dt><dd>${when(x.created)}</dd></div>
+        </dl>
         <button class="btn brass cv-edit" data-cv="edit">${icon('i-edit')} ${t('cv_edit')}</button>
+        <div class="cv-grid">${big('share', 'i-share', t('share'))}${big('post', 'i-up', t('cv_post'))}${big('vert', 'i-vert', t('cv_vert'))}${big('dc', 'i-discord', 'Discord')}</div>
         <div class="cv-list">
-          ${row('share', 'i-share', t('share'))}
-          ${row('post', 'i-up', t('cm_post'))}
-          ${row('vert', 'i-vert', t('x_v_h'))}
-          ${row('dc', 'i-discord', t('x_dc_send'))}
-          <i class="cv-sep"></i>
           ${row('fav', 'i-star', x.favorite ? t('fav_off_btn') : t('fav'), x.favorite ? 'on' : '')}
           ${row('ren', 'i-edit', t('rename'))}
           ${row('reveal', 'i-folder', t('reveal'))}
           ${row('del', 'i-trash', t('del'), 'danger')}
         </div>
+        <p class="cv-keys">${t('cv_keys')}</p>
       </aside>`;
+    bindPlayer();
   };
-  const stop = () => { const vv = $('.cv-v', v); if (vv) { vv.pause(); vv.removeAttribute('src'); vv.load(); } };
-  function close() { stop(); v.classList.add('out'); setTimeout(() => v.remove(), 180); removeEventListener('keydown', key); }
+  const fmt = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+  function bindPlayer() {
+    const vid = $('#cv-v', v), bar = $('#cv-bar', v), fr = $('#cv-frame', v);
+    vid.volume = vol; vid.muted = muted;
+    const paint = () => {
+      const d = vid.duration || 0, p = d ? vid.currentTime / d : 0;
+      $('#cv-fill', v).style.width = (p * 100) + '%'; $('#cv-knob', v).style.left = (p * 100) + '%';
+      $('#cv-time', v).textContent = `${fmt(vid.currentTime)} / ${fmt(d)}`;
+      try { const b = vid.buffered; $('#cv-buf', v).style.width = b.length && d ? (b.end(b.length - 1) / d * 100) + '%' : '0'; } catch {}
+    };
+    const setPP = () => { $('#cv-pp', v).innerHTML = vid.paused ? SV.play : SV.pause; fr.classList.toggle('paused', vid.paused); };
+    vid.ontimeupdate = paint; vid.onloadedmetadata = paint; vid.onprogress = paint; vid.onplay = setPP; vid.onpause = setPP; vid.onended = setPP;
+    vid.onclick = () => (vid.paused ? vid.play() : vid.pause());
+    vid.ondblclick = () => toggleFs();
+    $('#cv-bp', v).onclick = () => vid.play();
+    const at = (e) => { const r = bar.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+    bar.onmousemove = (e) => { const p = at(e), tip = $('#cv-tip', v); tip.textContent = fmt(p * (vid.duration || 0)); tip.style.left = (p * 100) + '%'; };
+    bar.onmousedown = (e) => {
+      e.preventDefault(); const was = !vid.paused; vid.pause(); bar.classList.add('drag');
+      const mv = (ev) => { vid.currentTime = at(ev) * (vid.duration || 0); paint(); };
+      const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); bar.classList.remove('drag'); if (was) vid.play(); };
+      mv(e); window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+    };
+    $('#cv-vol', v).oninput = (e) => { vol = Number(e.target.value); vid.volume = vol; vid.muted = muted = vol === 0; $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol; S.settings.playerVol = vol; };
+    $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol;
+    // the controls hide while it plays and the mouse is still
+    const wake = () => { fr.classList.remove('idle'); clearTimeout(hideT); hideT = setTimeout(() => { if (!vid.paused) fr.classList.add('idle'); }, 2200); };
+    fr.onmousemove = wake; wake(); setPP();
+    // a clip this PC can't show directly is played from a browser-friendly copy (made once)
+    const file = vids[i].file;
+    const proxy = async () => { if (vid._px) return; vid._px = true; const u = await call('lib:proxy', file).catch(() => ''); if (u && vid.isConnected) { const ct = vid.currentTime; vid.src = u; vid.currentTime = ct; vid.play().catch(() => {}); } };
+    vid.onerror = proxy;
+    setTimeout(() => { if (vid.isConnected && vid.readyState >= 1 && !vid.videoWidth) proxy(); }, 2500);
+  }
+  const toggleFs = () => { const fr = $('#cv-frame', v); if (document.fullscreenElement) document.exitFullscreen(); else fr.requestFullscreen().catch(() => {}); };
+  const stop = () => { const vv = $('#cv-v', v); if (vv) { vv.pause(); vv.removeAttribute('src'); vv.load(); } };
+  function close() { stop(); clearTimeout(hideT); v.classList.add('out'); setTimeout(() => v.remove(), 180); removeEventListener('keydown', key); }
   const step = (k) => { stop(); i = (i + k + vids.length) % vids.length; draw(); };
   const key = (e) => {
-    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    if (e.key === 'Escape' && !$('.modal-bg')) close();
-    if (e.key === 'ArrowRight' && e.altKey) step(document.dir === 'rtl' ? -1 : 1);
-    if (e.key === 'ArrowLeft' && e.altKey) step(document.dir === 'rtl' ? 1 : -1);
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
+    const vid = $('#cv-v', v); if (!vid) return;
+    if (e.key === 'Escape' && !$('.modal-bg') && !document.fullscreenElement) close();
+    else if (e.key === ' ' || e.key === 'k' || e.key === 'K') { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+    else if (e.key === 'ArrowRight' && !e.altKey) vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 5);
+    else if (e.key === 'ArrowLeft' && !e.altKey) vid.currentTime = Math.max(0, vid.currentTime - 5);
+    else if (e.key === 'ArrowRight' && e.altKey) step(document.dir === 'rtl' ? -1 : 1);
+    else if (e.key === 'ArrowLeft' && e.altKey) step(document.dir === 'rtl' ? 1 : -1);
+    else if (e.key === 'f' || e.key === 'F') toggleFs();
+    else if (e.key === 'm' || e.key === 'M') { muted = !muted; vid.muted = muted; $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol; }
   };
+  const RATES = [1, 1.5, 2, 0.5, 0.25];
   v.onclick = (e) => {
-    const a = e.target.closest('[data-cv]')?.dataset.cv, x = vids[i];
+    const a = e.target.closest('[data-cv]')?.dataset.cv, x = vids[i], vid = $('#cv-v', v);
     if (!a) { if (e.target === v) close(); return; }
     if (a === 'x') return close();
     if (a === 'prev') return step(-1); if (a === 'next') return step(1);
+    if (a === 'pp') return vid.paused ? vid.play() : vid.pause();
+    if (a === 'b5') { vid.currentTime = Math.max(0, vid.currentTime - 5); return; }
+    if (a === 'f5') { vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 5); return; }
+    if (a === 'mute') { muted = !muted; vid.muted = muted; $('#cv-mute', v).innerHTML = muted ? SV.mute : SV.vol; return; }
+    if (a === 'rate') { const r = RATES[(RATES.indexOf(vid.playbackRate) + 1) % RATES.length]; vid.playbackRate = r; $('#cv-rate', v).textContent = r + '×'; return; }
+    if (a === 'fs') return toggleFs();
     if (a === 'edit') { close(); return Editor.open(x); }
     if (a === 'share') return openShare(x);
     if (a === 'post') return cmPublish(x);
@@ -206,4 +278,23 @@ function viewClip(c) {
     if (a === 'del') { close(); const el = $(`.clip[data-file="${CSS.escape(x.file)}"]`); return askDelete(x, el || document.createElement('div')); }
   };
   addEventListener('keydown', key); draw(); document.body.appendChild(v);
+}
+
+// ---------- live preview: the screen or window being recorded, big and sharp; right-click (or Esc) closes it ----------
+async function livePreview(kind, key, label) {
+  const id = await call('sys:sourceId', kind, key).catch(() => '');
+  if (!id) { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.round(screen.width * devicePixelRatio), maxHeight: Math.round(screen.height * devicePixelRatio), maxFrameRate: 30 } } });
+  } catch { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
+  const o = document.createElement('div'); o.className = 'lp';
+  o.innerHTML = `<video autoplay muted playsinline></video><div class="lp-bar"><span class="lp-dot"></span><b dir="auto">${esc(label || '')}</b><span class="lp-hint">${t('lp_hint')}</span></div>`;
+  const vid = o.querySelector('video'); vid.srcObject = stream;
+  const close = () => { stream.getTracks().forEach((x) => x.stop()); o.classList.add('out'); setTimeout(() => o.remove(), 180); removeEventListener('keydown', key2); };
+  const key2 = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  o.oncontextmenu = (e) => { e.preventDefault(); close(); };
+  o.ondblclick = () => (document.fullscreenElement ? document.exitFullscreen() : o.requestFullscreen().catch(() => {}));
+  addEventListener('keydown', key2, true);
+  document.body.appendChild(o);
 }

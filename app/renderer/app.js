@@ -62,7 +62,9 @@ function modal(html, { paper = true, onClose, locked = false, small = false } = 
   let done = false;
   const close = () => { if (done) return; done = true; bg.classList.add('out'); setTimeout(() => bg.remove(), 160); onClose && onClose(); };
   const key = (e) => { if (e.key === 'Escape' && !locked) { close(); removeEventListener('keydown', key); } }; addEventListener('keydown', key);
-  if (!locked) { bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); }); const x = bg.querySelector('[data-close]'); if (x) x.onclick = close; }
+  if (!locked) bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
+  // every Cancel / ✕ in a window closes it, unless the page gives that button its own job
+  bg.querySelectorAll('[data-close]').forEach((x) => (x.onclick = close));
   root.appendChild(bg);
   return { el: bg.firstElementChild, close };
 }
@@ -103,7 +105,7 @@ async function openSource() {
       <h2>${t('src_title')}</h2><div class="sub">${t('src_sub')}</div>
       <div class="src-tabs">${['screen', 'game', 'window', 'device'].map((k) => `<button class="src-tab" data-m="${k}">${icon(SRC[k])}<b>${t('what_' + k)}</b><span>${t('src_' + k + '_d')}</span></button>`).join('')}</div>
       <div class="src-body"></div>
-      <div class="src-foot"><span class="src-hint">${t('src_dbl')}</span><span class="src-err"></span><button class="btn" id="src-no">${t('cancel')}</button><button class="btn brass" id="src-ok">${t('save')}</button></div>
+      <div class="src-foot"><button class="btn ghost src-pv" id="src-pv">${icon('i-full')} ${t('lp_btn')}</button><span class="src-hint">${t('src_dbl')}</span><span class="src-err"></span><button class="btn" id="src-no">${t('cancel')}</button><button class="btn brass" id="src-ok">${t('save')}</button></div>
     </div>`, { paper: false, onClose: () => { clearInterval(poll); liveStop(); devStop(); if (S.view === 'home') setTimeout(loadSrcPic, 50); } });
   m.el.classList.add('src-modal');
   const body = $('.src-body', m.el), err = $('.src-err', m.el);
@@ -250,9 +252,15 @@ async function openSource() {
     }).catch(() => { const lv = $('#dev-lv', body); if (lv) lv.innerHTML = `<div class="msg">${t('src_dev_busy')}</div>`; });
   }
 
+  // live preview of what is picked (whole screen / one window), big and sharp
+  $('#src-pv', m.el).onclick = () => {
+    if (P.mode === 'screen') { const d = DISP.find((x) => x.index === P.mons[0]) || DISP[0]; if (d) livePreview('screen', String(d.index), `${t('screen_n')} ${d.index + 1} — ${d.width}×${d.height}`); }
+    else if (P.mode === 'window') { const cur = (P.wins || []).find((w) => w.value === P.win); if (!P.win) { err.textContent = t('src_win_need'); return; } livePreview('window', winKey(cur), cur ? cur.title : winName(P.win)); }
+  };
   const draw = () => {
     err.textContent = '';
     $$('.src-tab', m.el).forEach((x) => x.classList.toggle('on', x.dataset.m === P.mode));
+    $('#src-pv', m.el).classList.toggle('hidden', P.mode !== 'screen' && P.mode !== 'window');
     clearInterval(poll);
     if (P.mode !== 'device') devStop();
     if (P.mode === 'screen') drawScreens();
@@ -263,7 +271,8 @@ async function openSource() {
   async function save() {
     if (P.mode === 'window' && (!P.win || (P.wins && !P.wins.find((w) => w.value === P.win)))) { err.textContent = t('src_win_need'); return; }
     if (P.mode === 'device' && !P.dev) { err.textContent = t('src_dev_need'); return; }
-    devStop();
+    const hadDev = !!devStream; devStop();
+    if (hadDev) await new Promise((r) => setTimeout(r, 800)); // the card is free again before the recording opens it
     const patch = { captureMode: P.mode };
     if (P.mode === 'window') patch.captureWindow = P.win;
     if (P.mode === 'device') patch.captureDevice = P.dev;
@@ -558,7 +567,7 @@ function bindLatest() {
 /** empty pages: a small drawing + what to do next */
 function emptyHtml(kind) {
   const k = (S.settings.hotkeys[0] || {}).accel || '';
-  const art = `<svg class="em-art" viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="14" width="104" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/><rect x="18" y="24" width="84" height="42" rx="6" fill="currentColor" opacity=".06"/><g transform="translate(46 30) scale(.11)" color="var(--gold)"><g transform="translate(-6 -6)"><g fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><circle cx="124" cy="118" r="76"/><path d="M150 146 194 194"/></g><path d="M216 222 168 210 204 174z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></g></g></svg>`;
+  const art = `<svg class="em-art" viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="14" width="104" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/><rect x="18" y="24" width="84" height="42" rx="6" fill="currentColor" opacity=".06"/><g transform="translate(46 30) scale(.11)" color="var(--gold)"><g transform="translate(7 8)"><path d="M158.2 56.9 A72 72 0 1 1 81.8 56.9" fill="none" stroke="currentColor" stroke-width="32"/><path d="M127.6 37.9 L175.1 29.8 L141.2 84.1Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M152 150 194 192" fill="none" stroke="currentColor" stroke-width="32" stroke-linecap="round"/></g></g></svg>`;
   if (kind === 'editor') return `<div class="empty2">${art}<h3>${t('em_ed_h')}</h3><p>${t('em_ed_d')}</p><button class="btn brass" data-go="library">${icon('i-lib')} ${t('nav_library')}</button></div>`;
   return `<div class="empty2">${art}<h3>${t('em_lib_h')}</h3><p>${t('em_lib_d').replace('{k}', k ? `<kbd>${esc(k)}</kbd>` : '')}</p>${kind === 'library' ? `<button class="btn" data-go="home">${icon('i-home')} ${t('nav_home')}</button>` : ''}</div>`;
 }
@@ -1337,6 +1346,7 @@ function oneSection() {
   v.prepend(head);
 }
 function go(view) {
+  if (view !== S.view) S.prevView = S.view;
   try { if (S.view === 'voice' && view !== 'voice') call('voice:debug', false).catch(() => {}); } catch {}
   try { if (S.view === 'editor' && view !== 'editor') Editor.pause(); } catch {}
   if (view !== 'home') liveStop();

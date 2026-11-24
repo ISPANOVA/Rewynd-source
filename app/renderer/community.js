@@ -92,7 +92,7 @@ function cmReport(kind, id) {
     <div class="rep-r">${reasons.map((k, i) => `<label><input type="radio" name="rr" value="${k}" ${i ? '' : 'checked'}><span>${cmT('rep_' + k)}</span></label>`).join('')}</div>
     <label class="cm-fl"><span>${cmT('rep_more')}</span><textarea id="rp-t" rows="2" maxlength="250" dir="auto"></textarea></label>
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn red" id="rp-go">${cmT('rep_send')}</button></div>`, { small: true });
-  $('[data-close]', m.el).onclick = m.close;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#rp-go', m.el).onclick = async () => {
     const why = cmT('rep_' + $('input[name=rr]:checked', m.el).value) + ($('#rp-t', m.el).value.trim() ? ' — ' + $('#rp-t', m.el).value.trim() : '');
     try { await call('cm:api', 'POST', '/api/s/report', { kind, id, reason: why }); m.close(); flash(cmT('rep_done'), 3500); } catch (e) { flash(friendly(e.message)); }
@@ -386,7 +386,7 @@ function cmEditProfile(u) {
   const paint = () => { ban.setAttribute('style', cmBanStyle({ ...cur, accent })); };
   $$('[data-c]', m.el).forEach((b) => (b.onclick = () => { accent = b.dataset.c; $$('[data-c]', m.el).forEach((x) => x.classList.toggle('on', x === b)); paint(); }));
   $('#pe-bio', m.el).oninput = (e) => { $('#pe-cnt', m.el).textContent = e.target.value.length + '/160'; };
-  $('[data-close]', m.el).onclick = m.close;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#pe-acct', m.el).onclick = () => { m.close(); openAccountSettings(); };
   const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
   $('#pe-av', m.el).onclick = () => img('avatar'); ban.onclick = () => img('banner');
@@ -507,7 +507,8 @@ async function cmPublish(c) {
     <div class="cm-policy">${icon('i-info')}<span>${cmT('policy')}</span></div>
     <div class="cm-pub-prog hidden" id="pb-pr"><div class="bar"><div></div></div><span id="pb-st"></span></div>
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pb-go">${cmT('publish')}</button></div>`);
-  $('[data-close]', m.el).onclick = () => { const v = $('#pb-v', m.el); if (v) v.pause(); m.close(); };
+  let posting = false;
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = () => { const v = $('#pb-v', m.el); if (v) v.pause(); if (posting) call('share:cancel').catch(() => {}); off(); m.close(); }));
   let from = 0;
   if (long) {
     const v = $('#pb-v', m.el), r = $('#pb-s', m.el), lab = $('#pb-dur', m.el);
@@ -535,13 +536,13 @@ async function cmPublish(c) {
     else { pr.firstElementChild.firstElementChild.style.width = (p * 100).toFixed(1) + '%'; }
   });
   $('#pb-go', m.el).onclick = async () => {
-    const b = $('#pb-go', m.el); b.disabled = true; $('#pb-pr', m.el).classList.remove('hidden');
+    const b = $('#pb-go', m.el); b.disabled = true; $('#pb-pr', m.el).classList.remove('hidden'); posting = true;
     try {
       const r = await call('cm:publish', c.file, { title: $('#pb-t', m.el).value.trim(), game: $('#pb-g', m.el).value.trim(), start: long ? from : 0, end: long ? from + 60 : undefined });
       off(); m.close(); flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
       if (r.removedOld) flash(cmT('pruned'), 5000);
       if (S.view === 'home' && CM.view !== 'profile') renderCommunity();
-    } catch (e) { b.disabled = false; $('#pb-st', m.el).textContent = /daily/.test(e.message) ? cmT('daily') : /401|sign in/.test(e.message) ? cmT('need_signin') : friendly(e.message); }
+    } catch (e) { posting = false; if (/CANCELLED/.test(e.message)) { if (m.el.isConnected) { b.disabled = false; $('#pb-pr', m.el).classList.add('hidden'); } return; } b.disabled = false; $('#pb-st', m.el).textContent = /daily/.test(e.message) ? cmT('daily') : /401|sign in/.test(e.message) ? cmT('need_signin') : friendly(e.message); }
   };
 }
 
