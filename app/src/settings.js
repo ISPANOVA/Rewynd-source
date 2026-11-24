@@ -21,7 +21,7 @@ function defaults() {
     monitorMode: 'separate',     // separate | combined
     showCursor: true,
     engine: 'obs',               // obs (libobs: one clock, game/window capture) | ffmpeg
-    captureMode: 'screen',       // screen | window | game
+    captureMode: 'game',         // screen | window | game (game = record only while a game runs)
     captureWindow: '',           // OBS window string title:class:exe
     audio: {
       game: true,                // everything except the voice-chat app

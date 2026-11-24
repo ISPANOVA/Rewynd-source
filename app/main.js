@@ -301,7 +301,8 @@ function showOverlay(d) {
 let gameRun = null;      // exe of the game we started recording for
 let manualOn = false;    // the person started the replay by hand: never stop it on our own
 let gameCheck = null;
-const gamesOnly = () => (settings.load().recordWhen || 'games') === 'games';
+// the source picker decides it: "Game only" waits for a game, "Whole screen" / a window keep the replay rolling all the time
+const gamesOnly = () => (settings.load().captureMode || 'game') === 'game';
 function exeAlive(exe) {
   return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
 }
@@ -316,7 +317,7 @@ async function onGameSeen(exe) {
     if (await exeAlive(gameRun)) { missing = 0; return; }
     if (++missing < 2 || recorder.rec || recorder.saving) return; // a moment of grace, and never cut a long recording or a save
     recorder.emit('log', 'game ' + gameRun + ' closed -> stop'); if (recorder.lastGame === gameRun) recorder.lastGame = null; gameRun = null; clearInterval(gameCheck);
-    if (!manualOn && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
+    if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
   }, 5000);
 }
 
@@ -403,7 +404,7 @@ function ipc() {
 
   h('settings:get', () => settings.load());
   h('settings:set', async (patch) => {
-    const before = JSON.stringify(CAPTURE_KEYS.map((k) => settings.load()[k]));
+    const before = JSON.stringify(CAPTURE_KEYS.map((k) => settings.load()[k])), beforeMode = settings.load().captureMode;
     let s = settings.save(patch);
     const wanted = [...s.hotkeys, ...s.voice.phrases].map((x) => x.monitor).filter((m) => m !== undefined && m !== null && m !== 'all').map(Number);
     if (wanted.length) {
@@ -417,7 +418,13 @@ function ipc() {
     if ('cleanupDays' in patch || 'cleanupMinFreeGB' in patch) library.cleanup().then((n) => n && send('thumbs', true)).catch(() => {});
     if ('startWithWindows' in patch) { if (STORE) shell.openExternal('ms-settings:startupapps'); else app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] }); }
     if ('voice' in patch || 'audio' in patch) voice.start();
-    if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
+    const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
+    if (modeCh) manualOn = false;
+    if (modeCh && gamesOnly() && recorder.running && !gameRun) await recorder.stop(); // game only, and no game open: wait for one
+    else if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
+    else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
+    if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
+    if (modeCh) send('status', recorder.status());
     buildTray();
     return { settings: s, failedHotkeys: failed };
   });
@@ -689,6 +696,8 @@ app.whenReady().then(async () => {
   const hidden0 = (process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240)) && s0.startMinimized && !s0.firstRun;
   if (await startupUpdate(hidden0)) return;
   const s = settings.load();
+  // "A specific window" is not kept between runs (that window is rarely open next time): back to "Game only"
+  if (s.captureMode === 'window') settings.save({ captureMode: 'game' });
   if (!STORE) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
   // the Store starts Rewynd at sign-in without arguments: a start in the first minutes after boot counts as "at sign-in"
   const atLogin = process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240);

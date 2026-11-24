@@ -283,7 +283,7 @@ function renderChips() {
     const c = $('#tb-clock'), l = $('#tb-st'); if (!c) return;
     if (st.recording) { l.textContent = t('st_rec'); c.textContent = clock((Date.now() - st.recording.since) / 1000); }
     else if (st.running) { l.textContent = t('st_since'); c.textContent = clock((Date.now() - (st.startedAt || Date.now())) / 1000); }
-    else { l.textContent = (S.settings.recordWhen || 'games') === 'games' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
+    else { l.textContent = (S.settings.captureMode || 'game') === 'game' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
     const hc = $('#h-clock'); if (hc) hc.textContent = c.textContent;
   };
   clearInterval(chipTimer); tick(); if (st.running) chipTimer = setInterval(tick, 1000);
@@ -355,7 +355,7 @@ function renderHome(full) {
         <span class="hr-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b></span>
       </div>
       <div class="hr-mid">
-        <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : (S.settings.recordWhen || 'games') === 'games' ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
+        <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : (S.settings.captureMode || 'game') === 'game' ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
         <div class="hr-spec">${spec.map(([k, l, v, tip]) => `<button class="hr-sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}<i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
       </div>
       <div class="save-buttons hr-save" style="--n:${Math.max(1, s.hotkeys.length)}">
@@ -1053,7 +1053,6 @@ async function renderSettings() {
       ${setting(t('s_lang'), '', `<select id="g-lang">${opt('ar', s.language, 'العربية')}${opt('en', s.language, 'English')}</select>`)}
       ${setting(t('s_startup'), '', sw('g-start', s.startWithWindows))}
       ${setting(t('s_minimized'), '', sw('g-min', s.startMinimized))}
-      ${setting(t('s_games_only'), t('s_games_only_d'), sw('g-games', (s.recordWhen || 'games') === 'games'))}
       ${setting(t('s_autobuf'), '', sw('g-auto', s.autoStartBuffer))}
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
       ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
@@ -1140,7 +1139,6 @@ async function renderSettings() {
   $('#g-dc').onclick = () => dcManage();
   $('#g-imp').onclick = () => importFlow(false);
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
-  $('#g-games').onchange = (e) => { saveSettings({ recordWhen: e.target.checked ? 'games' : 'always' }); renderStatus(); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
   $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
 }
