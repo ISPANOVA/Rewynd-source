@@ -271,7 +271,7 @@ class Recorder extends EventEmitter {
 
   /** The OBS engine runs when it is installed, the user did not turn it off, it did not just fail, and one picture is recorded. */
   useObs(s, monitors) {
-    return s.engine !== 'ffmpeg' && !this.obsFailed && bin.has(bin.obsHost()) && (monitors.length === 1 || s.captureMode === 'window' || s.captureMode === 'game');
+    return s.engine !== 'ffmpeg' && !this.obsFailed && bin.has(bin.obsHost()) && (monitors.length === 1 || s.captureMode === 'window' || s.captureMode === 'game' || s.captureMode === 'device');
   }
 
   async startObs(s, monitors, audioInputs) {
@@ -280,7 +280,11 @@ class Recorder extends EventEmitter {
     const outSize = (w, h) => { const oh = s.resolution === 'native' ? h : Math.min(h, Number(s.resolution) || h); return [Math.round(w * oh / h / 2) * 2, oh]; };
     const pics = [];
     const mode = s.captureMode || 'screen';
-    if (mode === 'window' || mode === 'game') {
+    if (mode === 'device') {
+      // capture card: a 1080p picture (the card's own picture is fitted inside it)
+      const [ow, oh] = outSize(1920, 1080);
+      pics.push({ tag: 'm0', line: [`${this.session}_m0`, 'device', 0, 0, 1920, 1080, ow, oh, '', -1].join('|') });
+    } else if (mode === 'window' || mode === 'game') {
       const d = disp(monitors[0]); const [ow, oh] = outSize(d.width, d.height);
       pics.push({ tag: 'm0', line: [`${this.session}_m0`, mode, d.x, d.y, d.width, d.height, ow, oh, '', d.index].join('|') });
     } else if (s.monitorMode === 'combined' && monitors.length > 1) {
@@ -302,6 +306,7 @@ class Recorder extends EventEmitter {
       if (a.mode === 'silence') continue;
       lines.push(`audio.${a.kind}=${a.mode}|${a.arg || ''}|${vol(a.kind)}`);
     }
+    if (mode === 'device' && s.captureDevice) lines.push(`device=${String(s.captureDevice).replace(/[|\r\n]/g, '')}`);
     if (s.facecam && s.facecam.enabled && s.facecam.device) lines.push(`cam=${String(s.facecam.device).replace(/[|\r\n]/g, '')}|${s.facecam.corner || 'br'}|${s.facecam.size || 24}`);
     const cfgFile = path.join(require('electron').app.getPath('userData'), 'obs-run.txt');
     fs.writeFileSync(cfgFile, lines.join('\n'), 'utf8');
@@ -436,7 +441,7 @@ class Recorder extends EventEmitter {
     try {
       const games = require('./games');
       const { exe, title } = await this.foreground();
-      if (!exe || /^(explorer|SearchHost|ShellExperienceHost|Rewynd|electron)$/i.test(exe)) {
+      if (!exe || /^(explorer|SearchHost|ShellExperienceHost|Rewynd|Qumrh|electron)$/i.test(exe)) {
         // Rewynd or the desktop is in front, but a game is still open: the clip is from that game
         const g = this.lastGame && games.byExe(this.lastGame);
         return (g && g.name) || 'Desktop';

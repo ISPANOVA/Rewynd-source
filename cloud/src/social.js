@@ -1,4 +1,4 @@
-// Rewynd community: sign in with Google or Discord, post clips, follow people, like and comment.
+// Qumrh community: sign in with Google or Discord, post clips, follow people, like and comment.
 // Everything runs on the free Cloudflare plan: D1 for the data, R2 for the videos and pictures.
 // Storage is kept under a hard cap: when it is close to full, the oldest and least-watched clips are removed first
 // (the person who uploads is told this before posting).
@@ -14,7 +14,7 @@ const CAP = 5.5 * 1024 ** 3;   // social videos + pictures, total (the share lin
 const FLOOR = 5.0 * 1024 ** 3; // when over CAP, remove until under this
 const MAX_VIDEO = 40 * 1024 ** 2, MAX_IMG = 3 * 1024 ** 2, MAX_SEC = 65;
 
-// the owner of Rewynd: the only account that sees the control panel inside the app
+// the owner of Qumrh: the only account that sees the control panel inside the app
 export const OWNER_ID = 'X6t3gn9eXyfw';
 export async function isOwnerReq(env, req) { await schema(env); return (await who(env, req)) === OWNER_ID; }
 // handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
@@ -55,7 +55,7 @@ async function schema(env) {
   await env.DB.prepare('ALTER TABLE comments ADD COLUMN reply_to TEXT').run().catch(() => {});
   // every account's own sign-in becomes its first identity (Google or Discord); more can be linked later
   await env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) SELECT provider, pid, id, email, created FROM users').run().catch(() => {});
-  // the owner's account is marked as the developer of Rewynd (can be changed from the admin panel)
+  // the owner's account is marked as the developer of Qumrh (can be changed from the admin panel)
   await env.DB.prepare("UPDATE users SET role = 'dev' WHERE id = 'X6t3gn9eXyfw' AND (role IS NULL OR role = '')").run().catch(() => {});
   ready = true;
 }
@@ -90,7 +90,7 @@ async function uniqueHandle(env, hint) {
 }
 
 function donePage(ok, msg) {
-  return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rewynd</title>
+  return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title>
 <style>html,body{margin:0;height:100%;background:#0e1014;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center}
 .c{text-align:center;max-width:420px;padding:24px}.i{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:${ok ? 'rgba(58,214,120,.14)' : 'rgba(255,91,58,.14)'};color:${ok ? '#3ad678' : '#ff5b3a'};font-size:30px}
 h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#8d94a3}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p></div>
@@ -111,7 +111,7 @@ async function authCallback(env, prov, url) {
   const P = PROVIDERS[prov]; if (!P) return donePage(false, 'Unknown provider');
   const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
   const st = await env.DB.prepare('SELECT created, link_uid FROM auth_states WHERE state = ?').bind(state).first();
-  if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This sign-in link expired. Try again from Rewynd.');
+  if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This sign-in link expired. Try again from Qumrh.');
   const tr = await fetch(P.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: `${url.origin}/auth/${prov}/callback` }) });
   const tj = await tr.json().catch(() => ({}));
@@ -123,7 +123,7 @@ async function authCallback(env, prov, url) {
   // linking a second sign-in (Google or Discord) to an account that is already signed in
   if (st.link_uid) {
     if (ban) return donePage(false, 'This account is banned. هذا الحساب محظور.');
-    if (idn && idn.uid !== st.link_uid) return donePage(false, 'This ' + prov + ' account already belongs to another Rewynd account. Delete that account first, or use another one. هذا الحساب مرتبط بحساب Rewynd آخر.');
+    if (idn && idn.uid !== st.link_uid) return donePage(false, 'This ' + prov + ' account already belongs to another Qumrh account. Delete that account first, or use another one. هذا الحساب مرتبط بحساب Qumrh آخر.');
     await env.DB.batch([
       env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), st.link_uid, clean(me.email, 120), now()),
       env.DB.prepare("UPDATE auth_states SET token = 'linked' WHERE state = ?").bind(state),
@@ -131,7 +131,7 @@ async function authCallback(env, prov, url) {
     return donePage(true, 'Linked. You can sign in with it from now on. تم الربط، ويمكنك الدخول به من الآن.');
   }
   let u = idn ? await env.DB.prepare('SELECT id, banned, ban_reason FROM users WHERE id = ?').bind(idn.uid).first() : null;
-  if (ban || (u && u.banned)) return donePage(false, 'This account is banned from the Rewynd community. هذا الحساب محظور من مجتمع Rewynd.' + ((ban && ban.reason) || (u && u.ban_reason) ? ' — ' + ((ban && ban.reason) || u.ban_reason) : ''));
+  if (ban || (u && u.banned)) return donePage(false, 'This account is banned from the Qumrh community. هذا الحساب محظور من مجتمع Qumrh.' + ((ban && ban.reason) || (u && u.ban_reason) ? ' — ' + ((ban && ban.reason) || u.ban_reason) : ''));
   if (!u) {
     const id = rnd(12), handle = await uniqueHandle(env, me.hint);
     await env.DB.batch([
@@ -145,7 +145,7 @@ async function authCallback(env, prov, url) {
     env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(token, u.id, now()),
     env.DB.prepare('UPDATE auth_states SET token = ? WHERE state = ?').bind(token, state),
   ]);
-  return donePage(true, 'You can go back to Rewynd now. يمكنك العودة إلى Rewynd الآن.');
+  return donePage(true, 'You can go back to Qumrh now. يمكنك العودة إلى Qumrh الآن.');
 }
 
 async function authPoll(env, url) {
@@ -595,17 +595,17 @@ export async function socialPage(req, env, url) {
   if (!(m = /^\/(u|p)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Rewynd', desc = 'Clips from Rewynd players.', img = `${url.origin}/og-2.png`, video = '';
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-3.png`, video = '';
   if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
-    if (u) { title = `${u.name} (@${u.handle}) — Rewynd`; desc = u.bio || `Clips by @${u.handle} on Rewynd`; if (u.avatar) img = media(url.origin, u.avatar); }
+    if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
   } else {
     const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ?').bind(m[2]).first();
-    if (x) { title = `${x.title} — @${x.handle} on Rewynd`; if (x.tkey) img = media(url.origin, x.tkey); video = media(url.origin, x.vkey); }
+    if (x) { title = `${x.title} — @${x.handle} on Qumrh`; if (x.tkey) img = media(url.origin, x.tkey); video = media(url.origin, x.vkey); }
   }
   const page = await env.ASSETS.fetch(new Request(new URL('/community.html', url.origin)));
   let html = await page.text();
-  html = html.replace('<!--OG-->', `<title>${esc(title)}</title><meta property="og:site_name" content="Rewynd"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ff5b3a">${video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="1280"><meta property="og:video:height" content="720"><meta property="og:image:width" content="640"><meta property="og:image:height" content="360"><meta name="twitter:card" content="player"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">` : '<meta name="twitter:card" content="summary_large_image">'}`);
+  html = html.replace('<!--OG-->', `<title>${esc(title)}</title><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ff5b3a">${video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="1280"><meta property="og:video:height" content="720"><meta property="og:image:width" content="640"><meta property="og:image:height" content="360"><meta name="twitter:card" content="player"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">` : '<meta name="twitter:card" content="summary_large_image">'}`);
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 

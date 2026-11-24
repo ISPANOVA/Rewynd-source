@@ -26,7 +26,12 @@ const COOLDOWN = 8000;
 const SOUND = { 'ر': 'r', 'و': 'w', 'ي': 'y', 'ى': 'y', 'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'a', 'ن': 'n', 'د': 'd', 'ت': 't', 'ط': 't', 'ف': 'f', 'ب': 'b', 'ڤ': 'v', 'ة': 'a',
   'р': 'r', 'е': 'e', 'э': 'e', 'ё': 'e', 'в': 'v', 'и': 'i', 'й': 'y', 'ы': 'i', 'н': 'n', 'д': 'd', 'т': 't', 'а': 'a', 'о': 'o', 'у': 'u', 'ф': 'f', 'б': 'b', 'ю': 'u', 'я': 'a' };
 const toSounds = (w) => [...w.toLowerCase()].map((ch) => SOUND[ch] ?? ch).join('').normalize('NFD').replace(/[^a-z]/g, '');
-const WORD = /^(re|ri|ree|rea|rie|ry|ra)?[eiyaou]{0,3}?[wvbf]+[aeiouy]{0,4}n(d|t|th)(ed|s|ing)?$/;
+const WORD = /^(re|ri|ree|rea|rie|ry|ra|ru)?[eiyaou]{0,3}?[wvbf]+[aeiouy]{0,4}n(d|t|th)(ed|s|ing)?$/;
+// a few more ways the speech engine writes it ("we wind", "re-wined", "rewine"); ordinary words such as remind,
+// reward, raven, rewin(s) never match because the w/v sound must be followed by a vowel and an n-ending
+const ALSO = /^(wewind|weewind|wewinds|riwine|reewine|rewine|rewined|rewing)$/;
+// the word the engine should expect: written once as a hint, so «ريويند» and quick or quiet "rewind" come out right
+const PROMPT = 'Rewind.';
 const START = /^r/;
 const clean = (t) => String(t || '').replace(/[ً-ْـ]/g, '').replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ').trim();
 function hasWord(t) {
@@ -34,7 +39,7 @@ function hasWord(t) {
   for (let i = 0; i < words.length; i++) {
     for (const w of [words[i], words[i] + (words[i + 1] || '')]) {
       const x = w.replace(/^(wa|fa|bi|al|wal)(?=r)/, ''); // Arabic: «والريويند», «فريويند»
-      if (START.test(x) && WORD.test(x)) return true;
+      if ((START.test(x) && WORD.test(x) && !/^(rebound|refund|refunds|refunded|rebent|ribbont)$/.test(x)) || ALSO.test(x)) return true;
     }
   }
   return false;
@@ -68,10 +73,11 @@ function viaServer(wav) {
   return new Promise((resolve, reject) => {
     const bd = '----rw' + Date.now();
     const head = Buffer.from(`--${bd}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\nContent-Type: audio/wav\r\n\r\n`);
-    const tail = Buffer.from(`\r\n--${bd}\r\nContent-Disposition: form-data; name="temperature"\r\n\r\n0\r\n--${bd}\r\nContent-Disposition: form-data; name="response_format"\r\n\r\njson\r\n--${bd}--\r\n`);
+    const field = (k, v) => `\r\n--${bd}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}`;
+    const tail = Buffer.from(field('temperature', '0') + field('response_format', 'verbose_json') + field('prompt', PROMPT) + `\r\n--${bd}--\r\n`);
     const body = Buffer.concat([head, wav, tail]);
     const req = http.request({ host: '127.0.0.1', port: serverPort, path: '/inference', method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=' + bd, 'content-length': body.length } }, (res) => {
-      let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => { try { resolve(JSON.parse(d).text || ''); } catch { resolve(d); } });
+      let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => { try { const j = JSON.parse(d); if (j.error) return reject(new Error(String(j.error))); resolve({ text: j.text || (j.segments || []).map((x) => x.text).join(' '), segs: j.segments || [] }); } catch { resolve({ text: d, segs: [] }); } });
     });
     req.setTimeout(8000, () => req.destroy(new Error('timeout'))); req.on('error', reject); req.end(body);
   });
@@ -79,15 +85,16 @@ function viaServer(wav) {
 function viaCli(wav) {
   return new Promise((resolve) => {
     const f = path.join(os.tmpdir(), `rewynd-voice-${process.pid}-${Date.now()}.wav`); fs.writeFileSync(f, wav);
-    execFile(cfg.whisperCli, ['-m', cfg.whisperModel, '-f', f, '-l', 'en', '-t', '4', '-nt', '-np', '-ac', '320', '-bs', '1', '-bo', '1'], { windowsHide: true, timeout: 15000, cwd: path.dirname(cfg.whisperCli) },
-      (err, out) => { try { fs.unlinkSync(f); } catch {} resolve(err ? '' : String(out || '')); });
+    execFile(cfg.whisperCli, ['-m', cfg.whisperModel, '-f', f, '-l', 'en', '-t', '4', '-nt', '-np', '-ac', '320', '-bs', '1', '-bo', '1', '--prompt', PROMPT], { windowsHide: true, timeout: 15000, cwd: path.dirname(cfg.whisperCli) },
+      (err, out) => { try { fs.unlinkSync(f); } catch {} resolve({ text: err ? '' : String(out || ''), segs: [] }); });
   });
 }
 async function transcribe(audio) {
   const wav = wavBuffer(audio);
   if (server && serverReady) { try { return await viaServer(wav); } catch {} }
+  // (both answers: { text, segs } — segs carry how sure the engine was, when it says)
   if (cfg.whisperCli && fs.existsSync(cfg.whisperCli) && fs.existsSync(cfg.whisperModel)) return viaCli(wav);
-  return '';
+  return { text: '', segs: [] };
 }
 
 // ---------- what the PC itself is playing (last 12 s, 16 kHz) ----------
@@ -126,15 +133,17 @@ async function pump() {
   try {
     while (queue.length) {
       const audio = queue.shift();
-      const text = clean(await transcribe(audio));
+      const r = await transcribe(audio), text = clean(r.text);
       if (!text) continue;
-      const hit = hasWord(text);
+      let hit = hasWord(text);
+      // the hint makes the word easy to catch; a guess the engine itself was unsure of is not taken as the word
+      if (hit) { const lp = r.segs.filter((x) => hasWord(x.text)).map((x) => x.avg_logprob).filter((v) => typeof v === 'number'); if (lp.length && Math.max(...lp) < -1.15) { hit = false; send({ type: 'log', text: `voice: unsure "${text.slice(0, 60)}" (${Math.max(...lp).toFixed(2)}), ignored` }); } }
       if (cfg.debug) send({ type: 'heard', text: text.slice(0, 120), hit });
       if (!hit || !cfg.enabled || Date.now() - bootAt < 6000 || Date.now() - lastHit < COOLDOWN) continue;
       // the PC played the word itself? (video, game, someone in a voice call) -> not you, ignore it
       if (cfg.ignorePc && loop) {
         const pc = lastLoop(audio.length / E.SR + 1.5);
-        if (E.rms(pc) > 0.004 && hasWord(await transcribe(pc))) { send({ type: 'log', text: 'voice: the word came from the PC itself, ignored' }); if (cfg.debug) send({ type: 'heard', text: text.slice(0, 120), hit: false, fromPc: true }); continue; }
+        if (E.rms(pc) > 0.004 && hasWord((await transcribe(pc)).text)) { send({ type: 'log', text: 'voice: the word came from the PC itself, ignored' }); if (cfg.debug) send({ type: 'heard', text: text.slice(0, 120), hit: false, fromPc: true }); continue; }
       }
       lastHit = Date.now();
       send({ type: 'hit', text: text.slice(0, 120) });

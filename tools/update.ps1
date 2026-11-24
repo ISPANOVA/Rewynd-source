@@ -94,13 +94,13 @@ if (-not (Test-Path (Join-Path $Obs 'obs-plugins\64bit\obs-outputs.dll'))) {
 Remove-Item (Join-Path $Obs 'bin\64bit\rewynd-obs.exe') -Force -ErrorAction SilentlyContinue
 & $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Obs\bin\64bit\rewynd-record.exe" "$native\Wasapi.cs" "$native\RewyndObs.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'record engine built' } else { Warn 'record engine build failed' }
-# every bundled program shows as "Rewynd" (with its icon) in Task Manager
+# every bundled program shows as "Qumrh" (with its icon) in Task Manager
 $rc = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'electron-builder\Cache\winCodeSign') -Recurse -Filter 'rcedit-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($rc) {
   $ico = Join-Path $PSScriptRoot '..\app\assets\icon.ico'
   foreach ($e in @(Get-ChildItem $Bin -Recurse -Filter '*.exe') + @(Get-ChildItem (Join-Path $Obs 'bin\64bit') -Filter '*.exe')) {
     if ($e.Name -like 'rewynd-*') { continue }
-    & $rc.FullName $e.FullName --set-version-string FileDescription 'Rewynd' --set-version-string ProductName 'Rewynd' --set-version-string CompanyName 'Rewynd' --set-icon $ico 2>$null
+    & $rc.FullName $e.FullName --set-version-string FileDescription 'Qumrh' --set-version-string ProductName 'Qumrh' --set-version-string CompanyName 'Qumrh' --set-icon $ico 2>$null
   }
   Ok 'names set'
 } else { Warn 'name tool not found yet (set on the next build)' }
@@ -135,10 +135,11 @@ Write-Host "[3] Installer" -ForegroundColor Yellow
 Push-Location $App
 & npx electron-builder --win nsis --x64
 Pop-Location
-$setup = Get-ChildItem (Join-Path $Root 'dist') -Filter 'Rewynd-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+& (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root
+$setup = Get-ChildItem (Join-Path $Root 'dist') -Filter 'Qumrh-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 Write-Host "[4] Reinstalling on this PC" -ForegroundColor Yellow
-Get-Process -Name 'Rewynd' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'Rewynd', 'Qumrh' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 1
 Start-Process $setup.FullName -ArgumentList '/S', '--force-run' -Wait
 Ok "installed $($setup.Name)"

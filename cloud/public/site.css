@@ -1,5 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;600&display=swap');
-/* Rewynd — the whole page is one continuous, scroll-scrubbed film. Every .scene gets --p (0→1) from JS. */
+/* Qumrh — the whole page is one continuous, scroll-scrubbed film. Every .scene gets --p (0→1) from JS. */
 :root {
   --bg: #07070a; --bg-2: #0d0d11; --surface: #121217; --surface-2: #18181f; --surface-3: #22222b;
   --line: rgba(255,255,255,.07); --line-2: rgba(255,255,255,.12); --line-gold: rgba(214,183,120,.4);

@@ -1,1 +1,1 @@
-/* removed: the control panel now lives inside the Rewynd app */
+/* removed: the control panel now lives inside the Qumrh app */

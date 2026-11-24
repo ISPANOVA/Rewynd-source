@@ -1,4 +1,4 @@
-// Rewynd Smart Save engine — neural phrase spotting, offline, any language.
+// Qumrh Smart Save engine — neural phrase spotting, offline, any language.
 // Same method as Kairos (GPL-2.0, github.com/BasilForge/Kairos), ported to JavaScript:
 //   * Silero VAD (MIT) says when someone is talking (32 ms chunks).
 //   * openWakeWord's mel front end + Google's speech-embedding model (Apache-2.0) turn speech into a

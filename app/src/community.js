@@ -1,4 +1,4 @@
-// Rewynd community (main process side): sign in with Google / Discord in the browser, then talk to the cloud API with the saved key.
+// Qumrh community (main process side): sign in with Google / Discord in the browser, then talk to the cloud API with the saved key.
 // Clips are made small before posting (720p, up to 60 s) so the free storage lasts.
 const fs = require('fs');
 const path = require('path');

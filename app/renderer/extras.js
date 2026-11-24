@@ -150,3 +150,60 @@ setTimeout(async () => {
     const r = await call('lib:importScan'); if (r && r.total) importFlow(true, r);
   } catch {}
 }, 6000);
+
+// ---------- a clip opens in a player, with everything you can do with it on the side ----------
+function viewClip(c) {
+  const vids = S.clips.filter((x) => x.type === 'video'); let i = Math.max(0, vids.findIndex((x) => x.file === c.file));
+  const old = $('.cv'); if (old) old.remove();
+  const v = document.createElement('div'); v.className = 'cv';
+  const row = (a, ic, label, cls = '') => `<button class="cv-act ${cls}" data-cv="${a}">${icon(ic)}<span>${label}</span></button>`;
+  const draw = () => {
+    const x = vids[i]; if (!x) return close();
+    v.innerHTML = `<div class="cv-stage">
+        <video class="cv-v" src="${esc(x.url)}" poster="${esc(x.thumbUrl || '')}" controls autoplay playsinline></video>
+        ${vids.length > 1 ? '<button class="iv-nav prev" data-cv="prev">‹</button><button class="iv-nav next" data-cv="next">›</button>' : ''}
+      </div>
+      <aside class="cv-side">
+        <div class="cv-head"><button class="cv-x" data-cv="x" title="${t('cancel')}">✕</button></div>
+        <h3 class="cv-title" dir="auto" title="${esc(x.name)}">${esc(x.name.replace(/\.mp4$/i, ''))}</h3>
+        <div class="cv-meta"><span>${esc(x.game || '')}</span>${x.duration ? `<span class="num">${fmtTime(x.duration)}</span>` : ''}<span class="num">${fmtSize(x.size)}</span><span>${dayLabel(x.created)}</span></div>
+        <button class="btn brass cv-edit" data-cv="edit">${icon('i-edit')} ${t('cv_edit')}</button>
+        <div class="cv-list">
+          ${row('share', 'i-share', t('share'))}
+          ${row('post', 'i-up', t('cm_post'))}
+          ${row('vert', 'i-vert', t('x_v_h'))}
+          ${row('dc', 'i-discord', t('x_dc_send'))}
+          <i class="cv-sep"></i>
+          ${row('fav', 'i-star', x.favorite ? t('fav_off_btn') : t('fav'), x.favorite ? 'on' : '')}
+          ${row('ren', 'i-edit', t('rename'))}
+          ${row('reveal', 'i-folder', t('reveal'))}
+          ${row('del', 'i-trash', t('del'), 'danger')}
+        </div>
+      </aside>`;
+  };
+  const stop = () => { const vv = $('.cv-v', v); if (vv) { vv.pause(); vv.removeAttribute('src'); vv.load(); } };
+  function close() { stop(); v.classList.add('out'); setTimeout(() => v.remove(), 180); removeEventListener('keydown', key); }
+  const step = (k) => { stop(); i = (i + k + vids.length) % vids.length; draw(); };
+  const key = (e) => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === 'Escape' && !$('.modal-bg')) close();
+    if (e.key === 'ArrowRight' && e.altKey) step(document.dir === 'rtl' ? -1 : 1);
+    if (e.key === 'ArrowLeft' && e.altKey) step(document.dir === 'rtl' ? 1 : -1);
+  };
+  v.onclick = (e) => {
+    const a = e.target.closest('[data-cv]')?.dataset.cv, x = vids[i];
+    if (!a) { if (e.target === v) close(); return; }
+    if (a === 'x') return close();
+    if (a === 'prev') return step(-1); if (a === 'next') return step(1);
+    if (a === 'edit') { close(); return Editor.open(x); }
+    if (a === 'share') return openShare(x);
+    if (a === 'post') return cmPublish(x);
+    if (a === 'vert') return vertExport(x);
+    if (a === 'dc') return dcSend(x);
+    if (a === 'reveal') return call('lib:reveal', x.file);
+    if (a === 'ren') { close(); return renameClip(x); }
+    if (a === 'fav') { return call('lib:favorite', x.name, !x.favorite).then(refreshClips).then(() => { const y = S.clips.find((z) => z.file === x.file); if (y) vids[i] = y; draw(); flash(y && y.favorite ? t('fav_on') : t('fav_off')); }); }
+    if (a === 'del') { close(); const el = $(`.clip[data-file="${CSS.escape(x.file)}"]`); return askDelete(x, el || document.createElement('div')); }
+  };
+  addEventListener('keydown', key); draw(); document.body.appendChild(v);
+}

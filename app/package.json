@@ -1,10 +1,10 @@
 {
   "name": "rewynd",
-  "productName": "Rewynd",
-  "version": "1.1.8",
-  "description": "Rewynd — free instant-replay clipping for PC",
+  "productName": "Qumrh",
+  "version": "1.1.9",
+  "description": "Qumrh — free instant-replay clipping for PC",
   "main": "main.js",
-  "author": "Rewynd",
+  "author": "Qumrh",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "com.rewynd.app",
-    "productName": "Rewynd",
+    "productName": "Qumrh",
     "directories": {
       "output": "../dist",
       "buildResources": "build"
@@ -57,8 +57,8 @@
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
-      "shortcutName": "Rewynd",
-      "artifactName": "Rewynd-Setup-${version}.exe"
+      "shortcutName": "Qumrh",
+      "artifactName": "Qumrh-Setup-${version}.exe"
     },
     "asarUnpack": [
       "node_modules/onnxruntime-node/**"

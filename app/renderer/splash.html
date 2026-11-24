@@ -10,12 +10,13 @@
   @keyframes in { from { opacity: 0; transform: translateY(6px) scale(.985); } }
   .top { display: flex; align-items: center; gap: 14px; }
   .mk { width: 46px; height: 46px; overflow: visible; }
-  /* the R draws itself, then its arrow keeps turning backwards: going back in time to save the moment */
+  /* the Q draws itself, then its arrow keeps nudging out: the moment being caught */
   .mk .st, .mk .lg { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .45s cubic-bezier(.16,1,.3,1) forwards; }
   .mk .lg { animation-delay: .25s; }
-  .mk .bw { transform-origin: 129px 96px; animation: back 1.4s cubic-bezier(.6,0,.2,1) .35s infinite; }
+  .mk .bw { transform-box: fill-box; transform-origin: 50% 50%; transform: scale(0); animation: pop .3s cubic-bezier(.3,1.5,.5,1) .5s forwards, nudge 1.3s ease-in-out 1s infinite; }
   @keyframes draw { to { stroke-dashoffset: 0; } }
-  @keyframes back { 0% { transform: rotate(0); } 70%, 100% { transform: rotate(-360deg); } }
+  @keyframes pop { to { transform: scale(1); } }
+  @keyframes nudge { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(9px, 9px); } }
   .name { font: 700 20px 'Rw', 'Segoe UI', sans-serif; color: #eceef2; letter-spacing: -.01em; }
   #msg { margin-top: 2px; }
   .bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.07); overflow: hidden; position: relative; }
@@ -28,9 +29,7 @@
   body.out .box { opacity: 0; transform: scale(.97); transition: opacity .25s ease-in, transform .25s ease-in; }
 </style></head>
 <body><div class="box">
-  <div class="top"><svg class="mk" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-7 0)" fill="none" stroke="#ff5b3a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
-      <path class="st" d="M86 214V58" pathLength="1"/><path class="lg" d="M140 136 184 212.2" pathLength="1"/>
-      <g class="bw"><path d="M86 136h50a40 40 0 0 0 0-80h-4"/><path d="M106 56 138 30v52z" fill="#ff5b3a" stroke-width="6"/></g></g></svg><div><div class="name">Rewynd</div><div id="msg"></div></div></div>
+  <div class="top"><svg class="mk" viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-6 -6)" fill="none" stroke="#ff5b3a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><circle class="st" cx="124" cy="118" r="76" pathLength="1" transform="rotate(-90 124 118)"/><path class="lg" d="M150 146 194 194" pathLength="1"/><g class="bw"><path d="M216 222 168 210 204 174z" fill="#ff5b3a" stroke-width="8"/></g></g></svg><div><div class="name">Qumrh</div><div id="msg"></div></div></div>
   <div><div class="bar" id="bar"><i id="fill"></i></div><div class="row"><span id="pc"></span><span id="mb"></span></div></div>
 </div>
 <script>

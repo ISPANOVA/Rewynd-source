@@ -6,14 +6,14 @@ const { app } = require('electron');
 const file = () => path.join(app.getPath('userData'), 'settings.json');
 
 function defaults() {
-  const videos = path.join(app.getPath('videos'), 'Rewynd');
+  const videos = path.join(app.getPath('videos'), 'Qumrh');
   return {
     firstRun: true,
     language: 'ar',
     clipsDir: videos,
     bufferDir: app.getPath('temp'),
     bufferSeconds: 600,          // keep the last 10 minutes on DISK (not RAM)
-    fps: 60,
+    fps: 30,                     // 30 is light on the graphics card while playing; 60+ is a choice (with a warning)
     resolution: 'native',        // native | 1440 | 1080 | 720
     bitrate: 16,                 // Mbps
     encoder: 'auto',             // auto | h264_nvenc | h264_qsv | h264_amf | libx264
@@ -99,6 +99,8 @@ function load() {
   try { raw = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch {}
   cache = merge(defaults(), raw);
   // 1.0.9: "a track per app" becomes the normal way once for everyone (it still switches itself off if the engine ever fails with it)
+  // 1.1.9: 30 frames per second becomes the normal setting for everyone once (60 cost too much on many laptops)
+  if (!cache.fps30On119) { if (Number(cache.fps) === 60) cache.fps = 30; cache.fps30On119 = true; try { fs.mkdirSync(path.dirname(file()), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cache, null, 2)); } catch {} }
   if (!cache.perAppOn109) { cache.audio.perApp = true; cache.perAppOn109 = true; try { fs.mkdirSync(path.dirname(file()), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cache, null, 2)); } catch {} }
   return cache;
 }

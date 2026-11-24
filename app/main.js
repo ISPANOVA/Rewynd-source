@@ -1,4 +1,4 @@
-// Rewynd — main process
+// Qumrh — main process
 const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, dialog, shell, clipboard, screen, nativeImage, desktopCapturer, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -12,6 +12,8 @@ app.commandLine.appendSwitch('renderer-process-limit', '2');
 // Some GPU/driver combos show clips as a black screen with hardware decoding; software decoding is reliable.
 app.commandLine.appendSwitch('disable-accelerated-video-decode');
 app.setAppUserModelId('com.rewynd.app');
+// the app was renamed (Rewynd -> Qumrh): its data stays in the same folder, so settings, the sign-in and the library carry over
+try { app.setPath('userData', path.join(app.getPath('appData'), 'Rewynd')); } catch {}
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
@@ -25,7 +27,7 @@ const community = require('./src/community');
 const voice = require('./src/voice');
 const updater = require('./src/updater');
 const phone = require('./src/phone');
-// Microsoft Store build: the Store signs, installs and updates the app, so Rewynd's own updater stays off there
+// Microsoft Store build: the Store signs, installs and updates the app, so Qumrh's own updater stays off there
 const STORE = !!process.windowsStore;
 
 let win = null, tray = null, pendingUpdate = null;
@@ -37,7 +39,7 @@ function createWindow() {
   const wa = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
     width: Math.min(1600, wa.width), height: Math.min(960, wa.height), minWidth: 1100, minHeight: 680,
-    frame: false, backgroundColor: '#1c1510', show: false, icon: icon(), title: 'Rewynd',
+    frame: false, backgroundColor: '#1c1510', show: false, icon: icon(), title: 'Qumrh',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: true }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -278,7 +280,7 @@ function checkDisk() {
   const s = settings.load(), dk = library.disk(); if (!dk || !s.diskWarnGB) return;
   if (dk.free > s.diskWarnGB * 1024 ** 3 || Date.now() - diskWarnedAt < 3600e3) return;
   diskWarnedAt = Date.now();
-  toast(L('المساحة على وشك النفاد', 'Running out of space'), L(`باقٍ ${(dk.free / 1024 ** 3).toFixed(1)} GB — افتح Rewynd لتفريغ مساحة`, `${(dk.free / 1024 ** 3).toFixed(1)} GB left — open Rewynd to free space`), 'err', false);
+  toast(L('المساحة على وشك النفاد', 'Running out of space'), L(`باقٍ ${(dk.free / 1024 ** 3).toFixed(1)} GB — افتح Qumrh لتفريغ مساحة`, `${(dk.free / 1024 ** 3).toFixed(1)} GB left — open Qumrh to free space`), 'err', false);
   send('disk-low', dk);
 }
 
@@ -303,7 +305,7 @@ let manualOn = false;    // the person started the replay by hand: never stop it
 let gameCheck = null;
 // the source picker decides it: "Game only" waits for a game, "Whole screen" / a window keep the replay rolling all the time
 const gamesOnly = () => (settings.load().captureMode || 'game') === 'game';
-// Rewynd needs an account: nothing records until the person signs in
+// Qumrh needs an account: nothing records until the person signs in
 const signedIn = () => !!settings.load().socialToken;
 function exeAlive(exe) {
   return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
@@ -325,7 +327,7 @@ async function onGameSeen(exe) {
 
 // ---- when a game opens: a short reminder of the shortcuts (once per game, per run) ----
 let fgWatch = null; const hinted = new Set();
-const NOT_GAMES = /^(explorer|rewynd|electron|chrome|msedge|firefox|brave|opera|vlc|mpc-hc64|mpv|powerpnt|winword|excel|code|devenv|discord|telegram|whatsapp|obs64|photos|video\.ui|applicationframehost|searchhost|shellexperiencehost|startmenuexperiencehost|lockapp|claude|steamwebhelper|dwm|taskmgr|mstsc|zoom|teams|ms-teams|notepad)$/i;
+const NOT_GAMES = /^(explorer|rewynd|qumrh|electron|chrome|msedge|firefox|brave|opera|vlc|mpc-hc64|mpv|powerpnt|winword|excel|code|devenv|discord|telegram|whatsapp|obs64|photos|video\.ui|applicationframehost|searchhost|shellexperiencehost|startmenuexperiencehost|lockapp|claude|steamwebhelper|dwm|taskmgr|mstsc|zoom|teams|ms-teams|notepad)$/i;
 function startFgWatch() {
   if (fgWatch || !bin.has(bin.audioHelper())) return;
   const p = bin.start(bin.audioHelper(), ['fgwatch'], { priority: 10 }); fgWatch = p; let buf = '';
@@ -337,7 +339,7 @@ function startFgWatch() {
       if (!line.startsWith('FG ')) continue;
       const [exe, full, title = '', cls = ''] = line.slice(3).split('|');
       const s = settings.load();
-      // game only: aim the capture at the game's own window (like hooking a game by name), works when Rewynd starts after the game too
+      // game only: aim the capture at the game's own window (like hooking a game by name), works when Qumrh starts after the game too
       if (!NOT_GAMES.test(exe) && full === '1' && title) {
         const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
@@ -350,13 +352,13 @@ function startFgWatch() {
       // one row per shortcut: the keys, then what they do
       const rows = [[first && first.accel, L('حفظ لقطة', 'Save a clip')], [s.screenshotHotkey, L('لقطة شاشة', 'Screenshot')], [s.recordHotkey, L('تسجيل طويل', 'Long recording')], [s.overlayHotkey, L('القائمة السريعة', 'Quick menu')]]
         .filter(([k]) => k).map(([k, label]) => k + '|' + label);
-      setTimeout(() => toast(L('Rewynd يسجّل الآن', 'Rewynd is recording'), rows.join('\n'), 'hint', false), 2500);
+      setTimeout(() => toast(L('Qumrh يسجّل الآن', 'Qumrh is recording'), rows.join('\n'), 'hint', false), 2500);
     }
   });
   p.on('close', () => { if (fgWatch === p) { fgWatch = null; if (!app.isQuitting) setTimeout(startFgWatch, 5000); } });
 }
 
-// ---- commands from outside (Stream Deck "Open" action, a shortcut, a script):  Rewynd.exe --save=60 | --shot | --region | --record | --menu ----
+// ---- commands from outside (Stream Deck "Open" action, a shortcut, a script):  Qumrh.exe --save=60 | --shot | --region | --record | --menu ----
 function runCommand(argv) {
   let did = false;
   for (const a of argv || []) {
@@ -384,9 +386,9 @@ function buildTray() {
     tray.on('click', createWindow);
   }
   const s = settings.load();
-  tray.setToolTip(`Rewynd — ${recorder.running ? L('يعمل', 'Instant replay on') : L('متوقف', 'Paused')}`);
+  tray.setToolTip(`Qumrh — ${recorder.running ? L('يعمل', 'Instant replay on') : L('متوقف', 'Paused')}`);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: L('افتح Rewynd', 'Open Rewynd'), click: createWindow },
+    { label: L('افتح Qumrh', 'Open Qumrh'), click: createWindow },
     { type: 'separator' },
     ...s.hotkeys.map((h) => ({ label: `${L('احفظ آخر', 'Save last')} ${fmtDur(h.seconds)}  (${h.accel})`, click: () => saveClip(h.seconds, 'tray') })),
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
@@ -399,7 +401,7 @@ function buildTray() {
 
 // ---- IPC ----
 const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size, thumbUrl: c.thumb ? pathToFileURL(c.thumb).href + '?v=' + c.size : '' });
-const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
+const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
 
 function ipc() {
   const h = (ch, fn) => ipcMain.handle(ch, async (_e, ...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
@@ -579,7 +581,7 @@ function ipc() {
 
 // ---- events from engine ----
 recorder.on('status', (s) => { send('status', s); buildTray(); });
-recorder.on('perapp-off', () => toast(L('خطأ في محرك الصوت', 'Audio engine error'), L('التسجيل مستمر؛ أعد تشغيل Rewynd لاستعادة مسارات البرامج', 'Recording continues; restart Rewynd to get app tracks back'), 'err'));
+recorder.on('perapp-off', () => toast(L('خطأ في محرك الصوت', 'Audio engine error'), L('التسجيل مستمر؛ أعد تشغيل Qumrh لاستعادة مسارات البرامج', 'Recording continues; restart Qumrh to get app tracks back'), 'err'));
 library.setOnThumbs(() => send('thumbs', true));
 recorder.on('clip', async (c) => {
   const fc = settings.load().facecam;
@@ -617,7 +619,7 @@ voice.on('model', (s) => send('voice-model', s));
 voice.on('level', (l) => send('voice-level', l));
 voice.on('log', (m) => { send('log', m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} });
 
-// the clips folder is watched: files deleted / added in Explorer show up in Rewynd at once
+// the clips folder is watched: files deleted / added in Explorer show up in Qumrh at once
 let folderWatch = null, folderTimer = null;
 function watchClips() {
   try { if (folderWatch) folderWatch.close(); } catch {}
@@ -649,7 +651,7 @@ async function startupUpdate(hidden) {
   const M = { check: lang === 'en' ? 'Checking for updates…' : 'جارٍ البحث عن تحديث…', dl: lang === 'en' ? 'Downloading update' : 'جارٍ تنزيل التحديث', go: lang === 'en' ? 'Installing…' : 'جارٍ التثبيت…' };
   let sp = null;
   if (!hidden) {
-    sp = new BrowserWindow({ width: 380, height: 150, frame: false, transparent: true, resizable: false, skipTaskbar: false, show: false, center: true, alwaysOnTop: false, icon: icon(), title: 'Rewynd', backgroundColor: '#00000000', webPreferences: { contextIsolation: true, nodeIntegration: false } });
+    sp = new BrowserWindow({ width: 380, height: 150, frame: false, transparent: true, resizable: false, skipTaskbar: false, show: false, center: true, alwaysOnTop: false, icon: icon(), title: 'Qumrh', backgroundColor: '#00000000', webPreferences: { contextIsolation: true, nodeIntegration: false } });
     sp.loadFile(path.join(__dirname, 'renderer', 'splash.html'), { query: { lang, m: M.check } }); sp.once('ready-to-show', () => sp.show());
   }
   const t0 = Date.now();
@@ -661,7 +663,7 @@ async function startupUpdate(hidden) {
       const notes = (u.notes && (u.notes[lang] || u.notes.ar || u.notes.en)) || '';
       settings.save({ whatsNew: { version: u.version, notes: String(notes).trim() } });
       await updater.install(u, (p, g, t) => say(`setP(${p}, ${g || 0}, ${t || 0})`), () => say(`setMsg(${JSON.stringify(M.go)})`));
-      return true; // the installer closes and reopens Rewynd
+      return true; // the installer closes and reopens Qumrh
     } catch (e) { settings.save({ whatsNew: null }); }
   }
   if (sp && !sp.isDestroyed()) {
@@ -673,7 +675,7 @@ async function startupUpdate(hidden) {
   return false;
 }
 
-// ---- Windows notifications: likes, comments, replies, mentions and new followers while Rewynd is not in front ----
+// ---- Windows notifications: likes, comments, replies, mentions and new followers while Qumrh is not in front ----
 let noteTimer = null;
 async function noteWatch() {
   clearTimeout(noteTimer); noteTimer = setTimeout(noteWatch, 90e3);
@@ -694,7 +696,7 @@ async function noteWatch() {
       nt.on('click', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } if (n) send('open-note', { post: n.post, handle: n.user.handle }); });
       nt.show();
     };
-    if (fresh.length > 3) show('Rewynd', ar ? `لديك ${fresh.length} إشعارات جديدة` : `You have ${fresh.length} new notifications`, null);
+    if (fresh.length > 3) show('Qumrh', ar ? `لديك ${fresh.length} إشعارات جديدة` : `You have ${fresh.length} new notifications`, null);
     else for (const n of fresh) show(n.user.name, `${what(n)}${n.body ? ': ' + n.body : ''}`.slice(0, 180), n);
     void ar;
   } catch {}
@@ -709,7 +711,7 @@ app.whenReady().then(async () => {
   // "A specific window" is not kept between runs (that window is rarely open next time): back to "Game only"
   if (s.captureMode === 'window') settings.save({ captureMode: 'game' });
   if (!STORE) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
-  // the Store starts Rewynd at sign-in without arguments: a start in the first minutes after boot counts as "at sign-in"
+  // the Store starts Qumrh at sign-in without arguments: a start in the first minutes after boot counts as "at sign-in"
   const atLogin = process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240);
   const hidden = atLogin && s.startMinimized && !s.firstRun;
   if (!hidden || !signedIn()) createWindow(); // no account yet: always open the window so the sign-in shows
@@ -720,6 +722,8 @@ app.whenReady().then(async () => {
   phone.start();
   startFgWatch();
   setTimeout(noteWatch, 20000);
+  // which small updates fit this install (written to the log once, to check against the published one)
+  if (app.isPackaged && !STORE) setTimeout(() => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] install fingerprint ${updater.fingerprint()}\n`); } catch {} }, 30000);
   setTimeout(checkDisk, 20000); setInterval(checkDisk, 10 * 60e3);
   runCommand(process.argv);
   setTimeout(() => library.cleanup().catch(() => {}), 60000); setInterval(() => library.cleanup().catch(() => {}), 3600 * 1000);

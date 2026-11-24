@@ -147,7 +147,7 @@ namespace Smrh
         // keep delegates alive: libobs holds the function pointers
         static GetNameFn getName; static CreateFn create; static DestroyFn destroy; static IntPtr srcId, srcName;
 
-        static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null;
+        static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null; static IntPtr devSrc = IntPtr.Zero;
         static IntPtr GameData(string win)
         {
             bool any = string.IsNullOrEmpty(win);
@@ -220,7 +220,7 @@ namespace Smrh
             if (gpu == "qsv" || gpu == "auto") mods.Add("obs-qsv11");
             if (gpu == "x264" || gpu == "auto") mods.Add("obs-x264");
             if (Get("noise", "1") == "1" && Get("audio.mic", "").Length > 0) mods.Add("obs-filters");
-            if (Get("cam", "").Length > 0) mods.Add("win-dshow");
+            if (Get("cam", "").Length > 0 || Get("device", "").Length > 0) mods.Add("win-dshow");
             foreach (var m in mods)
             {
                 string bin = Path.Combine(root, "obs-plugins", "64bit", m + ".dll"), data = Path.Combine(root, "data", "obs-plugins", m) + "\\";
@@ -244,6 +244,12 @@ namespace Smrh
                 };
                 if (kind == "window")
                     place(O.obs_source_create_private(O.U("window_capture"), O.U("Window"), Data("window", Get("window", ""), "priority", 2L, "method", 2L, "cursor", GetI("cursor", 1) == 1, "client_area", true)), 0, 0, bw, bh);
+                else if (kind == "device")
+                {
+                    // capture card (console, camera...): its picture fills the frame; its sound goes on the game track (set below)
+                    devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", Get("device", "") + ":", "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
+                    if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); }
+                }
                 else if (kind == "game")
                 {
                     // game only: aimed at the game's own window once Rewynd sees it (sent as "game <window>" on stdin);
@@ -319,6 +325,7 @@ namespace Smrh
                 StartCapture(src, p[0], p.Length > 1 ? p[1] : "", kind);
             }
 
+            if (devSrc != IntPtr.Zero) { int gi = tracks.IndexOf("game"); O.obs_source_set_audio_mixers(devSrc, 1u | (gi >= 0 ? (1u << (gi + 1)) : 0u)); }
             if (otherTrack > 0) PerApp.Start(otherTrack, otherVol, appTrack, appSlots, skipPid, (uint)ch);
 
             // ---------------- encoders + the never-ending, self-cutting recording ----------------

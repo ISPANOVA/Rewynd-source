@@ -1,17 +1,17 @@
-// Rewynd site — one continuous scroll-driven film. Arabic is light, pan-Arab everyday language (understood everywhere).
+// Qumrh site — one continuous scroll-driven film. Arabic is light, pan-Arab everyday language (understood everywhere).
 const T = {
   ar: {
     n_story: 'كيف يعمل', n_try: 'جرّبه', n_feat: 'المميزات', n_faq: 'أسئلة', n_dl: 'حمّله مجانًا',
     eyebrow: 'مجاني دائمًا · بدون حساب · بدون إعلانات',
     h1: 'احفظ اللقطة <em>بعد</em> ما تحصل.',
-    lead: 'Rewynd يعمل في الخلفية ويحتفظ لك بآخر دقائق من شاشتك. قل جملتك أو اضغط زرًا، وتُحفظ اللقطة فورًا، وكل صوت في مسار منفصل.',
+    lead: 'Qumrh يعمل في الخلفية ويحتفظ لك بآخر دقائق من شاشتك. قل جملتك أو اضغط زرًا، وتُحفظ اللقطة فورًا، وكل صوت في مسار منفصل.',
     cta: 'حمّله لويندوز', cta2: 'شاهد كيف يعمل', scroll: 'مرّر للأسفل',
     manifesto: 'كل لحظة *حلوة* في اللعب تستاهل أن تُحفظ — حتى لو *ما كنت* مستعد لها.',
     phrase: 'سجّل اللقطة', saved: 'تم حفظ اللقطة', t_game: 'اللعبة', t_mic: 'الميكروفون',
     chapters: [
-      ['01', 'يعمل <em>في الخلفية.</em>', 'أنت تلعب كالعادة، وRewynd يحتفظ بآخر دقائق من الشاشة على القرص وليس على الرام، فلن تشعر به أبدًا.'],
+      ['01', 'يعمل <em>في الخلفية.</em>', 'أنت تلعب كالعادة، وQumrh يحتفظ بآخر دقائق من الشاشة على القرص وليس على الرام، فلن تشعر به أبدًا.'],
       ['02', 'قل <em>جملتك.</em>', 'صارت لقطة رهيبة؟ قل الجملة التي سجّلتها بصوتك، بالعربي أو بأي لغة، ويداك ما زالتا على اللعبة.'],
-      ['03', 'يرجع <em>بالزمن.</em>', 'Rewynd يرجع للخلف ويمسك آخر 30 ثانية — أو 5 دقائق، أو المدة التي تختارها — ويحفظها في نفس اللحظة.'],
+      ['03', 'يرجع <em>بالزمن.</em>', 'Qumrh يرجع للخلف ويمسك آخر 30 ثانية — أو 5 دقائق، أو المدة التي تختارها — ويحفظها في نفس اللحظة.'],
       ['04', 'كل صوت <em>منفصل.</em>', 'اللعبة وديسكورد والميكروفون، كل واحد في مسار خاص. تريد كتم أصحابك وإبقاء صوت اللعبة؟ لك ذلك.'],
       ['05', 'شاركها <em>في ثانية.</em>', 'خذ رابطًا يفتحه أي شخص ويشاهد، أو أرسلها مباشرة إلى ديسكورد وواتساب وتيك توك.']
     ],
@@ -32,30 +32,30 @@ const T = {
       ['update', 'يحدّث نفسه', 'أي تحديث جديد يصلك داخل البرنامج بدون أن تبحث عن شيء.']
     ],
     d_title: 'لقطتك القادمة *مسجّلة* من الآن.', d_sub: 'مجاني اليوم ومجاني دائمًا. بدون حساب، بدون علامة مائية، بدون فترة تجربة.',
-    d_btn: 'حمّل Rewynd', d_req: 'ويندوز 10 (2004+) أو 11 · 64-بت', soon: 'قريبًا جدًا',
+    d_btn: 'حمّل Qumrh', d_req: 'ويندوز 10 (2004+) أو 11 · 64-بت', soon: 'قريبًا جدًا',
     q_kick: 'أسئلة', q_title: 'أشياء <em>قد تسأل عنها.</em>',
     faq: [
       ['هل هو مجاني فعلًا؟', 'نعم، مجاني بالكامل. لا اشتراك ولا نسخة مدفوعة ولا إعلانات ولا علامة مائية.'],
       ['هل سيُبطئ اللعبة؟', 'لا. التسجيل والترميز على بطاقة الرسوميات، والتخزين المؤقت على القرص لا على الذاكرة، فجهازك يبقى سريعًا.'],
       ['هل الأمر الصوتي يفهم العربي؟', 'نعم. تسجّل جملتك بصوتك 3 مرات بأي لغة، ويتعرّف عليها بدون إنترنت.'],
       ['كم يبقى الرابط؟', 'الروابط مؤقتة وتُحذف تلقائيًا. الفيديو الأصلي يبقى على جهازك دائمًا.'],
-      ['هل أحتاج إلى حساب؟', 'لا أبدًا. لا يوجد أي تسجيل دخول في Rewynd.']
+      ['هل أحتاج إلى حساب؟', 'لا أبدًا. لا يوجد أي تسجيل دخول في Qumrh.']
     ],
     scenes: { hero: 'البداية', manifesto: 'الفكرة', story: 'كيف يعمل', numbers: 'بالأرقام', try: 'جرّبه', features: 'المميزات', download: 'التحميل', faq: 'أسئلة' },
-    foot: '© Rewynd — صُنع ليبقى مجانيًا.', clip: 'لقطة'
+    foot: '© Qumrh — صُنع ليبقى مجانيًا.', clip: 'لقطة'
   },
   en: {
     n_story: 'How it works', n_try: 'Try it', n_feat: 'Features', n_faq: 'FAQ', n_dl: 'Get it free',
     eyebrow: 'Free forever · No account · No ads',
     h1: 'Save the moment <em>after</em> it happens.',
-    lead: 'Rewynd quietly keeps the last minutes of your screen. Say your phrase or hit a key — the clip is saved instantly, every sound on its own track.',
+    lead: 'Qumrh quietly keeps the last minutes of your screen. Say your phrase or hit a key — the clip is saved instantly, every sound on its own track.',
     cta: 'Download for Windows', cta2: 'See how it works', scroll: 'Scroll',
     manifesto: 'Every *great* moment in a game deserves to be kept — even when you *weren’t* ready for it.',
-    phrase: 'Rewynd that', saved: 'Clip saved', t_game: 'Game', t_mic: 'Mic',
+    phrase: 'Qumrh that', saved: 'Clip saved', t_game: 'Game', t_mic: 'Mic',
     chapters: [
-      ['01', 'Always <em>rolling.</em>', 'You play as usual. Rewynd keeps the last minutes of your screen on disk — not in RAM — so you never feel it.'],
+      ['01', 'Always <em>rolling.</em>', 'You play as usual. Qumrh keeps the last minutes of your screen on disk — not in RAM — so you never feel it.'],
       ['02', 'Just <em>say it.</em>', 'Something epic happened? Say the phrase you recorded in your own voice, in any language. Hands stay on the game.'],
-      ['03', 'It <em>rewinds.</em>', 'Rewynd jumps back and grabs the last 30 seconds — or 5 minutes, or whatever you chose — instantly.'],
+      ['03', 'It <em>rewinds.</em>', 'Qumrh jumps back and grabs the last 30 seconds — or 5 minutes, or whatever you chose — instantly.'],
       ['04', 'Every sound, <em>separate.</em>', 'Game, Discord and mic each get their own track. Mute your friends and keep the game? Your call.'],
       ['05', 'Share it <em>in a second.</em>', 'Get a link anyone can watch, or send it straight to Discord, WhatsApp and TikTok.']
     ],
@@ -76,17 +76,17 @@ const T = {
       ['update', 'Updates itself', 'New versions arrive inside the app — nothing to hunt for.']
     ],
     d_title: 'Your next highlight is *already* recorded.', d_sub: 'Free today, free forever. No account, no watermark, no trial.',
-    d_btn: 'Download Rewynd', d_req: 'Windows 10 (2004+) or 11 · 64-bit', soon: 'Coming soon',
+    d_btn: 'Download Qumrh', d_req: 'Windows 10 (2004+) or 11 · 64-bit', soon: 'Coming soon',
     q_kick: 'Questions', q_title: 'Good <em>to know.</em>',
     faq: [
       ['Is it really free?', 'Yes, completely. No subscription, no paid tier, no ads, no watermark.'],
       ['Will it slow my game?', 'No. Capture and encoding run on the graphics card, and the buffer is on disk, not RAM.'],
       ['Does the voice trigger understand my language?', 'Yes. You record your phrase three times in your own voice, any language, and it works offline.'],
       ['How long do links last?', 'Links are temporary and delete themselves. The original clip always stays on your PC.'],
-      ['Do I need an account?', 'No. There is no sign-in anywhere in Rewynd.']
+      ['Do I need an account?', 'No. There is no sign-in anywhere in Qumrh.']
     ],
     scenes: { hero: 'Intro', manifesto: 'The idea', story: 'How it works', numbers: 'Numbers', try: 'Try it', features: 'Features', download: 'Download', faq: 'FAQ' },
-    foot: '© Rewynd — made to stay free.', clip: 'Clip'
+    foot: '© Qumrh — made to stay free.', clip: 'Clip'
   }
 };
 

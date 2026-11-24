@@ -1,5 +1,5 @@
 import { social, socialPage, isOwnerReq } from './social.js';
-// Rewynd cloud — one free Cloudflare Worker:
+// Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
 //   • owner-only admin panel API  /api/admin/*   (password = ADMIN_KEY secret)
@@ -62,19 +62,19 @@ async function cleanup(env) {
 // ---------------- share page ----------------
 function sharePage(c, origin) {
   const src = c.r2key ? `${origin}/f/${c.id}.mp4` : c.src;
-  const title = c.title || 'Rewynd clip';
+  const title = c.title || 'Qumrh clip';
   const w = c.w || 1920, h = c.h || 1080;
   const exp = new Date(c.expires).toISOString().slice(0, 10);
   const mm = c.dur ? Math.floor(c.dur / 60) + ':' + String(c.dur % 60).padStart(2, '0') : '';
-  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-7 0)" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><path d="M86 214V58"/><path d="M86 136h50a40 40 0 0 0 0-80h-4"/><path d="M140 136 184 212.2"/></g><path transform="translate(-7 0)" d="M106 56 138 30v52z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>`;
+  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><g transform="translate(-6 -6)"><g fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><circle cx="124" cy="118" r="76"/><path d="M150 146 194 194"/></g><path d="M216 222 168 210 204 174z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></g></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} — Rewynd</title>
-<meta property="og:site_name" content="Rewynd"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
+<title>${esc(title)} — Qumrh</title>
+<meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
 <meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
-<meta property="og:image" content="${origin}/og-2.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta property="og:image" content="${origin}/og-3.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
-<meta name="theme-color" content="#0e1014"><link rel="icon" href="/icon.png?v=2">
+<meta name="theme-color" content="#0e1014"><link rel="icon" href="/icon.png?v=3">
 <style>
 @font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}html,body{margin:0;background:#0e1014;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -94,10 +94,10 @@ h1{font:600 24px/1.35 'Rw',sans-serif;margin:20px 0 6px;letter-spacing:-.01em;wo
 .promo .cta{flex:none}
 @media(max-width:600px){h1{font-size:19px}.promo{flex-wrap:wrap}.promo .cta{width:100%;justify-content:center}.top .cta{display:none}}
 </style></head><body>
-<header class="top"><a href="/" class="brand">${logo}<span>Rewynd</span></a><a class="cta" href="/#download">Get Rewynd — free</a></header>
+<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><a class="cta" href="/#download">Get Qumrh — free</a></header>
 <main><div class="frame"><video src="${esc(src)}" controls autoplay playsinline preload="metadata"></video></div>
 <h1>${esc(title)}</h1><div class="meta">${mm ? `<span>${mm}</span>` : ''}<span>${c.views || 0} views</span><span>Link expires ${exp}</span></div>
-<div class="promo">${logo}<div><b>Recorded with Rewynd</b><p>Free game clipping for Windows. Save the last minutes with a shortcut or a word. No account, no ads.</p></div><a class="cta" href="/#download">Download free</a></div>
+<div class="promo">${logo}<div><b>Recorded with Qumrh</b><p>Free game clipping for Windows. Save the last minutes with a shortcut or a word. No account, no ads.</p></div><a class="cta" href="/#download">Download free</a></div>
 </main></body></html>`;
 }
 
@@ -209,7 +209,8 @@ export default {
           const b = await req.json();
           if (!/^\d+\.\d+\.\d+$/.test(b.version || '')) return json({ error: 'version must look like 1.2.3' }, 400);
           if (!/^https:\/\//.test(b.url || '')) return json({ error: 'download link must start with https://' }, 400);
-          const u = { version: b.version, url: b.url, mandatory: !!b.mandatory, notes: { ar: String(b.notes_ar || ''), en: String(b.notes_en || '') }, date: new Date().toISOString() };
+          if (b.patch && !/^https:\/\//.test(b.patch)) return json({ error: 'small update link must start with https://' }, 400);
+          const u = { version: b.version, url: b.url, patch: b.patch || '', mandatory: !!b.mandatory, notes: { ar: String(b.notes_ar || ''), en: String(b.notes_en || '') }, date: new Date().toISOString() };
           await putSetting(env, 'update', u);
           const hist = await getSetting(env, 'history', []); hist.unshift(u); await putSetting(env, 'history', hist.slice(0, 30));
           return json({ ok: true, update: u });
@@ -245,7 +246,7 @@ export default {
 };
 
 async function notFound(env, req) {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rewynd</title><link rel="stylesheet" href="/site.css"></head>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><link rel="stylesheet" href="/site.css"></head>
 <body class="watch"><main class="theater" style="text-align:center;padding-top:15vh"><img src="/icon.png" alt="" style="width:72px;margin:0 auto 20px;border-radius:18px"><h1>This clip has expired</h1>
-<p class="muted">Links are temporary — the clip still lives on its owner's PC.<br>انتهت صلاحية هذا الرابط — المقطع ما زال على جهاز صاحبه.</p><p><a class="btn brass" href="/">Rewynd</a></p></main></body></html>`;
+<p class="muted">Links are temporary — the clip still lives on its owner's PC.<br>انتهت صلاحية هذا الرابط — المقطع ما زال على جهاز صاحبه.</p><p><a class="btn brass" href="/">Qumrh</a></p></main></body></html>`;
 }

@@ -23,7 +23,7 @@ function request(urlStr, { method = 'GET', headers = {}, body = null, stream = n
     if (cancelled && stream) return reject(new Error('CANCELLED'));
     const u = new URL(urlStr);
     const req = activeReq = https.request({ method, hostname: u.hostname, path: u.pathname + u.search, port: u.port || 443,
-      headers: { 'user-agent': 'Rewynd', ...headers, ...(size ? { 'content-length': size } : {}) } }, (res) => {
+      headers: { 'user-agent': 'Qumrh', ...headers, ...(size ? { 'content-length': size } : {}) } }, (res) => {
       let data = ''; res.setEncoding('utf8');
       res.on('data', (d) => (data += d));
       res.on('end', () => resolve({ status: res.statusCode, text: data, json: () => { try { return JSON.parse(data); } catch { return null; } } }));
@@ -79,7 +79,7 @@ function probe(h) {
     b += `--${boundary}\r\nContent-Disposition: form-data; name="${h.field}"; filename="rw.txt"\r\nContent-Type: text/plain\r\n\r\nrewynd\r\n--${boundary}--\r\n`;
     const body = Buffer.from(b), u = new URL(h.url);
     const done = (ok) => { clearTimeout(tm); resolve(ok); };
-    const req = https.request({ method: 'POST', hostname: u.hostname, path: u.pathname + u.search, headers: { 'user-agent': 'Rewynd', 'content-type': `multipart/form-data; boundary=${boundary}`, 'content-length': body.length } }, (res) => {
+    const req = https.request({ method: 'POST', hostname: u.hostname, path: u.pathname + u.search, headers: { 'user-agent': 'Qumrh', 'content-type': `multipart/form-data; boundary=${boundary}`, 'content-length': body.length } }, (res) => {
       let d = ''; res.setEncoding('utf8'); res.on('data', (c) => (d += c));
       res.on('end', () => { let ok = false; try { const url = res.statusCode === 200 && h.read({ status: 200, text: d, json: () => { try { return JSON.parse(d); } catch { return null; } } }); ok = !!(url && /^https?:\/\//.test(url)); } catch {} if (!ok) logShare(`probe ${h.name} ${res.statusCode}: ${d.slice(0, 80)}`); done(ok); });
     });
@@ -144,7 +144,7 @@ async function upload(file, { title, onProgress, onStage } = {}) {
     if (r.status === 200 && j && j.url) result = j;
     else if (r.status !== 507 && r.status !== 503) throw new Error((j && j.error) || `upload failed (${r.status})`);
   }
-  if (!result) { // storage full / not configured -> free external host, still with a pretty Rewynd page when possible
+  if (!result) { // storage full / not configured -> free external host, still with a pretty Qumrh page when possible
     const ext = await uploadExternal(toSend, onProgress);
     if (CLOUD) {
       const r = await request(`${CLOUD}/api/link`, { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -175,7 +175,7 @@ async function discord(file, { message, webhook } = {}) {
   const text = (message || '').slice(0, 1800);
   if (size <= 9.5 * 1048576) {
     const boundary = '----smrh' + Date.now().toString(16);
-    const payload = JSON.stringify({ content: text, username: 'Rewynd', avatar_url: `${CLOUD}/icon.png?v=2` });
+    const payload = JSON.stringify({ content: text, username: 'Qumrh', avatar_url: `${CLOUD}/icon.png?v=3` });
     const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
       `--${boundary}\r\nContent-Disposition: form-data; name="files[0]"; filename="${path.basename(file).replace(/[^\w.\- ]/g, '_')}"\r\nContent-Type: ${/\.png$/i.test(file) ? 'image/png' : 'video/mp4'}\r\n\r\n`);
     const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
@@ -192,12 +192,12 @@ async function discord(file, { message, webhook } = {}) {
     const small = await library.compress(file, { out: path.join(require('os').tmpdir(), `rewynd-share-${Date.now()}.mp4`), targetMB: 9, encoder: recorder.ffEncoder() });
     try { return await discord(small, { message, webhook: url }); } finally { try { fs.unlinkSync(small); } catch {} }
   }
-  const r = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: `${text}\n${link}`.trim(), username: 'Rewynd', avatar_url: `${CLOUD}/icon.png?v=2` }) });
+  const r = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: `${text}\n${link}`.trim(), username: 'Qumrh', avatar_url: `${CLOUD}/icon.png?v=3` }) });
   if (r.status >= 300) throw new Error('discord ' + r.status);
   return { mode: 'link', link };
 }
 
-/** Check a channel link and read its name (shown as "#channel" in Rewynd). */
+/** Check a channel link and read its name (shown as "#channel" in Qumrh). */
 async function hookInfo(url) {
   if (!/^https:\/\/(discord|discordapp|canary\.discord|ptb\.discord)\.com\/api\/webhooks\/\d+\/[\w-]+/.test(url || '')) throw new Error('BAD_WEBHOOK');
   const r = await request(url, { method: 'GET' });

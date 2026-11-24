@@ -596,7 +596,7 @@ async function compress(file, { targetMB, height, encoder, out }, onProgress) {
 
 // ---------------- bring in clips from other recording apps ----------------
 // Looks in the usual places other clipping / recording apps keep their videos (inside the Videos folder) and groups what it finds by game.
-const GENERIC_DIRS = /^(clips?|captures?|videos?|recordings?|highlights?|moments?|replays?|instant replays?|medal|outplayed|overwolf|nvidia|radeon relive|amd|steelseries moments|steelseries|insights capture|geforce experience|shadowplay|xbox|game bar|screenshots?|rewynd|obs|desktop)$/i;
+const GENERIC_DIRS = /^(clips?|captures?|videos?|recordings?|highlights?|moments?|replays?|instant replays?|m\x65dal|outplayed|overwolf|nvidia|radeon relive|amd|steelseries moments|steelseries|insights capture|geforce experience|shadowplay|xbox|game bar|screenshots?|rewynd|obs|desktop)$/i;
 function gameOfImport(file, root) {
   let dir = path.dirname(file);
   while (dir && dir.length > root.length) { const b = path.basename(dir); if (!GENERIC_DIRS.test(b)) return b.slice(0, 60); dir = path.dirname(dir); }

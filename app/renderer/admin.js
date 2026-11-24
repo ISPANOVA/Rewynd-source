@@ -1,4 +1,4 @@
-// Rewynd control panel: only for the owner's account (the server checks this on every request too).
+// Qumrh control panel: only for the owner's account (the server checks this on every request too).
 // Community numbers, reports, accounts, posted clips, bans, app updates and share links — all in one place.
 const AD = { tab: 'overview', rst: 'open', q: '', users: [], busy: false };
 const A = (ar, en) => (S.settings.language === 'en' ? en : ar);
@@ -7,7 +7,7 @@ const sapi = (path, method = 'GET', body) => adApi(method, '/api/s/admin/' + pat
 const oapi = (path, method = 'GET', body) => adApi(method, '/api/admin/' + path, body);
 const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const PROV_N = { google: 'Google', discord: 'Discord' };
-const ROLE_N = () => ({ dev: A('المطوّر', 'Developer'), team: A('فريق Rewynd', 'Rewynd team') });
+const ROLE_N = () => ({ dev: A('المطوّر', 'Developer'), team: A('فريق Qumrh', 'Qumrh team') });
 const KIND_N = () => ({ post: A('فيديو', 'Clip'), comment: A('تعليق', 'Comment'), user: A('حساب', 'Account') });
 const ICA = {
   overview: '<svg viewBox="0 0 24 24"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>',
@@ -233,10 +233,11 @@ async function adBans(el) {
 // ---------- app updates ----------
 async function adUpdates(el) {
   const [s, h] = await Promise.all([oapi('stats'), oapi('history')]); const u = s.update || {};
-  el.innerHTML = adHead(A('التحديثات', 'Updates'), A('ارفع ملف التثبيت على GitHub Releases ثم الصق رابطه هنا. يحدّث البرنامج نفسه عند المستخدمين.', 'Upload the installer to GitHub Releases, then paste its link here. Rewynd updates itself for everyone.')) + `
+  el.innerHTML = adHead(A('التحديثات', 'Updates'), A('ارفع ملف التثبيت على GitHub Releases ثم الصق رابطه هنا. يحدّث البرنامج نفسه عند المستخدمين.', 'Upload the installer to GitHub Releases, then paste its link here. Qumrh updates itself for everyone.')) + `
     <div class="ad-card"><div class="ad-form">
       <label class="cm-fl"><span>${A('رقم الإصدار', 'Version')}</span><input id="up-v" dir="ltr" placeholder="1.1.9" value="${esc(u.version || '')}"></label>
-      <label class="cm-fl"><span>${A('رابط ملف التحديث', 'Installer link')}</span><input id="up-u" dir="ltr" placeholder="https://github.com/…/Rewynd-Setup.exe" value="${esc(u.url || '')}"></label>
+      <label class="cm-fl"><span>${A('رابط ملف التحديث', 'Installer link')}</span><input id="up-u" dir="ltr" placeholder="https://github.com/…/Qumrh-Setup.exe" value="${esc(u.url || '')}"></label>
+      <label class="cm-fl"><span>${A('رابط التحديث الصغير (اختياري)', 'Small update link (optional)')}</span><input id="up-p" dir="ltr" placeholder="https://github.com/…/Qumrh-Patch.zip" value="${esc(u.patch || '')}"><em class="cm-hint">${A('ملف Qumrh-Patch من مجلد dist. من عنده آخر إصدار كامل يحمّل هذا الملف الصغير بدل البرنامج كله.', 'The Qumrh-Patch file from the dist folder. People on the latest full version download only this small file instead of the whole app.')}</em></label>
       <label class="cm-fl"><span>${A('ما الجديد (عربي)', 'What’s new (Arabic)')}</span><textarea id="up-ar" rows="4" dir="rtl">${esc((u.notes || {}).ar || '')}</textarea></label>
       <label class="cm-fl"><span>${A('ما الجديد (إنجليزي)', 'What’s new (English)')}</span><textarea id="up-en" rows="4" dir="ltr">${esc((u.notes || {}).en || '')}</textarea></label>
     </div>
@@ -246,7 +247,7 @@ async function adUpdates(el) {
       <div class="row"><input id="up-dl" dir="ltr" class="ad-in" placeholder="https://" value="${esc((s.site || {}).downloadUrl || '')}"><button class="btn" id="up-dlgo">${A('حفظ', 'Save')}</button></div></div>
     <div class="ad-card ad-table"><h3 class="ad-th">${A('سجل التحديثات', 'Update history')}</h3>${h.map((x) => `<div class="ad-row"><div class="ad-u"><b class="num" dir="ltr">${esc(x.version)}</b><span>${adDate(new Date(x.date).getTime(), true)}</span></div><div class="ad-acts"><span class="ad-tag ${x.mandatory ? 'hot' : ''}">${x.mandatory ? A('إجباري', 'Required') : A('اختياري', 'Optional')}</span></div></div>`).join('') || adEmpty(ICA.updates, A('لا يوجد سجل بعد', 'No history yet'))}</div>`;
   $('#up-go', el).onclick = async () => {
-    try { await oapi('update', 'POST', { version: $('#up-v', el).value.trim(), url: $('#up-u', el).value.trim(), notes_ar: $('#up-ar', el).value, notes_en: $('#up-en', el).value, mandatory: $('#up-m', el).checked }); flash(A('نُشر التحديث', 'Update published'), 3000); adShow(); }
+    try { await oapi('update', 'POST', { version: $('#up-v', el).value.trim(), url: $('#up-u', el).value.trim(), patch: $('#up-p', el).value.trim(), notes_ar: $('#up-ar', el).value, notes_en: $('#up-en', el).value, mandatory: $('#up-m', el).checked }); flash(A('نُشر التحديث', 'Update published'), 3000); adShow(); }
     catch (e) { flash(friendly(e.message), 4000); }
   };
   if ($('#up-x', el)) $('#up-x', el).onclick = async () => { if (await adConfirm(A('إلغاء التحديث المنشور؟', 'Withdraw the published update?'))) { await oapi('update', 'DELETE'); adShow(); } };
@@ -263,7 +264,7 @@ async function adLinks(el) {
       <label class="cm-fl"><span>${A('أقصى حجم (MB)', 'Max size (MB)')}</span><input type="number" id="l-max" min="5" max="95" value="${l.maxMB}"></label>
       <label class="cm-fl"><span>${A('أقصى مساحة (GB)', 'Total cap (GB)')}</span><input type="number" id="l-cap" min="1" max="9.5" step="0.5" value="${l.capGB}"></label>
       <label class="cm-fl"><span>${A('رفع لكل مستخدم يوميًا', 'Uploads per user per day')}</span><input type="number" id="l-ip" min="1" max="500" value="${l.perIpDay}"></label>
-    </div><label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="l-up" ${l.uploads ? 'checked' : ''}><span>${A('السماح بالرفع على خادم Rewynd', 'Allow uploads to the Rewynd server')}</span></label>
+    </div><label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="l-up" ${l.uploads ? 'checked' : ''}><span>${A('السماح بالرفع على خادم Qumrh', 'Allow uploads to the Qumrh server')}</span></label>
     <div class="row" style="margin-top:14px"><button class="btn brass" id="l-go">${A('حفظ الحدود', 'Save limits')}</button><button class="btn ghost" id="l-clean">${A('حذف المنتهي الآن', 'Remove expired now')}</button></div></div>
     <div class="ad-card ad-table"><h3 class="ad-th">${A('الروابط الحالية', 'Current links')}</h3>${clips.map((c) => `<div class="ad-row"><div class="ad-u"><b dir="auto">${esc(c.title || c.id)}</b><span>${c.hosted ? fmtSize(c.size) : A('مضيف خارجي', 'External host')} · ${nfmt(c.views)} ${A('مشاهدة', 'views')} · ${A('ينتهي', 'expires')} ${adDate(c.expires)}</span></div><div class="ad-acts"><button class="btn sm ghost" data-lo="${esc(c.id)}">${A('فتح', 'Open')}</button><button class="btn sm ghost danger-t" data-ld="${esc(c.id)}">${A('حذف', 'Delete')}</button></div></div>`).join('') || adEmpty(ICA.links, A('لا توجد روابط حاليًا', 'No links right now'))}</div>`;
   $('#l-go', el).onclick = async () => { try { await oapi('limits', 'POST', { ttlDays: +$('#l-ttl', el).value, maxMB: +$('#l-max', el).value, capGB: +$('#l-cap', el).value, perIpDay: +$('#l-ip', el).value, uploads: $('#l-up', el).checked }); flash(A('حُفظت الحدود', 'Limits saved')); } catch (e) { flash(friendly(e.message)); } };
@@ -276,7 +277,7 @@ async function adLinks(el) {
 async function adCommunity(el) {
   const st = await sapi('settings'), a = st.announce;
   const KN = { info: A('معلومة', 'Info'), update: A('تحديث', 'Update'), event: A('مسابقة أو حدث', 'Event'), warn: A('تنبيه', 'Warning') };
-  el.innerHTML = adHead(A('الإعلانات والإشراف', 'Announcements & moderation'), A('رسالة تظهر أعلى البرنامج عند كل المستخدمين، وفلتر الكلام السيئ في التعليقات.', 'A message shown at the top of Rewynd for everyone, and the bad-word filter for comments.')) + `
+  el.innerHTML = adHead(A('الإعلانات والإشراف', 'Announcements & moderation'), A('رسالة تظهر أعلى البرنامج عند كل المستخدمين، وفلتر الكلام السيئ في التعليقات.', 'A message shown at the top of Qumrh for everyone, and the bad-word filter for comments.')) + `
     <div class="ad-card"><h3>${A('إعلان للجميع', 'Announcement for everyone')}</h3>
       ${a ? `<div class="ann k-${a.kind} preview"><span class="ann-ic"></span><p dir="auto">${esc(a.text)}</p><span class="ad-tag">${A('منشور الآن', 'Live now')}</span></div>` : ''}
       <div class="ad-form">

@@ -1,4 +1,4 @@
-# Rewynd - publish an update to every user (builds, uploads to GitHub Releases if possible, notifies the update server)
+# Qumrh - publish an update to every user (builds, uploads to GitHub Releases if possible, notifies the update server)
 $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
 $App = Join-Path $Root 'app'
@@ -22,7 +22,9 @@ $pkg = [regex]::Replace($pkg, '"version":\s*"[^"]+"', "`"version`": `"$ver`"", 1
 Push-Location $App
 & npx electron-builder --win nsis --x64
 Pop-Location
-$file = Join-Path $Root "dist\Rewynd-Setup-$ver.exe"
+$file = Join-Path $Root "dist\Qumrh-Setup-$ver.exe"
+& (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root
+$patchFile = Join-Path $Root "dist\Qumrh-Patch-$ver.zip"
 if (-not (Test-Path $file)) { Write-Host 'Build failed.' -ForegroundColor Red; exit 1 }
 
 $cfgPath = Join-Path $PSScriptRoot 'publish.json'
@@ -30,22 +32,24 @@ $repo = ''
 if (Test-Path $cfgPath) { $repo = (Get-Content $cfgPath -Raw | ConvertFrom-Json).repo }
 if (-not $repo) { $repo = Read-Host 'GitHub repo for releases (e.g. ISPANOVA/rewynd)'; [IO.File]::WriteAllText($cfgPath, (@{ repo = $repo } | ConvertTo-Json)) }
 
-$url = ''
+$url = ''; $patchUrl = ''
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($gh) {
-  & gh release create "v$ver" "$file" --repo $repo --title "Rewynd $ver" --notes ($notesEn -replace '\|', "`n")
-  if ($LASTEXITCODE -eq 0) { $url = "https://github.com/$repo/releases/download/v$ver/Rewynd-Setup-$ver.exe" }
+  $assets = @($file); if (Test-Path $patchFile) { $assets += $patchFile }
+  & gh release create "v$ver" @assets --repo $repo --title "Qumrh $ver" --notes ($notesEn -replace '\|', "`n")
+  if ($LASTEXITCODE -eq 0) { $url = "https://github.com/$repo/releases/download/v$ver/Qumrh-Setup-$ver.exe"; if (Test-Path $patchFile) { $patchUrl = "https://github.com/$repo/releases/download/v$ver/Qumrh-Patch-$ver.zip" } }
 }
 if (-not $url) {
   Write-Host 'Upload the installer to a new GitHub release (the page and the file location are opening now).' -ForegroundColor Yellow
-  Start-Process "https://github.com/$repo/releases/new?tag=v$ver&title=Rewynd%20$ver"
+  Start-Process "https://github.com/$repo/releases/new?tag=v$ver&title=Qumrh%20$ver"
   Start-Process explorer.exe "/select,`"$file`""
   $url = Read-Host 'Paste the download link of the uploaded .exe'
+  $patchUrl = Read-Host 'Paste the link of the uploaded Qumrh-Patch .zip (small update; Enter to skip)'
 }
 
-$body = @{ version = $ver; url = $url; mandatory = $mand; notes_en = ($notesEn -replace '\|', "`n"); notes_ar = ($notesAr -replace '\|', "`n") } | ConvertTo-Json
+$body = @{ version = $ver; url = $url; patch = $patchUrl; mandatory = $mand; notes_en = ($notesEn -replace '\|', "`n"); notes_ar = ($notesAr -replace '\|', "`n") } | ConvertTo-Json
 try {
   Invoke-RestMethod -Method Post -Uri "$cloud/api/admin/update" -Headers @{ 'x-admin-key' = $pw } -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
-  Write-Host "Published $ver - every Rewynd will offer it (mandatory: $mand)." -ForegroundColor Green
+  Write-Host "Published $ver - every Qumrh will offer it (mandatory: $mand)." -ForegroundColor Green
 } catch { Write-Host "Could not notify the update server: $($_.Exception.Message). Publish it from $cloud/admin.html instead." -ForegroundColor Red }
 Read-Host 'Press Enter to close'

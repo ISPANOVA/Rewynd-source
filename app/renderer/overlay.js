@@ -4,11 +4,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let S = null, ST = null, timer = null;
 const T = {
   ar: { on: 'يسجّل في الخلفية', off: 'متوقف', rec: 'تسجيل طويل جارٍ', save: 'احفظ آخر', min: 'دقيقة', sec: 'ثانية', shot: 'لقطة شاشة', region: 'تحديد جزء من الشاشة', record: 'ابدأ التسجيل', stop: 'أوقف التسجيل',
-    quick: 'إعدادات سريعة', what: 'ما الذي يُسجَّل', what_screen: 'الشاشة كاملة', what_game: 'اللعبة فقط', what_window: 'نافذة واحدة', mic: 'تسجيل الميكروفون', voice: 'الأوامر الصوتية', sound: 'أصوات التنبيه', hint: 'تذكير الاختصارات عند فتح لعبة',
-    keys: 'الاختصارات', k_clip: 'حفظ لقطة', k_shot: 'لقطة شاشة', k_region: 'تحديد جزء', k_rec: 'تسجيل طويل', k_menu: 'هذه القائمة', latest: 'آخر اللقطات', open: 'افتح Rewynd', close: 'إغلاق', replay_on: 'شغّل التسجيل في الخلفية', replay_off: 'أوقف التسجيل في الخلفية' },
+    quick: 'إعدادات سريعة', what: 'ما الذي يُسجَّل', what_screen: 'الشاشة كاملة', what_game: 'اللعبة فقط', what_window: 'نافذة واحدة', what_device: 'كارت التصوير', mic: 'تسجيل الميكروفون', voice: 'الأوامر الصوتية', sound: 'أصوات التنبيه', hint: 'تذكير الاختصارات عند فتح لعبة',
+    keys: 'الاختصارات', k_clip: 'حفظ لقطة', k_shot: 'لقطة شاشة', k_region: 'تحديد جزء', k_rec: 'تسجيل طويل', k_menu: 'هذه القائمة', latest: 'آخر اللقطات', open: 'افتح Qumrh', close: 'إغلاق', replay_on: 'شغّل التسجيل في الخلفية', replay_off: 'أوقف التسجيل في الخلفية' },
   en: { on: 'Instant replay on', off: 'Paused', rec: 'Recording', save: 'Save last', min: 'min', sec: 's', shot: 'Screenshot', region: 'Pick an area', record: 'Start recording', stop: 'Stop recording',
-    quick: 'Quick settings', what: 'What is captured', what_screen: 'Whole screen', what_game: 'Game only', what_window: 'One window', mic: 'Record microphone', voice: 'Voice commands', sound: 'Notice sounds', hint: 'Remind shortcuts when a game opens',
-    keys: 'Shortcuts', k_clip: 'Save clip', k_shot: 'Screenshot', k_region: 'Pick an area', k_rec: 'Recording', k_menu: 'This menu', latest: 'Latest clips', open: 'Open Rewynd', close: 'Close', replay_on: 'Start instant replay', replay_off: 'Pause instant replay' }
+    quick: 'Quick settings', what: 'What is captured', what_screen: 'Whole screen', what_game: 'Game only', what_window: 'One window', what_device: 'Capture card', mic: 'Record microphone', voice: 'Voice commands', sound: 'Notice sounds', hint: 'Remind shortcuts when a game opens',
+    keys: 'Shortcuts', k_clip: 'Save clip', k_shot: 'Screenshot', k_region: 'Pick an area', k_rec: 'Recording', k_menu: 'This menu', latest: 'Latest clips', open: 'Open Qumrh', close: 'Close', replay_on: 'Start instant replay', replay_off: 'Pause instant replay' }
 };
 const t = (k) => (T[S && S.language === 'en' ? 'en' : 'ar'][k] || k);
 const arDur = (s)=>{if(s%60===0){const m=s/60;return m===1?'دقيقة':m===2?'دقيقتين':m<=10?m+' دقائق':m+' دقيقة';}if(s<60)return s===1?'ثانية':s===2?'ثانيتين':s<=10?s+' ثوانٍ':s+' ثانية';return (s/60).toFixed(1).replace('.0','')+' دقيقة';};
@@ -27,7 +27,7 @@ async function render() {
   const first = hk[0] || { seconds: 60, accel: '' };
   const recOn = !!ST.recording;
   const I = {
-    logo: '<svg viewBox="0 0 256 256"><g transform="translate(-7 0)"><g fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><path d="M86 214V58"/><path d="M86 136h50a40 40 0 0 0 0-80h-4"/><path d="M140 136 184 212.2"/></g><path d="M106 56 138 30v52z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></g></svg>',
+    logo: '<svg viewBox="0 0 256 256"><g transform="translate(-6 -6)"><g fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><circle cx="124" cy="118" r="76"/><path d="M150 146 194 194"/></g><path d="M216 222 168 210 204 174z" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></g></svg>',
     save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
     clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     shot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -36,7 +36,7 @@ async function render() {
     stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
   };
   document.getElementById('panel').innerHTML = `
-    <div class="head"><div class="logo">${I.logo}</div><h1>Rewynd</h1><span class="grow"></span>
+    <div class="head"><div class="logo">${I.logo}</div><h1>Qumrh</h1><span class="grow"></span>
       <div class="st ${recOn ? 'rec' : ST.running ? 'on' : ''}"><span class="dot"></span>${recOn ? t('rec') : ST.running ? t('on') : t('off')}</div>
       <button class="x" id="o-close" title="${t('close')}">✕</button></div>
     <div class="cols">
@@ -51,7 +51,7 @@ async function render() {
       </div>
       <div>
         <h2>${t('quick')}</h2>
-        <div class="opt"><span>${t('what')}</span><select id="o-what">${['screen', 'game', 'window'].map((k) => `<option value="${k}" ${(S.captureMode || 'screen') === k ? 'selected' : ''}>${t('what_' + k)}</option>`).join('')}</select></div>
+        <div class="opt"><span>${t('what')}</span><select id="o-what">${['screen', 'game', 'window', ...(S.captureDevice ? ['device'] : [])].map((k) => `<option value="${k}" ${(S.captureMode || 'screen') === k ? 'selected' : ''}>${t('what_' + k)}</option>`).join('')}</select></div>
         <div class="opt"><span>${t('mic')}</span>${sw('o-mic', S.audio.mic)}</div>
         <div class="opt"><span>${t('voice')}</span>${sw('o-voice', S.voice.enabled)}</div>
         <div class="opt"><span>${t('sound')}</span>${sw('o-sound', S.soundCue)}</div>

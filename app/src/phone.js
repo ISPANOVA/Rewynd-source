@@ -1,4 +1,4 @@
-// Phone control: a small page served by Rewynd itself on the home Wi-Fi.
+// Phone control: a small page served by Qumrh itself on the home Wi-Fi.
 // Open the link (it carries a private key) on the phone -> big "save" buttons + the latest clips, playable on the phone.
 // Off by default; nothing is reachable from outside the local network, and nothing works without the key.
 const http = require('http');
@@ -49,7 +49,7 @@ async function handle(req, res) {
     if (u.pathname === '/font.ttf') { const f = path.join(__dirname, '..', 'renderer', 'fonts', 'Alexandria.ttf'); if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': 'font/ttf', 'Cache-Control': 'max-age=604800' }); return fs.createReadStream(f).on('error', () => res.end()).pipe(res); }
     if (u.pathname === '/themes.js') { const f = path.join(__dirname, '..', 'renderer', 'themes.js'); res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=3600' }); return fs.createReadStream(f).on('error', () => res.end()).pipe(res); }
     if (u.pathname === '/icon.png') { const f = path.join(__dirname, '..', 'assets', 'icon.png'); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' }); return fs.createReadStream(f).on('error', () => res.end()).pipe(res); }
-    if (!safeEq(u.searchParams.get('k'), settings.load().phone.token)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Rewynd: open the link shown in the app.'); }
+    if (!safeEq(u.searchParams.get('k'), settings.load().phone.token)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Qumrh: open the link shown in the app.'); }
     const k = u.searchParams.get('k');
     if (u.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page(k)); }
     if (u.pathname === '/api/state') {

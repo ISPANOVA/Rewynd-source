@@ -6,9 +6,9 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-[assembly: System.Reflection.AssemblyTitle("Rewynd")]
-[assembly: System.Reflection.AssemblyProduct("Rewynd")]
-[assembly: System.Reflection.AssemblyCompany("Rewynd")]
+[assembly: System.Reflection.AssemblyTitle("Qumrh")]
+[assembly: System.Reflection.AssemblyProduct("Qumrh")]
+[assembly: System.Reflection.AssemblyCompany("Qumrh")]
 
 namespace Smrh
 {

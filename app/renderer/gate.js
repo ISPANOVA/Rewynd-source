@@ -1,4 +1,4 @@
-// Rewynd needs an account: until the person signs in (Google, Discord, or a username and password),
+// Qumrh needs an account: until the person signs in (Google, Discord, or a username and password),
 // this screen covers the whole app. Nothing records before that (main.js checks the same thing).
 'use strict';
 
@@ -25,7 +25,7 @@ function showGate(redraw) {
   if (!g) { g = document.createElement('div'); g.id = 'gate'; document.body.appendChild(g); }
   const reg = GT.tab === 'up', other = S.settings.language === 'ar' ? 'English' : 'العربية';
   g.innerHTML = `
-    <div class="gt-bar"><span class="gt-brand"><svg><use href="#reel"/></svg>Rewynd</span><span class="grow"></span>
+    <div class="gt-bar"><span class="gt-brand"><svg><use href="#reel"/></svg>Qumrh</span><span class="grow"></span>
       <button class="gt-lang" id="gt-lang">${other}</button>
       <div class="win"><button data-win="min" title="—"><svg viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"/></svg></button>
       <button class="close" data-win="close" title="×"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.2"/></svg></button></div></div>
