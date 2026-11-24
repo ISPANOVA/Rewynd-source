@@ -79,7 +79,6 @@ p { text-wrap: pretty; }
   .tour-win { width: 100%; }
   .tour-steps li span { display: none; } .tour-steps li b { font-size: 13px; }
 }
-@media (prefers-reduced-motion: reduce) { .tour { height: auto; } .tour-pin { position: static; height: auto; padding: 40px 0; } .tour-win { transform: none; } }
 
 /* feature rows */
 .row { padding: 120px 0; border-top: 1px solid var(--line); }
@@ -151,7 +150,6 @@ html[dir=rtl] .demo .note { --dir: -1; }
   #demo-lanes img { position: absolute; top: 0; left: 0; height: 100%; width: auto; max-width: none; transform: translateX(calc(var(--h, 0) * -1 * (100% - min(100vw - 40px, 1160px)))); will-change: transform; }
   #demo-lanes .head { left: 50% !important; right: auto !important; }
 }
-@media (prefers-reduced-motion: reduce) { .hero .window { transform: none; } .demo .note { --n: 1 !important; transform: none; } .demo .keys, #demo-lanes .head { display: none; } }
 
 @media (max-width: 900px) {
   .links { display: none; }
@@ -162,7 +160,6 @@ html[dir=rtl] .demo .note { --dir: -1; }
   .hero { padding-top: 56px; }
 }
 @media (max-width: 520px) { .nav .btn-sm { display: none; } .lang { margin-inline-start: auto; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .js .reveal { opacity: 1; transform: none; transition: none; } }
 
 /* phones: show the sound lanes larger (the left part with names and waves), the playhead follows */
 @media (max-width: 700px) {
@@ -180,7 +177,28 @@ html[dir=rtl] .demo .note { --dir: -1; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes pullback { 0% { opacity: 0; transform: rotate(300deg); } 25% { opacity: 1; } 100% { opacity: 1; transform: rotate(0deg); } }
 @keyframes introOut { to { opacity: 0; visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 .logo { flex: none; display: block; overflow: visible; }
 .demo .note .logo { width: clamp(20px, 3vw, 28px); height: auto; }
 .foot-links { display: inline-flex; gap: 16px; } .foot-links a { color: var(--muted); text-decoration: none; } .foot-links a:hover { color: var(--text-2); }
+
+/* scrolling to a section from the menu: a smooth glide, then the section's parts rise in one after another */
+.js .rv { opacity: 0; transform: translateY(26px); transition: opacity .7s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--d, 0) * 80ms); }
+.js .rv.in { opacity: 1; transform: none; }
+.arrive h2 { animation: arrive 1s var(--ease); }
+@keyframes arrive { 0% { color: var(--accent); text-shadow: 0 0 28px rgba(255,91,58,.55); } 100% { color: inherit; text-shadow: none; } }
+.links a { position: relative; }
+.links a.on { color: var(--text); }
+.links a::after { content: ''; position: absolute; inset-inline: 0; bottom: -6px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform .35s var(--ease); }
+.links a.on::after, .links a:hover::after { transform: scaleX(1); }
+/* new: community + share */
+.row .shot img { display: block; width: 100%; height: auto; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.tags span { padding: 6px 12px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text-2); font-size: 13px; font-weight: 600; }
+.feed-shot { border-radius: 16px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+.feed-shot img { display: block; width: 100%; height: auto; }
+.share-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 48px; }
+.share-grid3 > div { padding: 22px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+.share-grid3 i { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,91,58,.12); color: var(--accent); font-style: normal; }
+.share-grid3 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.share-grid3 h3 { font-size: 17px; } .share-grid3 p { color: var(--text-2); font-size: 15px; }
+@media (max-width: 900px) { .share-grid3 { grid-template-columns: 1fr; } }

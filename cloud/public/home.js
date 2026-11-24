@@ -1,10 +1,17 @@
 // Rewynd site: Arabic / English text, download link, FAQ, and one reveal for the screenshots.
 const T = {
   ar: {
+    n_com: 'المجتمع', n_share: 'المشاركة', f_priv: 'الخصوصية', f_terms: 'شروط الاستخدام',
+    c_t: 'لقطات أصحابك، أول ما تفتح.', c_p: 'الصفحة الرئيسية في Rewynd فيها ألعابك، ولقطات من تتابعهم، وأحدث لقطات الجميع. انشر لقطة بضغطة، وتابع أصحابك، وعلّق ورد عليهم. مجاني بالكامل.',
+    c_1: 'ادخل بحساب Google أو Discord', c_2: 'إشعارات بالإعجاب والتعليق', c_3: 'ردود وإشارة بـ @', c_4: 'بحث عن لاعبين وألعاب',
+    v_t: 'فيديو طولي لتيك توك بضغطة.', v_p: 'حوّل أي لقطة إلى 1080×1920 جاهزة لتيك توك وريلز وشورتس: وجهك فوق واللعبة تحت، أو اللعبة كاملة بخلفية مموّهة، ومع ترجمة لكلامك تُكتب على جهازك بلا إنترنت.',
+    v1_b: 'ثلاثة أشكال', v1_s: 'الكاميرا فوق، أو الصورة كاملة، أو قص من المنتصف.', v2_b: 'ترجمة عربي وإنجليزي', v2_s: 'تُكتب من صوتك تلقائيًا وتظهر كبيرة وواضحة.', v3_b: 'جاهز للرفع', v3_s: 'اختر المنصة، والفيديو منسوخ ليُلصق مباشرة.',
+    g1_t: 'قنوات Discord بتاعتك', g1_p: 'اربط قناة سيرفرك مرة، وابعت أي لقطة لها بضغطة.', g2_t: 'مقاطعك القديمة معك', g2_p: 'ننسخ لقطاتك من برامج التسجيل الأخرى إلى مكتبتك، مرتّبة حسب اللعبة.', g3_t: 'رابط يعمل في أي مكان', g3_p: 'رابط للقطة يعمل كفيديو داخل Discord وواتساب، بلا حساب.',
+    alt_feed: 'الصفحة الرئيسية: دوائر الألعاب ولقطات الأصدقاء.', alt_vert: 'نافذة الفيديو الطولي: ثلاثة أشكال وترجمة للكلام.',
     skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_faq: 'أسئلة', n_dl: 'تحميل',
     h1: 'سجّل لعبك واحفظ لقطاتك، مجانًا.',
     lead: 'Rewynd يحتفظ بآخر دقائق من لعبك. اضغط Alt+F10 أو قل «ريويند»، فتُحفظ آخر دقيقة فورًا. خفيف على الجهاز، وبالعربية بالكامل.',
-    dl: 'تحميل للويندوز', meta: 'مجاني · بلا حساب · ويندوز 10 و11',
+    dl: 'تحميل للويندوز', meta: 'مجاني · بلا إعلانات · ويندوز 10 و11',
     s1_t: 'احفظ بعد أن يحدث.',
     s1_p: 'التسجيل يعمل في الخلفية طوال الوقت. حدث شيء يستحق؟ احفظ آخر دقيقة أو آخر 5 دقائق، بالطريقة الأسهل لك:',
     w1_b: 'اختصار', w1_s: 'Alt+F10 لآخر دقيقة، وتغيّره كما تريد.',
@@ -14,9 +21,9 @@ const T = {
     s2_p: 'يعرف Rewynd كل برنامج يُصدر صوتًا ويضعه في مسار منفصل: اللعبة، ديسكورد، الميكروفون، المتصفح. في المحرّر ترفع صوتًا أو تكتمه دون أن يتأثر الباقي، وتقصّ اللقطة، وتُنشئ نسخة طولية لتيك توك.',
     f1_t: 'خفيف على الجهاز', f1_p: 'التسجيل على بطاقة الرسوميات، والتخزين المؤقت على القرص لا على الذاكرة، فلا تتأثر اللعبة.',
     f2_t: 'بالعربية بالكامل', f2_p: 'البرنامج والمحرّر والأوامر الصوتية بالعربية، وبالإنجليزية لمن يفضّلها.',
-    f3_t: 'لقطاتك على جهازك', f3_p: 'لا حساب ولا رفع تلقائي. تشارك ما تريد فقط، حين تريد.',
+    f3_t: 'لقطاتك على جهازك', f3_p: 'التسجيل بلا حساب ولا رفع تلقائي. الحساب فقط إذا أردت النشر في المجتمع.',
     s3_t: 'لقطاتك في مكان واحد.', s3_p: 'مرتّبة حسب اللعبة واليوم، مع صور الشاشة. افتح أي لقطة لتعدّلها أو تنسخها وترسلها.',
-    t1_b: 'الرئيسية', t1_s: 'احفظ آخر دقيقة بضغطة واحدة.', t2_b: 'اللقطات', t2_s: 'كل لقطاتك مرتّبة حسب اللعبة واليوم.', t3_b: 'المحرّر', t3_s: 'قصّ اللقطة واضبط كل صوت وحده.',
+    t1_b: 'الرئيسية', t1_s: 'احفظ بضغطة، وشاهد لقطات أصحابك.', t2_b: 'اللقطات', t2_s: 'كل لقطاتك مرتّبة حسب اللعبة واليوم.', t3_b: 'المحرّر', t3_s: 'قصّ اللقطة واضبط كل صوت وحده.',
     faq_t: 'أسئلة شائعة', toast_t: 'حُفظت آخر دقيقة', toast_s: 'Game · 1:00',
     d_t: 'Rewynd للويندوز.', d_p: 'مجاني بالكامل. بلا حساب ولا إعلانات ولا علامة مائية.',
     foot: 'مجاني للويندوز', soon: 'الرابط قريبًا',
@@ -29,14 +36,23 @@ const T = {
       ['هل سيُبطئ اللعبة؟', 'لا. التسجيل والترميز على بطاقة الرسوميات، والتخزين المؤقت على القرص لا على الذاكرة.'],
       ['هل الأمر الصوتي يفهم العربية؟', 'نعم. قل «ريويند» أو Rewind بأي صوت، هادئ أو عالٍ، وحتى في وسط الكلام، فتُحفظ اللقطة. يعمل على جهازك بلا إنترنت، ولا يحفظ شيئًا إذا قالها فيديو أو اللعبة.'],
       ['كيف تُفصل الأصوات؟', 'كل برنامج يُصدر صوتًا يأخذ مسارًا باسمه تلقائيًّا، حتى ستة مسارات في اللقطة، والباقي في مسار «أصوات أخرى».'],
-      ['هل أحتاج إلى حساب؟', 'لا. لا يوجد أي تسجيل دخول في Rewynd.']
+      ['هل أحتاج إلى حساب؟', 'لا للتسجيل والتعديل والمشاركة بالروابط. الحساب (بـ Google أو Discord) فقط إذا أردت النشر في مجتمع Rewynd ومتابعة أصحابك.'],
+      ['هل النشر في المجتمع مجاني؟', 'نعم، مجاني بالكامل. تُنشر اللقطة بجودة 720p وحتى دقيقة، وعند امتلاء المساحة المجانية تُحذف الأقدم والأقل مشاهدة، فاحتفظ دائمًا بنسختك الأصلية.'],
+      ['هل أقدر أنقل لقطاتي من برنامج تسجيل آخر؟', 'نعم. Rewynd يبحث عن مقاطعك القديمة في مجلد الفيديوهات وينسخها إلى مكتبتك مرتّبة حسب اللعبة، والأصلية تبقى مكانها.']
     ]
   },
   en: {
+    n_com: 'Community', n_share: 'Sharing', f_priv: 'Privacy', f_terms: 'Terms of use',
+    c_t: 'Your friends’ clips, the moment you open it.', c_p: 'The Rewynd home shows your games, clips from people you follow, and the latest clips from everyone. Post a clip in one click, follow your friends, comment and reply. Completely free.',
+    c_1: 'Sign in with Google or Discord', c_2: 'Notifications for likes and comments', c_3: 'Replies and @mentions', c_4: 'Search players and games',
+    v_t: 'Vertical for TikTok in one click.', v_p: 'Turn any clip into a 1080×1920 video ready for TikTok, Reels and Shorts: your face on top and the game below, or the whole game on a blurred background, with captions of what you say written on your PC, offline.',
+    v1_b: 'Three layouts', v1_s: 'Camera on top, the whole picture, or a centre crop.', v2_b: 'Arabic and English captions', v2_s: 'Written from your voice automatically, big and clear.', v3_b: 'Ready to upload', v3_s: 'Pick the app; the video is copied, ready to paste.',
+    g1_t: 'Your Discord channels', g1_p: 'Link your server’s channel once, then send any clip to it in one click.', g2_t: 'Bring your old clips', g2_p: 'We copy your clips from other recording apps into your library, sorted by game.', g3_t: 'A link that plays anywhere', g3_p: 'A clip link that plays as a video right inside Discord and WhatsApp. No account needed.',
+    alt_feed: 'The home page: game circles and clips from friends.', alt_vert: 'The vertical video window: three layouts and captions.',
     skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_faq: 'FAQ', n_dl: 'Download',
     h1: 'Record your games. Keep your clips. Free.',
     lead: 'Rewynd keeps the last minutes of your game. Press Alt+F10 or say “Rewind” and the last minute is saved. Light on your PC, and fully in Arabic too.',
-    dl: 'Download for Windows', meta: 'Free · no account · Windows 10 and 11',
+    dl: 'Download for Windows', meta: 'Free · no ads · Windows 10 and 11',
     s1_t: 'Save it after it happens.',
     s1_p: 'Recording runs in the background all the time. Something worth keeping? Save the last minute or the last 5, whichever way is easiest:',
     w1_b: 'A shortcut', w1_s: 'Alt+F10 for the last minute. Change it to anything.',
@@ -46,9 +62,9 @@ const T = {
     s2_p: 'Rewynd finds every app that plays sound and gives it its own track: the game, Discord, your mic, the browser. In the editor, turn one up or mute it without touching the rest, trim the clip, and make a vertical copy for TikTok.',
     f1_t: 'Light on your PC', f1_p: 'Recording runs on the graphics card and the buffer is on disk, not RAM, so the game is not affected.',
     f2_t: 'Fully in Arabic', f2_p: 'The app, the editor and voice commands in Arabic, and in English if you prefer.',
-    f3_t: 'Your clips stay yours', f3_p: 'No account, no automatic upload. You share only what you choose.',
+    f3_t: 'Your clips stay yours', f3_p: 'Recording needs no account and nothing uploads on its own. An account only if you want to post to the community.',
     s3_t: 'All your clips in one place.', s3_p: 'Sorted by game and day, with your screenshots. Open any clip to edit it, or copy it and send it.',
-    t1_b: 'Home', t1_s: 'Save the last minute in one press.', t2_b: 'Clips', t2_s: 'Every clip, sorted by game and day.', t3_b: 'Editor', t3_s: 'Trim the clip and set each sound on its own.',
+    t1_b: 'Home', t1_s: 'Save in one press, see your friends’ clips.', t2_b: 'Clips', t2_s: 'Every clip, sorted by game and day.', t3_b: 'Editor', t3_s: 'Trim the clip and set each sound on its own.',
     faq_t: 'Questions', toast_t: 'Last minute saved', toast_s: 'Game · 1:00',
     d_t: 'Download Rewynd for Windows.', d_p: 'Completely free. No account, no ads, no watermark.',
     foot: 'Free for Windows', soon: 'Link coming soon',
@@ -59,14 +75,16 @@ const T = {
     faq: [
       ['Is it really free?', 'Yes, completely. No subscription, no paid tier, no ads, no watermark.'],
       ['Will it slow my game?', 'No. Capture and encoding run on the graphics card, and the buffer is on disk, not RAM.'],
-      ['Does the voice command understand Arabic?', 'Yes. Say “Rewind” or «ريويند» in any voice, quiet or loud, even mid-sentence. It works offline and ignores the word when a video or the game says it.'],
+      ['Does the voice command understand Arabic?', 'Yes. Say “Rewind” in English or in Arabic, in any voice, quiet or loud, even mid-sentence. It works offline and ignores the word when a video or the game says it.'],
       ['How are sounds separated?', 'Every app that plays sound gets a track with its name automatically, up to six per clip; the rest go on “Other sounds”.'],
-      ['Do I need an account?', 'No. There is no sign-in anywhere in Rewynd.']
+      ['Do I need an account?', 'Not for recording, editing or sharing links. An account (Google or Discord) is only for posting to the Rewynd community and following friends.'],
+      ['Is posting to the community free?', 'Yes, completely. Clips are posted in 720p, up to a minute, and when the free storage fills up the oldest, least-watched ones are removed, so always keep your original.'],
+      ['Can I bring my clips from another recording app?', 'Yes. Rewynd looks for your old clips in your Videos folder and copies them into your library, sorted by game. The originals stay where they are.']
     ]
   }
 };
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce = false; // the site always animates (many PCs have Windows animations off without knowing)
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 let lang = document.documentElement.lang === 'en' ? 'en' : 'ar', latest = null;
 
@@ -75,10 +93,11 @@ function render() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = lang === 'ar' ? 'Rewynd — سجّل لعبك واحفظ لقطاتك' : 'Rewynd — record your games, keep your clips';
   $$('[data-t]').forEach((e) => { if (L[e.dataset.t] != null) e.textContent = L[e.dataset.t]; });
-  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp`; i.alt = L['alt_' + k.replace('v2-', '').replace('menucrop', 'menu')] || ''; });
+  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
   $('#faqs').innerHTML = L.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="ans"><p>${esc(a)}</p></div></details>`).join('');
-  bindFaq(); showVersion();
+  $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}?lang=${lang}`));
+  bindFaq(); showVersion(); revealSetup();
 }
 $('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (e) {} render(); };
 
@@ -154,3 +173,35 @@ if (!reduce) {
 
 render();
 download();
+
+// ---- menu links glide to their section (eased), then the section's parts rise in ----
+const glide = (to, ms = 950) => new Promise((res) => {
+  const from = scrollY, d = to - from, t0 = performance.now();
+  const e = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const step = (t) => { const p = Math.min(1, (t - t0) / ms); scrollTo(0, from + d * e(p)); if (p < 1) requestAnimationFrame(step); else res(); };
+  requestAnimationFrame(step);
+});
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[href^="#"]'); if (!a) return;
+  const id = a.getAttribute('href').slice(1), el = id ? document.getElementById(id) : null; if (!el) return;
+  ev.preventDefault();
+  const head = (document.querySelector('.nav') || {}).offsetHeight || 64;
+  const y = id === 'top' ? 0 : el.getBoundingClientRect().top + scrollY - head + 1;
+  const dist = Math.abs(y - scrollY), ms = Math.max(600, Math.min(1400, dist * 0.45));
+  glide(y, ms).then(() => { el.classList.remove('arrive'); void el.offsetWidth; el.classList.add('arrive'); $$('.rv', el).forEach((x) => x.classList.add('in')); });
+  history.replaceState(null, '', '#' + id);
+});
+// the part of the page you are in is marked in the menu
+const navLinks = $$('.links a');
+const marker = () => { const head = 80; let cur = ''; for (const a of navLinks) { const el = document.getElementById(a.getAttribute('href').slice(1)); if (el && el.getBoundingClientRect().top - head < innerHeight * 0.35) cur = a.getAttribute('href'); } navLinks.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === cur)); };
+addEventListener('scroll', marker, { passive: true });
+// every section's text, lists and cards rise in once as they come into view
+var revIO;
+function revealSetup() {
+  if (!('IntersectionObserver' in window)) return;
+  if (!revIO) revIO = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); revIO.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+  const groups = [...$$('.row .txt'), ...$$('.tags'), ...$$('.share-grid3'), ...$$('.facts-in'), $('#faqs'), $('.dl-in'), $('.faq h2')].filter(Boolean);
+  groups.forEach((g) => [...(g.matches('.txt, .tags, .share-grid3, .facts-in, .dl-in, #faqs') ? g.children : [g])].forEach((x, i) => { if (x.classList.contains('in')) return; x.classList.add('rv'); x.style.setProperty('--d', i); revIO.observe(x); }));
+  $$('.feed-shot, .shot:not(.demo)').forEach((x) => { if (!x.classList.contains('in')) { x.classList.add('reveal'); revIO.observe(x); } });
+}
+marker();
