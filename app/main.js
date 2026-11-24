@@ -401,7 +401,7 @@ function buildTray() {
 
 // ---- IPC ----
 const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size, thumbUrl: c.thumb ? pathToFileURL(c.thumb).href + '?v=' + c.size : '' });
-const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
+const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
 
 function ipc() {
   const h = (ch, fn) => ipcMain.handle(ch, async (_e, ...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });

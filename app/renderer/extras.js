@@ -243,6 +243,9 @@ async function livePreview(kind, key, label, given) {
   const key2 = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   o.oncontextmenu = (e) => { e.preventDefault(); close(); };
   o.ondblclick = () => (document.fullscreenElement ? document.exitFullscreen() : o.requestFullscreen().catch(() => {}));
+  // the notice on top shows for a moment, then gets out of the way (it comes back for a moment when the mouse moves)
+  let qt = 0; const quiet = () => { o.classList.remove('quiet'); clearTimeout(qt); qt = setTimeout(() => o.classList.add('quiet'), 2600); };
+  o.onmousemove = quiet; quiet();
   addEventListener('keydown', key2, true);
   document.body.appendChild(o);
 }

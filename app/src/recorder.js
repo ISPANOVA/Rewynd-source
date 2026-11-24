@@ -307,6 +307,7 @@ class Recorder extends EventEmitter {
       lines.push(`audio.${a.kind}=${a.mode}|${a.arg || ''}|${vol(a.kind)}`);
     }
     if (mode === 'device' && s.captureDevice) lines.push(`device=${String(s.captureDevice).replace(/[|\r\n]/g, '')}`);
+    if (mode === 'device' && s.captureDeviceAudio) lines.push(`device.audio=${String(s.captureDeviceAudio).replace(/[|\r\n]/g, '')}`);
     if (s.facecam && s.facecam.enabled && s.facecam.device) lines.push(`cam=${String(s.facecam.device).replace(/[|\r\n]/g, '')}|${s.facecam.corner || 'br'}|${s.facecam.size || 24}`);
     const cfgFile = path.join(require('electron').app.getPath('userData'), 'obs-run.txt');
     fs.writeFileSync(cfgFile, lines.join('\n'), 'utf8');

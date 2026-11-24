@@ -54,6 +54,8 @@ namespace Smrh
         [DllImport(L, CallingConvention = C)] public static extern IntPtr obs_source_create_private(byte[] id, byte[] name, IntPtr settings);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_update(IntPtr src, IntPtr settings);
         [DllImport(L, CallingConvention = C)] public static extern uint obs_source_get_width(IntPtr src);
+        [UnmanagedFunctionPointer(C)] public delegate void AudioCapCb(IntPtr param, IntPtr src, IntPtr data, [MarshalAs(UnmanagedType.I1)] bool muted);
+        [DllImport(L, CallingConvention = C)] public static extern void obs_source_add_audio_capture_callback(IntPtr src, AudioCapCb cb, IntPtr param);
         [DllImport(L, CallingConvention = C)] public static extern uint obs_source_get_height(IntPtr src);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_set_audio_mixers(IntPtr s, uint mixers);
         [DllImport(L, CallingConvention = C)] public static extern void obs_source_set_volume(IntPtr s, float v);
@@ -283,7 +285,7 @@ namespace Smrh
                 {
                     // capture card (console, camera...): its picture fills the frame; its sound goes on the game track (set below)
                     devSrc = O.obs_source_create_private(O.U("dshow_input"), O.U("Capture card"), Data("video_device_id", FindDshow(Get("device", ""), true), "active", true, "res_type", 0L, "deactivate_when_not_showing", false, "audio_output_mode", 0L));
-                    if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); int dfps = fps; new Thread(() => DevWatch(dfps)) { IsBackground = true, Name = "card" }.Start(); }
+                    if (devSrc == IntPtr.Zero) Out("LOG capture card failed"); else { place(devSrc, 0, 0, bw, bh); Out("LOG capture card " + Get("device", "")); int dfps = fps; new Thread(() => DevWatch(dfps)) { IsBackground = true, Name = "card" }.Start(); new Thread(DevAudioWatch) { IsBackground = true, Name = "card sound" }.Start(); }
                 }
                 else if (kind == "game")
                 {
@@ -440,6 +442,76 @@ namespace Smrh
         // Like OBS: the card is opened by its full id (name + its path in Windows) taken from the device list — a name alone is refused
         // (that gave a black picture). The list is read on a thread made ready for Windows devices (as OBS's own window is);
         // if the exact name isn't there, the nearest name, then the one capture card / the only device is used.
+        // one list from the capture-card plugin ("video_device_id" or "audio_device_id"), read on a thread made ready for Windows devices
+        static List<KeyValuePair<string, string>> DshowList(string prop)
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            var th = new Thread(() =>
+            {
+                int hr = CoInitializeEx(IntPtr.Zero, 0 /*multithreaded*/);
+                try
+                {
+                    IntPtr props = O.obs_get_source_properties(O.U("dshow_input"));
+                    if (props == IntPtr.Zero) return;
+                    IntPtr p = O.obs_properties_get(props, O.U(prop));
+                    if (p != IntPtr.Zero)
+                    {
+                        ulong n = (ulong)O.obs_property_list_item_count(p);
+                        for (ulong i = 0; i < n; i++)
+                        {
+                            string name = O.S(O.obs_property_list_item_name(p, (UIntPtr)i)), val = O.S(O.obs_property_list_item_string(p, (UIntPtr)i));
+                            if (val.Length > 0) list.Add(new KeyValuePair<string, string>(name, val));
+                        }
+                    }
+                    O.obs_properties_destroy(props);
+                }
+                finally { if (hr >= 0) CoUninitialize(); }
+            });
+            th.Start(); th.Join(15000);
+            return list;
+        }
+
+        // ---- the capture card's sound ----
+        // Many cards (most USB ones) give their sound as a separate sound device ("Digital Audio Interface", "USB3. 0 capture"...),
+        // not inside the video device — OBS then needs "use custom audio device". Here it is automatic: if no sound comes from the
+        // card itself within a few seconds, its own sound device is used (the one the app found for it, else the best name match).
+        static long devAudioPackets = 0;
+        static O.AudioCapCb devAudioCb = (a, b, c, d) => Interlocked.Increment(ref devAudioPackets);
+        static string devVideoName = "";
+        static void DevAudioWatch()
+        {
+            O.obs_source_add_audio_capture_callback(devSrc, devAudioCb, IntPtr.Zero);
+            for (int i = 0; i < 12 && running && (devOff || O.obs_source_get_width(devSrc) == 0); i++) Thread.Sleep(1000); // its picture first
+            Thread.Sleep(3000);
+            if (!running) return;
+            if (Interlocked.Read(ref devAudioPackets) > 0) { Out("LOG capture card sound: from the card"); return; }
+            var list = DshowList("audio_device_id");
+            foreach (var d in list) Out("LOG audio device " + d.Key);
+            string hint = Get("device.audio", "").Trim(), pick = null, pickName = null;
+            Func<string, string> norm = (x) => System.Text.RegularExpressions.Regex.Replace(x.ToLowerInvariant(), @"[^a-z0-9]", "");
+            // 1) the sound device Windows ties to the same card (found by the app)
+            foreach (var d in list) if (pick == null && hint.Length > 0 && (norm(d.Key) == norm(hint) || norm(d.Key).Contains(norm(hint)) || norm(hint).Contains(norm(d.Key)))) { pick = d.Value; pickName = d.Key; }
+            // 2) the most words shared with the card's name
+            if (pick == null)
+            {
+                var stop = new HashSet<string>(new[] { "audio", "video", "usb", "device", "digital", "interface", "microphone", "mic", "line", "input", "the", "and", "for", "high", "definition" });
+                Func<string, HashSet<string>> words = (x) => { var h = new HashSet<string>(); foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(x.ToLowerInvariant(), "[a-z0-9]{2,}")) if (!stop.Contains(m.Value)) h.Add(m.Value); return h; };
+                var vw = words(devVideoName); int best = 0;
+                foreach (var d in list) { var w = words(d.Key); w.IntersectWith(vw); if (w.Count > best) { best = w.Count; pick = d.Value; pickName = d.Key; } }
+            }
+            // 3) the one sound device that is clearly a capture card
+            if (pick == null)
+            {
+                var cards = list.FindAll((d) => System.Text.RegularExpressions.Regex.IsMatch(d.Key, "digital audio interface|capture|hdmi|cam link|elgato|avermedia|live gamer|hd60|4k60|ugreen|magewell|ezcap|ripsaw|usb3", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+                if (cards.Count == 1) { pick = cards[0].Value; pickName = cards[0].Key; }
+            }
+            if (pick == null) { Out("LOG capture card sound: none found"); return; }
+            IntPtr dd = Data("use_custom_audio_device", true, "audio_device_id", pick); O.obs_source_update(devSrc, dd); O.obs_data_release(dd);
+            Out("LOG capture card sound: from " + pickName);
+            Thread.Sleep(4000);
+            Out(Interlocked.Read(ref devAudioPackets) > 0 ? "LOG capture card sound: ok" : "LOG capture card sound: still silent");
+        }
+
         static string FindDshow(string want, bool guess = false)
         {
             for (int attempt = 0; attempt < 4; attempt++)
@@ -481,7 +553,7 @@ namespace Smrh
                     if (cards.Count == 1) { pick = cards[0].Value; why = "the capture card"; }
                     else if (list.Count == 1) { pick = list[0].Value; why = "the only device"; }
                 }
-                if (pick != null) { Out("LOG capture card chosen (" + why + ")"); return pick; }
+                if (pick != null) { Out("LOG capture card chosen (" + why + ")"); if (guess) { foreach (var d in list) if (d.Value == pick) devVideoName = d.Key; } return pick; }
                 Out("LOG capture card not found: " + w); return w + ":";
             }
             Out("LOG no video devices"); return (want ?? "") + ":";

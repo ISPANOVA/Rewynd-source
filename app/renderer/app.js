@@ -229,14 +229,28 @@ async function openSource() {
   // and saving waits until the card is really free — else the recording can't open it and records black
   let devGen = 0, devBusy = Promise.resolve();
   const devTrack = (p) => { devBusy = Promise.all([devBusy, p.catch(() => {})]); return p; };
-  const devStop = () => { devGen++; if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } if (devHeld) { devHeld = false; call('rec:devHold', false).catch(() => {}); } };
+  // the card's sound, live: played straight to the speakers through the lowest-delay path (like OBS's monitoring)
+  let devAc = null;
+  const devSound = async (st, d, gen) => {
+    if (!d.audioId) return;
+    const a = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: d.audioId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000, latency: 0 }, video: false }).catch(() => null);
+    if (!a) return; if (gen !== devGen || devStream !== st) { a.getTracks().forEach((x) => x.stop()); return; }
+    a.getAudioTracks().forEach((tr) => st.addTrack(tr));
+    try { devAc = new AudioContext({ latencyHint: 0, sampleRate: 48000 }); devAc.createMediaStreamSource(a).connect(devAc.destination); devAc.resume().catch(() => {}); } catch {}
+  };
+  const devStop = () => { devGen++; if (devAc) { devAc.close().catch(() => {}); devAc = null; } if (devStream) { devStream.getTracks().forEach((x) => x.stop()); devStream = null; } if (devHeld) { devHeld = false; call('rec:devHold', false).catch(() => {}); } };
   // the small preview: 720p at 30 frames (the full-screen preview button raises it to 1080p at 60)
   const DEV_HQ = (id) => ({ video: { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
   const cleanName = (l) => String(l || '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '');
   async function loadDevs() {
     try {
       const st = await devTrack(navigator.mediaDevices.getUserMedia({ video: true })).catch(() => null); if (st) st.getTracks().forEach((x) => x.stop());
-      P.devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && d.label).map((d) => ({ id: d.deviceId, name: cleanName(d.label), card: /capture|cam link|elgato|avermedia|hdmi|usb video|game ?capture|live gamer|razer ripsaw|magewell|hd60|4k60|uvc/i.test(d.label) }));
+      const sa = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null); if (sa) sa.getTracks().forEach((x) => x.stop()); // names of the sound devices too
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const auds = all.filter((d) => d.kind === 'audioinput' && d.label && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      // a card's picture and its sound share one id in Windows (the same physical device): that is its sound
+      const soundOf = (d) => auds.find((a) => a.groupId && a.groupId === d.groupId);
+      P.devs = all.filter((d) => d.kind === 'videoinput' && d.label).map((d) => ({ id: d.deviceId, name: cleanName(d.label), audioId: soundOf(d)?.deviceId || '', audio: soundOf(d) ? cleanName(soundOf(d).label) : '', card: /capture|cam link|elgato|avermedia|hdmi|usb video|game ?capture|live gamer|razer ripsaw|magewell|hd60|4k60|uvc/i.test(d.label) }));
       P.devs.sort((a, b) => b.card - a.card);
     } catch { P.devs = []; }
     if (!P.dev && P.devs.length) P.dev = P.devs[0].name;
@@ -272,6 +286,7 @@ async function openSource() {
       devStream = st; const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true; v.srcObject = st; lv.innerHTML = ''; lv.appendChild(v);
       const q = st.getVideoTracks()[0]?.getSettings() || {}; const qb = document.createElement('span'); qb.className = 'lv-q num'; qb.textContent = `${q.width || '?'}×${q.height || '?'} · ${Math.round(q.frameRate || 0)} fps`; lv.appendChild(qb);
       v.ondblclick = () => livePreview('device', d.name, d.name, st);
+      devSound(st, d, gen);
     }).catch(() => { const lv = $('#dev-lv', body); if (lv && gen === devGen) lv.innerHTML = `<div class="msg">${t('src_dev_busy')}</div>`; });
   }
 
@@ -300,7 +315,7 @@ async function openSource() {
     if (hadDev) await new Promise((r) => setTimeout(r, 1000)); // the card is free again before the recording opens it
     const patch = { captureMode: P.mode };
     if (P.mode === 'window') patch.captureWindow = P.win;
-    if (P.mode === 'device') patch.captureDevice = P.dev;
+    if (P.mode === 'device') { patch.captureDevice = P.dev; const dd = (P.devs || []).find((z) => z.name === P.dev); patch.captureDeviceAudio = dd ? dd.audio : ''; }
     if (P.mode === 'screen') patch.monitors = P.mons;
     m.close(); await saveSettings(patch); renderWhat();
     if (S.view === 'settings') renderSettings().then(oneSection); else if (S.view === 'home') renderHome();
