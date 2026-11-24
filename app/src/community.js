@@ -40,6 +40,12 @@ async function signIn(provider) {
   }
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
+// an account with a username and a password (no Google or Discord needed)
+async function local(kind, body) {
+  const j = await api('POST', '/api/s/' + (kind === 'register' ? 'register' : 'login'), body);
+  if (!j.token) throw new Error('no token');
+  settings.save({ socialToken: j.token }); return j.me;
+}
 function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); return true; }
 
@@ -112,4 +118,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { api, signIn, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };
+module.exports = { api, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };

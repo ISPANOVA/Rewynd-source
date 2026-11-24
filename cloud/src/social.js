@@ -45,6 +45,8 @@ async function schema(env) {
     `CREATE INDEX IF NOT EXISTS identities_uid ON identities (uid)`,
     `CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT)`,
     `CREATE TABLE IF NOT EXISTS views (pid TEXT, viewer TEXT, created INTEGER, PRIMARY KEY (pid, viewer))`,
+    `CREATE TABLE IF NOT EXISTS passwords (uid TEXT PRIMARY KEY, hash TEXT, salt TEXT, created INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS login_fail (k TEXT PRIMARY KEY, n INTEGER, t INTEGER)`,
   ];
   await env.DB.batch(q.map((s) => env.DB.prepare(s)));
   for (const c of ['email TEXT DEFAULT \'\'', 'verified INTEGER DEFAULT 0', 'handle_changed INTEGER DEFAULT 0', 'banned INTEGER DEFAULT 0', 'ban_reason TEXT DEFAULT \'\'', 'role TEXT DEFAULT \'\'', 'links TEXT DEFAULT \'\'', 'pinned TEXT DEFAULT \'\''])
@@ -244,6 +246,54 @@ async function serveMedia(env, req, key) {
   return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata?.contentType || 'application/octet-stream', 'content-length': String(obj.size), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' } });
 }
 
+
+// ---------------- username + password accounts ----------------
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+async function pwHash(pass, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256);
+  return b64(new Uint8Array(bits));
+}
+const pwOk = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 128;
+async function newSession(env, uid) {
+  const token = rnd(40);
+  await env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(token, uid, now()).run();
+  return token;
+}
+async function register(env, req, origin) {
+  const b = await req.json().catch(() => ({}));
+  const handle = String(b.handle || '').trim().toLowerCase(), pass = b.password, name = clean(b.name, 40);
+  if (!/^[a-z0-9_.]{3,20}$/.test(handle)) return J({ error: 'handle' }, 400);
+  if (!pwOk(pass)) return J({ error: 'password' }, 400);
+  if (filterText(handle).hits || (name && filterText(name).hits)) return J({ error: 'bad words' }, 400);
+  if (await env.DB.prepare('SELECT 1 x FROM users WHERE lower(handle) = ?').bind(handle).first()) return J({ error: 'handle taken' }, 409);
+  const ip = req.headers.get('cf-connecting-ip') || '';
+  const k = 'reg:' + ip, f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
+  if (f && now() - f.t < 3600e3 && f.n >= 10) return J({ error: 'too many' }, 429);
+  await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 3600000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 3600000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
+  const id = rnd(12), salt = rnd(24), hash = await pwHash(pass, salt);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, 'local', id, handle, name || handle, '', now(), ''),
+    env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', id, id, '', now()),
+    env.DB.prepare('INSERT INTO passwords (uid, hash, salt, created) VALUES (?, ?, ?, ?)').bind(id, hash, salt, now()),
+  ]);
+  return J({ token: await newSession(env, id), me: await meFull(env, id, origin) });
+}
+async function login(env, req, origin) {
+  const b = await req.json().catch(() => ({}));
+  const handle = String(b.handle || '').trim().replace(/^@/, '').toLowerCase(), pass = String(b.password || '');
+  const k = 'in:' + handle, f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
+  if (f && now() - f.t < 900e3 && f.n >= 8) return J({ error: 'too many' }, 429);
+  const u = await env.DB.prepare('SELECT u.id, u.banned, u.ban_reason, p.hash, p.salt FROM users u JOIN passwords p ON p.uid = u.id WHERE lower(u.handle) = ?').bind(handle).first();
+  if (!u || (await pwHash(pass, u.salt)) !== u.hash) {
+    await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 900000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 900000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
+    return J({ error: 'wrong' }, 401);
+  }
+  if (u.banned) return J({ error: 'banned', reason: u.ban_reason || '' }, 403);
+  await env.DB.prepare('DELETE FROM login_fail WHERE k = ?').bind(k).run();
+  return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
+}
+
 // ---------------- API ----------------
 export async function social(req, env, url) {
   const p = url.pathname, origin = url.origin, M = req.method;
@@ -255,6 +305,8 @@ export async function social(req, env, url) {
   if ((m = /^\/auth\/(google|discord)\/start$/.exec(p))) return authStart(env, m[1], url);
   if ((m = /^\/auth\/(google|discord)\/callback$/.exec(p))) return authCallback(env, m[1], url);
   if (p === '/auth/poll') return authPoll(env, url);
+  if (p === '/api/s/register' && M === 'POST') return register(env, req, origin);
+  if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
   if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
   if (p.startsWith('/api/s/admin/')) return admin(req, env, url);
@@ -293,6 +345,20 @@ export async function social(req, env, url) {
       return J({ me: await meFull(env, uid, origin) });
     }
     if (M === 'DELETE') { await deleteUser(env, uid); return J({ ok: true }); }
+  }
+  // set or change the password, so the account can also sign in with its username
+  if (p === '/api/s/password' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({}));
+    if (!pwOk(b.password)) return J({ error: 'password' }, 400);
+    const cur = await env.DB.prepare('SELECT hash, salt FROM passwords WHERE uid = ?').bind(uid).first();
+    if (cur && (await pwHash(String(b.old || ''), cur.salt)) !== cur.hash) return J({ error: 'wrong' }, 401);
+    const salt = rnd(24);
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR REPLACE INTO passwords (uid, hash, salt, created) VALUES (?, ?, ?, ?)').bind(uid, await pwHash(b.password, salt), salt, now()),
+      env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', uid, uid, '', now()),
+    ]);
+    return J({ ok: true, me: await meFull(env, uid, origin) });
   }
   // link another sign-in to this account: the app opens the returned address in the browser, then polls /auth/poll
   if (p === '/api/s/link' && M === 'POST') {
@@ -558,7 +624,7 @@ async function deleteUser(env, id) {
   st.push(env.DB.prepare('DELETE FROM comments WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM likes WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
-    env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
+    env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }

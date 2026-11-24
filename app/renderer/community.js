@@ -44,7 +44,7 @@ const FLAG = '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></sv
 const PIN = '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg>';
 
 async function cmLoadMe() {
-  if (!(await call('cm:signedIn'))) { CM.me = null; cmTb(); return null; }
+  if (!(await call('cm:signedIn'))) { CM.me = null; cmTb(); if (typeof showGate === 'function') showGate(); return null; }
   try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; } catch { CM.me = null; }
   cmTb(); return CM.me;
 }
@@ -350,7 +350,7 @@ async function cmProfile(handle) {
   if ($('#cm-new3')) $('#cm-new3').onclick = () => cmPickClip();
   if (u.isMe) {
     $('#cm-edit').onclick = () => cmEditProfile(u);
-    $('#cm-out').onclick = async () => { await call('cm:signOut'); CM.me = null; cmTb(); CM.view = 'feed'; renderCommunity(); };
+    $('#cm-out').onclick = async () => { await call('cm:signOut'); CM.me = null; cmTb(); CM.view = 'feed'; renderCommunity(); showGate(); };
     const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cmTb(); cmProfile(me.handle); } } catch (e) { flash(friendly(e.message)); } };
     $('#cm-av').onclick = () => img('avatar'); $('#cm-ban').onclick = () => img('banner');
   }
@@ -381,7 +381,7 @@ function cmEditProfile(u) {
     $('[data-n]', c.el).onclick = c.close;
     $('#dl-h', c.el).oninput = (e) => { $('#dl-go', c.el).disabled = e.target.value.trim().toLowerCase() !== u.handle; };
     $('#dl-go', c.el).onclick = async () => {
-      try { await call('cm:api', 'DELETE', '/api/s/me'); await call('cm:signOut').catch(() => {}); CM.me = null; c.close(); m.close(); cmTb(); CM.view = 'feed'; renderCommunity(); flash(cmT('deleted_acc'), 4000); }
+      try { await call('cm:api', 'DELETE', '/api/s/me'); await call('cm:signOut').catch(() => {}); CM.me = null; c.close(); m.close(); cmTb(); CM.view = 'feed'; renderCommunity(); flash(cmT('deleted_acc'), 4000); showGate(); }
       catch (e) { flash(friendly(e.message)); }
     };
   };
@@ -409,7 +409,7 @@ function cmSignInModal(then) {
       <div class="cm-gate-btns" id="sso-m"></div>
       <p class="cm-gate-fine" data-sso-st>${cmT('gate_fine')}</p><p class="cm-agree">${cmT('agree').replace('{t}', `<a data-url="/terms">${cmT('terms')}</a>`).replace('{p}', `<a data-url="/privacy">${cmT('privacy')}</a>`)}</p></div>`, { small: true, onClose: () => { if (CM.signing) { call('cm:cancelSignIn'); CM.signing = false; } } });
   cmSsoButtons($('#sso-m', m.el), () => { m.close(); then && then(); });
-  $$('[data-url]', m.el).forEach((x) => (x.onclick = async () => call('sys:open', (await call('cm:cloud')) + x.dataset.url)));
+  $$('[data-url]', m.el).forEach((x) => (x.onclick = async () => call('sys:open', (await call('cm:cloud')) + x.dataset.url + '?lang=' + (S.settings && S.settings.language === 'en' ? 'en' : 'ar'))));
 }
 
 // ---------- posting a clip ----------
@@ -494,13 +494,28 @@ function cmLinksBox(me) {
   const ids = (me.identities || []);
   return `<div class="cm-fl"><span>${cmT('signins')}</span><div class="cm-idl">${['google', 'discord'].map((pv) => { const x = ids.find((i) => i.provider === pv);
     return `<div class="cm-id ${pv}">${ICO[pv]}<div><b>${pv === 'google' ? 'Google' : 'Discord'}</b><span>${x ? (x.email ? `<bdi dir="ltr">${esc(x.email)}</bdi>` : cmT('linked')) : cmT('not_linked')}</span></div>
-      ${x ? (ids.length > 1 ? `<button class="btn sm ghost" data-unlink="${pv}">${cmT('unlink')}</button>` : `<span class="cm-id-ok">✓</span>`) : `<button class="btn sm" data-link="${pv}">${cmT('link')}</button>`}</div>`; }).join('')}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
+      ${x ? (ids.length > 1 ? `<button class="btn sm ghost" data-unlink="${pv}">${cmT('unlink')}</button>` : `<span class="cm-id-ok">✓</span>`) : `<button class="btn sm" data-link="${pv}">${cmT('link')}</button>`}</div>`; }).join('')}
+    ${(() => { const has = ids.some((i) => i.provider === 'local'); return `<div class="cm-id local"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><div><b>${t('g_pw_row')}</b><span>${has ? `<bdi dir="ltr">@${esc(me.handle)}</bdi>` : cmT('not_linked')}</span></div>
+      <button class="btn sm ${has ? 'ghost' : ''}" data-setpw="${has ? 1 : ''}">${t(has ? 'g_pw_change' : 'g_pw_set')}</button></div>`; })()}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
 }
 function cmBindLinks(el, reopen) {
   $$('[data-link]', el).forEach((b) => (b.onclick = async () => {
     b.disabled = true; b.textContent = cmT('gate_wait');
     try { CM.me = await call('cm:link', b.dataset.link); flash(cmT('linked_ok'), 3500); reopen(); }
     catch (e) { b.disabled = false; b.textContent = cmT('link'); if (!/CANCELLED/.test(e.message)) flash(/already linked/.test(e.message) ? cmT('linked') : friendly(e.message), 4000); }
+  }));
+  $$('[data-setpw]', el).forEach((b) => (b.onclick = () => {
+    const has = !!b.dataset.setpw;
+    const m = modal(`<h3>${t(has ? 'g_pw_change' : 'g_pw_set')}</h3><p class="hint">${t('g_pw_d').replace('{h}', esc(CM.me ? CM.me.handle : ''))}</p>
+      ${has ? `<label class="cm-fl"><span>${t('g_pw_old')}</span><input id="pw-o" type="password" dir="ltr"></label>` : ''}
+      <label class="cm-fl"><span>${t('g_pw_new')}</span><input id="pw-n" type="password" dir="ltr"></label><em class="cm-hint">${t('g_pass_d')}</em>
+      <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-n>${t('cancel')}</button><button class="btn brass" id="pw-go">${t('save')}</button></div>`, { small: true });
+    $('[data-n]', m.el).onclick = m.close;
+    $('#pw-go', m.el).onclick = async () => {
+      const n = $('#pw-n', m.el).value; if (n.length < 8) { flash(t('g_e_pass'), 3000, { kind: 'err' }); return; }
+      try { await call('cm:api', 'POST', '/api/s/password', { password: n, old: has ? $('#pw-o', m.el).value : undefined }); m.close(); await cmLoadMe(); flash(t('g_pw_ok'), 3500); reopen(); }
+      catch (e) { flash(/wrong/.test(e.message) ? t('g_pw_wrong') : friendly(e.message), 3500, { kind: 'err' }); }
+    };
   }));
   $$('[data-unlink]', el).forEach((b) => (b.onclick = async () => {
     try { await call('cm:api', 'DELETE', `/api/s/link/${b.dataset.unlink}`); await cmLoadMe(); reopen(); } catch (e) { flash(friendly(e.message)); }

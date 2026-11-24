@@ -303,11 +303,13 @@ let manualOn = false;    // the person started the replay by hand: never stop it
 let gameCheck = null;
 // the source picker decides it: "Game only" waits for a game, "Whole screen" / a window keep the replay rolling all the time
 const gamesOnly = () => (settings.load().captureMode || 'game') === 'game';
+// Rewynd needs an account: nothing records until the person signs in
+const signedIn = () => !!settings.load().socialToken;
 function exeAlive(exe) {
   return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
 }
 async function onGameSeen(exe) {
-  if (!gamesOnly() || recorder.running || settings.load().firstRun) return;
+  if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
   gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
   try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
   clearInterval(gameCheck);
@@ -389,7 +391,7 @@ function buildTray() {
     ...s.hotkeys.map((h) => ({ label: `${L('احفظ آخر', 'Save last')} ${fmtDur(h.seconds)}  (${h.accel})`, click: () => saveClip(h.seconds, 'tray') })),
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
     { label: recorder.running ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
-      click: async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); } },
+      click: async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
     { type: 'separator' },
     { label: L('إغلاق البرنامج', 'Quit'), click: () => { app.isQuitting = true; app.quit(); } }
   ]));
@@ -422,7 +424,7 @@ function ipc() {
     if (modeCh) manualOn = false;
     if (modeCh && gamesOnly() && recorder.running && !gameRun) await recorder.stop(); // game only, and no game open: wait for one
     else if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
-    else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
+    else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun && signedIn()) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
     if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
     if (modeCh) send('status', recorder.status());
     buildTray();
@@ -434,7 +436,7 @@ function ipc() {
   h('rec:toggleRecord', () => toggleRecording());
   h('rec:pause', () => recorder.recordPause());
   h('rec:screenshot', () => recorder.screenshot());
-  h('rec:toggleBuffer', async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); return recorder.status(); });
+  h('rec:toggleBuffer', async () => { if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); } if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); return recorder.status(); });
   h('rec:redetect', async () => { recorder.encoder = null; recorder.capture = null; await recorder.restart(); return recorder.status(); });
 
   h('lib:list', async () => (await library.list()).map(withUrl));
@@ -482,7 +484,15 @@ function ipc() {
   h('cm:signedIn', () => community.signedIn());
   h('cm:signIn', (prov) => community.signIn(prov));
   h('cm:cancelSignIn', () => community.cancelSignIn());
-  h('cm:signOut', () => community.signOut());
+  h('cm:signOut', async () => { await community.signOut(); manualOn = false; gameRun = null; if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
+  h('cm:local', (kind, body) => community.local(kind, body));
+  // just signed in: start recording the way the chosen source asks
+  h('cm:ready', async () => {
+    const s = settings.load(); if (!signedIn() || recorder.running || s.firstRun) return recorder.status();
+    if (!gamesOnly()) { if (s.autoStartBuffer) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message)); }
+    else if (recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
+    buildTray(); send('status', recorder.status()); return recorder.status();
+  });
   h('cm:api', (method, p, body) => community.api(method, p, body));
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
   h('cm:link', (prov) => community.link(prov));
@@ -702,7 +712,7 @@ app.whenReady().then(async () => {
   // the Store starts Rewynd at sign-in without arguments: a start in the first minutes after boot counts as "at sign-in"
   const atLogin = process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240);
   const hidden = atLogin && s.startMinimized && !s.firstRun;
-  if (!hidden) createWindow();
+  if (!hidden || !signedIn()) createWindow(); // no account yet: always open the window so the sign-in shows
   setTimeout(() => { try { warmOverlay(); } catch {} }, 4000); // ready before the first Ctrl+Shift+Z
   buildTray();
   registerHotkeys();
@@ -715,7 +725,7 @@ app.whenReady().then(async () => {
   setTimeout(() => library.cleanup().catch(() => {}), 60000); setInterval(() => library.cleanup().catch(() => {}), 3600 * 1000);
   setTimeout(toastWindow, 400); // warm up the overlay so the first notice is instant
 
-  if (s.autoStartBuffer && !s.firstRun && !gamesOnly()) recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
+  if (s.autoStartBuffer && !s.firstRun && !gamesOnly() && signedIn()) recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
   voice.start();
   // shown once after an update, only when the owner wrote "what's new"
   const wn = s.whatsNew;
