@@ -4,7 +4,8 @@
 // (the person who uploads is told this before posting).
 
 import { clean as filterText } from './filter.js';
-import { gameMeta, tidyGames, serveCover, coverUrl } from './games.js';
+import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow } from './games.js';
+export { warmGames };
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
@@ -302,7 +303,7 @@ async function login(env, req, origin) {
 }
 
 // ---------------- API ----------------
-export async function social(req, env, url) {
+export async function social(req, env, url, ctx) {
   const p = url.pathname, origin = url.origin, M = req.method;
   if (!p.startsWith('/auth/') && !p.startsWith('/api/s/') && !p.startsWith('/m/') && !p.startsWith('/g/cover/')) return null;
   await schema(env);
@@ -483,9 +484,11 @@ export async function social(req, env, url) {
   if (p === '/api/s/gamecheck') { const n = clean(url.searchParams.get('name'), 60); if (!n) return J({ error: 'name' }, 400); const g = await gameMeta(env, n).catch((e) => ({ error: String(e.message || e) })); return J({ ...g, cover: g.ok === 1 ? coverUrl(origin, g.name) : '' }); }
   if (p === '/api/s/games') {
     await tidyGames(env, 3).catch(() => {}); // older clips: proper game names, and no more "games" that aren't
-    const { results } = await env.DB.prepare(`SELECT p.game, COUNT(*) n, MAX(p.created) last, (SELECT tkey FROM posts q WHERE q.game = p.game AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey, (SELECT key FROM game_icons gi WHERE gi.name = p.game) icon FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND ${OK_USER} GROUP BY p.game ORDER BY n DESC, last DESC LIMIT 30`).all();
-    const ok = new Set(((await env.DB.prepare('SELECT name FROM game_meta WHERE ok = 1').all()).results || []).map((x) => x.name));
-    return J({ games: (results || []).filter((g) => ok.has(g.game)).map((g) => ({ name: g.game, posts: g.n, thumb: media(origin, g.tkey), icon: coverUrl(origin, g.game), cover: coverUrl(origin, g.game) })) });
+    // the games this person plays (names from their PC) come first; a few unchecked names are checked on each visit
+    const mine = String(url.searchParams.get('mine') || '').split('|').map((x) => clean(x, 60)).filter(Boolean).slice(0, 30);
+    const warm = warmGames(env, 8, mine).catch(() => {});
+    if (ctx && ctx.waitUntil) ctx.waitUntil(warm); else await warm;
+    return J({ games: await gameRow(env, origin, mine) });
   }
   if (p === '/api/s/feed') {
     const tab = url.searchParams.get('tab') || 'all', before = Number(url.searchParams.get('before')) || now() + 1, game = clean(url.searchParams.get('game'), 60);

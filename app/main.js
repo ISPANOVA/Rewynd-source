@@ -498,6 +498,7 @@ function ipc() {
     buildTray(); send('status', recorder.status()); return recorder.status();
   });
   h('cm:api', (method, p, body) => community.api(method, p, body));
+  h('games:mine', () => require('./src/games').names());
   h('cm:apiText', (method, p, text) => community.apiText(method, p, text));
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
   h('cm:link', (prov) => community.link(prov));

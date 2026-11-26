@@ -42,4 +42,6 @@ async function learn(exe) {
 const byExe = (exe) => (exe ? load()[exe.toLowerCase()] || null : null);
 function byName(name) { const n = String(name || '').toLowerCase(); return Object.values(load()).find((g) => g.name && g.name.toLowerCase() === n) || null; }
 
-module.exports = { learn, byExe, byName };
+/** Names of the games played on this PC (for the games row: yours first). */
+const names = () => [...new Set(Object.values(load()).filter((g) => g.name && g.game !== false).map((g) => g.name))].slice(0, 30);
+module.exports = { learn, byExe, byName, names };

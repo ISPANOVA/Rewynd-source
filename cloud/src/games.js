@@ -70,6 +70,8 @@ export async function gameMeta(env, raw, fresh) {
   if (!found) { try { found = await fromWikipedia(name0, key); failed = false; } catch { /* keep failed */ } }
   const row = found ? { key, name: found.name, ok: 1, cover: found.cover || '' } : { key, name: name0, ok: failed ? -1 : 0, cover: '' };
   await env.DB.prepare('INSERT OR REPLACE INTO game_meta (key, name, ok, cover, checked) VALUES (?, ?, ?, ?, ?)').bind(row.key, row.name, row.ok, row.cover, Date.now()).run();
+  // its proper name finds it too (covers are served by the proper name)
+  if (row.ok === 1 && gkey(row.name) !== key) await env.DB.prepare('INSERT OR REPLACE INTO game_meta (key, name, ok, cover, checked) VALUES (?, ?, ?, ?, ?)').bind(gkey(row.name), row.name, 1, row.cover, Date.now()).run();
   return row;
 }
 
@@ -97,3 +99,47 @@ export async function serveCover(env, key) {
   return new Response(r.body, { headers: { 'content-type': r.headers.get('content-type') || 'image/jpeg', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' } });
 }
 export const coverUrl = (origin, name) => `${origin}/g/cover/${gkey(name)}`;
+
+// The games row: the popular games on Steam and the Epic Games Store (and other big PC games), so the row is full from day one.
+// Each name is checked once (proper name + cover) — a little at a time, by the scheduled job and on visits.
+export const CATALOG = [
+  'Counter-Strike 2', 'VALORANT', 'Fortnite', 'Grand Theft Auto V', 'Grand Theft Auto VI', 'Minecraft', 'Roblox', 'League of Legends', 'Apex Legends', 'Rocket League',
+  'Call of Duty', 'Marvel Rivals', 'PUBG: BATTLEGROUNDS', 'Dota 2', 'Rust', 'EA SPORTS FC 26', 'Overwatch 2', 'Tom Clancy\'s Rainbow Six Siege', 'Battlefield 6', 'Fall Guys',
+  'Genshin Impact', 'Honkai: Star Rail', 'Zenless Zone Zero', 'Wuthering Waves', 'ELDEN RING', 'Cyberpunk 2077', 'Red Dead Redemption 2', 'Baldur\'s Gate 3', 'Helldivers 2', 'Monster Hunter Wilds',
+  'Black Myth: Wukong', 'Hogwarts Legacy', 'The Witcher 3: Wild Hunt', 'Dead by Daylight', 'Euro Truck Simulator 2', 'Forza Horizon 5', 'Forza Horizon 6', 'The Finals', 'Delta Force', 'Arc Raiders',
+  'Path of Exile 2', 'Warframe', 'Destiny 2', 'War Thunder', 'Sea of Thieves', 'Palworld', 'Lethal Company', 'Phasmophobia', 'R.E.P.O.', 'PEAK',
+  'Schedule I', 'Among Us', 'Terraria', 'Stardew Valley', 'Valheim', 'Garry\'s Mod', 'Team Fortress 2', 'Left 4 Dead 2', 'DayZ', 'ARK: Survival Ascended',
+  'Sons Of The Forest', '7 Days to Die', 'Hunt: Showdown 1896', 'Escape from Tarkov', 'Arma Reforger', 'Squad', 'Street Fighter 6', 'TEKKEN 8', 'Mortal Kombat 1', 'NBA 2K26',
+  'F1 25', 'Assetto Corsa Competizione', 'Need for Speed Unbound', 'Hollow Knight: Silksong', 'Ghost of Tsushima', 'God of War Ragnarök', 'Marvel\'s Spider-Man 2', 'Resident Evil 4', 'Diablo IV', 'World of Warcraft',
+  'Hearthstone', 'Brawlhalla', 'Paladins', 'SMITE 2', 'Deep Rock Galactic', 'Satisfactory', 'Cities: Skylines II', 'Football Manager 2026', 'Sekiro: Shadows Die Twice', 'Dark Souls III',
+];
+
+/** Check a few more names that have not been checked yet (catalog first, then the given extra names). */
+export async function warmGames(env, max = 6, extra = []) {
+  const names = [...extra, ...CATALOG]; let n = 0;
+  for (const raw of names) {
+    if (n >= max) break;
+    const key = gkey(raw); if (!key) continue;
+    const have = await env.DB.prepare('SELECT ok, checked FROM game_meta WHERE key = ?').bind(key).first();
+    if (have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
+    n++; await gameMeta(env, raw).catch(() => {});
+  }
+  return n;
+}
+
+/** Real games for the row: the person's own games, then games with clips (most first), then the popular ones. */
+export async function gameRow(env, origin, mine = []) {
+  const meta = new Map(((await env.DB.prepare('SELECT key, name, cover FROM game_meta WHERE ok = 1').all()).results || []).map((r) => [r.key, r]));
+  const posted = ((await env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT tkey FROM posts q WHERE q.game = p.game AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND COALESCE(u.banned, 0) = 0 GROUP BY p.game ORDER BY n DESC`).all()).results || []);
+  const out = [], seen = new Set();
+  const add = (raw, posts, tkey, own) => {
+    const m = meta.get(gkey(raw)); if (!m) return;
+    const k = gkey(m.name); if (seen.has(k)) { if (own) { const g = out.find((x) => gkey(x.name) === k); if (g) g.mine = true; } return; }
+    seen.add(k); out.push({ name: m.name, posts: posts || 0, cover: `${origin}/g/cover/${k}`, icon: `${origin}/g/cover/${k}`, thumb: tkey ? `${origin}/m/${tkey}` : '', mine: !!own });
+  };
+  const postsOf = new Map(posted.map((p) => [gkey(p.game), p]));
+  for (const raw of mine) { const p = postsOf.get(gkey(raw)); add(raw, p && p.n, p && p.tkey, true); }
+  for (const p of posted) add(p.game, p.n, p.tkey);
+  for (const raw of CATALOG) add(raw, 0, null);
+  return out;
+}

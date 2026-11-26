@@ -1,4 +1,4 @@
-import { social, socialPage, isOwnerReq } from './social.js';
+import { social, socialPage, isOwnerReq, warmGames } from './social.js';
 // Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
@@ -110,7 +110,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': '*' } });
 
     try {
-      const sres = await social(req, env, url); if (sres) return sres;
+      const sres = await social(req, env, url, ctx); if (sres) return sres;
       const spage = await socialPage(req, env, url); if (spage) return spage;
       // ---- public app API ----
       if (p === '/api/config') {
@@ -242,7 +242,7 @@ export default {
     }
   },
 
-  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); }
+  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); ctx.waitUntil(warmGames(env, 40).catch(() => {})); }
 };
 
 async function notFound(env, req) {

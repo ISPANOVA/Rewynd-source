@@ -151,7 +151,9 @@ function cmPickGame(name) {
 }
 async function cmLoadGames() {
   const el = $('#hf-games'); if (!el) return;
-  let games = []; try { games = (await call('cm:api', 'GET', '/api/s/games')).games; } catch {}
+  // every game (the popular Steam / Epic games), the ones played on this PC first
+  const mine = await call('games:mine').catch(() => []);
+  let games = []; try { games = (await call('cm:api', 'GET', '/api/s/games' + (mine && mine.length ? '?mine=' + encodeURIComponent(mine.join('|')) : ''))).games; } catch {}
   if (!el.isConnected) return;
   if (CM.game && !games.some((g) => g.name === CM.game)) { CM.game = ''; const h = $('#hf-title'); if (h) h.textContent = cmT('public'); $$('[data-cmtab]').forEach((x) => (x.hidden = false)); cmLoadFeed(); }
   const all = `<button class="hf-g ${CM.game ? '' : 'on'}" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
@@ -159,6 +161,14 @@ async function cmLoadGames() {
   el.innerHTML = all + games.map((g) => { const pic = g.cover || g.thumb; return `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i class="${g.cover ? 'cov' : ''}" style="${pic ? `background-image:url('${esc(pic)}')${g.thumb && g.cover ? `,url('${esc(g.thumb)}')` : ''}` : ''}">${pic ? '' : esc(initials(g.name))}</i><b dir="auto">${esc(g.name)}</b></button>`; }).join('')
     + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
+  // arrows to move along the row (like a store shelf)
+  let wrap = el.parentElement;
+  if (!wrap.classList.contains('hf-gw')) { wrap = document.createElement('div'); wrap.className = 'hf-gw'; el.replaceWith(wrap); wrap.appendChild(el); wrap.insertAdjacentHTML('beforeend', '<button class="hf-ga prev" aria-label="‹">‹</button><button class="hf-ga next" aria-label="›">›</button>'); }
+  const rtl = document.dir === 'rtl', step = () => Math.max(240, el.clientWidth * 0.8);
+  const upd = () => { const max = el.scrollWidth - el.clientWidth - 2, x = Math.abs(el.scrollLeft); wrap.classList.toggle('at-start', x <= 2); wrap.classList.toggle('at-end', x >= max); };
+  $('.hf-ga.prev', wrap).onclick = () => el.scrollBy({ left: (rtl ? 1 : -1) * step(), behavior: 'smooth' });
+  $('.hf-ga.next', wrap).onclick = () => el.scrollBy({ left: (rtl ? -1 : 1) * step(), behavior: 'smooth' });
+  el.onscroll = upd; requestAnimationFrame(upd);
 }
 
 async function cmLoadFriends() {
