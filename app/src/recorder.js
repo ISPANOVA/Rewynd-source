@@ -444,18 +444,17 @@ class Recorder extends EventEmitter {
   }
 
   // ---------- clips ----------
+  /** The game a clip is from: only a real game (one seen full screen, known by its .exe) — never a window title
+   *  (that gave "Discord voice rooms" and "Desktop" as games). Nothing found = "Desktop". */
   async gameName() {
     try {
       const games = require('./games');
-      const { exe, title } = await this.foreground();
-      if (!exe || /^(explorer|SearchHost|ShellExperienceHost|Rewynd|Qumrh|electron)$/i.test(exe)) {
-        // Rewynd or the desktop is in front, but a game is still open: the clip is from that game
-        const g = this.lastGame && games.byExe(this.lastGame);
-        return (g && g.name) || 'Desktop';
-      }
-      const known = games.byExe(exe); if (known && known.name) return known.name;
-      const pretty = (title && title.length < 40 ? title : exe).replace(/[\\/:*?"<>|]/g, '').trim();
-      return pretty || exe;
+      const { exe } = await this.foreground();
+      const known = exe && games.byExe(exe);
+      if (known && known.name && known.game !== false) return known.name;
+      // the game is behind (Discord, the desktop or Qumrh in front): the game played in the last half hour
+      const g = this.lastGame && Date.now() - (this.lastGameAt || 0) < 30 * 60e3 && games.byExe(this.lastGame);
+      return (g && g.name) || 'Desktop';
     } catch { return 'Desktop'; }
   }
 

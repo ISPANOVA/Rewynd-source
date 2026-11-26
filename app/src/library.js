@@ -332,6 +332,35 @@ function jobDir() {
   try { fs.copyFileSync(font, path.join(d, 'font.ttf')); } catch {}
   return d;
 }
+// files that already carry the watermark (so it is never put on twice)
+const markFile = () => path.join(metaDir(), 'marked.json');
+let MARKED = null;
+const marks = () => { if (!MARKED) { try { MARKED = new Set(JSON.parse(fs.readFileSync(markFile(), 'utf8'))); } catch { MARKED = new Set(); } } return MARKED; };
+const mkey = (f) => path.resolve(f).toLowerCase();
+function isMarked(f) { return marks().has(mkey(f)); }
+function setMarked(f) { const m = marks(); m.add(mkey(f)); if (m.size > 4000) MARKED = new Set([...m].slice(-3000)); try { fs.mkdirSync(metaDir(), { recursive: true }); fs.writeFileSync(markFile(), JSON.stringify([...MARKED])); } catch {} }
+/** A copy of the clip with the watermark (made on the graphics card), or the clip itself when it already has it. */
+async function withMark(file, encoder, onProgress) {
+  if (/\.png$/i.test(file) || isMarked(file)) return file;
+  const p = await probe(file);
+  return exportClip(file, { start: 0, end: p.duration, encoder, volumes: p.tracks.map(() => 1), keepTracks: false, out: path.join(os.tmpdir(), `qumrh-mark-${Date.now()}.mp4`) }, onProgress);
+}
+// ---- Qumrh's watermark: the logo (it turns back like a rewind every few seconds) with the name under it, bottom-right ----
+const even = (x) => Math.max(2, Math.round(x / 2) * 2);
+function wmInputs(job) {
+  for (const f of ['wm-logo.png', 'wm-text.png']) { try { fs.copyFileSync(path.join(__dirname, '..', 'assets', f), path.join(job, f)); } catch {} }
+  return ['-framerate', '30', '-loop', '1', '-i', path.join(job, 'wm-logo.png'), '-i', path.join(job, 'wm-text.png')];
+}
+function wmFilter(fc, v, Wo, Ho, li, ti) {
+  const base = Math.min(Ho, Wo * 1.2); // a tall (9:16) picture gets the same size of mark as a wide one
+  const S = even(base * 0.085), th = even(base * 0.034), tw = even(th * 398 / 130), m = Math.round(base * 0.028);
+  const cw = Math.max(Math.round(S * 0.66), tw), cx = Wo - m - cw / 2;
+  const tx = Math.round(cx - tw / 2), ty = Ho - m - th, lx = Math.round(cx - S / 2), ly = Math.round(ty - S + S * 0.19);
+  fc.push(`[${li}:v]format=rgba,scale=${S}:${S},rotate=a='-2*PI*(1-cos(PI*clip((mod(t,5)-4)/0.9,0,1)))/2':c=none:ow=iw:oh=ih,colorchannelmixer=aa=0.92[wml]`,
+    `[${ti}:v]format=rgba,scale=${tw}:${th},colorchannelmixer=aa=0.92[wmt]`,
+    `${v}[wmt]overlay=${tx}:${ty}[wmv1]`, `[wmv1][wml]overlay=${lx}:${ly}:shortest=1[wmv]`);
+  return '[wmv]';
+}
 const rmJob = (d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} };
 const f3 = (x) => Number(x).toFixed(3);
 function atempoChain(rate) { // atempo accepts 0.5..2 per step
@@ -389,11 +418,12 @@ async function exportClip(file, opts, onProgress) {
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
   const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved;
-  const needsEncode = !!(cropF || vertical || speed !== 1 || slow || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
+  const had = isMarked(file), wm = opts.watermark !== false && !had; // every video that leaves Qumrh carries its mark (once)
+  const needsEncode = !!(wm || cropF || vertical || speed !== 1 || slow || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
   const outDur = slow ? dur + (slow.to - slow.from) * (1 / slow.rate - 1) : dur / speed;
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
-  const done = (r) => { rmJob(job); if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); } fs.renameSync(out, finalOut); return finalOut; };
+  const done = (r) => { rmJob(job); if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); } fs.renameSync(out, finalOut); if (wm || had) setMarked(finalOut); return finalOut; };
   const args = [...(gpu && !blurs.length && !texts.length ? ['-hwaccel', 'auto'] : []), '-ss', start.toFixed(3), '-t', dur.toFixed(3), '-i', file];
 
   if (!needsEncode && !audioTouched) {
@@ -453,6 +483,14 @@ async function exportClip(file, opts, onProgress) {
     const vert = !!vertical, o = next();
     fc.push(`${v}subtitles=cap.srt:fontsdir=.:force_style='FontName=Alexandria,Bold=1,Fontsize=${vert ? 15 : 20},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=${vert ? 70 : 24}'${o}`);
     v = o;
+  }
+
+  // 6) the watermark, on the final picture
+  if (wm) {
+    let Wo = W, Ho = H;
+    if (vertical) { Wo = 1080; Ho = 1920; } else if (opts.height) { Ho = opts.height; Wo = even(W * opts.height / H); }
+    args.push(...wmInputs(job));
+    v = wmFilter(fc, v, Wo, Ho, 1, 2);
   }
 
   // audio: track 0 is the original mix; tracks 1..n are separate sources.
@@ -556,8 +594,9 @@ async function montage(files, opts = {}, onProgress) {
   const infos = []; for (const f of files) infos.push(await probe(f));
   const W = Math.min(1920, infos[0].width || 1920), H = Math.round(W * 9 / 16 / 2) * 2, FPS = Math.min(60, Math.round(infos[0].fps || 60));
   const tr = opts.transition || 'fade', T = tr === 'none' ? 0 : Math.min(0.6, ...infos.map((x) => x.duration / 3));
-  const args = ['-threads', '4'], fc = [];
+  const args = ['-threads', '4'], fc = [], job = jobDir();
   files.forEach((f, i) => { args.push('-i', f); });
+  args.push(...wmInputs(job));
   files.forEach((f, i) => {
     fc.push(`[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS},format=yuv420p,settb=AVTB[v${i}]`);
     if (infos[i].tracks.length) fc.push(`[${i}:a:0]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a${i}]`);
@@ -574,11 +613,13 @@ async function montage(files, opts = {}, onProgress) {
     }
     v = `[vx${i}]`; a = `[ax${i}]`; total = t;
   }
+  v = wmFilter(fc, v, W, H, files.length, files.length + 1);
   const s = settings.load();
   const finalOut = path.join(s.clipsDir, `Montage ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.mp4`), out = finalOut + '.part';
   args.push('-filter_complex', fc.join(';'), '-map', v, '-map', a, ...encoderFor(opts.encoder || 'libx264'), '-b:v', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-f', 'mp4', out);
-  let r = await bin.ffmpegProgress(args, total, onProgress);
-  if (!r.ok && /nvenc|amf|qsv/.test(opts.encoder || '')) { const e = encoderFor(opts.encoder); const i = args.indexOf(e[1]); args.splice(i - 1, e.length, ...encoderFor('libx264')); r = await bin.ffmpegProgress(args, total, onProgress); }
+  let r = await bin.ffmpegProgress(args, total, onProgress, job);
+  if (!r.ok && /nvenc|amf|qsv/.test(opts.encoder || '')) { const e = encoderFor(opts.encoder); const i = args.indexOf(e[1]); args.splice(i - 1, e.length, ...encoderFor('libx264')); r = await bin.ffmpegProgress(args, total, onProgress, job); }
+  rmJob(job);
   if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); }
   fs.renameSync(out, finalOut);
   return finalOut;
@@ -699,4 +740,4 @@ async function importClips(items, _opts, onProgress) {
   return ok;
 }
 
-module.exports = { exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+module.exports = { withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };

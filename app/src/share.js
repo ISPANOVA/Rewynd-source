@@ -134,6 +134,10 @@ async function upload(file, { title, onProgress, onStage } = {}) {
     const recorder = require('./recorder');
     toSend = await library.compress(file, { out: path.join(require('os').tmpdir(), `rewynd-share-${Date.now()}.mp4`), targetMB: Math.floor(limit * 0.9), height: (meta.height || 1080) > 1080 ? 1080 : undefined, encoder: recorder.ffEncoder() }, onProgress).catch((e) => { throw cancelled ? new Error('CANCELLED') : e; });
   }
+  else if (!library.isMarked(file)) { // the shared clip carries Qumrh's mark
+    onStage && onStage('compress');
+    toSend = await library.withMark(file, require('./recorder').ffEncoder(), onProgress).catch((e) => { throw cancelled ? new Error('CANCELLED') : e; });
+  }
   if (cancelled) throw new Error('CANCELLED');
   onStage && onStage('upload');
   const name = title || path.basename(file, '.mp4');
@@ -173,6 +177,11 @@ async function unshare(file) {
 async function discord(file, { message, webhook } = {}) {
   const url = webhook || settings.load().discordWebhook;
   if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url || '')) throw new Error('NO_WEBHOOK');
+  // the clip carries Qumrh's mark (a marked copy is made once, then removed)
+  if (!/\.png$/i.test(file) && !library.isMarked(file)) {
+    const marked = await library.withMark(file, require('./recorder').ffEncoder());
+    try { return await discord(marked, { message, webhook }); } finally { try { fs.unlinkSync(marked); } catch {} }
+  }
   const size = fs.statSync(file).size;
   const text = (message || '').slice(0, 1800);
   if (size <= 9.5 * 1048576) {

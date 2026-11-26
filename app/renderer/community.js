@@ -81,7 +81,7 @@ async function cmNotes() {
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
       ${avatarHtml(n.user, 36)}<span class="nt-tx"><span><b>${nameHtml(n.user)}</b> ${txt(n)}</span>${n.body ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>
       ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
-  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
+  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
   if (r.unread) { call('cm:api', 'POST', '/api/s/notes').catch(() => {}); cmSetUnread(0); }
 }
 // report a clip, a comment or an account
@@ -131,7 +131,7 @@ function cmBindSearch() {
   q.oninput = () => { clearTimeout(tm); const v = q.value.trim(); if (!v) return hide(); tm = setTimeout(async () => {
     const my = ++seq; let r; try { r = await call('cm:api', 'GET', '/api/s/search?q=' + encodeURIComponent(v)); } catch { return; } if (my !== seq) return;
     res.hidden = false;
-    res.innerHTML = (r.games.length ? `<div class="hf-rh">${cmT('games')}</div>` + r.games.map((g) => `<button class="hf-ri" data-sg="${esc(g.name)}"><span class="gi" style="${g.icon ? `background-image:url('${esc(g.icon)}')` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : ''}"></span><b dir="auto">${esc(g.name)}</b><em>${g.posts}</em></button>`).join('') : '')
+    res.innerHTML = (r.games.length ? `<div class="hf-rh">${cmT('games')}</div>` + r.games.map((g) => `<button class="hf-ri" data-sg="${esc(g.name)}"><span class="gi" style="${g.cover || g.icon ? `background-image:url('${esc(g.cover || g.icon)}');background-size:cover` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : ''}"></span><b dir="auto">${esc(g.name)}</b><em>${g.posts}</em></button>`).join('') : '')
       + (r.users.length ? `<div class="hf-rh">${cmT('players')}</div>` + r.users.map((u) => `<button class="hf-ri" data-su="${esc(u.handle)}">${avatarHtml(u, 30)}<b>${nameHtml(u)}</b><em dir="ltr">@${esc(u.handle)}</em></button>`).join('') : '')
       || `<p class="nt-empty">${cmT('no_results')}</p>`;
     $$('[data-sg]', res).forEach((b) => (b.onclick = () => { hide(); q.value = ''; cmPickGame(b.dataset.sg); }));
@@ -155,7 +155,8 @@ async function cmLoadGames() {
   if (!el.isConnected) return;
   if (CM.game && !games.some((g) => g.name === CM.game)) { CM.game = ''; const h = $('#hf-title'); if (h) h.textContent = cmT('public'); $$('[data-cmtab]').forEach((x) => (x.hidden = false)); cmLoadFeed(); }
   const all = `<button class="hf-g ${CM.game ? '' : 'on'}" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
-  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i style="${g.thumb ? `background-image:url('${esc(g.thumb)}')` : g.icon ? `background-image:url('${esc(g.icon)}');background-size:60%;background-repeat:no-repeat` : ''}">${g.thumb || g.icon ? '' : esc(initials(g.name))}${g.icon && g.thumb ? `<u style="background-image:url('${esc(g.icon)}')"></u>` : ''}</i><b dir="auto">${esc(g.name)}</b></button>`).join('')
+  // each game: its cover art (from the server, checked to be a real game), its proper name
+  el.innerHTML = all + games.map((g) => { const pic = g.cover || g.thumb; return `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i class="${g.cover ? 'cov' : ''}" style="${pic ? `background-image:url('${esc(pic)}')${g.thumb && g.cover ? `,url('${esc(g.thumb)}')` : ''}` : ''}">${pic ? '' : esc(initials(g.name))}</i><b dir="auto">${esc(g.name)}</b></button>`; }).join('')
     + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
 }

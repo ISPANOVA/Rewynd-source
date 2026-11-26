@@ -1,4 +1,5 @@
-// Qumrh control panel: only for the owner's account (the server checks this on every request too).
+// Qumrh control panel: everything for the owner; a limited panel for the Qumrh Team (clips, reports, tickets).
+// The server checks every request too.
 // Community numbers, reports, accounts, posted clips, bans, app updates and share links — all in one place.
 const AD = { tab: 'overview', rst: 'open', q: '', users: [], busy: false };
 const A = (ar, en) => (S.settings.language === 'en' ? en : ar);
@@ -17,38 +18,45 @@ const ICA = {
   bans: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>',
   updates: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
   community: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="M18 11v2M18 19v2M22.3 13.5l-1.7 1M15.4 17.5l-1.7 1M22.3 18.5l-1.7-1M15.4 14.5l-1.7-1"/></svg>',
+  tickets: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1a2 2 0 0 1 0-4 2 2 0 0 1 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M14 5v14" stroke-dasharray="2 2.5"/></svg>',
   links: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
 };
-const TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+const adOwner = () => !!(CM.me && CM.me.owner);
+const adStaff = () => !!(CM.me && (CM.me.owner || CM.me.staff === 'team'));
+const TEAM_TABS = ['overview', 'reports', 'clips', 'tickets'];
+const TABS = () => ALL_TABS().filter(([k]) => adOwner() || TEAM_TABS.includes(k));
+const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
-// the rail item appears only for the owner
+// the rail item: the owner and the Qumrh Team
 function adRail() {
   const n = $('#nav-admin'); if (!n) return;
-  n.hidden = !(CM.me && CM.me.owner);
+  n.hidden = !adStaff();
   if (n.hidden && S.view === 'admin') go('home');
 }
 
 async function renderAdmin() {
   const root = $('#view-admin');
-  if (!CM.me || !CM.me.owner) { root.innerHTML = ''; return go('home'); }
+  if (!adStaff()) { root.innerHTML = ''; return go('home'); }
+  if (!TABS().some(([k]) => k === AD.tab)) AD.tab = 'overview';
   root.innerHTML = `
     <div class="ad">
       <aside class="ad-side">
-        <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${A('لوحة التحكم', 'Control panel')}</span></div></div>
-        <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : ''}</button>`).join('')}</nav>
+        <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${adOwner() ? A('لوحة التحكم', 'Control panel') : A('لوحة فريق Qumrh', 'Qumrh Team panel')}</span></div></div>
+        <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : k === 'tickets' ? '<i id="ad-tn" hidden></i>' : ''}</button>`).join('')}</nav>
       </aside>
       <section class="ad-main" id="ad-main"><div class="cm-load"><div class="spin"></div></div></section>
     </div>`;
   $$('[data-adt]', root).forEach((b) => (b.onclick = () => { AD.tab = b.dataset.adt; $$('[data-adt]', root).forEach((x) => x.classList.toggle('on', x === b)); adShow(); }));
   adShow();
   sapi('stats').then((s) => adBadge(s.totals.openReports)).catch(() => {});
+  sapi('tickets?status=open').then((r) => { const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; } }).catch(() => {});
 }
 function adBadge(n) { const b = $('#ad-rn'); if (b) { b.hidden = !n; b.textContent = n; } }
 function adHead(title, sub, right = '') { return `<header class="ad-h"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`; }
 async function adShow() {
   const el = $('#ad-main'); if (!el) return;
   el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
-  try { await ({ overview: adOverview, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks })[AD.tab](el); }
+  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks })[AD.tab](el); }
   catch (e) { el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   pop(el);
 }
@@ -90,7 +98,7 @@ async function adReports(el) {
       <div class="ad-rb"><div class="ad-rt"><span class="ad-tag k-${x.kind}">${K[x.kind]}</span>${x.owner && x.owner.handle ? `<b data-adprof="${esc(x.owner.handle)}"><bdi>@${esc(x.owner.handle)}</bdi></b>` : ''}${x.count > 1 ? `<span class="ad-tag hot">${x.count} ${A('بلاغات', 'reports')}</span>` : ''}${x.gone ? `<span class="ad-tag">${A('محذوف', 'Removed')}</span>` : ''}</div>
         ${x.kind === 'comment' && x.comment ? `<q dir="auto">${esc(x.comment)}</q>` : ''}${x.postTitle ? `<p dir="auto">${esc(x.postTitle)}</p>` : ''}
         <em>${esc(x.reason || '—')} · ${A('من', 'by')} <bdi>@${esc(x.by || '?')}</bdi> · ${adDate(x.created, true)}</em></div>
-      <div class="ad-acts">${x.status === 'open' ? `${x.kind !== 'user' && !x.gone ? `<button class="btn sm red" data-rr="${x.id}">${A('حذف', 'Remove')}</button>` : ''}${x.owner && x.owner.id ? `<button class="btn sm ghost danger-t" data-rb="${x.owner.id}">${A('حظر صاحبه', 'Ban owner')}</button>` : ''}<button class="btn sm ghost" data-rd="${x.id}">${A('تجاهل', 'Dismiss')}</button>` : ''}</div>
+      <div class="ad-acts">${x.status === 'open' ? `${x.kind !== 'user' && !x.gone ? `<button class="btn sm red" data-rr="${x.id}">${A('حذف', 'Remove')}</button>` : ''}${x.owner && x.owner.id && adOwner() ? `<button class="btn sm ghost danger-t" data-rb="${x.owner.id}">${A('حظر صاحبه', 'Ban owner')}</button>` : ''}<button class="btn sm ghost" data-rd="${x.id}">${A('تجاهل', 'Dismiss')}</button>` : ''}</div>
     </div>`).join('') || adEmpty(ICA.reports, AD.rst === 'open' ? A('لا توجد بلاغات مفتوحة', 'No open reports') : A('لا توجد بلاغات مغلقة', 'No closed reports'))}</div>`;
   $$('[data-rst]', el).forEach((b) => (b.onclick = () => { AD.rst = b.dataset.rst; adShow(); }));
   adBindVid(el);
@@ -297,4 +305,67 @@ async function adCommunity(el) {
   };
   if ($('#an-x', el)) $('#an-x', el).onclick = async () => { await sapi('settings', 'POST', { announce: null }); $('#ann')?.remove(); flash(A('أُزيل الإعلان', 'Removed')); adShow(); };
   $('#mf-go', el).onclick = async () => { await sapi('settings', 'POST', { filter: $('#mf-on', el).checked, perMinute: +$('#mf-n', el).value }); flash(A('حُفظ', 'Saved')); };
+}
+
+
+// ---------- tickets: help requests and logs from players (owner and Qumrh Team) ----------
+const TK_KIND = () => ({ bug: A('مشكلة', 'Problem'), recording: A('التسجيل', 'Recording'), account: A('الحساب', 'Account'), community: A('المجتمع', 'Community'), idea: A('اقتراح', 'Idea'), logs: A('سجلات', 'Logs'), other: A('أخرى', 'Other') });
+const TK_ST = () => ({ open: A('مفتوحة', 'Open'), answered: A('تم الرد', 'Answered'), closed: A('مغلقة', 'Closed') });
+async function adTickets(el) {
+  AD.tst = AD.tst || 'open';
+  const r = await sapi('tickets?status=' + AD.tst), K = TK_KIND(), ST = TK_ST();
+  const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; }
+  el.innerHTML = adHead(A('التذاكر', 'Tickets'), A('طلبات المساعدة والسجلات المرسلة من التطبيق. الرد يصل للاعب في الإشعارات.', 'Help requests and logs sent from the app. A reply reaches the player in their notifications.'),
+    `<div class="cm-tabs">${['open', 'answered', 'closed'].map((k) => `<button class="${AD.tst === k ? 'on' : ''}" data-tst="${k}">${ST[k]} <span class="num">${r.counts[k] || 0}</span></button>`).join('')}</div>`)
+    + `<div class="ad-list">${r.tickets.map((x) => `<button class="ad-card ad-tk" data-tk="${x.id}">
+        ${avatarHtml(x.user, 40)}<div class="ad-tkb"><div class="ad-rt"><span class="ad-tag k-${x.kind === 'logs' ? 'user' : 'post'}">${K[x.kind] || x.kind}</span><b dir="auto">${esc(x.subject)}</b>${x.logs ? `<span class="ad-tag">${A('سجلات', 'Logs')}</span>` : ''}</div>
+        <p dir="auto">${esc(String(x.last || '').slice(0, 160))}</p><em><bdi>@${esc(x.user.handle || '?')}</bdi> · ${adDate(x.updated, true)} · #${esc(x.id)}</em></div></button>`).join('')
+      || adEmpty(ICA.tickets, A('لا توجد تذاكر هنا', 'No tickets here'))}</div>`;
+  $$('[data-tst]', el).forEach((x) => (x.onclick = () => { AD.tst = x.dataset.tst; adShow(); }));
+  $$('[data-tk]', el).forEach((x) => (x.onclick = () => adTicket(x.dataset.tk)));
+}
+async function adTicket(id) {
+  const m = modal(`<div class="tk-view"><div class="cm-load"><div class="spin"></div></div></div>`, { paper: false });
+  m.el.classList.add('ad-modal', 'wide');
+  const load = async () => {
+    const r = await sapi('tickets/' + id), tk = r.ticket, u = tk.user || {}, K = TK_KIND(), ST = TK_ST(), info = tk.info || {};
+    $('.tk-view', m.el).innerHTML = `
+      <header class="tk-h"><div><span class="ad-tag">${K[tk.kind] || tk.kind}</span> <span class="ad-tag st-${tk.status}">${ST[tk.status]}</span><h3 dir="auto">${esc(tk.subject)}</h3>
+        <p class="hint">#${esc(tk.id)} · ${adDate(tk.created, true)}</p></div></header>
+      <div class="tk-grid">
+        <div class="tk-chat" id="tk-chat">${r.messages.map((x) => `<div class="tk-msg ${x.staff ? 'staff' : ''}">${avatarHtml(x.user, 30)}<div><b>${x.staff ? `${esc(x.user.name || 'Qumrh')} · ${A('فريق Qumrh', 'Qumrh Team')}` : esc(x.user.name || x.user.handle)}</b><p dir="auto">${esc(x.body)}</p><em>${adDate(x.created, true)}</em></div></div>`).join('')}</div>
+        <aside class="tk-side">
+          <div class="tk-u" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 44)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle || '')}</bdi></span></div></div>
+          <dl class="tk-info">${[['Qumrh', info.version], [A('ويندوز', 'Windows'), info.os], [A('كارت الشاشة', 'Graphics'), info.gpu], [A('التسجيل', 'Recording'), info.mode], [A('الترميز', 'Encoder'), info.encoder]].filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd dir="auto">${esc(v)}</dd></div>`).join('')}</dl>
+          ${tk.logs ? `<button class="btn sm" id="tk-logs">${A('عرض السجلات', 'View logs')}</button>` : `<p class="hint">${A('لم تُرسل سجلات', 'No logs sent')}</p>`}
+          <div class="tk-st">${tk.status !== 'closed' ? `<button class="btn sm ghost" data-tks="closed">${A('إغلاق التذكرة', 'Close ticket')}</button>` : `<button class="btn sm ghost" data-tks="open">${A('إعادة فتحها', 'Reopen')}</button>`}</div>
+        </aside>
+      </div>
+      <form class="tk-reply" id="tk-f"><textarea id="tk-t" rows="3" maxlength="4000" dir="auto" placeholder="${A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications')}"></textarea>
+        <div class="row"><label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="tk-cl"> ${A('أغلقها بعد الرد', 'Close after replying')}</label><span class="grow"></span><button class="btn brass" type="submit">${A('إرسال الرد', 'Send reply')}</button></div></form>`;
+    $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
+    const ch = $('#tk-chat', m.el); ch.scrollTop = ch.scrollHeight;
+    const pr = $('[data-tkprof]', m.el); if (pr && pr.dataset.tkprof) pr.onclick = () => { m.close(); cmProfile(pr.dataset.tkprof); };
+    if ($('#tk-logs', m.el)) $('#tk-logs', m.el).onclick = () => adLogs(id);
+    $$('[data-tks]', m.el).forEach((x) => (x.onclick = async () => { await sapi(`tickets/${id}/reply`, 'POST', { status: x.dataset.tks }); load(); if (AD.tab === 'tickets') adShow(); }));
+    $('#tk-f', m.el).onsubmit = async (e) => {
+      e.preventDefault(); const body = $('#tk-t', m.el).value.trim(); if (!body) return;
+      const btn = $('#tk-f button[type=submit]', m.el); btn.disabled = true;
+      try { await sapi(`tickets/${id}/reply`, 'POST', { body, status: $('#tk-cl', m.el).checked ? 'closed' : 'answered' }); flash(A('أُرسل الرد', 'Reply sent')); load(); if (AD.tab === 'tickets') adShow(); }
+      catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); btn.disabled = false; }
+    };
+  };
+  load().catch((e) => { $('.tk-view', m.el).innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; });
+}
+async function adLogs(id) {
+  const m = modal(`<div class="tk-logs"><div class="cm-load"><div class="spin"></div></div></div>`, { paper: false });
+  m.el.classList.add('ad-modal', 'wide');
+  try {
+    const txt = await call('cm:apiText', 'GET', `/api/s/admin/tickets/${id}/logs`);
+    const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+    $('.tk-logs', m.el).innerHTML = `<header class="tk-h"><h3>${A('السجلات', 'Logs')} · #${esc(id)}</h3><span class="grow"></span><a class="btn sm" href="${url}" download="qumrh-logs-${esc(id)}.txt">${A('حفظ كملف', 'Save as file')}</a></header>
+      <pre dir="ltr">${esc(txt.length > 400000 ? '…' + txt.slice(-400000) : txt)}</pre>`;
+    $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
+    const pre = $('pre', m.el); pre.scrollTop = pre.scrollHeight;
+  } catch (e) { $('.tk-logs', m.el).innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; }
 }

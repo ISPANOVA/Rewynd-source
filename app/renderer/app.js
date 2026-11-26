@@ -1392,13 +1392,13 @@ function go(view) {
   if (view !== 'home') liveStop();
   S.view = view;
   setTimeout(renderChips, 0);
-  const grp = ['settings', 'hotkeys', 'voice'].includes(view) ? 'settings' : view;
+  const grp = ['settings', 'hotkeys', 'voice', 'about'].includes(view) ? 'settings' : view;
   $$('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === grp));
   renderSub(view);
   moveInk();
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
   const root = $('#view-' + view);
-  let r; try { r = ({ home: () => renderHome(true), library: renderLibrary, editor: () => Editor.render(), admin: () => renderAdmin(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
+  let r; try { r = ({ home: () => renderHome(true), library: renderLibrary, editor: () => Editor.render(), admin: () => renderAdmin(), help: () => renderHelp(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
   Promise.resolve(r).then(() => { if (view === 'settings') oneSection(); if (!['settings', 'hotkeys', 'voice', 'about'].includes(view)) stagger(root); else pop(root); }, (e) => console.error(e));
   $('#main').scrollTop = 0;
 }

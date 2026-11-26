@@ -4,6 +4,7 @@
 // (the person who uploads is told this before posting).
 
 import { clean as filterText } from './filter.js';
+import { gameMeta, tidyGames, serveCover, coverUrl } from './games.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
@@ -41,6 +42,12 @@ async function schema(env) {
     `CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, uid TEXT, actor TEXT, kind TEXT, post TEXT, body TEXT, created INTEGER, seen INTEGER DEFAULT 0)`,
     `CREATE INDEX IF NOT EXISTS notes_uid ON notes (uid, created)`,
     `CREATE TABLE IF NOT EXISTS game_icons (name TEXT PRIMARY KEY, key TEXT, created INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, uid TEXT, kind TEXT, subject TEXT, status TEXT DEFAULT 'open', logs TEXT DEFAULT '', info TEXT DEFAULT '', created INTEGER, updated INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS tickets_status ON tickets (status, updated)`,
+    `CREATE INDEX IF NOT EXISTS tickets_uid ON tickets (uid, updated)`,
+    `CREATE TABLE IF NOT EXISTS ticket_msgs (id TEXT PRIMARY KEY, tid TEXT, uid TEXT, staff INTEGER DEFAULT 0, body TEXT, created INTEGER)`,
+    `CREATE INDEX IF NOT EXISTS ticket_msgs_tid ON ticket_msgs (tid, created)`,
+    `CREATE TABLE IF NOT EXISTS game_meta (key TEXT PRIMARY KEY, name TEXT, ok INTEGER, cover TEXT, checked INTEGER)`,
     `CREATE TABLE IF NOT EXISTS identities (provider TEXT, pid TEXT, uid TEXT, email TEXT, created INTEGER, PRIMARY KEY (provider, pid))`,
     `CREATE INDEX IF NOT EXISTS identities_uid ON identities (uid)`,
     `CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT)`,
@@ -174,7 +181,7 @@ async function meOf(env, uid) {
 }
 async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
-  return { ...userOut(u, origin), owner: uid === OWNER_ID, identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : u && u.role === 'team' ? 'team' : '', identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), pinned: u.pinned || '' };
@@ -297,8 +304,9 @@ async function login(env, req, origin) {
 // ---------------- API ----------------
 export async function social(req, env, url) {
   const p = url.pathname, origin = url.origin, M = req.method;
-  if (!p.startsWith('/auth/') && !p.startsWith('/api/s/') && !p.startsWith('/m/')) return null;
+  if (!p.startsWith('/auth/') && !p.startsWith('/api/s/') && !p.startsWith('/m/') && !p.startsWith('/g/cover/')) return null;
   await schema(env);
+  if (p.startsWith('/g/cover/')) return serveCover(env, decodeURIComponent(p.slice(9)));
 
   if (p.startsWith('/m/')) return serveMedia(env, req, decodeURIComponent(p.slice(3)));
   let m;
@@ -451,11 +459,14 @@ export async function social(req, env, url) {
     const dur = Math.round(Number(url.searchParams.get('dur')) || 0); if (dur > MAX_SEC) return J({ error: 'video too long' }, 400);
     const recent = await env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ? AND created > ?').bind(uid, now() - 864e5).first();
     if (recent.n >= 15) return J({ error: 'daily limit' }, 429);
+    // the game: only a real one, by its proper name (checked against Steam / Wikipedia); a window title or "Desktop" is not a game
+    let game = clean(url.searchParams.get('game'), 60);
+    if (game) { const gm = await gameMeta(env, game).catch(() => null); game = gm && gm.ok === 1 ? gm.name : gm && gm.ok === -1 ? game : ''; }
     const removed = await makeRoom(env, len);
     const id = rnd(10), vkey = `s/v/${id}.mp4`;
     await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)')
-      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', clean(url.searchParams.get('game'), 60), vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now()).run();
+      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now()).run();
     return J({ id, removedOld: removed });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/thumb$/.exec(p)) && M === 'PUT') {
@@ -468,9 +479,13 @@ export async function social(req, env, url) {
     await env.DB.prepare('UPDATE posts SET tkey = ?, size = size + ? WHERE id = ?').bind(tkey, buf.byteLength, m[1]).run();
     return J({ ok: true });
   }
+  // what Qumrh knows about a game name (real game or not, proper name, cover) — public, the result is kept
+  if (p === '/api/s/gamecheck') { const n = clean(url.searchParams.get('name'), 60); if (!n) return J({ error: 'name' }, 400); const g = await gameMeta(env, n).catch((e) => ({ error: String(e.message || e) })); return J({ ...g, cover: g.ok === 1 ? coverUrl(origin, g.name) : '' }); }
   if (p === '/api/s/games') {
+    await tidyGames(env, 3).catch(() => {}); // older clips: proper game names, and no more "games" that aren't
     const { results } = await env.DB.prepare(`SELECT p.game, COUNT(*) n, MAX(p.created) last, (SELECT tkey FROM posts q WHERE q.game = p.game AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey, (SELECT key FROM game_icons gi WHERE gi.name = p.game) icon FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND ${OK_USER} GROUP BY p.game ORDER BY n DESC, last DESC LIMIT 30`).all();
-    return J({ games: (results || []).map((g) => ({ name: g.game, posts: g.n, thumb: media(origin, g.tkey), icon: media(origin, g.icon) })) });
+    const ok = new Set(((await env.DB.prepare('SELECT name FROM game_meta WHERE ok = 1').all()).results || []).map((x) => x.name));
+    return J({ games: (results || []).filter((g) => ok.has(g.game)).map((g) => ({ name: g.game, posts: g.n, thumb: media(origin, g.tkey), icon: coverUrl(origin, g.game), cover: coverUrl(origin, g.game) })) });
   }
   if (p === '/api/s/feed') {
     const tab = url.searchParams.get('tab') || 'all', before = Number(url.searchParams.get('before')) || now() + 1, game = clean(url.searchParams.get('game'), 60);
@@ -580,11 +595,61 @@ export async function social(req, env, url) {
       env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE ${OK_USER} AND (u.handle LIKE ? OR lower(u.name) LIKE ?) ORDER BY (u.handle = ?) DESC, (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 12`).bind(like, like, q).all(),
       env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT key FROM game_icons gi WHERE gi.name = p.game) icon, (SELECT tkey FROM posts q2 WHERE q2.game = p.game AND q2.tkey IS NOT NULL ORDER BY q2.created DESC LIMIT 1) tkey FROM posts p WHERE p.game != '' AND lower(p.game) LIKE ? GROUP BY p.game ORDER BY n DESC LIMIT 8`).bind(like).all(),
     ]);
-    return J({ users: (us.results || []).map((u) => userOut(u, origin)), games: (gs.results || []).map((g) => ({ name: g.game, posts: g.n, icon: media(origin, g.icon), thumb: media(origin, g.tkey) })) });
+    return J({ users: (us.results || []).map((u) => userOut(u, origin)), games: (gs.results || []).map((g) => ({ name: g.game, posts: g.n, icon: coverUrl(origin, g.game), cover: coverUrl(origin, g.game), thumb: media(origin, g.tkey) })) });
   }
   if (p === '/api/s/suggest') {
     const { results } = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE ${OK_USER} ${uid ? `AND u.id != ? AND u.id NOT IN (SELECT b FROM follows WHERE a = ?)` : ''} ORDER BY (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 6`).bind(...(uid ? [uid, uid] : [])).all();
     return J({ users: (results || []).map((u) => userOut(u, origin)) });
+  }
+
+  // ---------------- help & support: tickets (the person who opened it and Qumrh's team talk in it) ----------------
+  if (p === '/api/s/tickets') {
+    if (!uid) return need();
+    if (M === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT t.*, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id ORDER BY m.created DESC LIMIT 1) last, (SELECT staff FROM ticket_msgs m WHERE m.tid = t.id ORDER BY m.created DESC LIMIT 1) laststaff FROM tickets t WHERE t.uid = ? ORDER BY t.updated DESC LIMIT 50`).bind(uid).all();
+      return J({ tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last || '', answered: !!t.laststaff, logs: !!t.logs })) });
+    }
+    if (M === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const kind = ['bug', 'recording', 'account', 'community', 'idea', 'logs', 'other'].includes(b.kind) ? b.kind : 'other';
+      const subject = clean(b.subject, 100), body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);
+      if (!subject || (!body && kind !== 'logs')) return J({ error: 'empty' }, 400);
+      const recent = await env.DB.prepare('SELECT COUNT(*) n FROM tickets WHERE uid = ? AND created > ?').bind(uid, now() - 864e5).first();
+      if (recent.n >= 8) return J({ error: 'daily limit' }, 429);
+      const id = rnd(8), t = now();
+      const info = clean(JSON.stringify(b.info || {}), 1500);
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO tickets (id, uid, kind, subject, status, info, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, uid, kind, subject, 'open', info, t, t),
+        env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 0, ?, ?)').bind(rnd(12), id, uid, body || '—', t),
+      ]);
+      return J({ id });
+    }
+  }
+  if ((m = /^\/api\/s\/tickets\/([A-Za-z0-9]+)(\/logs|\/messages)?$/.exec(p))) {
+    if (!uid) return need();
+    const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(m[1]).first();
+    if (!t || t.uid !== uid) return J({ error: 'not found' }, 404);
+    if (!m[2] && M === 'GET') return J(await ticketOut(env, t, origin, false));
+    // the app's logs (text only, private: only the team reads them)
+    if (m[2] === '/logs' && M === 'PUT') {
+      const buf = await req.arrayBuffer(); if (buf.byteLength > 2 * 1024 * 1024) return J({ error: 'too big' }, 413);
+      if (!env.CLIPS) return J({ error: 'storage off' }, 503);
+      const key = `s/logs/${t.id}-${rnd(6)}.txt`;
+      await env.CLIPS.put(key, buf, { httpMetadata: { contentType: 'text/plain; charset=utf-8' } });
+      if (t.logs) await env.CLIPS.delete(t.logs).catch(() => {});
+      await env.DB.prepare('UPDATE tickets SET logs = ?, updated = ? WHERE id = ?').bind(key, now(), t.id).run();
+      return J({ ok: true });
+    }
+    if (m[2] === '/messages' && M === 'POST') {
+      const b = await req.json().catch(() => ({})); const body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);
+      if (!body) return J({ error: 'empty' }, 400);
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 0, ?, ?)').bind(rnd(12), t.id, uid, body, now()),
+        env.DB.prepare("UPDATE tickets SET status = 'open', updated = ? WHERE id = ?").bind(now(), t.id),
+      ]);
+      return J({ ok: true });
+    }
+    if (!m[2] && M === 'POST') { const b = await req.json().catch(() => ({})); if (b.close) await env.DB.prepare("UPDATE tickets SET status = 'closed', updated = ? WHERE id = ?").bind(now(), t.id).run(); return J({ ok: true }); }
   }
   return J({ error: 'not found' }, 404);
 }
@@ -628,10 +693,33 @@ async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }
+
+// one ticket with its conversation (staff = Qumrh's team; the logs only for the team)
+async function ticketOut(env, t, origin, forStaff) {
+  const { results } = await env.DB.prepare('SELECT m.*, u.handle, u.name, u.avatar, u.verified, u.role FROM ticket_msgs m LEFT JOIN users u ON u.id = m.uid WHERE m.tid = ? ORDER BY m.created ASC LIMIT 300').bind(t.id).all();
+  const u = forStaff ? await env.DB.prepare('SELECT id, handle, name, avatar, verified, role, email, created FROM users WHERE id = ?').bind(t.uid).first() : null;
+  let info = {}; try { info = JSON.parse(t.info || '{}'); } catch {}
+  return { ticket: { id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, logs: !!t.logs, info: forStaff ? info : undefined,
+    user: u ? { id: u.id, handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '', email: u.email || '', created: u.created } : undefined },
+    messages: (results || []).map((x) => ({ id: x.id, body: x.body, created: x.created, staff: !!x.staff, user: { handle: x.handle || '', name: x.staff ? x.name || 'Qumrh' : x.name || '', avatar: media(origin, x.avatar), verified: !!x.verified, role: x.role || '' } })) };
+}
+
 async function admin(req, env, url) {
   const keyOk = env.ADMIN_KEY && sameKey(req.headers.get('x-admin-key') || '', env.ADMIN_KEY);
-  if (!keyOk && (await who(env, req)) !== OWNER_ID) return J({ error: 'forbidden' }, 403);
+  const me = keyOk ? OWNER_ID : await who(env, req);
   const p = url.pathname.slice('/api/s/admin/'.length), M = req.method, origin = url.origin; let m;
+  let staff = me === OWNER_ID ? 'owner' : '';
+  if (!staff && me) { const r = await env.DB.prepare('SELECT role, banned FROM users WHERE id = ?').bind(me).first(); if (r && r.role === 'team' && !r.banned) staff = 'team'; }
+  if (!staff) return J({ error: 'forbidden' }, 403);
+  // Qumrh Team: a limited panel — look at the numbers, review clips and reports, remove clips and comments, answer tickets.
+  // Never: accounts (edit, roles, verify, ban, delete, sign out), settings, announcements, updates.
+  if (staff === 'team') {
+    const allowed = (p === 'stats' && M === 'GET') || (p === 'reports' && M === 'GET') || (/^reports\/[A-Za-z0-9]+$/.test(p) && M === 'POST')
+      || (p === 'posts' && M === 'GET') || (/^posts\/[A-Za-z0-9]+$/.test(p) && (M === 'DELETE' || M === 'PATCH')) || (/^users\/[A-Za-z0-9]+\/posts$/.test(p) && M === 'GET')
+      || p === 'tickets' || p.startsWith('tickets/');
+    if (!allowed) return J({ error: 'forbidden' }, 403);
+    if (/^reports\/[A-Za-z0-9]+$/.test(p)) { const b = await req.clone().json().catch(() => ({})); if (b.action && !['remove', 'dismiss', 'done'].includes(b.action)) return J({ error: 'forbidden' }, 403); }
+  }
   if (p === 'users' && M === 'GET') {
     const raw = clean(url.searchParams.get('q'), 60), q = raw.toLowerCase();
     const where = q ? `WHERE u.handle LIKE ?1 OR lower(u.name) LIKE ?1 OR lower(u.email) LIKE ?1 OR u.id = ?2` : '';
@@ -750,6 +838,34 @@ async function admin(req, env, url) {
   if ((m = /^posts\/([A-Za-z0-9]+)$/.exec(p))) {
     if (M === 'DELETE') { const post = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(m[1]).first(); if (post) await deletePost(env, post); return J({ ok: true }); }
     if (M === 'PATCH') { const b = await req.json().catch(() => ({})); if (b.title !== undefined) await env.DB.prepare('UPDATE posts SET title = ? WHERE id = ?').bind(clean(b.title, 120), m[1]).run(); if (b.game !== undefined) await env.DB.prepare('UPDATE posts SET game = ? WHERE id = ?').bind(clean(b.game, 60), m[1]).run(); return J({ ok: true }); }
+  }
+
+  // ---------------- tickets (owner and Qumrh Team) ----------------
+  if (p === 'tickets' && M === 'GET') {
+    const st = ['open', 'answered', 'closed'].includes(url.searchParams.get('status')) ? url.searchParams.get('status') : 'open';
+    const { results } = await env.DB.prepare(`SELECT t.*, u.handle, u.name, u.avatar, u.verified, u.role, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id ORDER BY m.created DESC LIMIT 1) last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.tid = t.id) n FROM tickets t LEFT JOIN users u ON u.id = t.uid WHERE t.status = ? ORDER BY t.updated DESC LIMIT 200`).bind(st).all();
+    const cnt = await env.DB.prepare("SELECT SUM(status = 'open') open, SUM(status = 'answered') answered, SUM(status = 'closed') closed FROM tickets").first();
+    return J({ counts: { open: cnt.open || 0, answered: cnt.answered || 0, closed: cnt.closed || 0 }, tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last || '', messages: t.n, logs: !!t.logs,
+      user: { handle: t.handle || '', name: t.name || '', avatar: media(origin, t.avatar), verified: !!t.verified, role: t.role || '' } })) });
+  }
+  if ((m = /^tickets\/([A-Za-z0-9]+)(\/logs|\/reply)?$/.exec(p))) {
+    const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(m[1]).first(); if (!t) return J({ error: 'not found' }, 404);
+    if (!m[2] && M === 'GET') return J(await ticketOut(env, t, origin, true));
+    if (m[2] === '/logs' && M === 'GET') {
+      if (!t.logs || !env.CLIPS) return J({ error: 'no logs' }, 404);
+      const o = await env.CLIPS.get(t.logs); if (!o) return J({ error: 'no logs' }, 404);
+      return new Response(o.body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="qumrh-logs-${t.id}.txt"` } });
+    }
+    if (m[2] === '/reply' && M === 'POST') {
+      const b = await req.json().catch(() => ({})); const body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);
+      if (!body && !b.status) return J({ error: 'empty' }, 400);
+      const status = ['open', 'answered', 'closed'].includes(b.status) ? b.status : 'answered';
+      const ops = [env.DB.prepare('UPDATE tickets SET status = ?, updated = ? WHERE id = ?').bind(body ? (b.status === 'closed' ? 'closed' : 'answered') : status, now(), t.id)];
+      if (body) ops.push(env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 1, ?, ?)').bind(rnd(12), t.id, me, body, now()));
+      await env.DB.batch(ops);
+      if (body) await notify(env, t.uid, me, 'ticket', t.id, body.slice(0, 140));
+      return J({ ok: true });
+    }
   }
   return J({ error: 'not found' }, 404);
 }

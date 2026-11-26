@@ -23,6 +23,15 @@ async function api(method, p, body) {
   return j;
 }
 
+/** Plain text both ways (the app's logs up to a ticket; the team reads them back). */
+async function apiText(method, p, text) {
+  const headers = { authorization: 'Bearer ' + token() }; let payload = null;
+  if (text !== undefined && text !== null) { payload = Buffer.from(String(text), 'utf8'); headers['content-type'] = 'text/plain; charset=utf-8'; headers['content-length'] = payload.length; }
+  const r = await share.request(cloud() + p, { method, headers, body: payload });
+  if (r.status >= 400) { const j = r.json() || {}; throw new Error(j.error || 'HTTP ' + r.status); }
+  return r.text;
+}
+
 let signing = null;
 async function signIn(provider) {
   if (signing) signing.cancelled = true;
@@ -61,6 +70,7 @@ async function publish(file, { title, game, start = 0, end }, onProgress, onStag
   await library.exportClip(file, { start: from, end: to, targetMB, height: 720, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4)).catch((e) => { throw share.isCancelled() ? new Error('CANCELLED') : e; });
   if (share.isCancelled()) { try { fs.unlinkSync(tmp); } catch {} throw new Error('CANCELLED'); }
   const size = fs.statSync(tmp).size;
+  if (/^(desktop|screenshots|imported)$/i.test(String(game || '').trim())) game = ''; // not a game: the server also checks every name
   const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', dur: String(Math.round(dur)), w: '1280', h: '720' });
   onStage && onStage('upload');
   try {
@@ -120,4 +130,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { api, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };
+module.exports = { apiText, api, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };

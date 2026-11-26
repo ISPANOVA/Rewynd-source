@@ -343,7 +343,7 @@ function startFgWatch() {
       if (!NOT_GAMES.test(exe) && full === '1' && title) {
         const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
-        recorder.lastGame = exe; games.learn(exe).catch(() => {});
+        recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe).catch(() => {});
         onGameSeen(exe);
       }
       if (full !== '1' || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
@@ -403,6 +403,7 @@ function buildTray() {
 const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size, thumbUrl: c.thumb ? pathToFileURL(c.thumb).href + '?v=' + c.size : '' });
 const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
 
+try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf); if (st.size > 6e6) { const n = 2e6, fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); fs.writeFileSync(lf, b); } } catch {}
 function ipc() {
   const h = (ch, fn) => ipcMain.handle(ch, async (_e, ...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
 
@@ -497,6 +498,7 @@ function ipc() {
     buildTray(); send('status', recorder.status()); return recorder.status();
   });
   h('cm:api', (method, p, body) => community.api(method, p, body));
+  h('cm:apiText', (method, p, text) => community.apiText(method, p, text));
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
   h('cm:link', (prov) => community.link(prov));
   h('cm:image', async (kind) => {
@@ -560,6 +562,33 @@ function ipc() {
   h('sys:monitorPreview', async (i) => { const out = path.join(app.getPath('temp'), `smrh_mon_${i}.jpg`); return (await recorder.monitorPreview(i, out)) ? pathToFileURL(out).href + '?t=' + Date.now() : ''; });
   h('sys:pickFolder', async (cur) => { const r = await dialog.showOpenDialog(win, { defaultPath: cur, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
   h('sys:version', () => app.getVersion());
+  // help & support: the app's logs with this PC's basics (no sign-in, keys, passwords or links)
+  h('sys:logs', async () => {
+    const os = require('os'), s = settings.load(), lf = path.join(app.getPath('userData'), 'engine.log');
+    let tail = ''; try { const st = fs.statSync(lf), n = Math.min(st.size, 1_200_000), fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString('utf8'); } catch {}
+    const gpu = await app.getGPUInfo('basic').catch(() => ({}));
+    const hide = /token|webhook|password|secret|key$/i;
+    const safe = JSON.parse(JSON.stringify(s, (k, v) => (hide.test(k) ? (v ? '[hidden]' : v) : v)));
+    const head = [
+      `Qumrh ${app.getVersion()} — ${new Date().toISOString()}`,
+      `Windows ${os.release()} ${os.arch()} · CPU ${os.cpus()[0] && os.cpus()[0].model} ×${os.cpus().length} · RAM ${Math.round(os.totalmem() / 1073741824)} GB`,
+      `GPU ${((gpu.gpuDevice || []).map((g) => `${g.vendorId}:${g.deviceId}${g.active ? ' (active)' : ''} ${g.driverVersion || ''}`).join(' | ')) || '?'}`,
+      `Recorder ${JSON.stringify(recorder.status())}`,
+      `Settings ${JSON.stringify(safe)}`,
+      '----- log -----',
+    ].join('\n');
+    return head + '\n' + tail;
+  });
+  // repair: the recorder starts clean (its own temp files, the picked encoder, the failure memory) — clips and settings stay
+  h('sys:repair', async () => {
+    const os = require('os');
+    for (const f of fs.readdirSync(os.tmpdir()).filter((x) => /^(rewynd-job-|qumrh-mark-|qumrh-cut-|rewynd-share-|smrh_)/.test(x))) { try { fs.rmSync(path.join(os.tmpdir(), f), { recursive: true, force: true }); } catch {} }
+    try { fs.rmSync(path.join(os.tmpdir(), 'smrh-editor'), { recursive: true, force: true }); } catch {}
+    recorder.obsFailed = false; recorder.obsFailures = 0; recorder.perAppFailed = false; recorder.encoder = null; recorder.capture = null;
+    recorder.emit('log', 'repair: fresh start');
+    if (recorder.running) await recorder.restart(); else if (signedIn() && !gamesOnly()) await recorder.start().catch(() => {});
+    return recorder.status();
+  });
   h('sys:log', (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ui ${String(m).slice(0, 2000)}\n`); } catch {} });
   h('sys:testSound', async (name) => { const t = toastWindow(); await toastReady; if (!t.isDestroyed()) t.webContents.executeJavaScript(`window.rwPlay(${JSON.stringify(String(name))})`).catch(() => {}); return true; });
   h('sys:open', (url) => shell.openExternal(url));
