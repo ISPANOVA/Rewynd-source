@@ -356,7 +356,7 @@ function renderStatus() {
   if (S.view === 'home' && hk !== S._homeKey) { S._homeKey = hk; renderHome(); }
 }
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const VIEW_NAME = { admin: 'nav_admin', home: 'nav_home', library: 'nav_library', editor: 'nav_editor', settings: 'nav_settings', hotkeys: 'nav_hotkeys', voice: 'nav_voice', about: 'nav_about' };
+const VIEW_NAME = { admin: 'nav_admin', home: 'nav_home', library: 'nav_library', editor: 'nav_editor', settings: 'nav_settings', hotkeys: 'nav_hotkeys', voice: 'nav_voice', about: 'nav_about', help: 'nav_help' };
 let chipTimer = null;
 function renderChips() {
   const el = $('#tb-chips'); if (!el || !S.settings) return;
