@@ -2146,3 +2146,4 @@ html[dir=rtl] .hf-ga { transform: scaleX(-1); }
 .hf-gw::after { content: ''; position: absolute; top: 0; bottom: 8px; inset-inline-end: 0; width: 60px; pointer-events: none; background: linear-gradient(to var(--fade-dir, left), var(--bg), transparent); }
 html[dir=rtl] .hf-gw::after { --fade-dir: right; }
 .hf-gw.at-end::after { opacity: 0; }
+.hf-g i.cov.logo { background-color: #15171d; background-size: 74% auto, cover; background-position: center, center; background-repeat: no-repeat; }

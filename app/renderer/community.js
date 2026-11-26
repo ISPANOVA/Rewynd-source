@@ -158,7 +158,7 @@ async function cmLoadGames() {
   if (CM.game && !games.some((g) => g.name === CM.game)) { CM.game = ''; const h = $('#hf-title'); if (h) h.textContent = cmT('public'); $$('[data-cmtab]').forEach((x) => (x.hidden = false)); cmLoadFeed(); }
   const all = `<button class="hf-g ${CM.game ? '' : 'on'}" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
   // each game: its cover art (from the server, checked to be a real game), its proper name
-  el.innerHTML = all + games.map((g) => { const pic = g.cover || g.thumb; return `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i class="${g.cover ? 'cov' : ''}" style="${pic ? `background-image:url('${esc(pic)}')${g.thumb && g.cover ? `,url('${esc(g.thumb)}')` : ''}` : ''}">${pic ? '' : esc(initials(g.name))}</i><b dir="auto">${esc(g.name)}</b></button>`; }).join('')
+  el.innerHTML = all + games.map((g) => { const pic = g.cover || g.thumb; return `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}"><i class="${g.cover ? 'cov' : ''}${g.logo ? ' logo' : ''}" style="${pic ? `background-image:url('${esc(pic)}')${g.thumb && g.cover ? `,url('${esc(g.thumb)}')` : ''}` : ''}">${pic ? '' : esc(initials(g.name))}</i><b dir="auto">${esc(g.name)}</b></button>`; }).join('')
     + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
   // arrows to move along the row (like a store shelf)

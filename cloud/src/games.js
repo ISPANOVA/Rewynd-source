@@ -5,7 +5,8 @@
 export const gkey = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[®™©]/g, '').replace(/[^a-z0-9]+/g, '');
 const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|windows|qumrh|rewynd|youtube|twitch|spotify|obs|steam|epicgameslauncher|battlenet)$/;
 const UA = { 'user-agent': 'Qumrh/1.2 (https://rewynd.z7fxgamer.workers.dev; game covers)' };
-const TTL_BAD = 3 * 864e5; // a failed look-up (network) is tried again after a few days
+const TTL_BAD = 3 * 864e5;
+const PIC_FIX = Date.UTC(2026, 10, 26, 3, 40); // games checked before covers came from the page-image query get one more look // a failed look-up (network) is tried again after a few days
 
 function similar(a, b) {
   if (!a || !b) return false;
@@ -53,7 +54,24 @@ async function fromWikipedia(raw, key) {
     if (!similar(gkey(plain), key)) continue;
     const s = await getJSON(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`).catch(() => null);
     if (!s || !/video game|game developed|online game|battle royale/i.test(`${s.description || ''} ${String(s.extract || '').slice(0, 200)}`)) continue;
-    const img = (s.originalimage && s.originalimage.source) || (s.thumbnail && s.thumbnail.source) || '';
+    let img = (s.originalimage && s.originalimage.source) || (s.thumbnail && s.thumbnail.source) || '';
+    // the cover in the article's box is usually not a free picture: the summary leaves it out, the page-image query (any licence) has it
+    if (!img) {
+      const pi = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=original|thumbnail&pithumbsize=600&pilicense=any&titles=${encodeURIComponent(title)}&format=json&origin=*`).catch(() => null);
+      const pg = pi && pi.query && Object.values(pi.query.pages || {})[0];
+      img = (pg && ((pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source))) || '';
+    }
+    // still nothing: the picture named in the article's info box (often the game's logo), as a 600 px image
+    if (!img) {
+      const rv = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&prop=revisions&rvprop=content&rvslots=main&rvsection=0&format=json&formatversion=2&origin=*`).catch(() => null);
+      const txt = rv && rv.query && rv.query.pages && rv.query.pages[0] && rv.query.pages[0].revisions ? rv.query.pages[0].revisions[0].slots.main.content : '';
+      const fm = /\|\s*(?:image|cover|logo)\s*=\s*(?:\[\[(?:File|Image):)?([^|\]\n]+?\.(?:png|jpe?g|svg|webp|gif))/i.exec(txt || '');
+      if (fm) {
+        const ii = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent('File:' + fm[1].trim())}&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&formatversion=2&origin=*`).catch(() => null);
+        const f = ii && ii.query && ii.query.pages && ii.query.pages[0];
+        img = (f && f.imageinfo && (f.imageinfo[0].thumburl || f.imageinfo[0].url)) || '';
+      }
+    }
     return { name: plain, cover: img };
   }
   return null;
@@ -120,9 +138,10 @@ export async function warmGames(env, max = 6, extra = []) {
   for (const raw of names) {
     if (n >= max) break;
     const key = gkey(raw); if (!key) continue;
-    const have = await env.DB.prepare('SELECT ok, checked FROM game_meta WHERE key = ?').bind(key).first();
-    if (have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
-    n++; await gameMeta(env, raw).catch(() => {});
+    const have = await env.DB.prepare('SELECT ok, cover, checked FROM game_meta WHERE key = ?').bind(key).first();
+    const noCover = have && have.ok === 1 && !have.cover && (have.checked < Date.now() - 864e5 || have.checked < PIC_FIX); // a real game still without its picture: look again (daily)
+    if (have && !noCover && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
+    n++; await gameMeta(env, raw, noCover).catch(() => {});
   }
   return n;
 }
@@ -135,7 +154,7 @@ export async function gameRow(env, origin, mine = []) {
   const add = (raw, posts, tkey, own) => {
     const m = meta.get(gkey(raw)); if (!m) return;
     const k = gkey(m.name); if (seen.has(k)) { if (own) { const g = out.find((x) => gkey(x.name) === k); if (g) g.mine = true; } return; }
-    seen.add(k); out.push({ name: m.name, posts: posts || 0, cover: `${origin}/g/cover/${k}`, icon: `${origin}/g/cover/${k}`, thumb: tkey ? `${origin}/m/${tkey}` : '', mine: !!own });
+    seen.add(k); out.push({ name: m.name, posts: posts || 0, logo: /logo|wordmark|\.svg/i.test(m.cover || ''), cover: m.cover ? `${origin}/g/cover/${k}` : '', icon: `${origin}/g/cover/${k}`, thumb: tkey ? `${origin}/m/${tkey}` : '', mine: !!own });
   };
   const postsOf = new Map(posted.map((p) => [gkey(p.game), p]));
   for (const raw of mine) { const p = postsOf.get(gkey(raw)); add(raw, p && p.n, p && p.tkey, true); }
