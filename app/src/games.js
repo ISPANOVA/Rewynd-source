@@ -14,6 +14,10 @@ const save = () => { try { fs.writeFileSync(file(), JSON.stringify(db, null, 1))
 // names that say nothing about the game itself
 const GENERIC = /^(unreal|unity|java|javaw|electron|chromium|launcher|game|client|application|win64|shipping|cryengine|godot|\s*)$|engine|platform se|bootstrap/i;
 const SPECIAL = { javaw: 'Minecraft', 'minecraft.windows': 'Minecraft', 'r5apex': 'Apex Legends', 'cs2': 'Counter-Strike 2', 'gta5': 'Grand Theft Auto V', 'gta5_enhanced': 'Grand Theft Auto V', 'fortniteclient-win64-shipping': 'Fortnite', 'valorant-win64-shipping': 'VALORANT', 'rocketleague': 'Rocket League', 'eldenring': 'ELDEN RING', 'robloxplayerbeta': 'Roblox', 'leagueoflegends': 'League of Legends', 'league of legends': 'League of Legends', 'overwatch': 'Overwatch 2', 'cod': 'Call of Duty', 'fc25': 'EA SPORTS FC 25', 'fc26': 'EA SPORTS FC 26' };
+// multiplayer mods and games whose .exe names say little (FiveM_b3095_GTAProcess, RedM_b1491_GameProcess…)
+const BY_PATTERN = [[/^fivem/i, 'FiveM'], [/^redm/i, 'RedM'], [/^altv/i, 'alt:V'], [/^ragemp|^gta5_rage/i, 'RAGE Multiplayer'], [/^gta5(_enhanced)?$|^playgtav$/i, 'Grand Theft Auto V'], [/^rdr2$/i, 'Red Dead Redemption 2'], [/^rdr$/i, 'Red Dead Redemption'], [/^gtaiv$/i, 'Grand Theft Auto IV'],
+  [/^fc2[4-9]$/i, (e) => 'EA SPORTS FC ' + e.slice(2)], [/^bf6$|^bf2042$/i, (e) => (/6/.test(e) ? 'Battlefield 6' : 'Battlefield 2042')], [/^rainbowsix(_be|_vulkan)?$/i, "Tom Clancy's Rainbow Six Siege"], [/^acshadows$/i, "Assassin's Creed Shadows"], [/^acmirage$/i, "Assassin's Creed Mirage"], [/^acvalhalla$/i, "Assassin's Creed Valhalla"], [/^thecrewmotorfest$/i, 'The Crew Motorfest'], [/^thedivision2$/i, 'The Division 2'], [/^forhonor$/i, 'For Honor'], [/^ts4_x64$/i, 'The Sims 4'], [/^nfs\w*unbound$|^needforspeedunbound$/i, 'Need for Speed Unbound']];
+const byPattern = (exe) => { for (const [re, n] of BY_PATTERN) if (re.test(exe)) return typeof n === 'function' ? n(exe) : n; return ''; };
 const tidy = (s) => String(s || '').replace(/[®™]/g, '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 50);
 
 function ps(cmd) {
@@ -27,7 +31,7 @@ async function learn(exe) {
   const safe = exe.replace(/'/g, "''");
   const out = await ps(`$p=(Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1).Path; if ($p) { $v=(Get-Item -LiteralPath $p).VersionInfo; Write-Output ($p + '|' + $v.ProductName + '|' + $v.FileDescription) }`);
   const [exePath = '', product = '', desc = ''] = out.split('|');
-  let name = SPECIAL[key] || '';
+  let name = SPECIAL[key] || byPattern(key);
   if (!name) for (const c of [product, desc]) { const t = tidy(c); if (t && !GENERIC.test(t) && t.length > 1) { name = t; break; } }
   const g = { name: name || '', path: exePath, icon: '', tried: Date.now() };
   if (exePath) {
@@ -39,7 +43,7 @@ async function learn(exe) {
   d[key] = { ...(d[key] || {}), ...g, name: g.name || (d[key] && d[key].name) || '' }; save();
   return d[key];
 }
-const byExe = (exe) => (exe ? load()[exe.toLowerCase()] || null : null);
+const byExe = (exe) => { if (!exe) return null; const k = exe.toLowerCase(), g = load()[k], pn = byPattern(k); return g ? (pn ? { ...g, name: pn } : g) : pn ? { name: pn } : null; };
 function byName(name) { const n = String(name || '').toLowerCase(); return Object.values(load()).find((g) => g.name && g.name.toLowerCase() === n) || null; }
 
 /** Names of the games played on this PC (for the games row: yours first). */

@@ -1,12 +1,53 @@
-// Real games only: every game name a clip carries is checked once against Steam (then Wikipedia's "video game" pages).
-// A real game gets its proper name and its cover art; anything else ("Desktop", a Discord voice room, a window title) is not a game.
-// Results are kept in D1 (game_meta); covers are served from our own address (/g/cover/<key>) and cached at the edge.
+// Games: every game name a clip carries is checked once — Steam first (its official cover), then Wikipedia — and only real PC games count.
+// Games that live outside Steam (Fortnite, VALORANT, FiveM, RedM…) are known here by name and brand colour: their logo is drawn in white
+// on that colour, like a launcher icon. A game shows in the games row only when someone has posted a clip of it.
+// Results are kept in D1 (game_meta2); pictures are served from our own address (/g/cover/<key>) and cached at the edge.
 
 export const gkey = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[®™©]/g, '').replace(/[^a-z0-9]+/g, '');
-const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|windows|qumrh|rewynd|youtube|twitch|spotify|obs|steam|epicgameslauncher|battlenet)$/;
+const T = 'game_meta2';
+const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|windows|qumrh|rewynd|youtube|twitch|spotify|obs|obs64|steam|steamwebhelper|epicgameslauncher|battlenet|eadesktop|eaapp|ubisoftconnect|upc|rockstargameslauncher|launcher|medal)$/;
+// not on PC (a clip from a PC can't be from these)
+const NOT_PC = new Set(['grandtheftautovi', 'gtavi', 'gta6', 'grandtheftauto6']);
 const UA = { 'user-agent': 'Qumrh/1.2 (https://rewynd.z7fxgamer.workers.dev; game covers)' };
-const TTL_BAD = 3 * 864e5;
-const PIC_FIX = Date.UTC(2026, 10, 26, 3, 40); // games checked before covers came from the page-image query get one more look // a failed look-up (network) is tried again after a few days
+const TTL_BAD = 3 * 864e5; // a failed look-up (network) is tried again after a few days
+
+// other names people / .exe files use for the same game
+const ALIAS = {
+  gta5: 'grandtheftautov', gtav: 'grandtheftautov', grandtheftautovenhanced: 'grandtheftautov', grandtheftautovlegacy: 'grandtheftautov', gta5enhanced: 'grandtheftautov',
+  rdr2: 'reddeadredemption2', rdr: 'reddeadredemption', gta4: 'grandtheftautoiv', gtaiv: 'grandtheftautoiv', gtasa: 'grandtheftautosanandreas',
+  cs2: 'counterstrike2', csgo: 'counterstrike2', counterstrikeglobaloffensive: 'counterstrike2', lol: 'leagueoflegends', r6: 'tomclancysrainbowsixsiege', rainbowsixsiege: 'tomclancysrainbowsixsiege',
+  r5apex: 'apexlegends', pubg: 'pubgbattlegrounds', fc26: 'easportsfc26', fc25: 'easportsfc25', valorantwin64shipping: 'valorant', fortniteclientwin64shipping: 'fortnite', fortniteclient: 'fortnite',
+  overwatch: 'overwatch2', cod: 'callofduty', fivemgtaprocess: 'fivem', redmgameprocess: 'redm', robloxplayerbeta: 'roblox', javaw: 'minecraft', minecraftwindows: 'minecraft',
+};
+// games outside Steam (or better known here): proper name, brand colours (logo drawn white on them), Wikipedia page for the logo
+const KNOWN = {
+  fortnite: { name: 'Fortnite', c: ['#3b2bb0', '#1fa0f0'], wiki: 'Fortnite' },
+  valorant: { name: 'VALORANT', c: ['#ff4655', '#bd2f3d'], wiki: 'Valorant' },
+  leagueoflegends: { name: 'League of Legends', c: ['#0a1428', '#1c3a52'], wiki: 'League of Legends' },
+  minecraft: { name: 'Minecraft', c: ['#3c8527', '#5fa83b'], wiki: 'Minecraft' },
+  roblox: { name: 'Roblox', c: ['#232527', '#3a3d41'], wiki: 'Roblox' },
+  rocketleague: { name: 'Rocket League', c: ['#0a4fd1', '#f26a1b'], wiki: 'Rocket League' },
+  fallguys: { name: 'Fall Guys', c: ['#ff4fa3', '#7a3cff'], wiki: 'Fall Guys' },
+  genshinimpact: { name: 'Genshin Impact', c: ['#3b5b92', '#a07bd6'], wiki: 'Genshin Impact' },
+  honkaistarrail: { name: 'Honkai: Star Rail', c: ['#1d1f3d', '#4b3f8f'], wiki: 'Honkai: Star Rail' },
+  zenlesszonezero: { name: 'Zenless Zone Zero', c: ['#151515', '#f2c200'], wiki: 'Zenless Zone Zero' },
+  hearthstone: { name: 'Hearthstone', c: ['#6b3fa0', '#c08a2b'], wiki: 'Hearthstone' },
+  worldofwarcraft: { name: 'World of Warcraft', c: ['#0b1a33', '#1f5fa8'], wiki: 'World of Warcraft' },
+  fivem: { name: 'FiveM', c: ['#f37021', '#c2410c'], wiki: 'FiveM' },
+  redm: { name: 'RedM', c: ['#b3121b', '#5b0a0e'], wiki: 'Red Dead Redemption 2' , text: 'RedM' },
+  altv: { name: 'alt:V', c: ['#15803d', '#0f5132'], text: 'alt:V' },
+  ragemp: { name: 'RAGE Multiplayer', c: ['#1d4ed8', '#111827'], text: 'RAGE MP' },
+  grandtheftautov: { name: 'Grand Theft Auto V', steam: 3240220 },
+  reddeadredemption2: { name: 'Red Dead Redemption 2', steam: 1174180 },
+};
+// names made shorter for people: "Grand Theft Auto V Enhanced" -> "Grand Theft Auto V", "… - GOTY Edition" -> "…"
+const pretty = (n) => String(n || '').replace(/[®™©]/g, '').replace(/\s*[-—–:]\s*(GOTY|Game of the Year)( Edition)?\s*$/i, '').replace(/\s+(GOTY|Game of the Year) Edition\s*$/i, '')
+  .replace(/\s+(Enhanced|Legacy)\s*$/i, '').replace(/\s*[-—–]\s*Remastered\s*$/i, '').replace(/\s+(Complete|Definitive|Deluxe|Standard|Ultimate) Edition\s*$/i, '').replace(/\s+/g, ' ').trim();
+const steamArt = async (id) => {
+  const base = `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${id}`;
+  const h = await fetch(`${base}/library_600x900.jpg`, { method: 'HEAD', signal: AbortSignal.timeout(3000) }).catch(() => null);
+  return h && h.ok ? `${base}/library_600x900.jpg` : `${base}/header.jpg`;
+};
 
 function similar(a, b) {
   if (!a || !b) return false;
@@ -37,23 +78,21 @@ async function fromSteam(raw, key) {
   const items = await steamItems(raw);
   for (const it of items.slice(0, 6)) {
     if (it.type && it.type !== 'app') continue;
-    if (!similar(gkey(it.name), key)) continue;
-    const base = `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${it.id}`;
-    let cover = `${base}/library_600x900.jpg`;
-    const h = await fetch(cover, { method: 'HEAD', signal: AbortSignal.timeout(3000) }).catch(() => null);
-    if (!h || !h.ok) cover = `${base}/header.jpg`;
-    return { name: it.name.replace(/[®™]/g, '').trim(), cover };
+    if (!similar(gkey(pretty(it.name)), key) && !similar(gkey(it.name), key)) continue;
+    return { name: pretty(it.name), cover: await steamArt(it.id) };
   }
   return null;
 }
 
-async function fromWikipedia(raw, key) {
-  const j = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(raw + ' video game')}&srlimit=4&format=json&origin=*`);
+async function fromWikipedia(raw, key, pcOnly) {
+  const j = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(raw + (pcOnly ? '' : ' video game'))}&srlimit=4&format=json&origin=*`);
   for (const r of (j.query && j.query.search) || []) {
     const title = r.title, plain = title.replace(/\s*\((\d{4} )?video game\)\s*$/i, '');
-    if (!similar(gkey(plain), key)) continue;
+    if (!similar(gkey(plain), key) && !pcOnly) continue;
+    if (pcOnly && gkey(plain) !== gkey(raw)) continue;
     const s = await getJSON(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`).catch(() => null);
-    if (!s || !/video game|game developed|online game|battle royale/i.test(`${s.description || ''} ${String(s.extract || '').slice(0, 200)}`)) continue;
+    if (!s || (!pcOnly && !/video game|game developed|online game|battle royale/i.test(`${s.description || ''} ${String(s.extract || '').slice(0, 200)}`))) continue;
+    if (!pcOnly && !/windows|\bpc\b|personal computer|microsoft/i.test(String(s.extract || ''))) continue; // not on PC
     let img = (s.originalimage && s.originalimage.source) || (s.thumbnail && s.thumbnail.source) || '';
     // the cover in the article's box is usually not a free picture: the summary leaves it out, the page-image query (any licence) has it
     if (!img) {
@@ -72,35 +111,49 @@ async function fromWikipedia(raw, key) {
         img = (f && f.imageinfo && (f.imageinfo[0].thumburl || f.imageinfo[0].url)) || '';
       }
     }
-    return { name: plain, cover: img };
+    return { name: plain, cover: img, logo: /logo|wordmark|\.svg/i.test(img) };
   }
   return null;
 }
 
-/** Look a name up (cached). Returns { key, name, ok, cover }. fresh = ignore the cache (for checking). */
+/** Look a name up (cached). Returns { key, name, ok, cover, logo, c1, c2, text }. fresh = ignore the cache. */
 export async function gameMeta(env, raw, fresh) {
-  const name0 = String(raw || '').replace(/[®™]/g, '').replace(/\s+/g, ' ').trim(), key = gkey(name0);
-  if (!key || key.length < 2 || NOT_GAME.test(key) || /discord|voice|chatting|\bchannel\b/i.test(name0)) return { key, name: name0, ok: 0, cover: '' };
-  const have = await env.DB.prepare('SELECT * FROM game_meta WHERE key = ?').bind(key).first();
+  const name0 = String(raw || '').replace(/[®™]/g, '').replace(/\s+/g, ' ').trim();
+  let key = gkey(name0); key = ALIAS[key] || key;
+  if (/^fivem/.test(key)) key = 'fivem'; else if (/^redm/.test(key)) key = 'redm';
+  const no = { key, name: name0, ok: 0, cover: '', logo: 0, c1: '', c2: '', text: '' };
+  if (!key || key.length < 2 || NOT_GAME.test(key) || NOT_PC.has(key) || /discord|voice|chatting|\bchannel\b/i.test(name0)) return no;
+  const have = await env.DB.prepare(`SELECT * FROM ${T} WHERE key = ?`).bind(key).first();
   if (!fresh && have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) return have;
-  let found = null, failed = false;
-  try { found = await fromSteam(name0, key); } catch { failed = true; }
-  if (!found) { try { found = await fromWikipedia(name0, key); failed = false; } catch { /* keep failed */ } }
-  const row = found ? { key, name: found.name, ok: 1, cover: found.cover || '' } : { key, name: name0, ok: failed ? -1 : 0, cover: '' };
-  await env.DB.prepare('INSERT OR REPLACE INTO game_meta (key, name, ok, cover, checked) VALUES (?, ?, ?, ?, ?)').bind(row.key, row.name, row.ok, row.cover, Date.now()).run();
-  // its proper name finds it too (covers are served by the proper name)
-  if (row.ok === 1 && gkey(row.name) !== key) await env.DB.prepare('INSERT OR REPLACE INTO game_meta (key, name, ok, cover, checked) VALUES (?, ?, ?, ?, ?)').bind(gkey(row.name), row.name, 1, row.cover, Date.now()).run();
+  let row = null, failed = false;
+  const k = KNOWN[key];
+  if (k) {
+    let cover = '', logo = 0;
+    if (k.steam) cover = await steamArt(k.steam).catch(() => '');
+    else if (k.wiki && !k.text) { const w = await fromWikipedia(k.wiki, key, true).catch(() => null); if (w && w.cover) { cover = w.cover; logo = w.logo ? 1 : 0; } }
+    // a logo is drawn white on the brand colours; a real cover is shown as it is; no picture at all = the name on the colours
+    row = { key, name: k.name, ok: 1, cover, logo: k.steam ? 0 : (cover ? logo : 1), c1: (k.c || [])[0] || '', c2: (k.c || [])[1] || '', text: cover ? '' : (k.text || k.name) };
+  } else {
+    let found = null;
+    try { found = await fromSteam(name0, key); } catch { failed = true; }
+    if (!found) { try { found = await fromWikipedia(name0, key); failed = false; } catch { /* keep failed */ } }
+    row = found ? { key, name: found.name, ok: 1, cover: found.cover || '', logo: found.logo ? 1 : 0, c1: found.logo ? '#1b1f2a' : '', c2: found.logo ? '#2c3344' : '', text: '' } : { ...no, ok: failed ? -1 : 0 };
+  }
+  const put = (r) => env.DB.prepare(`INSERT OR REPLACE INTO ${T} (key, name, ok, cover, logo, c1, c2, text, checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(r.key, r.name, r.ok, r.cover, r.logo, r.c1, r.c2, r.text, Date.now()).run();
+  await put(row);
+  // its proper name finds it too (pictures are served by the proper name)
+  if (row.ok === 1 && gkey(row.name) !== key) await put({ ...row, key: gkey(row.name) });
   return row;
 }
 
-/** Make the posts tidy: a real game gets its proper name, anything else loses the game. Returns how many names were looked up. */
+/** Make the posts tidy: a real game gets its proper name, anything else loses the game. */
 export async function tidyGames(env, max = 4) {
-  const { results } = await env.DB.prepare("SELECT DISTINCT game FROM posts WHERE game != '' AND game NOT IN (SELECT name FROM game_meta WHERE ok = 1)").all();
+  const { results } = await env.DB.prepare(`SELECT DISTINCT game FROM posts WHERE game != '' AND game NOT IN (SELECT name FROM ${T} WHERE ok = 1)`).all();
   let n = 0;
   for (const r of results || []) {
     if (n >= max) break;
-    const key = gkey(r.game), cached = await env.DB.prepare('SELECT 1 x FROM game_meta WHERE key = ?').bind(key).first();
-    if (!cached) n++;
+    let key = gkey(r.game); key = ALIAS[key] || key;
+    if (!(await env.DB.prepare(`SELECT 1 x FROM ${T} WHERE key = ?`).bind(key).first())) n++;
     const m = await gameMeta(env, r.game).catch(() => null);
     if (!m || m.ok === -1) continue;
     await env.DB.prepare('UPDATE posts SET game = ? WHERE game = ?').bind(m.ok === 1 ? m.name : '', r.game).run();
@@ -108,57 +161,58 @@ export async function tidyGames(env, max = 4) {
   return n;
 }
 
-/** /g/cover/<key>: the game's cover, from our own address, cached for a month at the edge. */
+/** /g/cover/<key>: the game's picture, from our own address, cached for a month at the edge. */
 export async function serveCover(env, key) {
-  const m = await env.DB.prepare('SELECT cover FROM game_meta WHERE key = ? AND ok = 1').bind(gkey(key)).first();
+  const m = await env.DB.prepare(`SELECT cover FROM ${T} WHERE key = ? AND ok = 1`).bind(gkey(key)).first();
   if (!m || !m.cover) return new Response('not found', { status: 404 });
-  const r = await fetch(m.cover, { headers: UA, cf: { cacheEverything: true, cacheTtl: 30 * 864e2 * 10 } });
+  const r = await fetch(m.cover, { headers: UA, cf: { cacheEverything: true, cacheTtl: 2592000 } });
   if (!r.ok) return new Response('not found', { status: 404 });
   return new Response(r.body, { headers: { 'content-type': r.headers.get('content-type') || 'image/jpeg', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' } });
 }
 export const coverUrl = (origin, name) => `${origin}/g/cover/${gkey(name)}`;
 
-// The games row: the popular games on Steam and the Epic Games Store (and other big PC games), so the row is full from day one.
-// Each name is checked once (proper name + cover) — a little at a time, by the scheduled job and on visits.
+// Games known ahead (checked by the scheduled job, so a first clip of any of them gets its name and picture at once).
+// This list is for recognising games only — the games row shows a game once someone posts a clip of it.
 export const CATALOG = [
-  'Counter-Strike 2', 'VALORANT', 'Fortnite', 'Grand Theft Auto V', 'Grand Theft Auto VI', 'Minecraft', 'Roblox', 'League of Legends', 'Apex Legends', 'Rocket League',
-  'Call of Duty', 'Marvel Rivals', 'PUBG: BATTLEGROUNDS', 'Dota 2', 'Rust', 'EA SPORTS FC 26', 'Overwatch 2', 'Tom Clancy\'s Rainbow Six Siege', 'Battlefield 6', 'Fall Guys',
-  'Genshin Impact', 'Honkai: Star Rail', 'Zenless Zone Zero', 'Wuthering Waves', 'ELDEN RING', 'Cyberpunk 2077', 'Red Dead Redemption 2', 'Baldur\'s Gate 3', 'Helldivers 2', 'Monster Hunter Wilds',
-  'Black Myth: Wukong', 'Hogwarts Legacy', 'The Witcher 3: Wild Hunt', 'Dead by Daylight', 'Euro Truck Simulator 2', 'Forza Horizon 5', 'Forza Horizon 6', 'The Finals', 'Delta Force', 'Arc Raiders',
-  'Path of Exile 2', 'Warframe', 'Destiny 2', 'War Thunder', 'Sea of Thieves', 'Palworld', 'Lethal Company', 'Phasmophobia', 'R.E.P.O.', 'PEAK',
-  'Schedule I', 'Among Us', 'Terraria', 'Stardew Valley', 'Valheim', 'Garry\'s Mod', 'Team Fortress 2', 'Left 4 Dead 2', 'DayZ', 'ARK: Survival Ascended',
-  'Sons Of The Forest', '7 Days to Die', 'Hunt: Showdown 1896', 'Escape from Tarkov', 'Arma Reforger', 'Squad', 'Street Fighter 6', 'TEKKEN 8', 'Mortal Kombat 1', 'NBA 2K26',
-  'F1 25', 'Assetto Corsa Competizione', 'Need for Speed Unbound', 'Hollow Knight: Silksong', 'Ghost of Tsushima', 'God of War Ragnarök', 'Marvel\'s Spider-Man 2', 'Resident Evil 4', 'Diablo IV', 'World of Warcraft',
-  'Hearthstone', 'Brawlhalla', 'Paladins', 'SMITE 2', 'Deep Rock Galactic', 'Satisfactory', 'Cities: Skylines II', 'Football Manager 2026', 'Sekiro: Shadows Die Twice', 'Dark Souls III',
+  // Rockstar
+  'Grand Theft Auto V', 'Red Dead Redemption 2', 'Red Dead Redemption', 'Grand Theft Auto IV', 'Grand Theft Auto: San Andreas – The Definitive Edition', 'Grand Theft Auto: Vice City – The Definitive Edition', 'Grand Theft Auto III – The Definitive Edition', 'Max Payne 3', 'L.A. Noire', 'Bully: Scholarship Edition', 'Midnight Club II', 'FiveM', 'RedM', 'alt:V', 'RAGE Multiplayer',
+  // EA
+  'EA SPORTS FC 26', 'EA SPORTS FC 25', 'Battlefield 6', 'Battlefield 2042', 'Battlefield V', 'Battlefield 1', 'Apex Legends', 'The Sims 4', 'Need for Speed Unbound', 'Need for Speed Heat', 'Need for Speed Most Wanted', 'F1 25', 'F1 24', 'EA SPORTS WRC', 'EA SPORTS UFC 5', 'Madden NFL 26', 'NHL 26', 'EA SPORTS College Football 26', 'Star Wars Jedi: Survivor', 'Star Wars Battlefront II', 'Dead Space', 'Mass Effect Legendary Edition', 'It Takes Two', 'Split Fiction', 'Titanfall 2', 'Skate.', 'Dragon Age: The Veilguard', 'EA SPORTS FC 24',
+  // Ubisoft
+  'Tom Clancy\'s Rainbow Six Siege', 'Assassin\'s Creed Shadows', 'Assassin\'s Creed Mirage', 'Assassin\'s Creed Valhalla', 'Assassin\'s Creed Odyssey', 'Assassin\'s Creed Origins', 'Far Cry 6', 'Far Cry 5', 'Far Cry Primal', 'Watch Dogs: Legion', 'Watch Dogs 2', 'The Division 2', 'Tom Clancy\'s Ghost Recon Breakpoint', 'Tom Clancy\'s Ghost Recon Wildlands', 'The Crew Motorfest', 'For Honor', 'Brawlhalla', 'Trackmania', 'Riders Republic', 'Star Wars Outlaws', 'Avatar: Frontiers of Pandora', 'Prince of Persia: The Lost Crown', 'Skull and Bones', 'XDefiant', 'Anno 1800', 'Anno 117: Pax Romana', 'Rayman Legends', 'Just Dance',
+  // Epic / Riot / others outside Steam
+  'Fortnite', 'Rocket League', 'Fall Guys', 'VALORANT', 'League of Legends', 'Minecraft', 'Roblox', 'Genshin Impact', 'Honkai: Star Rail', 'Zenless Zone Zero', 'Wuthering Waves', 'Hearthstone', 'World of Warcraft', 'Overwatch 2', 'Diablo IV', 'Call of Duty', 'Call of Duty: Warzone', 'Call of Duty: Black Ops 7', 'Escape from Tarkov', 'osu!', 'League of Legends',
+  // the biggest on Steam
+  'Counter-Strike 2', 'Dota 2', 'PUBG: BATTLEGROUNDS', 'Rust', 'Marvel Rivals', 'Delta Force', 'ARC Raiders', 'THE FINALS', 'Deadlock', 'Team Fortress 2', 'Garry\'s Mod', 'Left 4 Dead 2', 'DayZ', 'ARK: Survival Ascended', 'Sons Of The Forest', '7 Days to Die', 'Hunt: Showdown 1896', 'Arma Reforger', 'Arma 3', 'Squad', 'Hell Let Loose', 'War Thunder', 'World of Tanks', 'Warframe', 'Destiny 2', 'Path of Exile 2', 'Lost Ark', 'Sea of Thieves', 'Palworld', 'Lethal Company', 'Phasmophobia', 'R.E.P.O.', 'PEAK', 'Schedule I', 'Among Us', 'Terraria', 'Stardew Valley', 'Valheim', 'Rematch', 'Helldivers 2', 'Monster Hunter Wilds', 'ELDEN RING', 'ELDEN RING NIGHTREIGN', 'Dark Souls III', 'Sekiro: Shadows Die Twice', 'Cyberpunk 2077', 'The Witcher 3: Wild Hunt', 'Baldur\'s Gate 3', 'Black Myth: Wukong', 'Hogwarts Legacy', 'Dead by Daylight', 'Euro Truck Simulator 2', 'American Truck Simulator', 'Forza Horizon 5', 'Forza Horizon 6', 'Assetto Corsa', 'Assetto Corsa Competizione', 'BeamNG.drive', 'Street Fighter 6', 'TEKKEN 8', 'Mortal Kombat 1', 'NBA 2K26', 'WWE 2K25', 'Football Manager 26', 'eFootball', 'Hollow Knight: Silksong', 'Ghost of Tsushima', 'God of War Ragnarök', 'Marvel\'s Spider-Man 2', 'Resident Evil 4', 'Resident Evil Requiem', 'Satisfactory', 'Deep Rock Galactic', 'Cities: Skylines II', 'Paladins', 'SMITE 2', 'Fall Guys', 'Battlefield 6', 'Rocket League',
 ];
 
-/** Check a few more names that have not been checked yet (catalog first, then the given extra names). */
+/** Check a few more names that have not been checked yet (the given names first, then the catalog). */
 export async function warmGames(env, max = 6, extra = []) {
-  const names = [...extra, ...CATALOG]; let n = 0;
+  const names = [...new Set([...extra, ...CATALOG])]; let n = 0;
   for (const raw of names) {
     if (n >= max) break;
-    const key = gkey(raw); if (!key) continue;
-    const have = await env.DB.prepare('SELECT ok, cover, checked FROM game_meta WHERE key = ?').bind(key).first();
-    const noCover = have && have.ok === 1 && !have.cover && (have.checked < Date.now() - 864e5 || have.checked < PIC_FIX); // a real game still without its picture: look again (daily)
-    if (have && !noCover && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
-    n++; await gameMeta(env, raw, noCover).catch(() => {});
+    let key = gkey(raw); key = ALIAS[key] || key; if (!key) continue;
+    const have = await env.DB.prepare(`SELECT ok, checked FROM ${T} WHERE key = ?`).bind(key).first();
+    if (have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
+    n++; await gameMeta(env, raw).catch(() => {});
   }
   return n;
 }
 
-/** Real games for the row: the person's own games, then games with clips (most first), then the popular ones. */
-export async function gameRow(env, origin, mine = []) {
-  const meta = new Map(((await env.DB.prepare('SELECT key, name, cover FROM game_meta WHERE ok = 1').all()).results || []).map((r) => [r.key, r]));
+/** The games row: only games someone has posted a clip of (most clips first), each with its picture. */
+export async function gameRow(env, origin) {
+  const meta = new Map(((await env.DB.prepare(`SELECT key, name, cover, logo, c1, c2, text FROM ${T} WHERE ok = 1`).all()).results || []).map((r) => [r.key, r]));
   const posted = ((await env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT tkey FROM posts q WHERE q.game = p.game AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND COALESCE(u.banned, 0) = 0 GROUP BY p.game ORDER BY n DESC`).all()).results || []);
   const out = [], seen = new Set();
-  const add = (raw, posts, tkey, own) => {
-    const m = meta.get(gkey(raw)); if (!m) return;
-    const k = gkey(m.name); if (seen.has(k)) { if (own) { const g = out.find((x) => gkey(x.name) === k); if (g) g.mine = true; } return; }
-    seen.add(k); out.push({ name: m.name, posts: posts || 0, logo: /logo|wordmark|\.svg/i.test(m.cover || ''), cover: m.cover ? `${origin}/g/cover/${k}` : '', icon: `${origin}/g/cover/${k}`, thumb: tkey ? `${origin}/m/${tkey}` : '', mine: !!own });
-  };
-  const postsOf = new Map(posted.map((p) => [gkey(p.game), p]));
-  for (const raw of mine) { const p = postsOf.get(gkey(raw)); add(raw, p && p.n, p && p.tkey, true); }
-  for (const p of posted) add(p.game, p.n, p.tkey);
-  for (const raw of CATALOG) add(raw, 0, null);
+  for (const p of posted) {
+    const m = meta.get(gkey(p.game)); if (!m) continue;
+    const k = gkey(m.name); if (seen.has(k)) continue; seen.add(k);
+    out.push(gameOut(origin, m, p.n, p.tkey));
+  }
   return out;
 }
+export function gameOut(origin, m, posts, tkey) {
+  const k = gkey(m.name);
+  return { name: m.name, posts: posts || 0, cover: m.cover ? `${origin}/g/cover/${k}` : '', icon: m.cover ? `${origin}/g/cover/${k}` : '', logo: !!m.logo, c1: m.c1 || '', c2: m.c2 || '', text: m.text || '', thumb: tkey ? `${origin}/m/${tkey}` : '' };
+}
+export async function metaMap(env) { return new Map(((await env.DB.prepare(`SELECT key, name, cover, logo, c1, c2, text FROM ${T} WHERE ok = 1`).all()).results || []).map((r) => [r.key, r])); }

@@ -4,7 +4,7 @@
 // (the person who uploads is told this before posting).
 
 import { clean as filterText } from './filter.js';
-import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow } from './games.js';
+import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey } from './games.js';
 export { warmGames };
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
@@ -48,7 +48,7 @@ async function schema(env) {
     `CREATE INDEX IF NOT EXISTS tickets_uid ON tickets (uid, updated)`,
     `CREATE TABLE IF NOT EXISTS ticket_msgs (id TEXT PRIMARY KEY, tid TEXT, uid TEXT, staff INTEGER DEFAULT 0, body TEXT, created INTEGER)`,
     `CREATE INDEX IF NOT EXISTS ticket_msgs_tid ON ticket_msgs (tid, created)`,
-    `CREATE TABLE IF NOT EXISTS game_meta (key TEXT PRIMARY KEY, name TEXT, ok INTEGER, cover TEXT, checked INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS game_meta2 (key TEXT PRIMARY KEY, name TEXT, ok INTEGER, cover TEXT, logo INTEGER DEFAULT 0, c1 TEXT DEFAULT '', c2 TEXT DEFAULT '', text TEXT DEFAULT '', checked INTEGER)`,
     `CREATE TABLE IF NOT EXISTS identities (provider TEXT, pid TEXT, uid TEXT, email TEXT, created INTEGER, PRIMARY KEY (provider, pid))`,
     `CREATE INDEX IF NOT EXISTS identities_uid ON identities (uid)`,
     `CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT)`,
@@ -484,11 +484,9 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/gamecheck') { const n = clean(url.searchParams.get('name'), 60); if (!n) return J({ error: 'name' }, 400); const g = await gameMeta(env, n).catch((e) => ({ error: String(e.message || e) })); return J({ ...g, cover: g.ok === 1 ? coverUrl(origin, g.name) : '' }); }
   if (p === '/api/s/games') {
     await tidyGames(env, 3).catch(() => {}); // older clips: proper game names, and no more "games" that aren't
-    // the games this person plays (names from their PC) come first; a few unchecked names are checked on each visit
-    const mine = String(url.searchParams.get('mine') || '').split('|').map((x) => clean(x, 60)).filter(Boolean).slice(0, 30);
-    const warm = warmGames(env, 8, mine).catch(() => {});
+    const warm = warmGames(env, 6).catch(() => {});
     if (ctx && ctx.waitUntil) ctx.waitUntil(warm); else await warm;
-    return J({ games: await gameRow(env, origin, mine) });
+    return J({ games: await gameRow(env, origin) });
   }
   if (p === '/api/s/feed') {
     const tab = url.searchParams.get('tab') || 'all', before = Number(url.searchParams.get('before')) || now() + 1, game = clean(url.searchParams.get('game'), 60);
@@ -598,7 +596,7 @@ export async function social(req, env, url, ctx) {
       env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE ${OK_USER} AND (u.handle LIKE ? OR lower(u.name) LIKE ?) ORDER BY (u.handle = ?) DESC, (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 12`).bind(like, like, q).all(),
       env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT key FROM game_icons gi WHERE gi.name = p.game) icon, (SELECT tkey FROM posts q2 WHERE q2.game = p.game AND q2.tkey IS NOT NULL ORDER BY q2.created DESC LIMIT 1) tkey FROM posts p WHERE p.game != '' AND lower(p.game) LIKE ? GROUP BY p.game ORDER BY n DESC LIMIT 8`).bind(like).all(),
     ]);
-    return J({ users: (us.results || []).map((u) => userOut(u, origin)), games: (gs.results || []).map((g) => ({ name: g.game, posts: g.n, icon: coverUrl(origin, g.game), cover: coverUrl(origin, g.game), thumb: media(origin, g.tkey) })) });
+    return J({ users: (us.results || []).map((u) => userOut(u, origin)), games: await (async () => { const mm = await metaMap(env); return (gs.results || []).map((g) => { const m = mm.get(gkey(g.game)); return m ? gameOut(origin, m, g.n, g.tkey) : null; }).filter(Boolean); })() });
   }
   if (p === '/api/s/suggest') {
     const { results } = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE ${OK_USER} ${uid ? `AND u.id != ? AND u.id NOT IN (SELECT b FROM follows WHERE a = ?)` : ''} ORDER BY (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 6`).bind(...(uid ? [uid, uid] : [])).all();
