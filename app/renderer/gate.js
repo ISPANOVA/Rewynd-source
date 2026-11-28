@@ -84,7 +84,7 @@ function gateCard(g) {
         <button class="btn brass gt-go" id="gt-go" type="submit">${t(reg ? 'g_go_up' : 'g_go_in')}</button>
       </form>
       <p class="cm-agree gt-agree">${t('cm_agree').replace('{t}', `<a data-url="/terms">${t('cm_terms')}</a>`).replace('{p}', `<a data-url="/privacy">${t('cm_privacy')}</a>`)}</p>`;
-  [...card.children].forEach((el, i, all) => { const o = all.length - 1 - i; el.style.setProperty('--o', o); el.style.setProperty('--dx', ((Math.random() - 0.5) * 160).toFixed(0) + 'px'); el.style.setProperty('--dy', ((Math.random() - 0.3) * 120).toFixed(0) + 'px'); el.style.setProperty('--r', ((Math.random() - 0.5) * 14).toFixed(1) + 'deg'); });
+  [...card.children].forEach((el, i) => el.style.setProperty('--i', i)); // the pieces come in one after another, top to bottom
   cmSsoButtons($('#gt-sso', card), gateDone);
   $$('[data-tab]', card).forEach((b) => (b.onclick = () => { if (GT.tab !== b.dataset.tab) gateSwap(g, b.dataset.tab); }));
   $('#gt-eye', card).onclick = () => { const p = $('#gt-pass', card); p.type = p.type === 'password' ? 'text' : 'password'; };
@@ -165,7 +165,7 @@ function gateRewind(g, quick) {
     if (tc) tc.textContent = '00:00:00';
     setTimeout(() => { g.classList.remove('rewinding'); g.classList.add('play'); if (osd) osd.innerHTML = '<b>▶</b> <span>PLAY</span>'; }, quick ? 0 : 520);
     setTimeout(() => { g.classList.remove('play', 'asm'); }, quick ? 900 : 1700);
-    setTimeout(() => $('#gt-user', g)?.focus(), quick ? 300 : 1100);
+    setTimeout(() => $('#gt-user', g)?.focus({ preventScroll: true }), quick ? 300 : 1100);
   };
   if (quick || gtStill()) return done();
   g.classList.add('rewinding'); if (window.sfxRewind) sfxRewind(1.05, 0.5);
@@ -189,7 +189,7 @@ function gateSwap(g, tab) {
     setTimeout(() => { gateCard(g); card.classList.remove('glitch'); card.classList.add('glitch2'); setTimeout(() => card.classList.remove('glitch2'), 420); }, 230);
   }
   const p = $('#gt-pull span', g); if (p) p.textContent = t(tab === 'up' ? 'g_pull_in' : 'g_pull_up');
-  setTimeout(() => $('#gt-user', g)?.focus(), 300);
+  setTimeout(() => $('#gt-user', g)?.focus({ preventScroll: true }), 300);
 }
 
 async function gateDone(local) {

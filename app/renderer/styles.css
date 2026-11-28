@@ -2273,10 +2273,10 @@ html[dir=rtl] .hf-gw::after { --fade-dir: right; }
 #gate.lit .gt-scene .gt-card > * { opacity: 1; }
 .gt-scene .gt-card { opacity: 0; } #gate.lit .gt-scene .gt-card { opacity: 1; }
 /* the card plays back into place: each piece comes in like a clip played backwards (fast, then a hard stop) */
-#gate.asm .gt-scene .gt-card { animation: gt-cardin .75s cubic-bezier(.7,0,.84,0) both; }
-#gate.asm .gt-scene .gt-card > * { animation: gt-piece .62s cubic-bezier(.7,0,.84,0) both; animation-delay: calc(.1s + var(--o, 0) * 45ms); }
-@keyframes gt-cardin { 0% { opacity: 0; transform: scale(1.08) rotate(2deg); filter: blur(10px) } 100% { opacity: 1; transform: none; filter: none } }
-@keyframes gt-piece { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.9); filter: blur(6px) } 100% { opacity: 1; transform: none; filter: none } }
+#gate.asm .gt-scene .gt-card { animation: gt-cardin .55s cubic-bezier(.2,.8,.2,1) both; }
+#gate.asm .gt-scene .gt-card > * { animation: gt-piece .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.08s + var(--i, 0) * 35ms); }
+@keyframes gt-cardin { 0% { opacity: 0; transform: translateX(46px) scale(.97); filter: blur(8px) } 100% { opacity: 1; transform: none; filter: none } }
+@keyframes gt-piece { 0% { opacity: 0; transform: translateX(28px); filter: blur(4px) } 100% { opacity: 1; transform: none; filter: none } }
 
 /* the logo and its dial */
 .gt-mark { position: relative; width: min(250px, 30vw); aspect-ratio: 1; }
@@ -2368,3 +2368,17 @@ html[dir=rtl] .hf-gw::after { --fade-dir: right; }
 /* 1.2.3: the logo at the top turns back once after saving an edit or posting a clip */
 html:not(.rm) .brand svg.rw-spin { animation: rw-spin .9s cubic-bezier(.45,0,.2,1) !important; }
 @keyframes rw-spin { 0% { transform: rotate(0) scale(1) } 20% { transform: rotate(-50deg) scale(.82) } 70% { transform: rotate(-340deg) scale(1.12); filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), .9)) } 100% { transform: rotate(-360deg) scale(1) } }
+/* the menu under your name (top right): profile, log out */
+.me-menu { position: fixed; z-index: 1200; padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 20px 50px rgba(0,0,0,.5); display: grid; gap: 2px; animation: mm-in .16s var(--e-out, ease) both; transform-origin: top center; }
+.me-menu.bye { animation: mm-out .14s ease both; }
+@keyframes mm-in { from { opacity: 0; transform: translateY(-6px) scale(.97) } to { opacity: 1; transform: none } }
+@keyframes mm-out { to { opacity: 0; transform: translateY(-4px) scale(.98) } }
+.me-menu .mm-who { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; min-width: 0; }
+.me-menu .mm-who > div { min-width: 0; line-height: 1.3; } .me-menu .mm-who b { display: flex; gap: 4px; font-size: 13.5px; white-space: nowrap; overflow: hidden; } .me-menu .mm-who span { font-size: 12px; color: var(--muted); }
+.me-menu button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--text); font: 600 13.5px var(--font); cursor: pointer; text-align: start; }
+.me-menu button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.me-menu button:hover { background: var(--surface-2); }
+.me-menu button.out { color: #ff5a5f; } .me-menu button.out:hover { background: rgba(255,90,95,.12); }
+/* the card's old entry animation must not play again once the rewind is over (it made the card jump) */
+.gt-scene .gt-card { animation: none; }
+.gt-scene .gt-card.shake { animation: gt-shake .4s ease; }

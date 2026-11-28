@@ -54,10 +54,28 @@ function cmTb() {
   const b = $('#tb-me'); if (!b) return;
   b.innerHTML = CM.me ? `${avatarHtml(CM.me, 26)}<span>${esc(CM.me.name)}</span>` : `<span>${cmT('signin')}</span>`;
   b.classList.toggle('in', !!CM.me);
-  b.onclick = () => (CM.me ? cmProfile(CM.me.handle) : cmSignInModal());
+  b.onclick = () => (CM.me ? cmMeMenu(b) : cmSignInModal());
   const bell = $('#tb-bell'); if (bell) { bell.hidden = !CM.me; bell.onclick = cmNotes; }
   if (CM.me) cmPollNotes(); else cmSetUnread(0);
   if (typeof adRail === 'function') adRail();
+}
+// the name at the top: a small menu with the profile and logging out
+function cmMeMenu(btn) {
+  const old = document.querySelector('.me-menu'); if (old) { old.remove(); return; }
+  const m = document.createElement('div'); m.className = 'me-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<div class="mm-who">${avatarHtml(CM.me, 34)}<div><b>${nameHtml(CM.me)}</b><span><bdi dir="ltr">@${esc(CM.me.handle)}</bdi></span></div></div>
+    <button role="menuitem" data-mm="prof"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>${cmT('mm_profile')}</span></button>
+    <button role="menuitem" data-mm="out" class="out"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg><span>${cmT('signout')}</span></button>`;
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), w = Math.max(220, r.width);
+  m.style.width = w + 'px'; m.style.top = (r.bottom + 8) + 'px';
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, document.dir === 'rtl' ? r.left : r.right - w)) + 'px';
+  const close = () => { m.classList.add('bye'); setTimeout(() => m.remove(), 140); document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', esc1, true); };
+  const outside = (e) => { if (!m.contains(e.target) && !btn.contains(e.target)) close(); };
+  const esc1 = (e) => { if (e.key === 'Escape') close(); };
+  setTimeout(() => { document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', esc1, true); });
+  $('[data-mm="prof"]', m).onclick = () => { close(); CM.view = 'profile'; cmProfile(CM.me.handle); };
+  $('[data-mm="out"]', m).onclick = async () => { close(); await call('cm:signOut').catch(() => {}); CM.me = null; cmTb(); CM.view = 'feed'; if (typeof GT !== 'undefined') { GT.lit = false; GT.tab = 'in'; } showGate(); };
 }
 function cmSetUnread(n) { CM.unread = n; const d = $('#tb-bell i'); if (d) { d.textContent = n > 99 ? '99+' : n; d.hidden = !n; } }
 let cmNotesTimer = null;
@@ -513,7 +531,7 @@ async function renderAccount() {
     catch (e) { const k = (/bad link: (\w+)/.exec(e.message) || [])[1]; flash(k ? cmT('bad_link').replace('{n}', LINKS[k] ? LINKS[k][0] : k) : friendly(e.message), 4000, { kind: 'err' }); }
   };
   cmBindLinks(box, () => renderAccount());
-  $('#ac-out').onclick = async () => { await call('cm:signOut').catch(() => {}); CM.me = null; cmTb(); CM.view = 'feed'; showGate(); };
+  $('#ac-out').onclick = async () => { await call('cm:signOut').catch(() => {}); CM.me = null; cmTb(); CM.view = 'feed'; if (typeof GT !== 'undefined') { GT.lit = false; GT.tab = 'in'; } showGate(); };
   $('#ac-del').onclick = () => cmDeleteAccount(CM.me);
 }
 function cmDeleteAccount(u) {
@@ -528,11 +546,12 @@ function cmDeleteAccount(u) {
 }
 
 // ---------- sign in ----------
+// Google / Discord buttons: drawn at once (so nothing jumps in later); the server's answer only turns one off if it isn't set up
 async function cmSsoButtons(box, after) {
-  let prov = {}; try { prov = await call('cm:api', 'GET', '/api/s/providers'); } catch {}
-  if (!box.isConnected) return;
-  box.innerHTML = `<button class="cm-sso g" data-sso="google" ${prov.google ? '' : 'disabled'}>${ICO.google}<span>${cmT('with_google')}</span></button>
-    <button class="cm-sso d" data-sso="discord" ${prov.discord ? '' : 'disabled'}>${ICO.discord}<span>${cmT('with_discord')}</span></button>`;
+  const prov0 = CM.prov || { google: true, discord: true };
+  box.innerHTML = `<button class="cm-sso g" data-sso="google" ${prov0.google ? '' : 'disabled'}>${ICO.google}<span>${cmT('with_google')}</span></button>
+    <button class="cm-sso d" data-sso="discord" ${prov0.discord ? '' : 'disabled'}>${ICO.discord}<span>${cmT('with_discord')}</span></button>`;
+  if (!CM.prov) call('cm:api', 'GET', '/api/s/providers').then((prov) => { CM.prov = prov || {}; if (box.isConnected) $$('[data-sso]', box).forEach((b) => { b.disabled = !CM.prov[b.dataset.sso]; }); }).catch(() => {});
   const st = box.parentElement.querySelector('[data-sso-st]');
   $$('[data-sso]', box).forEach((b) => (b.onclick = async () => {
     if (CM.signing) call('cm:cancelSignIn');
