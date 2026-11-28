@@ -10,7 +10,7 @@ const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|w
 const NOT_PC = new Set(['grandtheftautovi', 'gtavi', 'gta6', 'grandtheftauto6']);
 const UA = { 'user-agent': 'Qumrh/1.2 (https://rewynd.z7fxgamer.workers.dev; game covers)' };
 const TTL_BAD = 3 * 864e5;
-const ART_FIX = Date.UTC(2026, 10, 28, 17, 30); // games looked up before Steam's coded picture folders were handled: one more look // a failed look-up (network) is tried again after a few days
+const ART_FIX = Date.UTC(2026, 10, 28, 17, 50); // games looked up before Steam's coded picture folders were handled: one more look // a failed look-up (network) is tried again after a few days
 
 // other names people / .exe files use for the same game
 const ALIAS = {
@@ -52,7 +52,7 @@ const steamArt = async (id, small) => {
   bases.push(`https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${id}/`);
   for (const b of bases) for (const f of ['library_600x900.jpg', 'library_600x900_2x.jpg', 'header.jpg']) {
     const h = await fetch(b + f, { method: 'HEAD', signal: AbortSignal.timeout(3000) }).catch(() => null);
-    if (h && h.ok) return b + f;
+    if (h && h.ok && Number(h.headers.get('content-length') || 99999) > 8000) return b + f; // a missing picture comes back as a tiny grey stand-in
   }
   // last: the store's own record of the game (its header picture, wherever it lives)
   const d = await getJSON(`https://store.steampowered.com/api/appdetails?appids=${id}&filters=basic`).catch(() => null);
