@@ -122,7 +122,7 @@ function gatePull(g) {
     if ((e.button !== undefined && e.button !== 0) || g.classList.contains('rewinding')) return; e.preventDefault();
     on = true; x0 = e.clientX; k = 256 / svg.getBoundingClientRect().width;
     arr.setPointerCapture && arr.setPointerCapture(e.pointerId);
-    g.classList.add('pulling'); g.classList.remove('snap', 'home', 'nudge');
+    g.classList.add('pulling'); g.classList.remove('snap', 'home', 'nudge'); if (window.sfxGrab) sfxGrab();
   };
   const move = (e) => {
     if (!on) return;
@@ -168,7 +168,7 @@ function gateRewind(g, quick) {
     setTimeout(() => $('#gt-user', g)?.focus(), quick ? 300 : 1100);
   };
   if (quick || gtStill()) return done();
-  g.classList.add('rewinding');
+  g.classList.add('rewinding'); if (window.sfxRewind) sfxRewind(1.05, 0.5);
   const mark = $('#gt-mark', g); mark.classList.remove('rw'); void mark.offsetWidth; mark.classList.add('rw');
   // the timecode runs back, fast at first and slowing down to zero
   const from = 3600 * 0 + 60 * (12 + Math.floor(Math.random() * 40)) + Math.floor(Math.random() * 60), t0 = performance.now(), T = 1100;
@@ -184,6 +184,7 @@ function gateSwap(g, tab) {
   GT.tab = tab;
   const mark = $('#gt-mark', g); if (mark) { mark.classList.remove('rw2'); void mark.offsetWidth; mark.classList.add('rw2'); }
   if (gtStill()) { gateCard(g); } else {
+    if (window.sfxRewind) sfxRewind(0.42, 0.4);
     card.classList.add('glitch');
     setTimeout(() => { gateCard(g); card.classList.remove('glitch'); card.classList.add('glitch2'); setTimeout(() => card.classList.remove('glitch2'), 420); }, 230);
   }

@@ -606,7 +606,7 @@ async function cmPublish(c) {
     const b = $('#pb-go', m.el); b.disabled = true; $('#pb-pr', m.el).classList.remove('hidden'); posting = true;
     try {
       const r = await call('cm:publish', c.file, { title: $('#pb-t', m.el).value.trim(), game: $('#pb-g', m.el).value.trim(), start: long ? from : 0, end: long ? from + 60 : undefined });
-      off(); m.close(); flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
+      off(); m.close(); if (window.rwSpin) rwSpin(); flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
       if (r.removedOld) flash(cmT('pruned'), 5000);
       if (S.view === 'home' && CM.view !== 'profile') renderCommunity();
     } catch (e) { posting = false; if (/CANCELLED/.test(e.message)) { if (m.el.isConnected) { b.disabled = false; $('#pb-pr', m.el).classList.add('hidden'); } return; } b.disabled = false; $('#pb-st', m.el).textContent = /daily/.test(e.message) ? cmT('daily') : /401|sign in/.test(e.message) ? cmT('need_signin') : friendly(e.message); }

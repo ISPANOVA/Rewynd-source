@@ -12,6 +12,7 @@ const HELP_IC = {
 };
 // what changed, newest first
 const HELP_NEWS = () => [
+  ['1.2.3', HL('دخول جديد: اسحب سهمي الشعار واتركهما فيُعاد الزمن إلى شاشة الدخول · صوت شريط يُعاد للخلف · الشعار يلف عند حفظ تعديل أو نشر لقطة · نصوص وستيكرات وتبطيء وتسريع في المحرر · صفحة لكل لعبة ومتابعتها', 'New way in: pull the logo’s arrows and let go to rewind into sign-in · A tape-rewind sound · The logo turns when you save an edit or post a clip · Text, stickers, slow and fast parts in the editor · A page for every game, and following games')],
   ['1.2.2', HL('ألعاب حقيقية فقط في قائمة الألعاب بصورتها واسمها · علامة Qumrh على كل فيديو تشاركه · صفحة المساعدة والتذاكر · إصلاح التسجيل بضغطة', 'Real games only in the games row, with their art and name · Qumrh mark on every clip you share · Help page and tickets · One-click repair')],
   ['1.2.1', HL('صوت كارت الكابتشر في التسجيل وفي المعاينة مباشرةً · رسالة المعاينة تختفي وحدها', 'Capture card sound in recordings and live in the preview · The preview notice fades by itself')],
   ['1.2.0', HL('محرر جديد: قص أجزاء متعددة، قص الصورة، معاينة النتيجة · مشغّل واحد في كل مكان · شعار جديد · معاينة كاملة للشاشة', 'New editor: cut several parts, crop, preview the result · One player everywhere · New logo · Full-screen preview')],

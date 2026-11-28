@@ -497,6 +497,7 @@ const Editor = {
         const done = await call('lib:replace', this.clip.file, out);
         await refreshClips(); flash(t('replaced'), 3500); doneScreen(done);
       } else { await refreshClips(); doneScreen(out); }
+      if (window.rwSpin) rwSpin();
     } catch (e) { flash(t('error') + ': ' + e.message.slice(0, 200), 5000); }
     off(); btn.disabled = false;
   },

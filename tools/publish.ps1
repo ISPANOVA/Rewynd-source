@@ -19,15 +19,18 @@ $mand = (Read-Host 'Mandatory update? (y/N)') -eq 'y'
 $pkg = [regex]::Replace($pkg, '"version":\s*"[^"]+"', "`"version`": `"$ver`"", 1)
 [IO.File]::WriteAllText($pkgPath, $pkg)
 
-$Out = Join-Path $Root 'dist'
-try { if (Test-Path (Join-Path $Out 'win-unpacked')) { Remove-Item (Join-Path $Out 'win-unpacked') -Recurse -Force -ErrorAction Stop } }
-catch { $Out = Join-Path $Root ('dist\build-' + (Get-Date -Format 'MMddHHmmss')) }
+# built in a work folder outside the project; only the finished files are put in dist (no extra folders there)
+$Dist = Join-Path $Root 'dist'; New-Item -ItemType Directory -Force -Path $Dist | Out-Null
+$Out = Join-Path $env:LOCALAPPDATA 'Temp\qumrh-build' # the long path (TEMP can be a short 8.3 name)
+try { if (Test-Path $Out) { Remove-Item $Out -Recurse -Force -ErrorAction Stop } }
+catch { $Out = Join-Path $env:LOCALAPPDATA ('Temp\qumrh-build-' + (Get-Date -Format 'MMddHHmmss')) }
 Push-Location $App
 & npx electron-builder --win nsis --x64 "-c.directories.output=$Out"
 Pop-Location
-$file = Join-Path $Out "Qumrh-Setup-$ver.exe"
 & (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root -Out $Out
-$patchFile = Join-Path $Out "Qumrh-Patch-$ver.zip"
+foreach ($n in @("Qumrh-Setup-$ver.exe", "Qumrh-Setup-$ver.exe.blockmap", "Qumrh-Patch-$ver.zip", 'latest.yml')) { $f = Join-Path $Out $n; if (Test-Path $f) { Copy-Item $f $Dist -Force } }
+$file = Join-Path $Dist "Qumrh-Setup-$ver.exe"
+$patchFile = Join-Path $Dist "Qumrh-Patch-$ver.zip"
 if (-not (Test-Path $file)) { Write-Host 'Build failed.' -ForegroundColor Red; exit 1 }
 
 $cfgPath = Join-Path $PSScriptRoot 'publish.json'

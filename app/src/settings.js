@@ -70,6 +70,7 @@ function defaults() {
     startWithWindows: true,
     startMinimized: true,
     soundCue: true,
+    uiSounds: true,            // interface sounds (the tape rewind of the sign-in, the logo turn)
     noOverlap: true,             // a new clip never repeats footage already in the previous one
     cooldownSeconds: 6,          // same trigger fired again within this time = one clip
     autoStartBuffer: true,

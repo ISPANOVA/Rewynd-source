@@ -132,15 +132,19 @@ Push-Location $Cloud
 Pop-Location
 
 Write-Host "[3] Installer" -ForegroundColor Yellow
-# the last build folder can be locked by another program; then this build goes into a fresh folder
-$Out = Join-Path $Root 'dist'
-try { if (Test-Path (Join-Path $Out 'win-unpacked')) { Remove-Item (Join-Path $Out 'win-unpacked') -Recurse -Force -ErrorAction Stop } }
-catch { $Out = Join-Path $Root ('dist\build-' + (Get-Date -Format 'MMddHHmmss')); Warn "previous build folder is in use, building into $Out" }
+# built in a work folder outside the project; only the finished files are put in dist (no extra folders there)
+$Dist = Join-Path $Root 'dist'; New-Item -ItemType Directory -Force -Path $Dist | Out-Null
+$Out = Join-Path $env:LOCALAPPDATA 'Temp\qumrh-build' # the long path (TEMP can be a short 8.3 name)
+try { if (Test-Path $Out) { Remove-Item $Out -Recurse -Force -ErrorAction Stop } }
+catch { $Out = Join-Path $env:LOCALAPPDATA ('Temp\qumrh-build-' + (Get-Date -Format 'MMddHHmmss')) }
 Push-Location $App
 & npx electron-builder --win nsis --x64 "-c.directories.output=$Out"
 Pop-Location
 & (Join-Path $PSScriptRoot 'patch.ps1') -Root $Root -Out $Out
-$setup = Get-ChildItem $Out -Filter 'Qumrh-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$ver = (Get-Content (Join-Path $App 'package.json') -Raw | ConvertFrom-Json).version
+foreach ($n in @("Qumrh-Setup-$ver.exe", "Qumrh-Setup-$ver.exe.blockmap", "Qumrh-Patch-$ver.zip", 'latest.yml')) { $f = Join-Path $Out $n; if (Test-Path $f) { Copy-Item $f $Dist -Force } }
+$setup = Get-Item (Join-Path $Dist "Qumrh-Setup-$ver.exe")
+Ok "release files in dist: Qumrh-Setup-$ver.exe, Qumrh-Patch-$ver.zip"
 
 Write-Host "[4] Reinstalling on this PC" -ForegroundColor Yellow
 Get-Process -Name 'Rewynd', 'Qumrh' -ErrorAction SilentlyContinue | Stop-Process -Force

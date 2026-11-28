@@ -1140,6 +1140,7 @@ async function renderSettings() {
       ${setting(t('s_minimized'), '', sw('g-min', s.startMinimized))}
       ${setting(t('s_autobuf'), '', sw('g-auto', s.autoStartBuffer))}
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
+      ${setting(t('s_uisound'), t('s_uisound_d'), sw('g-uisound', s.uiSounds !== false))}
       ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
     </div>
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
@@ -1227,6 +1228,7 @@ async function renderSettings() {
   $('#g-imp').onclick = () => importFlow(false);
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
+  $('#g-uisound').onchange = (e) => { saveSettings({ uiSounds: e.target.checked }); if (e.target.checked && window.sfxRewind) sfxRewind(0.42, 0.4); };
   $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
 }
 

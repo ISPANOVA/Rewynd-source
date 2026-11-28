@@ -12,8 +12,11 @@ function IsSkipped($rel) { return (IsPatched $rel) -or (($rel -match '^[^/]+\.ex
 $lines = New-Object System.Collections.Generic.List[string]
 $files = New-Object System.Collections.Generic.List[string]
 foreach ($f in Get-ChildItem -LiteralPath $wu -Recurse -File -Force) {
-  $rel = $f.FullName.Substring($wu.Length + 1).Replace('\', '/').ToLowerInvariant()
-  if (IsPatched $rel) { $files.Add($f.FullName.Substring($wu.Length + 1)) }
+  # the path after ...\win-unpacked\ (works whether the folder was given by its long or its short 8.3 name)
+  $full = $f.FullName; $cut = $full.ToLowerInvariant().IndexOf('\win-unpacked\') + '\win-unpacked\'.Length
+  $relRaw = $full.Substring($cut)
+  $rel = $relRaw.Replace('\', '/').ToLowerInvariant()
+  if (IsPatched $rel) { $files.Add($relRaw) }
   if (-not (IsSkipped $rel)) { $lines.Add("$rel|$($f.Length)") }
 }
 $arr = $lines.ToArray(); [Array]::Sort($arr, [StringComparer]::Ordinal)
