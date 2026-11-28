@@ -766,6 +766,8 @@ app.whenReady().then(async () => {
   const s0 = settings.load();
   const hidden0 = (process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240)) && s0.startMinimized && !s0.firstRun;
   if (await startupUpdate(hidden0)) return;
+  // 1.2.2: everyone signs in once more, so every player sees the new way in (pull the logo's arrows)
+  if (!settings.load().signout122) { settings.save({ signout122: true }); if (community.signedIn()) await community.signOut().catch(() => {}); }
   const s = settings.load();
   // "A specific window" is not kept between runs (that window is rarely open next time): back to "Game only"
   if (s.captureMode === 'window') settings.save({ captureMode: 'game' });
