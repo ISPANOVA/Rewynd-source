@@ -9,7 +9,8 @@ const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|w
 // not on PC (a clip from a PC can't be from these)
 const NOT_PC = new Set(['grandtheftautovi', 'gtavi', 'gta6', 'grandtheftauto6']);
 const UA = { 'user-agent': 'Qumrh/1.2 (https://rewynd.z7fxgamer.workers.dev; game covers)' };
-const TTL_BAD = 3 * 864e5; // a failed look-up (network) is tried again after a few days
+const TTL_BAD = 3 * 864e5;
+const ART_FIX = Date.UTC(2026, 10, 28, 17, 30); // games looked up before Steam's coded picture folders were handled: one more look // a failed look-up (network) is tried again after a few days
 
 // other names people / .exe files use for the same game
 const ALIAS = {
@@ -43,10 +44,19 @@ const KNOWN = {
 // names made shorter for people: "Grand Theft Auto V Enhanced" -> "Grand Theft Auto V", "… - GOTY Edition" -> "…"
 const pretty = (n) => String(n || '').replace(/[®™©]/g, '').replace(/\s*[-—–:]\s*(GOTY|Game of the Year)( Edition)?\s*$/i, '').replace(/\s+(GOTY|Game of the Year) Edition\s*$/i, '')
   .replace(/\s+(Enhanced|Legacy)\s*$/i, '').replace(/\s*[-—–]\s*Remastered\s*$/i, '').replace(/\s+(Complete|Definitive|Deluxe|Standard|Ultimate) Edition\s*$/i, '').replace(/\s+/g, ' ').trim();
-const steamArt = async (id) => {
-  const base = `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${id}`;
-  const h = await fetch(`${base}/library_600x900.jpg`, { method: 'HEAD', signal: AbortSignal.timeout(3000) }).catch(() => null);
-  return h && h.ok ? `${base}/library_600x900.jpg` : `${base}/header.jpg`;
+// a Steam game's tall cover; new games keep their pictures in a coded folder (seen in the search result's small picture)
+const steamArt = async (id, small) => {
+  const bases = [];
+  const m = /^(https:\/\/[^?]+\/apps\/\d+\/(?:[0-9a-f]{20,}\/)?)/i.exec(String(small || ''));
+  if (m) bases.push(m[1]);
+  bases.push(`https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${id}/`);
+  for (const b of bases) for (const f of ['library_600x900.jpg', 'library_600x900_2x.jpg', 'header.jpg']) {
+    const h = await fetch(b + f, { method: 'HEAD', signal: AbortSignal.timeout(3000) }).catch(() => null);
+    if (h && h.ok) return b + f;
+  }
+  // last: the store's own record of the game (its header picture, wherever it lives)
+  const d = await getJSON(`https://store.steampowered.com/api/appdetails?appids=${id}&filters=basic`).catch(() => null);
+  return (d && d[id] && d[id].data && d[id].data.header_image) || small || '';
 };
 
 function similar(a, b) {
@@ -71,7 +81,7 @@ async function steamItems(raw) {
   // the store's search first; Steam's app search second (the store one sometimes answers nothing to servers)
   try { const j = await getJSON(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(raw)}&l=english&cc=US`); if (j.items && j.items.length) return j.items; } catch {}
   const a = await getJSON(`https://steamcommunity.com/actions/SearchApps/${encodeURIComponent(raw)}`);
-  return (Array.isArray(a) ? a : []).map((x) => ({ id: x.appid, name: x.name, type: 'app' }));
+  return (Array.isArray(a) ? a : []).map((x) => ({ id: x.appid, name: x.name, type: 'app', tiny_image: x.logo || x.icon || '' }));
 }
 
 async function fromSteam(raw, key) {
@@ -79,7 +89,7 @@ async function fromSteam(raw, key) {
   for (const it of items.slice(0, 6)) {
     if (it.type && it.type !== 'app') continue;
     if (!similar(gkey(pretty(it.name)), key) && !similar(gkey(it.name), key)) continue;
-    return { name: pretty(it.name), cover: await steamArt(it.id) };
+    return { name: pretty(it.name), cover: await steamArt(it.id, it.tiny_image) };
   }
   return null;
 }
@@ -124,7 +134,7 @@ export async function gameMeta(env, raw, fresh) {
   const no = { key, name: name0, ok: 0, cover: '', logo: 0, c1: '', c2: '', text: '' };
   if (!key || key.length < 2 || NOT_GAME.test(key) || NOT_PC.has(key) || /discord|voice|chatting|\bchannel\b/i.test(name0)) return no;
   const have = await env.DB.prepare(`SELECT * FROM ${T} WHERE key = ?`).bind(key).first();
-  if (!fresh && have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) return have;
+  if (!fresh && have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD) && !(have.ok === 1 && have.checked < ART_FIX && ((!have.cover && !have.text) || /steamstatic/.test(have.cover)))) return have;
   let row = null, failed = false;
   const k = KNOWN[key];
   if (k) {
@@ -192,8 +202,9 @@ export async function warmGames(env, max = 6, extra = []) {
   for (const raw of names) {
     if (n >= max) break;
     let key = gkey(raw); key = ALIAS[key] || key; if (!key) continue;
-    const have = await env.DB.prepare(`SELECT ok, checked FROM ${T} WHERE key = ?`).bind(key).first();
-    if (have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
+    const have = await env.DB.prepare(`SELECT ok, cover, text, checked FROM ${T} WHERE key = ?`).bind(key).first();
+    const again = have && have.ok === 1 && have.checked < ART_FIX && ((!have.cover && !have.text) || /steamstatic/.test(have.cover));
+    if (have && !again && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD)) continue;
     n++; await gameMeta(env, raw).catch(() => {});
   }
   return n;

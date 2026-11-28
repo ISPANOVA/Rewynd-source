@@ -2148,7 +2148,7 @@ html[dir=rtl] .hf-gw::after { --fade-dir: right; }
 .hf-gw.at-end::after { opacity: 0; }
 /* a game known by its logo: the logo in white on the game's own colours (like a launcher icon) */
 .hf-g i.brand, .hf-ri i.brand { background: linear-gradient(140deg, var(--b1, #1b1f2a), var(--b2, var(--b1, #2c3344))); position: relative; overflow: hidden; }
-.hf-g i.brand span, .hf-ri i.brand span { position: absolute; inset: 17%; background: center / contain no-repeat; filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.hf-g i.brand span, .hf-ri i.brand span { position: absolute; inset: 11%; background: center / contain no-repeat; filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
 .hf-g i.brand.txt em, .hf-ri i.brand.txt em { font: 800 15px/1 var(--font); font-style: normal; color: #fff; letter-spacing: -.3px; text-align: center; padding: 0 6px; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .hf-ri i.brand.txt em { font-size: 8px; }
 .hf-ri i.gi { display: grid; place-items: center; font-style: normal; }
