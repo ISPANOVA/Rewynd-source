@@ -52,6 +52,9 @@ async function schema(env) {
     `CREATE TABLE IF NOT EXISTS identities (provider TEXT, pid TEXT, uid TEXT, email TEXT, created INTEGER, PRIMARY KEY (provider, pid))`,
     `CREATE INDEX IF NOT EXISTS identities_uid ON identities (uid)`,
     `CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT)`,
+    `CREATE TABLE IF NOT EXISTS activity (day INTEGER, uid TEXT, PRIMARY KEY (day, uid))`,
+    `CREATE TABLE IF NOT EXISTS game_follows (uid TEXT, game TEXT, created INTEGER, PRIMARY KEY (uid, game))`,
+    `CREATE INDEX IF NOT EXISTS game_follows_g ON game_follows (game)`,
     `CREATE TABLE IF NOT EXISTS views (pid TEXT, viewer TEXT, created INTEGER, PRIMARY KEY (pid, viewer))`,
     `CREATE TABLE IF NOT EXISTS passwords (uid TEXT PRIMARY KEY, hash TEXT, salt TEXT, created INTEGER)`,
     `CREATE TABLE IF NOT EXISTS login_fail (k TEXT PRIMARY KEY, n INTEGER, t INTEGER)`,
@@ -171,8 +174,27 @@ async function who(env, req) {
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
   if (!t) return null;
   const s = await env.DB.prepare('SELECT s.uid FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token = ? AND COALESCE(u.banned, 0) = 0').bind(t).first();
+  if (s) seen(env, s.uid);
   return s ? s.uid : null;
 }
+// who used Qumrh today (signed-in players): one row per player per day, written at most once a day per player
+const SEEN = new Map();
+function seen(env, uid) {
+  const d = Math.floor(Date.now() / 864e5); if (SEEN.get(uid) === d) return;
+  if (SEEN.size > 20000) SEEN.clear(); SEEN.set(uid, d);
+  env.DB.prepare('INSERT OR IGNORE INTO activity (day, uid) VALUES (?, ?)').bind(d, uid).run().catch(() => SEEN.delete(uid));
+}
+// ready-made answers for tickets (shared by the team, editable in the panel)
+const CANNED_DEFAULT = [
+  { id: 'black', title: 'شاشة سوداء', body: 'أهلًا {name}، شكرًا لتواصلك معنا.\nإذا ظهرت اللقطة سوداء فجرّب ما يلي:\n1. من الإعدادات ← التسجيل، غيّر المصدر إلى «الشاشة كاملة».\n2. إذا كانت اللعبة تعمل بوضع ملء الشاشة الحصري، اجعلها «ملء الشاشة بلا حدود» (Borderless).\n3. أعد تشغيل Qumrh بعد التغيير.\nإن استمرت المشكلة أرسل لنا السجلات من صفحة المساعدة وسنتابع معك.' },
+  { id: 'sound', title: 'لا يوجد صوت', body: 'أهلًا {name}،\nتأكد من أن جهاز الصوت الصحيح مختار في الإعدادات ← الصوت (السماعات والميكروفون)، ثم سجّل لقطة تجريبية.\nإذا كنت تستخدم سماعة USB أو كارت صوت خارجي فاختره بالاسم بدل «الافتراضي».\nإن لم يُحل الأمر أرسل السجلات من صفحة المساعدة.' },
+  { id: 'capture', title: 'كارت الالتقاط', body: 'أهلًا {name}،\nلكارت الالتقاط: أغلق أي برنامج آخر يستخدم الكارت (برامج البث أو الكاميرا)، ثم افتح Qumrh ← المصدر ← كارت الالتقاط واختره من جديد.\nإذا ظهرت الصورة بلا صوت فاختر صوت الكارت يدويًا من نفس القائمة.' },
+  { id: 'lag', title: 'بطء أو تقطيع', body: 'أهلًا {name}،\nلتخفيف الضغط على جهازك: من الإعدادات ← التسجيل اختر جودة 1080p و60 إطارًا أو أقل، وتأكد أن الترميز على كارت الشاشة (NVIDIA / AMD / Intel) وليس على المعالج.\nويمكنك تفعيل «التسجيل أثناء اللعب فقط».' },
+  { id: 'logs', title: 'طلب السجلات', body: 'أهلًا {name}،\nحتى نعرف السبب بدقة، افتح Qumrh ← المساعدة ← «أرسل السجلات» وأضفها إلى هذه التذكرة. لا تحتوي السجلات على أي كلمات مرور أو بيانات خاصة.' },
+  { id: 'update', title: 'حدّث التطبيق', body: 'أهلًا {name}،\nتم إصلاح هذه المشكلة في آخر إصدار من Qumrh. حدّث التطبيق من الإعدادات ← حول، أو حمّله من جديد من الموقع، ثم أخبرنا بالنتيجة.' },
+  { id: 'done', title: 'تم الحل', body: 'سعداء بأن المشكلة حُلّت يا {name}! إذا احتجت أي شيء آخر افتح تذكرة جديدة في أي وقت. لعب ممتع 🎮' }
+];
+async function canned(env) { const r = await env.DB.prepare("SELECT v FROM s_settings WHERE k = 'canned'").first(); try { const a = r ? JSON.parse(r.v) : null; return Array.isArray(a) ? a : CANNED_DEFAULT; } catch { return CANNED_DEFAULT; } }
 
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
@@ -486,7 +508,34 @@ export async function social(req, env, url, ctx) {
     await tidyGames(env, 3).catch(() => {}); // older clips: proper game names, and no more "games" that aren't
     const warm = warmGames(env, 6).catch(() => {});
     if (ctx && ctx.waitUntil) ctx.waitUntil(warm); else await warm;
-    return J({ games: await gameRow(env, origin) });
+    const followed = uid ? ((await env.DB.prepare('SELECT game FROM game_follows WHERE uid = ?').bind(uid).all()).results || []).map((x) => x.game) : [];
+    return J({ games: await gameRow(env, origin), followed });
+  }
+  // a game's page: its art, how many clips / players / followers, the best clips of the week
+  if (p === '/api/s/game') {
+    const name = clean(url.searchParams.get('name'), 60); if (!name) return J({ error: 'name' }, 400);
+    const m = (await metaMap(env)).get(gkey(name)); const gname = m ? m.name : name;
+    const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
+    const week = now() - 7 * 864e5;
+    const [st, fo, me, top, tk] = await Promise.all([
+      env.DB.prepare(`SELECT COUNT(*) n, COUNT(DISTINCT p.uid) players, COALESCE(SUM(p.created > ?), 0) wk, COALESCE(SUM(p.views), 0) views FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.game = ?`).bind(week, gname).first(),
+      env.DB.prepare('SELECT COUNT(*) n FROM game_follows WHERE game = ?').bind(gname).first(),
+      uid ? env.DB.prepare('SELECT 1 x FROM game_follows WHERE uid = ? AND game = ?').bind(uid, gname).first() : null,
+      env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.game = ? AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname, week).all(),
+      env.DB.prepare(`SELECT tkey FROM posts WHERE game = ? AND tkey IS NOT NULL ORDER BY likes DESC, created DESC LIMIT 1`).bind(gname).first()
+    ]);
+    let best = top.results || [], allTime = false;
+    if (best.length < 3) { best = (await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.game = ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname).all()).results || []; allTime = true; }
+    return J({ game: gameOut(origin, m || { name: gname }, st ? st.n : 0, tk && tk.tkey), stats: { posts: st ? st.n : 0, players: st ? st.players : 0, week: st ? st.wk : 0, views: st ? st.views : 0, followers: fo ? fo.n : 0 }, following: !!me, allTime, top: best.map((x) => postOut(x, origin)) });
+  }
+  if (p === '/api/s/game/follow' && (M === 'POST' || M === 'DELETE')) {
+    if (!uid) return need();
+    const name = clean(url.searchParams.get('name'), 60); if (!name) return J({ error: 'name' }, 400);
+    const m = (await metaMap(env)).get(gkey(name)); if (!m) return J({ error: 'not a game' }, 404);
+    if (M === 'POST') await env.DB.prepare('INSERT OR IGNORE INTO game_follows (uid, game, created) VALUES (?, ?, ?)').bind(uid, m.name, now()).run();
+    else await env.DB.prepare('DELETE FROM game_follows WHERE uid = ? AND game = ?').bind(uid, m.name).run();
+    const n = await env.DB.prepare('SELECT COUNT(*) n FROM game_follows WHERE game = ?').bind(m.name).first();
+    return J({ ok: true, following: M === 'POST', followers: n ? n.n : 0 });
   }
   if (p === '/api/s/feed') {
     const tab = url.searchParams.get('tab') || 'all', before = Number(url.searchParams.get('before')) || now() + 1, game = clean(url.searchParams.get('game'), 60);
@@ -494,7 +543,7 @@ export async function social(req, env, url, ctx) {
     let q;
     if (tab === 'following') {
       if (!uid) return need();
-      q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created < ? AND (p.uid IN (SELECT b FROM follows WHERE a = ?) OR p.uid = ?) ORDER BY p.created DESC LIMIT 20`).bind(before, uid, uid);
+      q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created < ? AND (p.uid IN (SELECT b FROM follows WHERE a = ?) OR p.uid = ? OR p.game IN (SELECT game FROM game_follows WHERE uid = ?)) ORDER BY p.created DESC LIMIT 20`).bind(before, uid, uid, uid);
     } else if (tab === 'top') {
       q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 30`).bind(now() - 7 * 864e5);
     } else if (game) q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created < ? AND p.game = ? ORDER BY p.created DESC LIMIT 20`).bind(before, game);
@@ -658,20 +707,53 @@ export async function social(req, env, url, ctx) {
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
 export async function socialPage(req, env, url) {
   const p = url.pathname; let m;
+  // a link's own little player (X / Twitter cards, sites that embed through oEmbed): just the clip, playing
+  if ((m = /^\/e\/([A-Za-z0-9_-]{1,40})$/.exec(p))) {
+    await schema(env);
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0').bind(m[1]).first();
+    if (!x) return new Response('not found', { status: 404 });
+    const v = media(url.origin, x.vkey), poster = x.tkey ? media(url.origin, x.tkey) : '';
+    return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(x.title)} — Qumrh</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}a{position:fixed;top:10px;right:10px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font:600 12px system-ui,sans-serif;text-decoration:none}a b{color:#ff5b3a}</style></head>
+<body><video src="${esc(v)}" ${poster ? `poster="${esc(poster)}"` : ''} controls autoplay muted loop playsinline preload="metadata"></video><a href="${esc(url.origin)}/p/${esc(m[1])}" target="_blank" rel="noopener"><b>▶</b> Qumrh</a></body></html>`,
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+  }
+  // oEmbed: sites that ask "how do I show this link" get the player above
+  if (p === '/oembed') {
+    const q = /\/p\/([A-Za-z0-9_-]{1,40})/.exec(url.searchParams.get('url') || '');
+    if (!q) return new Response('not found', { status: 404 });
+    await schema(env);
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ?').bind(q[1]).first();
+    if (!x) return new Response('not found', { status: 404 });
+    const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
+    return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
+      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-4.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
+      { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
+  }
   if (!(m = /^\/(u|p)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-4.png`, video = '';
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-4.png`, video = '', vw = 1280, vh = 720, embed = '';
   if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
   } else {
-    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ?').bind(m[2]).first();
-    if (x) { title = `${x.title} — @${x.handle} on Qumrh`; if (x.tkey) img = media(url.origin, x.tkey); video = media(url.origin, x.vkey); }
+    const x = await env.DB.prepare('SELECT p.id, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0').bind(m[2]).first();
+    if (x) {
+      title = x.title || x.game || 'Qumrh clip';
+      desc = [x.game, `@${x.handle}`, x.likes ? `❤ ${x.likes}` : '', x.views ? `▶ ${x.views}` : ''].filter(Boolean).join(' · ');
+      if (x.tkey) img = media(url.origin, x.tkey); video = media(url.origin, x.vkey); embed = `${url.origin}/e/${x.id}`;
+      if (x.w && x.h) { vw = x.w; vh = x.h; }
+    }
   }
   const page = await env.ASSETS.fetch(new Request(new URL('/community.html', url.origin)));
   let html = await page.text();
-  html = html.replace('<!--OG-->', `<title>${esc(title)}</title><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ff5b3a">${video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="1280"><meta property="og:video:height" content="720"><meta property="og:image:width" content="640"><meta property="og:image:height" content="360"><meta name="twitter:card" content="player"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">` : '<meta name="twitter:card" content="summary_large_image">'}`);
+  const tags = `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ff5b3a">`
+    + (video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${vw}"><meta property="og:video:height" content="${vh}"><meta property="og:image:width" content="${vw}"><meta property="og:image:height" content="${vh}">`
+      + `<meta name="twitter:card" content="player"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:player" content="${esc(embed)}"><meta name="twitter:player:width" content="${vw}"><meta name="twitter:player:height" content="${vh}"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">`
+      + `<link rel="alternate" type="application/json+oembed" href="${esc(url.origin)}/oembed?url=${encodeURIComponent(url.href)}" title="${esc(title)}">`
+      : '<meta name="twitter:card" content="summary_large_image">');
+  html = html.replace('<!--OG-->', tags);
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
@@ -688,7 +770,7 @@ async function deleteUser(env, id) {
   for (const c of cm.results || []) st.push(env.DB.prepare('UPDATE posts SET comments = MAX(0, comments - ?) WHERE id = ?').bind(c.n, c.pid));
   for (const l of lk.results || []) st.push(env.DB.prepare('UPDATE posts SET likes = MAX(0, likes - 1) WHERE id = ?').bind(l.pid));
   st.push(env.DB.prepare('DELETE FROM comments WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM likes WHERE uid = ?').bind(id),
-    env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM game_follows WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
     env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
@@ -717,7 +799,7 @@ async function admin(req, env, url) {
   if (staff === 'team') {
     const allowed = (p === 'stats' && M === 'GET') || (p === 'reports' && M === 'GET') || (/^reports\/[A-Za-z0-9]+$/.test(p) && M === 'POST')
       || (p === 'posts' && M === 'GET') || (/^posts\/[A-Za-z0-9]+$/.test(p) && (M === 'DELETE' || M === 'PATCH')) || (/^users\/[A-Za-z0-9]+\/posts$/.test(p) && M === 'GET')
-      || p === 'tickets' || p.startsWith('tickets/');
+      || p === 'tickets' || p.startsWith('tickets/') || p === 'canned';
     if (!allowed) return J({ error: 'forbidden' }, 403);
     if (/^reports\/[A-Za-z0-9]+$/.test(p)) { const b = await req.clone().json().catch(() => ({})); if (b.action && !['remove', 'dismiss', 'done'].includes(b.action)) return J({ error: 'forbidden' }, 403); }
   }
@@ -813,8 +895,28 @@ async function admin(req, env, url) {
       return J(await sput(env, patch));
     }
   }
+  if (p === 'canned' && M === 'GET') return J({ replies: await canned(env) });
+  if (p === 'canned' && M === 'PUT') {
+    const b = await req.json().catch(() => ({}));
+    const list = (Array.isArray(b.replies) ? b.replies : []).slice(0, 40).map((x) => ({ id: String(x.id || rnd(6)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || rnd(6), title: clean(x.title, 40), body: String(x.body || '').replace(/\r/g, '').slice(0, 2000).trim() })).filter((x) => x.title && x.body);
+    await env.DB.prepare("INSERT INTO s_settings (k, v) VALUES ('canned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(list)).run();
+    return J({ replies: list });
+  }
   if (p === 'stats' && M === 'GET') {
-    const day = 864e5, since = now() - 14 * day;
+    const day = 864e5, since = now() - 14 * day, today = Math.floor(Date.now() / day), dayStart = today * day;
+    const [dau, a7, a30, tday, tk, gx] = await Promise.all([
+      env.DB.prepare('SELECT day d, COUNT(*) n FROM activity WHERE day > ? GROUP BY day').bind(today - 14).all(),
+      env.DB.prepare('SELECT COUNT(DISTINCT uid) n FROM activity WHERE day > ?').bind(today - 7).first(),
+      env.DB.prepare('SELECT COUNT(DISTINCT uid) n FROM activity WHERE day > ?').bind(today - 30).first(),
+      env.DB.prepare('SELECT (SELECT COUNT(*) FROM posts WHERE created >= ?1) posts, (SELECT COUNT(*) FROM users WHERE created >= ?1) users, (SELECT COUNT(*) FROM activity WHERE day = ?2) active').bind(dayStart, today).first(),
+      env.DB.prepare("SELECT COUNT(*) n FROM tickets WHERE status != 'closed'").first().catch(() => ({ n: 0 })),
+      env.DB.prepare("SELECT game, COUNT(*) n, COUNT(DISTINCT uid) players, COALESCE(SUM(views),0) v, COALESCE(SUM(created > ?), 0) wk FROM posts WHERE game != '' GROUP BY game ORDER BY n DESC LIMIT 10").bind(now() - 7 * day).all(),
+    ]);
+    const daily = Array(14).fill(0); for (const r of dau.results || []) { const i = r.d - (today - 13); if (i >= 0 && i < 14) daily[i] = r.n; }
+    const mm = await metaMap(env);
+    const extra = { activeToday: tday ? tday.active : 0, active7: a7 ? a7.n : 0, active30: a30 ? a30.n : 0, postsToday: tday ? tday.posts : 0, usersToday: tday ? tday.users : 0, openTickets: tk ? tk.n : 0,
+      dailyActive: daily, dailyStart: (today - 13) * day,
+      games2: (gx.results || []).map((g) => { const meta = mm.get(gkey(g.game)); return { ...g, art: meta ? gameOut(origin, meta, g.n) : null }; }) };
     const [tot, nu, np, games, top, rep, act] = await Promise.all([
       env.DB.prepare("SELECT (SELECT COUNT(*) FROM users) users, (SELECT COUNT(*) FROM users WHERE banned = 1) banned, (SELECT COUNT(*) FROM posts) posts, (SELECT COALESCE(SUM(size),0) FROM posts) + (SELECT COALESCE(SUM(size),0) FROM media) bytes, (SELECT COALESCE(SUM(views),0) FROM posts) views, (SELECT COUNT(*) FROM likes) likes, (SELECT COUNT(*) FROM comments) comments, (SELECT COUNT(*) FROM follows) follows").first(),
       env.DB.prepare('SELECT CAST((created - ?) / ? AS INTEGER) d, COUNT(*) n FROM users WHERE created > ? GROUP BY d').bind(since, day, since).all(),
@@ -825,7 +927,7 @@ async function admin(req, env, url) {
       env.DB.prepare('SELECT COUNT(DISTINCT uid) n FROM sessions WHERE created > ?').bind(now() - 7 * day).first(),
     ]);
     const series = (rows) => { const a = Array(14).fill(0); for (const r of rows.results || []) if (r.d >= 0 && r.d < 14) a[r.d] = r.n; return a; };
-    return J({ totals: { ...tot, capBytes: CAP, openReports: rep.n, signins7: act.n }, start: since, newUsers: series(nu), newPosts: series(np), games: games.results || [], heavy: top.results || [] });
+    return J({ totals: { ...tot, capBytes: CAP, openReports: rep.n, signins7: act.n }, start: since, newUsers: series(nu), newPosts: series(np), games: games.results || [], heavy: top.results || [], ...extra });
   }
   if ((m = /^users\/([A-Za-z0-9]+)\/signout$/.exec(p)) && M === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(m[1]).run(); return J({ ok: true }); }
   if ((m = /^users\/([A-Za-z0-9]+)\/posts$/.exec(p)) && M === 'GET') {

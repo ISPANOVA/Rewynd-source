@@ -65,25 +65,27 @@ async function adShow() {
 async function adOverview(el) {
   const [s, o] = await Promise.all([sapi('stats'), oapi('stats').catch(() => null)]);
   const t0 = s.totals; adBadge(t0.openReports);
-  const day = (i) => new Date(s.start + i * 864e5).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short' });
-  const chart = (a, label) => { const mx = Math.max(1, ...a), sum = a.reduce((x, y) => x + y, 0);
-    return `<div class="ad-card ad-chart"><div class="ad-ch-h"><span>${label}</span><b class="num">${sum}</b></div><div class="ad-bars">${a.map((n, i) => `<i style="--h:${Math.max(3, (n / mx) * 100)}%" class="${n ? '' : 'z'}"><em>${day(i)} · ${n}</em></i>`).join('')}</div><div class="ad-ch-f"><span>${day(0)}</span><span>${day(13)}</span></div></div>`; };
+  const dayAt = (st) => (i) => new Date(st + i * 864e5).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short' });
+  const chart = (a, label, st = s.start, total) => { const day = dayAt(st), mx = Math.max(1, ...a), sum = total ?? a.reduce((x, y) => x + y, 0);
+    return `<div class="ad-card ad-chart"><div class="ad-ch-h"><span>${label}</span><b class="num">${nfmt(sum)}</b></div><div class="ad-bars">${a.map((n, i) => `<i style="--h:${Math.max(3, (n / mx) * 100)}%" class="${n ? '' : 'z'}"><em>${day(i)} · ${n}</em></i>`).join('')}</div><div class="ad-ch-f"><span>${day(0)}</span><span>${day(13)}</span></div></div>`; };
   const pct = Math.min(100, (t0.bytes / t0.capBytes) * 100);
   const kpi = (k, v, sub) => `<div class="ad-card ad-kpi"><span>${k}</span><b class="num">${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
   el.innerHTML = adHead(A('نظرة عامة', 'Overview'), A('المجتمع في آخر 14 يومًا', 'The community over the last 14 days')) + `
     <div class="ad-kpis">
       ${kpi(A('الحسابات', 'Accounts'), nfmt(t0.users), t0.banned ? `${t0.banned} ${A('محظور', 'banned')}` : '')}
-      ${kpi(A('نشطون هذا الأسبوع', 'Active this week'), nfmt(t0.signins7))}
+      ${kpi(A('نشطون اليوم', 'Active today'), nfmt(s.activeToday ?? 0), `${nfmt(s.active7 ?? t0.signins7)} ${A('هذا الأسبوع', 'this week')} · ${nfmt(s.active30 ?? 0)} ${A('هذا الشهر', 'this month')}`)}
+      ${kpi(A('رُفع اليوم', 'Posted today'), nfmt(s.postsToday ?? 0), `${nfmt(s.usersToday ?? 0)} ${A('حساب جديد اليوم', 'new accounts today')}`)}
+      ${kpi(A('تذاكر مفتوحة', 'Open tickets'), nfmt(s.openTickets ?? 0), t0.openReports ? `${t0.openReports} ${A('بلاغ مفتوح', 'open reports')}` : '')}
       ${kpi(A('الفيديوهات', 'Clips'), nfmt(t0.posts), `${nfmt(t0.views)} ${A('مشاهدة', 'views')}`)}
       ${kpi(A('التفاعل', 'Engagement'), nfmt(t0.likes + t0.comments), `${nfmt(t0.likes)} ${A('إعجاب', 'likes')} · ${nfmt(t0.comments)} ${A('تعليق', 'comments')}`)}
     </div>
-    <div class="ad-grid2">${chart(s.newUsers, A('حسابات جديدة', 'New accounts'))}${chart(s.newPosts, A('فيديوهات منشورة', 'Clips posted'))}</div>
+    <div class="ad-grid3 ad-charts">${s.dailyActive ? chart(s.dailyActive, A('لاعبون نشطون يوميًا', 'Daily active players'), s.dailyStart, s.active7) : ''}${chart(s.newPosts, A('فيديوهات منشورة يوميًا', 'Clips posted per day'))}${chart(s.newUsers, A('حسابات جديدة', 'New accounts'))}</div>
     <div class="ad-grid3">
       <div class="ad-card"><h3>${A('المساحة', 'Storage')}</h3><div class="ad-meter"><i style="width:${pct}%" class="${pct > 85 ? 'hot' : ''}"></i></div>
         <p class="ad-mt"><b class="num">${fmtSize(t0.bytes)}</b> ${A('من', 'of')} <span class="num">${fmtSize(t0.capBytes)}</span></p>
         <p class="ad-note">${A('عند الامتلاء تُحذف الفيديوهات الأقدم والأقل مشاهدة تلقائيًا.', 'When full, the oldest, least-watched clips are removed automatically.')}</p>
         ${o ? `<p class="ad-note">${A('روابط المشاركة', 'Share links')}: <b class="num">${o.clips}</b> · <span class="num">${fmtSize(o.bytes)}</span></p>` : ''}</div>
-      <div class="ad-card"><h3>${A('أكثر الألعاب', 'Top games')}</h3><ol class="ad-rank">${s.games.map((g) => `<li><b dir="auto">${esc(g.game)}</b><span class="num">${g.n} · ${nfmt(g.v)} ${A('مشاهدة', 'views')}</span></li>`).join('') || `<li class="mt">${A('لا يوجد بعد', 'Nothing yet')}</li>`}</ol></div>
+      <div class="ad-card"><h3>${A('أكثر الألعاب تسجيلًا', 'Most recorded games')}</h3><ol class="ad-rank ad-games">${(s.games2 || s.games).map((g) => `<li>${g.art && typeof gameArt === 'function' ? gameArt(g.art, 'gi') : ''}<div class="gx"><b dir="auto">${esc(g.game)}</b><span class="num">${g.n} ${A('فيديو', 'clips')}${g.players != null ? ` · ${g.players} ${A('لاعب', 'players')}` : ''}${g.wk ? ` · +${g.wk} ${A('هذا الأسبوع', 'this week')}` : ''}</span></div></li>`).join('') || `<li class="mt">${A('لا يوجد بعد', 'Nothing yet')}</li>`}</ol></div>
       <div class="ad-card"><h3>${A('أكثر استهلاكًا للمساحة', 'Using the most space')}</h3><ol class="ad-rank">${s.heavy.map((u) => `<li><b><bdi>@${esc(u.handle)}</bdi></b><span class="num">${u.posts} · ${fmtSize(u.bytes)}</span></li>`).join('') || `<li class="mt">${A('لا يوجد بعد', 'Nothing yet')}</li>`}</ol></div>
     </div>`;
 }
@@ -341,12 +343,13 @@ async function adTicket(id) {
           <div class="tk-st">${tk.status !== 'closed' ? `<button class="btn sm ghost" data-tks="closed">${A('إغلاق التذكرة', 'Close ticket')}</button>` : `<button class="btn sm ghost" data-tks="open">${A('إعادة فتحها', 'Reopen')}</button>`}</div>
         </aside>
       </div>
-      <form class="tk-reply" id="tk-f"><textarea id="tk-t" rows="3" maxlength="4000" dir="auto" placeholder="${A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications')}"></textarea>
+      <form class="tk-reply" id="tk-f"><div class="tk-can" id="tk-can"><span>${A('ردود جاهزة', 'Ready replies')}</span><i class="spin"></i></div><textarea id="tk-t" rows="3" maxlength="4000" dir="auto" placeholder="${A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications')}"></textarea>
         <div class="row"><label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="tk-cl"> ${A('أغلقها بعد الرد', 'Close after replying')}</label><span class="grow"></span><button class="btn brass" type="submit">${A('إرسال الرد', 'Send reply')}</button></div></form>`;
     $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
     const ch = $('#tk-chat', m.el); ch.scrollTop = ch.scrollHeight;
     const pr = $('[data-tkprof]', m.el); if (pr && pr.dataset.tkprof) pr.onclick = () => { m.close(); cmProfile(pr.dataset.tkprof); };
     if ($('#tk-logs', m.el)) $('#tk-logs', m.el).onclick = () => adLogs(id);
+    adCanned(m.el, u);
     $$('[data-tks]', m.el).forEach((x) => (x.onclick = async () => { await sapi(`tickets/${id}/reply`, 'POST', { status: x.dataset.tks }); load(); if (AD.tab === 'tickets') adShow(); }));
     $('#tk-f', m.el).onsubmit = async (e) => {
       e.preventDefault(); const body = $('#tk-t', m.el).value.trim(); if (!body) return;
@@ -356,6 +359,35 @@ async function adTicket(id) {
     };
   };
   load().catch((e) => { $('.tk-view', m.el).innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; });
+}
+// ready-made replies: one click puts the answer (with the player's name) in the box; the team can edit the list
+let AD_CANNED = null;
+async function adCanned(root, u) {
+  const host = $('#tk-can', root); if (!host) return;
+  try { if (!AD_CANNED) AD_CANNED = (await sapi('canned')).replies || []; } catch { host.remove(); return; }
+  const fill = (txt) => String(txt).replace(/\{name\}/g, u.name || u.handle || '');
+  host.innerHTML = `<span>${A('ردود جاهزة', 'Ready replies')}</span>${AD_CANNED.map((c, i) => `<button type="button" class="ol-chip" data-can="${i}" title="${esc(c.body.slice(0, 160))}">${esc(c.title)}</button>`).join('')}<button type="button" class="ol-chip ed" id="tk-canedit">✎ ${A('تعديل القائمة', 'Edit list')}</button>`;
+  $$('[data-can]', host).forEach((b) => (b.onclick = () => { const ta = $('#tk-t', root), c = AD_CANNED[Number(b.dataset.can)]; const add = fill(c.body); ta.value = ta.value.trim() ? ta.value.trim() + '\n\n' + add : add; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input')); }));
+  $('#tk-canedit', host).onclick = () => adCannedEdit(() => adCanned(root, u));
+}
+function adCannedEdit(after) {
+  let list = (AD_CANNED || []).map((x) => ({ ...x }));
+  const m = modal(`<h2>${A('الردود الجاهزة', 'Ready replies')}</h2><p class="hint">${A('تظهر لكل فريق Qumrh عند الرد على التذاكر. اكتب {name} ليُستبدل باسم اللاعب.', 'Shown to the whole Qumrh Team when answering tickets. Write {name} to put in the player\'s name.')}</p><div class="can-list" id="can-l"></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" id="can-add">+ ${A('رد جديد', 'New reply')}</button><span class="grow"></span><button class="btn brass" id="can-save">${A('حفظ', 'Save')}</button></div>`);
+  m.el.classList.add('ad-modal', 'wide');
+  const draw = () => {
+    $('#can-l', m.el).innerHTML = list.map((c, i) => `<div class="can-it"><div class="row"><input type="text" data-ct="${i}" value="${esc(c.title)}" maxlength="40" placeholder="${A('العنوان', 'Title')}" dir="auto"><button class="btn sm ghost" data-cdel="${i}">✕</button></div><textarea data-cb="${i}" rows="4" maxlength="2000" dir="auto">${esc(c.body)}</textarea></div>`).join('') || `<p class="hint">${A('لا توجد ردود بعد.', 'No replies yet.')}</p>`;
+    $$('[data-ct]', m.el).forEach((x) => (x.oninput = () => (list[Number(x.dataset.ct)].title = x.value)));
+    $$('[data-cb]', m.el).forEach((x) => (x.oninput = () => (list[Number(x.dataset.cb)].body = x.value)));
+    $$('[data-cdel]', m.el).forEach((x) => (x.onclick = () => { list.splice(Number(x.dataset.cdel), 1); draw(); }));
+  };
+  draw();
+  $('#can-add', m.el).onclick = () => { list.push({ id: '', title: '', body: '' }); draw(); const ins = $$('[data-ct]', m.el); ins[ins.length - 1]?.focus(); };
+  $('#can-save', m.el).onclick = async (e) => {
+    e.target.disabled = true;
+    try { AD_CANNED = (await sapi('canned', 'PUT', { replies: list })).replies; flash(A('حُفظت الردود', 'Replies saved')); m.close(); after && after(); }
+    catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); e.target.disabled = false; }
+  };
 }
 async function adLogs(id) {
   const m = modal(`<div class="tk-logs"><div class="cm-load"><div class="spin"></div></div></div>`, { paper: false });

@@ -105,6 +105,8 @@ async function renderCommunity() {
   $('#view-home').classList.remove('prof');
   if (!CM.ready) { root.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`; await cmLoadMe(); CM.ready = true; }
   if (CM.view === 'profile' && CM.profileHandle) return cmProfile(CM.profileHandle);
+  if (CM.view === 'game' && CM.gamePage) return cmGamePage(CM.gamePage);
+  CM.game = '';
   if (CM.tab === 'following') CM.tab = 'all';
   root.innerHTML = `
     ${CM.me ? '' : `<div class="hf-join"><div class="hf-join-t"><b>${cmT('gate_h')}</b><span>${cmT('gate_short')}</span></div><div class="cm-gate-btns row" id="hf-sso"></div></div>`}
@@ -142,7 +144,8 @@ function cmBindSearch() {
   q.onfocus = () => { if (q.value.trim() && res.innerHTML) res.hidden = false; };
 }
 function cmPickGame(name) {
-  CM.game = name || ''; if (CM.game) CM.tab = 'all';
+  if (name) return cmGamePage(name);
+  CM.game = ''; 
   $$('[data-game]').forEach((x) => x.classList.toggle('on', x.dataset.game === CM.game));
   const h = $('#hf-title'); if (h) h.textContent = CM.game || cmT('public');
   $$('[data-cmtab]').forEach((x) => { x.hidden = !!CM.game && x.dataset.cmtab === 'top'; x.classList.toggle('on', x.dataset.cmtab === CM.tab); });
@@ -160,12 +163,13 @@ function gameArt(g, cls = '') {
 async function cmLoadGames() {
   const el = $('#hf-games'); if (!el) return;
   // the games someone has posted a clip of (most clips first)
-  let games = []; try { games = (await call('cm:api', 'GET', '/api/s/games')).games; } catch {}
+  let games = [], fol = []; try { const r = await call('cm:api', 'GET', '/api/s/games'); games = r.games || []; fol = r.followed || []; } catch {}
   if (!el.isConnected) return;
-  if (CM.game && !games.some((g) => g.name === CM.game)) { CM.game = ''; const h = $('#hf-title'); if (h) h.textContent = cmT('public'); $$('[data-cmtab]').forEach((x) => (x.hidden = false)); cmLoadFeed(); }
-  const all = `<button class="hf-g ${CM.game ? '' : 'on'}" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
-  // each game: its cover art (from the server, checked to be a real game), its proper name
-  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.game === g.name ? 'on' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b></button>`).join('')
+  CM.followedGames = new Set(fol);
+  const all = `<button class="hf-g on" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
+  // each game: its cover art (from the server, checked to be a real game), its proper name; the more clips, the bigger its circle
+  const gs = (n) => (1 + Math.min(0.42, Math.log10(Math.max(1, n)) * 0.3)).toFixed(3);
+  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" style="--gs:${gs(g.posts)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('')
     + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
   // arrows to move along the row (like a store shelf)
@@ -176,6 +180,50 @@ async function cmLoadGames() {
   $('.hf-ga.prev', wrap).onclick = () => el.scrollBy({ left: (rtl ? 1 : -1) * step(), behavior: 'smooth' });
   $('.hf-ga.next', wrap).onclick = () => el.scrollBy({ left: (rtl ? -1 : 1) * step(), behavior: 'smooth' });
   el.onscroll = upd; requestAnimationFrame(upd);
+}
+
+// a game's own page: its art, numbers, follow button, the best clips of the week and the latest ones
+async function cmGamePage(name) {
+  CM.view = 'game'; CM.gamePage = name; CM.game = name; CM.tab = 'all';
+  if (S.view !== 'home' || !$('#view-community')) return go('home');
+  const root = $('#view-community'); $('#view-home').classList.add('prof'); $('#main').scrollTop = 0;
+  root.innerHTML = `<div class="gp"><div class="gp-hero sk"></div><div class="hf-grid">${'<div class="hf-t sk"><div class="hf-th"></div><div class="hf-meta"><i></i><b></b></div></div>'.repeat(3)}</div></div>`;
+  const back = () => { CM.view = 'feed'; CM.game = ''; CM.gamePage = ''; renderCommunity(); };
+  let r; try { r = await call('cm:api', 'GET', '/api/s/game?name=' + encodeURIComponent(name)); }
+  catch (e) { if (CM.gamePage !== name) return; root.innerHTML = `<div class="cm-empty"><h3>${cmT('offline')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="cm-back">${cmT('back')}</button></div>`; $('#cm-back').onclick = back; return; }
+  if (CM.view !== 'game' || CM.gamePage !== name || !root.isConnected) return;
+  const g = r.game, st = r.stats; CM.gtop = r.top; CM.game = g.name;
+  const bg = g.cover && !g.logo ? `background-image:url('${esc(g.cover)}')` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : `background:linear-gradient(135deg, ${esc(g.c1 || '#ff5b3a')}, ${esc(g.c2 || g.c1 || '#1b1f2a')})`;
+  const stat = (v, k) => `<div class="gp-n"><b class="num">${nfmt(v)}</b><span>${cmT(k)}</span></div>`;
+  root.innerHTML = `
+    <div class="gp">
+      <button class="gp-back" id="cm-back">${icon('i-arrow')}<span>${cmT('back')}</span></button>
+      <section class="gp-hero"><div class="gp-bg" style="${bg}"></div><div class="gp-shade"></div>
+        <div class="gp-in">${gameArt(g, 'gp-art')}
+          <div class="gp-tx"><span class="gp-kick">${cmT('g_game')}</span><h1><bdi>${esc(g.name)}</bdi></h1>
+            <div class="gp-ns">${stat(st.posts, 'g_clips')}${stat(st.players, 'g_players')}${stat(st.followers, 'g_followers')}${stat(st.week, 'g_week')}</div></div>
+          <div class="gp-btns"><button class="btn ${r.following ? 'on' : 'brass'} gp-fol" id="gp-fol">${r.following ? cmT('g_following') : cmT('g_follow')}</button>
+            <button class="btn" id="gp-post">${icon('i-up')}<span>${cmT('post')}</span></button></div></div>
+        <p class="gp-hint">${cmT('g_follow_d')}</p></section>
+      ${r.top.length ? `<div class="hf-sec"><div class="hf-h"><h2>${r.allTime ? cmT('g_best_all') : cmT('g_best_week')}</h2></div><div class="hf-grid" id="gp-top">${r.top.map(cmPostHtml).join('')}</div></div>` : ''}
+      <div class="hf-sec"><div class="hf-h"><h2>${cmT('g_latest')}</h2></div><div class="hf-grid" id="cm-feed"></div></div>
+    </div>`;
+  $('#cm-back').onclick = back;
+  $('#gp-post').onclick = () => cmPickClip();
+  if ($('#gp-top')) cmBindPosts($('#gp-top'));
+  const fb = $('#gp-fol');
+  fb.onclick = async () => {
+    if (!CM.me) return cmSignInModal(() => cmGamePage(name));
+    const on = fb.classList.contains('on'); fb.disabled = true;
+    try {
+      const x = await call('cm:api', on ? 'DELETE' : 'POST', '/api/s/game/follow?name=' + encodeURIComponent(g.name));
+      fb.classList.toggle('on', x.following); fb.classList.toggle('brass', !x.following); fb.textContent = x.following ? cmT('g_following') : cmT('g_follow');
+      const n = $$('.gp-n b', root)[2]; if (n) n.textContent = nfmt(x.followers);
+      if (x.following) flash(cmT('g_followed'), 3500);
+    } catch (e) { flash(friendly(e.message)); }
+    fb.disabled = false;
+  };
+  cmLoadFeed();
 }
 
 async function cmLoadFriends() {
@@ -248,7 +296,7 @@ function cmBindFollow(el) {
     b.disabled = false;
   }));
 }
-const cmFind = (id) => [CM.feed, CM.friends, CM.profile && CM.profile.posts].reduce((f, l) => f || (l && l.find((x) => x.id === id)), null);
+const cmFind = (id) => [CM.feed, CM.friends, CM.profile && CM.profile.posts, CM.gtop].reduce((f, l) => f || (l && l.find((x) => x.id === id)), null);
 function cmBindPosts(el) {
   cmBindProfLinks(el);
   $$('.hf-th', el).forEach((th) => {

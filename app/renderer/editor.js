@@ -1,4 +1,4 @@
-const ED_ICONS = {"cut": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/></svg>", "undo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 0 12h-3\"/></svg>", "crop": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M2 6h14a2 2 0 0 1 2 2v14\"/></svg>", "mic": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg>", "chat": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>", "game": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"11\" rx=\"5\"/><path d=\"M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01\"/></svg>", "mix": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M17 10l4-2v8l-4-2\"/></svg>", "vert": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/></svg>", "fx": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 4.7L19 9l-4.2 2.9L16 17l-4-2.8L8 17l1.2-5.1L5 9l5.2-1.3z\"/></svg>", "caps": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M7 12h4M13 12h4M7 15h10\"/></svg>", "save": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v12m0 0-4-4m4 4 4-4M5 21h14\"/></svg>"};
+const ED_ICONS = {"cut": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/></svg>", "undo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 0 12h-3\"/></svg>", "crop": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M2 6h14a2 2 0 0 1 2 2v14\"/></svg>", "mic": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg>", "chat": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>", "game": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"11\" rx=\"5\"/><path d=\"M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01\"/></svg>", "mix": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M17 10l4-2v8l-4-2\"/></svg>", "vert": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/></svg>", "fx": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 4.7L19 9l-4.2 2.9L16 17l-4-2.8L8 17l1.2-5.1L5 9l5.2-1.3z\"/></svg>", "caps": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M7 12h4M13 12h4M7 15h10\"/></svg>", "text": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 6V4h14v2M12 4v16M9 20h6\"/></svg>", "speed": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 13l4-4\"/><path d=\"M3.5 17a9 9 0 1 1 17 0\"/></svg>", "save": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v12m0 0-4-4m4 4 4-4M5 21h14\"/></svg>"};
 /* Qumrh — editor: frame-accurate trim, separate audio tracks, 9:16 crop, speed, compress, share */
 const Editor = {
   clip: null, info: null, start: 0, end: 0, vols: [], muted: [], speed: 1, crop: false, keepTracks: true, strip: '', audios: [], syncTimer: null,
@@ -8,7 +8,8 @@ const Editor = {
     this.pause();
     this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
-    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.cropRect = null; this.cropEdit = false;
+    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.cropRect = null; this.cropEdit = false; this.solo = null;
+    EdLayers.reset(this);
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
     try {
@@ -53,7 +54,7 @@ const Editor = {
       return;
     }
     const c = this.clip, inf = this.info, sep = this.separate();
-    const tabs = [['audio', ED_ICONS.mix, t('tab_audio')], ['vertical', ED_ICONS.vert, t('tab_vertical')], ['fx', ED_ICONS.fx, t('tab_fx')], ['caps', ED_ICONS.caps, t('tab_caps')], ['out', ED_ICONS.save, t('tab_out')]];
+    const tabs = [['audio', ED_ICONS.mix, t('tab_audio')], ['ovl', ED_ICONS.text, t('tab_ovl')], ['vertical', ED_ICONS.vert, t('tab_vertical')], ['fx', ED_ICONS.fx, t('tab_fx')], ['caps', ED_ICONS.caps, t('tab_caps')], ['out', ED_ICONS.save, t('tab_out')]];
     const lanes = sep ? inf.tracks.map((n, i) => i).filter((i) => i > 0 && !((inf.trackFiles[i] || {}).silent && !/^Micro(phone)?$|Game|^Mix/i.test(inf.tracks[i] || ''))) : inf.tracks.length ? [0] : [];
     root.innerHTML = `
       <div class="ed-head">
@@ -70,7 +71,7 @@ const Editor = {
               <video id="ed-video" src="${esc(c.url)}" preload="auto"></video>
               <div class="crop-guide ${this.vmode !== 'none' ? '' : 'hidden'}" id="ed-crop"></div>
               <div class="cropbox hidden" id="ed-cropbox">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-h="${h}"></i>`).join('')}<span class="cb-size num" id="ed-cbsize"></span></div>
-              <div class="boxes" id="ed-boxes"></div>
+              <div class="boxes" id="ed-boxes"></div><div class="ovl" id="ed-ovl"></div><div class="guides" id="ed-guides"></div>
               <div class="overlay-controls"><button class="btn sm" id="ed-play2">${icon('i-play')}</button><span class="grow"></span><button class="btn sm" id="ed-fs2">${icon('i-full')}</button></div>
             </div>
             <div class="transport">
@@ -96,9 +97,10 @@ const Editor = {
             <div class="ed2-acc">
             <div class="ed2-pane ${this.tab === 'audio' ? '' : 'hidden'}" data-pane="audio">
               <h3>${t('audio_tracks')}</h3><div class="hint" style="margin-top:0">${t('lanes_d')}</div>
-              ${sep ? `<label class="row" style="margin-top:10px;font-size:14px"><input type="checkbox" id="ed-keep" ${this.keepTracks ? 'checked' : ''}> ${t('keep_tracks')}</label>` : `<div class="hint">${t('single_track')}</div>`}
+              ${sep ? `<label class="row" style="margin-top:10px;font-size:14px"><input type="checkbox" id="ed-keep" ${this.keepTracks ? 'checked' : ''}> ${t('keep_tracks')}</label>` : `<div class="hint">${t('single_track')} ${t('single_track_how')}</div>`}
               <div class="spacer"></div><button class="btn sm" id="ed-offreset">${t('offs_reset')}</button>
             </div>
+            <div class="ed2-pane ${this.tab === 'ovl' ? '' : 'hidden'}" data-pane="ovl"><div id="ed-ovl-side"></div></div>
             <div class="ed2-pane ${this.tab === 'vertical' ? '' : 'hidden'}" data-pane="vertical">
               <h3>${t('ed_vertical')}</h3>
               <select id="ed-vmode" style="width:100%">${['none', 'center', 'blur', 'cam'].map((m) => `<option value="${m}" ${this.vmode === m ? 'selected' : ''}>${t('v_' + m)}</option>`).join('')}</select>
@@ -107,11 +109,7 @@ const Editor = {
                 <select id="ed-cams">${[16, 20, 24, 30, 36].map((x) => `<option value="${x}" ${this.camSize === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></div>
             </div>
             <div class="ed2-pane ${this.tab === 'fx' ? '' : 'hidden'}" data-pane="fx">
-              <div class="sec"><h3>${t('ed_slow')}</h3><div class="item">
-                <button class="btn sm" id="ed-slowa">${t('slow_from')}</button><button class="btn sm" id="ed-slowb">${t('slow_to')}</button>
-                <select id="ed-slowr">${[0.25, 0.5, 0.75].map((x) => `<option value="${x}" ${this.slowRate === x ? 'selected' : ''}>${x}×</option>`).join('')}</select>
-                <button class="btn sm ${this.slow ? '' : 'hidden'}" id="ed-slowx">${t('slow_clear')}</button></div><div class="hint mono" id="ed-slowtxt"></div></div>
-              <div class="sec"><h3>${t('ed_text')}</h3><div id="ed-texts"></div><button class="btn sm" id="ed-tadd">${t('text_add')}</button></div>
+              <div class="sec"><h3>${t('ed_speedparts')}</h3><div id="ed-spd"></div></div>
               <div class="sec"><h3>${t('ed_blur')}</h3><div id="ed-blurs"></div><button class="btn sm" id="ed-badd">${t('blur_add')}</button></div>
             </div>
             <div class="ed2-pane ${this.tab === 'caps' ? '' : 'hidden'}" data-pane="caps">
@@ -144,6 +142,7 @@ const Editor = {
               <div class="slowmark hidden" id="ed-slowmark"></div><div class="shade" id="ed-sl"></div><div class="shade" id="ed-sr"></div><div class="range" id="ed-range"></div>
               <div class="segs" id="ed-segs"></div>
               <div class="marks" id="ed-marks"></div><div class="handle" id="ed-hs"></div><div class="handle" id="ed-he"></div><div class="playhead" id="ed-ph"></div></div></div></div>
+          ${EdLayers.laneHtml()}
           <div class="moments" id="ed-moments"></div>
           ${lanes.map((i) => this.lane(inf.tracks[i], i, sep)).join('')}
           <div class="ed2-times"><span class="muted">${t('start')}</span> <b class="mono" id="ed-s"></b> <span class="muted">${t('end')}</span> <b class="mono" id="ed-e"></b> <span class="muted">${t('length')}</span> <b class="mono" id="ed-l"></b>
@@ -161,6 +160,7 @@ const Editor = {
     return `<div class="lane ${this.muted[i] ? 'off' : ''}" data-lane="${i}">
       <div class="lh"><span class="ico">${ico}</span><div class="names" dir="auto"><b>${esc(trName(n))}</b><span>${t('trk_' + kind)}</span></div>
         <button class="btn mute ${this.muted[i] ? 'on' : ''}" data-mute="${i}" title="${t('mute')}">${this.muted[i] ? icon('i-mute') : icon('i-sound')}</button>
+        ${sep ? `<button class="btn solo ${this.solo === i ? 'on' : ''}" data-solo="${i}" title="${t('solo_t')}">S</button>` : ''}
         <button class="btn sm exp" data-axp="${i}" title="${t('ed_audio_export')}">${icon('i-dl')}</button>
         <input type="range" min="0" max="2" step="0.05" value="${this.vols[i]}" data-vol="${i}"><span class="pct mono" data-pct="${i}">${Math.round(this.vols[i] * 100)}%</span></div>
       <div class="lb"><div class="ablock ${sep ? '' : 'fixed'}" data-ab="${i}" title="${sep ? t('lane_drag') : ''}"><i style="${tf.waveUrl ? `-webkit-mask-image:url('${tf.waveUrl}')` : ''}"></i><span data-off="${i}"></span></div><div class="ph2"></div></div>
@@ -177,7 +177,7 @@ const Editor = {
       this.audios = inf.trackFiles.map((tf, i) => { if (i === 0) return null; const a = new Audio(tf.url); a.preload = 'auto'; return a; });
     }
     const applyVol = () => {
-      if (sep) this.audios.forEach((a, i) => { if (a) a.volume = this.muted[i] ? 0 : Math.min(1, this.vols[i]); });
+      if (sep) this.audios.forEach((a, i) => { if (a) a.volume = this.muted[i] || (this.solo != null && this.solo !== i) ? 0 : Math.min(1, this.vols[i]); });
       else { v.muted = !!this.muted[0]; v.volume = Math.min(1, this.vols[0] ?? 1); }
     };
     applyVol();
@@ -205,6 +205,7 @@ const Editor = {
     const loop = () => {
       if (v.currentTime >= this.end - 0.01 && !v.paused) { v.currentTime = this.firstKept(); }
       if (!v.paused && this.removed.length) { const g = this.segs().find((x) => x.gone && v.currentTime >= x.a - 0.001 && v.currentTime < x.b - 0.02); if (g) v.currentTime = g.b >= this.end - 0.02 ? this.firstKept() : g.b; }
+      EdLayers.tick(this, v);
       this.updateTl();
       if (document.body.contains(v)) requestAnimationFrame(loop);
     };
@@ -224,6 +225,7 @@ const Editor = {
       onRate: (r) => { this.speed = r; const sp = $('#ed-speed'); if (sp) { if (![...sp.options].some((o) => Number(o.value) === r)) sp.add(new Option(r + '×', r)); sp.value = r; } sync(); } });
     const fs = () => this.qp.fs();
     $('#ed-fs').onclick = fs; $('#ed-fs2').onclick = fs;
+    $$('[data-solo]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.solo); this.solo = this.solo === i ? null : i; $$('[data-solo]').forEach((x) => x.classList.toggle('on', Number(x.dataset.solo) === this.solo)); $$('.lane[data-lane]').forEach((l) => l.classList.toggle('dim', this.solo != null && Number(l.dataset.lane) !== this.solo)); applyVol(); }));
     $$('[data-mute]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.mute); this.muted[i] = !this.muted[i]; b.classList.toggle('on', this.muted[i]); b.innerHTML = this.muted[i] ? icon('i-mute') : icon('i-sound'); const row = b.closest('.lane'); if (row) row.classList.toggle('off', this.muted[i]); applyVol(); }));
     // tabs: one group of tools at a time
     $$('[data-tab]').forEach((b) => (b.onclick = () => { this.tab = b.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === this.tab)); $$('[data-pane]').forEach((x) => x.classList.toggle('hidden', x.dataset.pane !== this.tab)); }));
@@ -279,7 +281,8 @@ const Editor = {
       else if (k === 'f' || k === 'F') fs();
       else if (k === 'm' || k === 'M') $('#ed-mark').click();
       else if (k === 's' || k === 'S') $('#ed-split').click();
-      else if (k === 'Delete' || k === 'Backspace') { if (!$('#ed-del').disabled) $('#ed-del').click(); }
+      else if (k === 'Delete' || k === 'Backspace') { if (EdLayers.del(this)) return; if (!$('#ed-del').disabled) $('#ed-del').click(); }
+      else if (k === 't' || k === 'T') { e.preventDefault(); EdLayers.addOv(this, { kind: 'text', text: '' }); }
       else if ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#ed-undo').click(); }
       else if (k === 'c' || k === 'C') $('#ed-cropbtn').click();
       else if (k === 'Escape' && this.cropEdit) $('#ed-cropbtn').click();
@@ -379,38 +382,7 @@ const Editor = {
     $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; $('#ed-crop').classList.toggle('hidden', this.vmode === 'none'); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); };
     $('#ed-camc').onchange = (e) => (this.camCorner = e.target.value);
     $('#ed-cams').onchange = (e) => (this.camSize = Number(e.target.value));
-    const slowUi = () => {
-      $('#ed-slowx').classList.toggle('hidden', !this.slow);
-      const tc = (x) => `${Math.floor(x / 60)}:${(x % 60).toFixed(2).padStart(5, '0')}`;
-      $('#ed-slowtxt').textContent = this.slow ? `${tc(this.slow.from)} → ${tc(this.slow.to)} · ${this.slowRate}×` : '';
-      this.updateTl();
-    };
-    $('#ed-slowa').onclick = () => { const x = v.currentTime; this.slow = { from: x, to: Math.max(x + 0.5, this.slow ? this.slow.to : x + 2) }; if (this.slow.to > this.end) this.slow.to = this.end; slowUi(); };
-    $('#ed-slowb').onclick = () => { const x = v.currentTime; this.slow = { from: Math.min(this.slow ? this.slow.from : x - 2, x - 0.2), to: x }; if (this.slow.from < this.start) this.slow.from = this.start; slowUi(); };
-    $('#ed-slowr').onchange = (e) => { this.slowRate = Number(e.target.value); slowUi(); };
-    $('#ed-slowx').onclick = () => { this.slow = null; slowUi(); };
-    slowUi();
-
     const sel = () => ({ start: this.start, end: this.end });
-    const drawTexts = () => {
-      $('#ed-texts').innerHTML = this.texts.map((x, i) => `<div class="item" data-ti="${i}"><input type="text" value="${esc(x.text)}" placeholder="${t('text_ph')}" data-tk="text">
-        <select data-tk="y">${[[0.08, 'pos_top'], [0.5, 'pos_mid'], [0.88, 'pos_bot']].map(([y, k]) => `<option value="${y}" ${x.y === y ? 'selected' : ''}>${t(k)}</option>`).join('')}</select>
-        <select data-tk="size">${[0.05, 0.07, 0.1, 0.14].map((z) => `<option value="${z}" ${x.size === z ? 'selected' : ''}>${Math.round(z * 100)}</option>`).join('')}</select>
-        <input type="color" value="${x.color || '#ffffff'}" data-tk="color" style="width:34px;height:30px;padding:0;border:0;background:none">
-        <button class="btn sm" data-tdel="${i}">✕</button>
-        <span class="hint" style="flex-basis:100%;margin:0">${x.whole ? t('whole') : t('this_part')}</span></div>`).join('');
-      $$('[data-ti]').forEach((row) => {
-        const i = Number(row.dataset.ti);
-        $$('[data-tk]', row).forEach((inp) => (inp.oninput = () => { const k = inp.dataset.tk; this.texts[i][k] = k === 'y' || k === 'size' ? Number(inp.value) : inp.value; this.drawBoxes(); }));
-      });
-      $$('[data-tdel]').forEach((b) => (b.onclick = () => { this.texts.splice(Number(b.dataset.tdel), 1); drawTexts(); this.drawBoxes(); }));
-      this.drawBoxes();
-    };
-    $('#ed-tadd').onclick = () => {
-      const whole = this.start <= 0.05 && this.end >= this.end0() - 0.05;
-      this.texts.push({ text: '', x: 0.5, y: 0.08, size: 0.07, color: '#ffffff', whole, ...(whole ? { start: 0, end: 0 } : sel()) });
-      drawTexts(); const ins = $$('#ed-texts input[type=text]'); if (ins.length) ins[ins.length - 1].focus();
-    };
     const drawBlurs = () => {
       $('#ed-blurs').innerHTML = this.blurs.map((b, i) => `<div class="item"><span class="mono">#${i + 1}</span><span class="hint" style="margin:0">${b.whole ? t('whole') : t('this_part')}</span><span class="grow"></span><button class="btn sm" data-bdel="${i}">✕</button></div>`).join('');
       $$('[data-bdel]').forEach((b) => (b.onclick = () => { this.blurs.splice(Number(b.dataset.bdel), 1); drawBlurs(); this.drawBoxes(); }));
@@ -431,7 +403,7 @@ const Editor = {
       };
       stage.addEventListener('mousedown', down, true); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     };
-    drawTexts(); drawBlurs();
+    drawBlurs(); EdLayers.bind(this);
 
     // captions
     const drawCues = () => {
@@ -515,11 +487,10 @@ const Editor = {
     const off = this.progress('export', t('exporting'));
     try {
       const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
-      const texts = this.texts.filter((x) => x.text.trim()).map((x) => ({ ...x, x: 0.5, y: x.y }));
+      const overlays = await EdLayers.forExport(this);
       const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null };
-      const slow = this.slow ? { from: this.slow.from, to: this.slow.to, rate: this.slowRate } : null;
-      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, slow,
-        texts, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game });
+      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate })),
+        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game });
       if (replace) {
         $('#ed-msg').textContent = t('replacing');
         document.querySelectorAll('#view-editor video, #view-editor audio, .ed2 video, .ed2 audio').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} });
