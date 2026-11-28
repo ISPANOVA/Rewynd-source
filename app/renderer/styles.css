@@ -2256,82 +2256,112 @@ html[dir=rtl] .hf-gw::after { --fade-dir: right; }
 .ad-games .gx { flex: 1; min-width: 0; display: grid; gap: 1px; } .ad-games .gx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1100px) { .ad-kpis { grid-template-columns: 1fr 1fr; } }
 
-/* ---------- sign-in 1.2.2: the logo starts off; pull its arrows back and let go to light it up ---------- */
-#gate { display: block; overflow: hidden; background: #07080b; transition: background .8s ease; }
-#gate.lit { background: radial-gradient(1200px 800px at var(--lx, 70%) var(--ly, 50%), #1a0f0c 0%, #0b0b0e 45%, #07080b 100%); }
-#gate::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px); }
-.gt-light, .gt-dust { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
-.gt-light i { position: absolute; opacity: 0; transition: opacity 1s ease .05s; }
-.gt-light .glow { left: var(--lx, 70%); top: var(--ly, 50%); width: 640px; height: 640px; margin: -320px 0 0 -320px; border-radius: 50%; background: radial-gradient(circle, rgba(255,91,58,.42) 0%, rgba(255,91,58,.12) 35%, transparent 68%); filter: blur(8px); }
-.gt-light .beam { right: calc(100vw - var(--lx, 70%)); top: calc(var(--ly, 50%) - 55vh); width: 110vw; height: 110vh; transform-origin: 100% 50%;
-  clip-path: polygon(100% 44%, 0 0, 0 100%, 100% 56%); background: linear-gradient(to left, rgba(255,130,90,.5), rgba(255,91,58,.16) 40%, transparent 85%); filter: blur(22px); }
-#gate.lit .gt-light i { opacity: 1; } #gate.lit .gt-light .beam { animation: gt-flick 1s steps(1) .1s 1, gt-breathe 6s ease-in-out 1.2s infinite; }
-#gate.still .gt-light i, #gate.still .gt-light .beam { transition: none; animation: gt-breathe 6s ease-in-out infinite; }
-@keyframes gt-flick { 0% { opacity: .2 } 12% { opacity: .85 } 20% { opacity: .35 } 34% { opacity: 1 } 100% { opacity: 1 } }
-@keyframes gt-breathe { 0%, 100% { opacity: 1 } 50% { opacity: .82 } }
-.gt-bar { z-index: 3; }
+/* ---------- sign-in 1.2.2: the logo in the middle; pull its arrows back, let go, and time rewinds into the sign-in ---------- */
+#gate { display: block; overflow: hidden; background: radial-gradient(900px 620px at 50% 50%, #121318 0%, #08090c 70%); }
+#gate::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .55;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.7) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px); }
+.gt-bar { z-index: 6; }
+.gt-scene { position: absolute; inset: 0; z-index: 1; }
+.gt-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 12px; user-select: none;
+  transition: left 1.05s cubic-bezier(.75,0,.2,1), transform 1.05s cubic-bezier(.75,0,.2,1); }
+#gate.lit .gt-stage { left: 76%; transform: translate(-50%, -50%) scale(.86); }
+.gt-cardwrap { position: absolute; left: 36%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100vw - 40px)); max-height: calc(100vh - 80px); overflow-y: auto; scrollbar-width: none; pointer-events: none; }
+.gt-cardwrap::-webkit-scrollbar { display: none; }
+#gate.lit .gt-cardwrap { pointer-events: auto; }
+.gt-scene .gt-card { width: 100%; margin: 0; text-align: center; background: linear-gradient(160deg, rgba(22,23,29,.96), rgba(17,17,22,.96)); border: 1px solid rgba(255,255,255,.07); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+.gt-scene .gt-card > * { opacity: 0; }
+#gate.lit .gt-scene .gt-card > * { opacity: 1; }
+.gt-scene .gt-card { opacity: 0; } #gate.lit .gt-scene .gt-card { opacity: 1; }
+/* the card plays back into place: each piece comes in like a clip played backwards (fast, then a hard stop) */
+#gate.asm .gt-scene .gt-card { animation: gt-cardin .75s cubic-bezier(.7,0,.84,0) both; }
+#gate.asm .gt-scene .gt-card > * { animation: gt-piece .62s cubic-bezier(.7,0,.84,0) both; animation-delay: calc(.1s + var(--o, 0) * 45ms); }
+@keyframes gt-cardin { 0% { opacity: 0; transform: scale(1.08) rotate(2deg); filter: blur(10px) } 100% { opacity: 1; transform: none; filter: none } }
+@keyframes gt-piece { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.9); filter: blur(6px) } 100% { opacity: 1; transform: none; filter: none } }
 
-.gt-scene { position: relative; z-index: 1; height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; padding: 52px 4vw 20px; gap: 3vw; }
-.gt-cardwrap { display: grid; justify-items: end; }
-.gt-scene .gt-card { margin: 0; text-align: center; max-height: calc(100vh - 90px); overflow-y: auto; scrollbar-width: none;
-  opacity: 0; transform: translateX(-26px) scale(.97); filter: blur(6px); pointer-events: none; transition: opacity .7s ease .15s, transform .8s var(--e-out, cubic-bezier(.2,.8,.2,1)) .15s, filter .7s ease .15s, box-shadow 1s ease;
-  background: linear-gradient(105deg, rgba(20,21,26,.92), rgba(26,22,22,.9)); border: 1px solid rgba(255,255,255,.07); }
-.gt-scene .gt-card::-webkit-scrollbar { display: none; }
-#gate.lit .gt-scene .gt-card { opacity: 1; transform: none; filter: none; pointer-events: auto; border-color: rgba(255,120,80,.22);
-  box-shadow: 18px 0 60px -20px rgba(255,91,58,.45), inset -1px 0 0 rgba(255,140,100,.35), 0 30px 80px rgba(0,0,0,.55); }
-#gate.still .gt-scene .gt-card { transition: none; }
-.gt-scene .gt-card.swap { animation: gt-swap .55s var(--e-out, ease) both; }
-@keyframes gt-swap { 0% { opacity: .2; transform: translateX(30px); filter: blur(8px) } 100% { opacity: 1; transform: none; filter: none } }
-
-.gt-stage { display: grid; justify-items: center; gap: 14px; transform: translateX(-25vw); transition: transform 1s var(--e-out, cubic-bezier(.2,.8,.2,1)) .1s; user-select: none; }
-#gate.lit .gt-stage { transform: none; } #gate.still .gt-stage { transition: none; }
-.gt-mark { position: relative; width: min(280px, 30vw); aspect-ratio: 1; }
-.gt-svg { width: 100%; height: 100%; overflow: visible; display: block; }
-.gt-spin { transform-origin: 128px 128px; transform-box: view-box; }
-.gt-mark.rw .gt-spin { animation: gt-rewind .9s cubic-bezier(.3,.6,.2,1); }
-@keyframes gt-rewind { 0% { transform: rotate(0) scale(1) } 25% { transform: rotate(-120deg) scale(.94) } 100% { transform: rotate(-360deg) scale(1) } }
-.gt-body { fill: #1b1d23; stroke: rgba(255,255,255,.06); stroke-width: 1.5; transition: fill .5s ease .25s, filter .8s ease .25s; }
-#gate.lit .gt-body { fill: url(#gt-gr); filter: drop-shadow(0 0 22px rgba(255,91,58,.55)) drop-shadow(0 0 60px rgba(255,91,58,.35)); }
-.gt-socket { fill: #07080b; stroke: rgba(255,120,80,.18); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0; transition: opacity .2s; }
+/* the logo and its dial */
+.gt-mark { position: relative; width: min(250px, 30vw); aspect-ratio: 1; }
+.gt-svg { position: relative; width: 100%; height: 100%; overflow: visible; display: block; }
+.gt-dial { position: absolute; inset: -17%; width: 134%; height: 134%; pointer-events: none; overflow: visible; }
+.gt-dial-r { transform-origin: 150px 150px; transform-box: view-box; transform: rotate(calc(var(--pull, 0) * -160deg)); transition: transform .5s cubic-bezier(.3,1.4,.5,1); }
+#gate.pulling .gt-dial-r { transition: none; }
+.gt-dial line { stroke: rgba(255,255,255,.13); stroke-width: 2; stroke-linecap: round; transition: stroke .3s; } .gt-dial line.m { stroke: rgba(255,255,255,.28); stroke-width: 3; }
+#gate.pulling .gt-dial line.m, #gate.lit .gt-dial line.m { stroke: rgba(255,91,58,.75); }
+#gate.armed .gt-dial line { stroke: rgba(255,91,58,.55); }
+#gate.lit .gt-dial-r { animation: gt-idle 60s linear infinite; }
+@keyframes gt-idle { to { transform: rotate(-360deg) } }
+.gt-spin { transform-origin: 128px 128px; transform-box: view-box; transform: rotate(calc(var(--pull, 0) * -14deg)); transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
+#gate.pulling .gt-spin { transition: none; }
+.gt-body { fill: #22242b; stroke: rgba(255,255,255,.07); stroke-width: 1.5; transition: fill .5s ease, filter .6s ease; }
+#gate.pulling .gt-body { fill: #2a2a30; }
+#gate.lit .gt-body, #gate.rewinding .gt-body { fill: url(#gt-gr); filter: drop-shadow(0 0 18px rgba(255,91,58,.45)); }
+.gt-socket { fill: #08090c; stroke: rgba(255,120,80,.25); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0; transition: opacity .2s; }
 #gate.pulling .gt-socket { opacity: 1; }
-.gt-arrows { cursor: grab; outline: none; touch-action: none; }
-.gt-arrows path { fill: #07080b; stroke: rgba(255,110,70,.55); stroke-width: 2; stroke-linejoin: round; animation: gt-call 2.2s ease-in-out infinite; transition: fill .2s, stroke .2s; }
-#gate.lit .gt-arrows path { fill: #0b0b0e; stroke: rgba(255,255,255,.12); animation: none; }
+.gt-arrows { cursor: grab; outline: none; touch-action: none; transform-box: view-box; transform-origin: 176px 128px; }
+.gt-arrows path { fill: #08090c; stroke: rgba(255,110,70,.6); stroke-width: 2; stroke-linejoin: round; animation: gt-call 2.2s ease-in-out infinite; transition: fill .15s, stroke .15s; }
+#gate.lit .gt-arrows path { stroke: rgba(255,255,255,.1); animation: none; }
 .gt-arrows:focus-visible path { stroke: #fff; stroke-width: 3; }
-@keyframes gt-call { 0%, 100% { stroke-opacity: .35; filter: none } 50% { stroke-opacity: 1; filter: drop-shadow(0 0 6px rgba(255,91,58,.9)) } }
+@keyframes gt-call { 0%, 100% { stroke-opacity: .35 } 50% { stroke-opacity: 1; filter: drop-shadow(0 0 6px rgba(255,91,58,.9)) } }
 #gate.pulling .gt-arrows { cursor: grabbing; }
-#gate.pulling .gt-arrows path { fill: #ff6a45; stroke: #ffd0bf; animation: none; filter: drop-shadow(0 0 calc(6px + 16px * var(--pull, 0)) rgba(255,91,58,.95)); }
-#gate.armed .gt-arrows path { fill: #ffe3d8; }
-.gt-arrows, .gt-ghosts .gh { transform-box: view-box; }
-#gate.snap .gt-arrows { transition: transform .17s cubic-bezier(.6,0,.9,.5); }
-#gate.fire .gt-arrows path { fill: #fff; filter: drop-shadow(0 0 24px #ff5b3a); }
-.gt-ghosts .gh { fill: #ff5b3a; opacity: 0; pointer-events: none; }
-#gate.snap .gt-ghosts .gh { transition: transform .17s cubic-bezier(.6,0,.9,.5), opacity .25s; opacity: 0 !important; }
-.gt-band line { stroke: rgba(255,140,100,.75); stroke-width: calc(2.6px - 1.4px * var(--pull, 0)); stroke-linecap: round; opacity: 0; }
-#gate.pulling .gt-band line { opacity: 1; }
-#gate.nudge .gt-arrows { animation: gt-nudge .5s ease; }
-@keyframes gt-nudge { 0%, 100% { transform: none } 35% { transform: translateX(18px) } 65% { transform: translateX(-4px) } }
-.gt-ring { position: absolute; inset: 8%; border-radius: 50%; border: 2px solid rgba(255,120,80,.9); opacity: 0; pointer-events: none; }
-.gt-mark.rw .gt-ring { animation: gt-ring .9s ease-out .15s; }
-@keyframes gt-ring { 0% { opacity: .9; transform: scale(.7) } 100% { opacity: 0; transform: scale(1.9) } }
-.gt-tc { font: 600 13px var(--mono, monospace); letter-spacing: .08em; color: rgba(255,255,255,.28); transition: color .3s; }
-.gt-tc b { color: rgba(255,91,58,.5); font-weight: 600; }
-#gate.pulling .gt-tc, #gate.lit .gt-tc { color: rgba(255,220,205,.75); } #gate.pulling .gt-tc b { color: #ff5b3a; }
-.gt-pull { margin: 0; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.62); display: flex; align-items: center; gap: 10px; }
-#gate.lit .gt-pull { font-size: 12.5px; color: rgba(255,255,255,.42); }
+#gate.pulling .gt-arrows path { fill: #ff6a45; stroke: #ffc7b4; animation: none; filter: drop-shadow(0 0 calc(4px + 14px * var(--pull, 0)) rgba(255,91,58,.9)); }
+#gate.armed .gt-arrows path { fill: #fff1ea; animation: gt-buzz .09s linear infinite; }
+@keyframes gt-buzz { 50% { transform: translateY(1.2px) } }
+#gate.snap .gt-arrows { transition: transform .4s cubic-bezier(.3,1.6,.5,1); }
+#gate.home .gt-arrows { animation: gt-home .14s cubic-bezier(.6,0,1,.6) both; }
+@keyframes gt-home { 0% { transform: translateX(var(--kick, 100px)) } 85% { transform: translateX(-10px) scaleX(.9) } 100% { transform: none } }
+#gate.home .gt-arrows path { fill: #fff; filter: drop-shadow(0 0 20px #ff5b3a); }
+#gate.nudge .gt-arrows { animation: gt-nudge .55s cubic-bezier(.3,1.6,.5,1); }
+@keyframes gt-nudge { 0%, 100% { transform: none } 35% { transform: translateX(16px) } }
+.gt-tc { font: 700 14px "Consolas", var(--mono, monospace); letter-spacing: .12em; color: rgba(255,255,255,.3); }
+#gate.pulling .gt-tc, #gate.rewinding .gt-tc { color: #ff8a66; }
+.gt-pull { margin: 0; white-space: nowrap; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.6); display: flex; align-items: center; gap: 10px; }
+#gate.lit .gt-pull { font-size: 12.5px; color: rgba(255,255,255,.4); }
 .gt-chev { display: inline-flex; font-style: normal; direction: ltr; }
-.gt-chev b { color: #ff5b3a; font-size: 18px; line-height: 1; animation: gt-chev 1.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .15s); opacity: .2; }
-.gt-chev b:nth-child(2) { --i: 1; } .gt-chev b:nth-child(3) { --i: 2; }
+.gt-chev b { color: #ff5b3a; font-size: 18px; line-height: 1; animation: gt-chev 1.4s ease-in-out infinite; opacity: .2; }
+.gt-chev b:nth-child(2) { animation-delay: .15s; } .gt-chev b:nth-child(3) { animation-delay: .3s; }
 @keyframes gt-chev { 0%, 100% { opacity: .15 } 40% { opacity: 1 } }
-#gate.lit .gt-chev b { font-size: 14px; }
-.gt-skip { border: 0; background: none; color: rgba(255,255,255,.35); font: 500 12px var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.gt-skip { border: 0; background: none; color: rgba(255,255,255,.32); font: 500 12px var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .gt-skip:hover { color: rgba(255,255,255,.7); }
+#gate.rewinding .gt-pull, #gate.rewinding .gt-skip { opacity: 0; transition: opacity .15s; }
+
+/* the rewind: the logo spins back twice, the screen looks like a tape running backwards */
+.gt-mark.rw .gt-spin { animation: gt-rw 1.15s cubic-bezier(.45,0,.2,1); }
+@keyframes gt-rw { 0% { transform: rotate(0) } 15% { transform: rotate(-40deg) scale(.96); filter: blur(0) } 50% { filter: blur(2px) } 100% { transform: rotate(-720deg); filter: none } }
+.gt-mark.rw .gt-dial-r { animation: gt-rwd 1.15s cubic-bezier(.45,0,.2,1); }
+@keyframes gt-rwd { to { transform: rotate(-1080deg) } }
+.gt-mark.rw2 .gt-spin { animation: gt-rw2 .6s cubic-bezier(.45,0,.2,1); }
+@keyframes gt-rw2 { to { transform: rotate(-360deg) } }
+.gt-mark.rw2 .gt-dial-r { animation: gt-rwd2 .6s cubic-bezier(.45,0,.2,1); }
+@keyframes gt-rwd2 { to { transform: rotate(-360deg) } }
+#gate.rewinding .gt-scene { animation: gt-jit .1s steps(2) infinite; }
+#gate.rewinding .gt-svg { filter: drop-shadow(-5px 0 rgba(0,230,255,.55)) drop-shadow(5px 0 rgba(255,0,70,.55)); }
+@keyframes gt-jit { 0% { transform: translate(0, 0) } 50% { transform: translate(-3px, 1px) } 100% { transform: translate(2px, -1px) } }
+.gt-vhs { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#gate.rewinding .gt-vhs, #gate.play .gt-vhs { opacity: 1; }
+#gate.play .gt-vhs .band, #gate.play .gt-vhs .streaks, #gate.play .gt-vhs::before, #gate.play .gt-vhs .tc2 { opacity: 0; transition: opacity .3s; }
+.gt-vhs::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px); animation: gt-scan .25s linear infinite; mix-blend-mode: screen; }
+@keyframes gt-scan { to { background-position: 0 8px } }
+.gt-vhs .osd { position: absolute; top: 64px; left: 34px; font: 700 26px "Consolas", var(--mono, monospace); letter-spacing: .1em; color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.6), 2px 0 rgba(255,0,70,.6), -2px 0 rgba(0,230,255,.6); direction: ltr; }
+.gt-vhs .osd b { color: #fff; } #gate.rewinding .gt-vhs .osd { animation: gt-blink .5s steps(1) infinite; }
+@keyframes gt-blink { 50% { opacity: .35 } }
+.gt-vhs .tc2 { position: absolute; bottom: 34px; right: 38px; font: 700 24px "Consolas", var(--mono, monospace); letter-spacing: .12em; color: #fff; text-shadow: 0 0 8px rgba(255,255,255,.5), 2px 0 rgba(255,0,70,.5), -2px 0 rgba(0,230,255,.5); direction: ltr; }
+.gt-vhs .band { position: absolute; left: 0; right: 0; height: 12vh; top: 110%; mix-blend-mode: screen;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 2px, rgba(255,255,255,.05) 2px 7px, rgba(255,255,255,.16) 7px 9px, transparent 9px 15px); filter: blur(.6px);
+  -webkit-mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent); mask-image: linear-gradient(transparent, #000 40%, #000 60%, transparent); }
+#gate.rewinding .gt-vhs .band { animation: gt-band .42s linear infinite; } #gate.rewinding .gt-vhs .band.b2 { animation-duration: .67s; animation-delay: .2s; height: 5vh; }
+@keyframes gt-band { from { top: 105% } to { top: -15% } }
+.gt-vhs .streaks i { position: absolute; left: 0; height: 2px; width: var(--w); background: linear-gradient(90deg, transparent, rgba(255,160,130,.75), rgba(255,255,255,.9)); border-radius: 2px; opacity: 0; }
+#gate.rewinding .gt-vhs .streaks i { animation: gt-streak var(--d) linear var(--l) infinite; }
+@keyframes gt-streak { 0% { transform: translateX(110vw); opacity: 0 } 15% { opacity: .9 } 100% { transform: translateX(-60vw); opacity: 0 } }
+
+/* sign in <-> create account: a short tape glitch on the card */
+.gt-scene .gt-card.glitch { animation: gt-gl .23s steps(3) both; }
+.gt-scene .gt-card.glitch2 { animation: gt-gl2 .42s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes gt-gl { 0% { transform: none; filter: none } 33% { transform: translateX(-12px) skewX(6deg); filter: drop-shadow(6px 0 rgba(255,0,70,.7)) drop-shadow(-6px 0 rgba(0,230,255,.7)) } 66% { transform: translateX(16px) skewX(-8deg); clip-path: inset(10% 0 30% 0) } 100% { transform: translateX(-4px); opacity: .2; filter: blur(4px); clip-path: inset(40% 0 40% 0) } }
+@keyframes gt-gl2 { 0% { opacity: .2; transform: translateX(10px) skewX(-4deg); filter: blur(4px) drop-shadow(-6px 0 rgba(0,230,255,.6)) drop-shadow(6px 0 rgba(255,0,70,.6)); clip-path: inset(30% 0 30% 0) } 60% { clip-path: inset(0 0 0 0) } 100% { opacity: 1; transform: none; filter: none } }
+
 @media (max-width: 860px) {
-  .gt-scene { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow-y: auto; align-items: start; padding-top: 60px; }
-  .gt-stage { order: -1; transform: translateY(18vh); } #gate.lit .gt-stage { transform: none; }
-  .gt-mark { width: 150px; } #gate.lit .gt-mark { width: 110px; }
-  .gt-cardwrap { justify-items: center; }
-  .gt-light .beam { display: none; }
+  .gt-mark { width: 150px; }
+  #gate.lit .gt-stage { left: 50%; top: 64px; transform: translate(-50%, 0) scale(.5); transform-origin: top center; }
+  #gate.lit .gt-stage .gt-pull, #gate.lit .gt-stage .gt-tc { display: none; }
+  .gt-cardwrap { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); max-height: calc(100vh - 190px); }
 }
-@media (prefers-reduced-motion: reduce) { .gt-mark.rw .gt-spin, .gt-mark.rw .gt-ring, .gt-arrows path, .gt-chev b { animation: none !important; } .gt-stage, .gt-scene .gt-card { transition-duration: .01s !important; } }
