@@ -73,7 +73,7 @@ async function download(url, onProgress, ext = '.exe') {
 // A small update ("patch") is a zip with the app itself and Qumrh's own small programs, plus manifest.json that says which
 // install it fits: a fingerprint of every OTHER file (names and sizes: the engine, the libraries, the speech models...).
 // When this PC has exactly those files, only the zip is downloaded (a few MB instead of the whole installer).
-const PATCHED = (rel) => rel === 'resources/app.asar' || /^resources\/bin\/rewynd-[a-z]+\.exe$/.test(rel) || rel === 'resources/obs/bin/64bit/rewynd-record.exe';
+const PATCHED = (rel) => rel === 'resources/app.asar' || /^resources\/bin\/(rewynd|qumrh)-[a-z]+\.exe$/.test(rel) || /^resources\/obs\/bin\/64bit\/(rewynd|qumrh)-record\.exe$/.test(rel);
 const SKIP = (rel) => PATCHED(rel) || /^[^/]+\.exe$/i.test(rel) && !/^(elevate)\.exe$/i.test(rel) || /^uninstall /i.test(rel);
 function fingerprint() {
   const ofs = require('original-fs'), root = path.dirname(process.execPath), lines = [];
@@ -99,10 +99,11 @@ async function installPatch(info, onProgress, onInstalling) {
   const root = path.dirname(process.execPath), q = (x) => x.replace(/'/g, "''");
   const ps = `$ErrorActionPreference='SilentlyContinue'
 $p = ${process.pid}; for ($i = 0; $i -lt 100 -and (Get-Process -Id $p -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
-Get-Process -Name 'rewynd-record','rewynd-audio','rewynd-voice' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'qumrh-record','qumrh-audio','qumrh-voice','rewynd-record','rewynd-audio','rewynd-voice' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 400
 $src = '${q(path.join(dir, 'resources'))}'; $dst = '${q(path.join(root, 'resources'))}'
 foreach ($f in Get-ChildItem -LiteralPath $src -Recurse -File) { $t = Join-Path $dst $f.FullName.Substring($src.Length + 1); New-Item -ItemType Directory -Force -Path (Split-Path $t) | Out-Null; for ($k = 0; $k -lt 10; $k++) { try { Copy-Item -LiteralPath $f.FullName -Destination $t -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 500 } } }
+foreach ($o in 'bin\\rewynd-audio.exe','bin\\rewynd-voice.exe','obs\\bin\\64bit\\rewynd-record.exe') { Remove-Item -LiteralPath (Join-Path $dst $o) -Force -ErrorAction SilentlyContinue }
 Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { if ((Get-ItemProperty $_.PSPath).DisplayName -like 'Qumrh*') { Set-ItemProperty $_.PSPath -Name DisplayVersion -Value '${q(String(man.version || info.version))}' } }
 Start-Process -FilePath '${q(process.execPath)}'
 Remove-Item -LiteralPath '${q(dir)}' -Recurse -Force`;

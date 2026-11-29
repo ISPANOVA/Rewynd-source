@@ -1,9 +1,9 @@
-// rewynd-record.exe — Rewynd's capture engine.
+// qumrh-record.exe — Qumrh's capture engine.
 // Picture: full screen, one window, or the game only (game hook). Sound: our WASAPI captures (game without Discord,
 // Discord alone, mic) handed to libobs with their real capture time, so picture and sound share ONE clock (perfect sync).
 // Output: a never-ending recording cut into 2-second MPEG-TS pieces on disk (low RAM); Rewynd joins the pieces it needs.
 //
-// usage: rewynd-record.exe <config.txt>     (lives in <obs>\bin\64bit next to obs.dll)
+// usage: qumrh-record.exe <config.txt>     (lives in <obs>\bin\64bit next to obs.dll)
 // config lines: key=value  (see Rewynd src/recorder.js)
 // stdout: READY | STARTED <encoder> <w>x<h> | ERROR <text> | LOG <text>      stdin: "stop" or EOF ends it
 using System;
@@ -619,7 +619,7 @@ namespace Smrh
             static readonly Stack<uint> freeCh = new Stack<uint>();
             static uint nextCh;
             const int MaxLive = 20;
-            static readonly string[] PassThrough = { "rewynd", "rewynd-audio", "rewynd-record", "rewynd-voice", "whisper-server", "whisper-cli", "fxsound", "voicemeeter", "voicemeeterpro", "voicemeeter8", "voicemeeter8x64", "voicemeeterpro_x64", "voicemeeter_x64", "wavelink", "wavelinkse", "steelseriessonar", "steelseriesgg", "nahimicsvc64", "nahimicsvc32", "nahimic3", "audiodg", "equalizerapo", "peace", "boom3d", "dolbyaccess", "dtsaudioservice" };
+            static readonly string[] PassThrough = { "rewynd", "rewynd-audio", "rewynd-record", "rewynd-voice", "qumrh", "qumrh-audio", "qumrh-record", "qumrh-voice", "whisper-server", "whisper-cli", "fxsound", "voicemeeter", "voicemeeterpro", "voicemeeter8", "voicemeeter8x64", "voicemeeterpro_x64", "voicemeeter_x64", "wavelink", "wavelinkse", "steelseriessonar", "steelseriesgg", "nahimicsvc64", "nahimicsvc32", "nahimic3", "audiodg", "equalizerapo", "peace", "boom3d", "dolbyaccess", "dtsaudioservice" };
 
             public static void Start(int otherTrack, float vol, Dictionary<string, int> appTrack, List<int> freeSlots, int skipPid, uint firstCh)
             {

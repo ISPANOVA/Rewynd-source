@@ -43,9 +43,9 @@ Write-Host "[1c] Native helpers" -ForegroundColor Yellow
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $native = Join-Path $App 'native'
 $speech = Get-ChildItem (Join-Path $env:WINDIR 'Microsoft.NET') -Recurse -Filter 'System.Speech.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Bin\rewynd-audio.exe" "$native\Wasapi.cs" "$native\SmrhAudio.cs"
+& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Bin\qumrh-audio.exe" "$native\Wasapi.cs" "$native\SmrhAudio.cs"
 $ref = @(); if ($speech) { $ref = @("/r:$($speech.FullName)") }
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" @ref "/out:$Bin\rewynd-voice.exe" "$native\Wasapi.cs" "$native\SmrhVoice.cs"
+& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" @ref "/out:$Bin\qumrh-voice.exe" "$native\Wasapi.cs" "$native\SmrhVoice.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'helpers rebuilt' }
 
 Write-Host "[1e] OBS capture engine (libobs 32.2.2)" -ForegroundColor Yellow
@@ -91,15 +91,16 @@ if (-not (Test-Path (Join-Path $Obs 'obs-plugins\64bit\obs-outputs.dll'))) {
     Ok 'outputs plugin added'
   } else { Warn 'outputs plugin download failed (the older writer is used)' }
 }
-Remove-Item (Join-Path $Obs 'bin\64bit\rewynd-obs.exe') -Force -ErrorAction SilentlyContinue
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Obs\bin\64bit\rewynd-record.exe" "$native\Wasapi.cs" "$native\RewyndObs.cs"
+# Qumrh's own programs carry its name (older builds called them rewynd-*: those copies are removed so they are never packaged)
+foreach ($o in @((Join-Path $Obs 'bin\64bit\rewynd-obs.exe'), (Join-Path $Obs 'bin\64bit\rewynd-record.exe'), (Join-Path $Bin 'rewynd-audio.exe'), (Join-Path $Bin 'rewynd-voice.exe'))) { Remove-Item $o -Force -ErrorAction SilentlyContinue }
+& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Obs\bin\64bit\qumrh-record.exe" "$native\Wasapi.cs" "$native\RewyndObs.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'record engine built' } else { Warn 'record engine build failed' }
 # every bundled program shows as "Qumrh" (with its icon) in Task Manager
 $rc = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'electron-builder\Cache\winCodeSign') -Recurse -Filter 'rcedit-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($rc) {
   $ico = Join-Path $PSScriptRoot '..\app\assets\icon.ico'
   foreach ($e in @(Get-ChildItem $Bin -Recurse -Filter '*.exe') + @(Get-ChildItem (Join-Path $Obs 'bin\64bit') -Filter '*.exe')) {
-    if ($e.Name -like 'rewynd-*') { continue }
+    if ($e.Name -like 'rewynd-*' -or $e.Name -like 'qumrh-*') { continue }
     & $rc.FullName $e.FullName --set-version-string FileDescription 'Qumrh' --set-version-string ProductName 'Qumrh' --set-version-string CompanyName 'Qumrh' --set-icon $ico 2>$null
   }
   Ok 'names set'

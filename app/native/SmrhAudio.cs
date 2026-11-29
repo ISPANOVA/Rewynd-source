@@ -1,7 +1,7 @@
-// rewynd-audio.exe
-//   rewynd-audio.exe capture <system|mic|include|exclude|silence> <pipeName> [deviceId|pid]
-//   rewynd-audio.exe list-mics
-//   rewynd-audio.exe foreground            -> prints "exeName|window title" of the focused window
+// qumrh-audio.exe
+//   qumrh-audio.exe capture <system|mic|include|exclude|silence> <pipeName> [deviceId|pid]
+//   qumrh-audio.exe list-mics
+//   qumrh-audio.exe foreground            -> prints "exeName|window title" of the focused window
 // Audio goes into a named pipe (\\.\pipe\<pipeName>) that FFmpeg reads as raw s16le 48k stereo.
 using System;
 using System.Diagnostics;

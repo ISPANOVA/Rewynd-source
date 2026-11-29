@@ -767,6 +767,8 @@ app.whenReady().then(async () => {
   const s0 = settings.load();
   const hidden0 = (process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240)) && s0.startMinimized && !s0.firstRun;
   if (await startupUpdate(hidden0)) return;
+  // 1.2.4: Qumrh's helper programs are called qumrh-*; copies with the old rewynd-* names (left by a small update) go
+  if (app.isPackaged) for (const o of [['bin', 'rewynd-audio.exe'], ['bin', 'rewynd-voice.exe'], ['obs', 'bin', '64bit', 'rewynd-record.exe']]) { try { require('fs').unlinkSync(path.join(process.resourcesPath, ...o)); } catch {} }
   // 1.2.2: everyone signs in once more, so every player sees the new way in (pull the logo's arrows)
   if (!settings.load().signout122) { settings.save({ signout122: true }); if (community.signedIn()) await community.signOut().catch(() => {}); }
   const s = settings.load();

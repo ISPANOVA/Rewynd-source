@@ -1,6 +1,6 @@
-// rewynd-voice.exe — offline voice trigger, very light on CPU/RAM.
-//   rewynd-voice.exe run <config.txt>
-//   rewynd-voice.exe enroll <out.wav> <maxSeconds> [micId]
+// qumrh-voice.exe — offline voice trigger, very light on CPU/RAM.
+//   qumrh-voice.exe run <config.txt>
+//   qumrh-voice.exe enroll <out.wav> <maxSeconds> [micId]
 // Two engines:
 //   1) "Sample" matching (ANY language incl. Arabic): you record your phrase 3 times, we match MFCC + DTW.
 //   2) Windows speech (SAPI) for typed English phrases ("clip that").

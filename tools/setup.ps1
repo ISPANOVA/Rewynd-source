@@ -80,13 +80,13 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { throw '.NET Framework 4 compiler not found (it ships with Windows 10/11).' }
 $speech = Get-ChildItem (Join-Path $env:WINDIR 'Microsoft.NET') -Recurse -Filter 'System.Speech.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
 $native = Join-Path $App 'native'
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Bin\rewynd-audio.exe" "$native\Wasapi.cs" "$native\SmrhAudio.cs"
-if ($LASTEXITCODE -ne 0) { throw 'rewynd-audio build failed (see messages above)' }
-Ok 'rewynd-audio.exe'
+& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Bin\qumrh-audio.exe" "$native\Wasapi.cs" "$native\SmrhAudio.cs"
+if ($LASTEXITCODE -ne 0) { throw 'qumrh-audio build failed (see messages above)' }
+Ok 'qumrh-audio.exe'
 $ref = @(); if ($speech) { $ref = @("/r:$($speech.FullName)") }
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" @ref "/out:$Bin\rewynd-voice.exe" "$native\Wasapi.cs" "$native\SmrhVoice.cs"
-if ($LASTEXITCODE -ne 0) { throw 'rewynd-voice build failed (see messages above)' }
-Ok 'rewynd-voice.exe'
+& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" @ref "/out:$Bin\qumrh-voice.exe" "$native\Wasapi.cs" "$native\SmrhVoice.cs"
+if ($LASTEXITCODE -ne 0) { throw 'qumrh-voice build failed (see messages above)' }
+Ok 'qumrh-voice.exe'
 
 # ---------------------------------------------------------------- 5. Cloudflare (free)
 Step 5 'Cloudflare: website + share links + update server + admin panel (free plan)'

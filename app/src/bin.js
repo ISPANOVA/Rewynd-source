@@ -8,11 +8,11 @@ const binDir = () => app.isPackaged ? path.join(process.resourcesPath, 'bin') : 
 const tool = (name) => path.join(binDir(), name);
 const ffmpeg = () => tool('ffmpeg.exe');
 const ffprobe = () => tool('ffprobe.exe');
-const audioHelper = () => tool('rewynd-audio.exe');
-const voiceHelper = () => tool('rewynd-voice.exe');
+const audioHelper = () => tool('qumrh-audio.exe');
+const voiceHelper = () => tool('qumrh-voice.exe');
 const rnnoiseModel = () => tool('std.rnnn');
 const obsDir = () => app.isPackaged ? path.join(process.resourcesPath, 'obs') : path.join(__dirname, '..', 'obs');
-const obsHost = () => path.join(obsDir(), 'bin', '64bit', 'rewynd-record.exe');
+const obsHost = () => path.join(obsDir(), 'bin', '64bit', 'qumrh-record.exe');
 const has = (p) => { try { return fs.existsSync(p); } catch { return false; } };
 
 // Low priority + no window for every child process: keeps games smooth.
