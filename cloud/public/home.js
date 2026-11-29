@@ -1,7 +1,7 @@
 // Qumrh site: Arabic / English text, download link, FAQ, and one reveal for the screenshots.
 const T = {
   ar: {
-    n_com: 'المجتمع', n_share: 'المشاركة', f_priv: 'الخصوصية', f_terms: 'شروط الاستخدام',
+    hint: 'اسحب الأسهم أو اضغط Alt+F10', hint_t: 'اسحب الأسهم لترجيع آخر دقيقة', n_com: 'المجتمع', n_share: 'المشاركة', f_priv: 'الخصوصية', f_terms: 'شروط الاستخدام',
     c_t: 'لقطات أصحابك، أول ما تفتح.', c_p: 'الصفحة الرئيسية في Qumrh فيها ألعابك، ولقطات من تتابعهم، وأحدث لقطات الجميع. انشر لقطة بضغطة، وتابع أصحابك، وعلّق ورد عليهم. مجاني بالكامل.',
     c_1: 'ادخل بحساب Google أو Discord', c_2: 'إشعارات بالإعجاب والتعليق', c_3: 'ردود وإشارة بـ @', c_4: 'بحث عن لاعبين وألعاب',
     v_t: 'فيديو طولي لتيك توك بضغطة.', v_p: 'حوّل أي لقطة إلى 1080×1920 جاهزة لتيك توك وريلز وشورتس: وجهك فوق واللعبة تحت، أو اللعبة كاملة بخلفية مموّهة، ومع ترجمة لكلامك تُكتب على جهازك بلا إنترنت.',
@@ -42,7 +42,7 @@ const T = {
     ]
   },
   en: {
-    n_com: 'Community', n_share: 'Sharing', f_priv: 'Privacy', f_terms: 'Terms of use',
+    hint: 'Pull the arrows or press Alt+F10', hint_t: 'Pull the arrows to rewind the last minute', n_com: 'Community', n_share: 'Sharing', f_priv: 'Privacy', f_terms: 'Terms of use',
     c_t: 'Your friends’ clips, the moment you open it.', c_p: 'The Qumrh home shows your games, clips from people you follow, and the latest clips from everyone. Post a clip in one click, follow your friends, comment and reply. Completely free.',
     c_1: 'Sign in with Google or Discord', c_2: 'Notifications for likes and comments', c_3: 'Replies and @mentions', c_4: 'Search players and games',
     v_t: 'Vertical for TikTok in one click.', v_p: 'Turn any clip into a 1080×1920 video ready for TikTok, Reels and Shorts: your face on top and the game below, or the whole game on a blurred background, with captions of what you say written on your PC, offline.',
@@ -207,3 +207,161 @@ function revealSetup() {
   $$('.feed-shot, .shot:not(.demo)').forEach((x) => { if (!x.classList.contains('in')) { x.classList.add('reveal'); revIO.observe(x); } });
 }
 marker();
+
+
+// ================= the 3D stage: the logo over a tape that never stops =================
+// Recording: the ring of moments turns forward and REC counts up. Pull the arrows (or press Alt+F10, or the button)
+// and the tape rewinds: the ring spins back, the dial winds back, the logo spins, ◀◀ REWIND, then ▶ PLAY and
+// "last minute saved". It plays once by itself when the stage is first seen.
+(function stage3d() {
+  const st = $('#stage'); if (!st) return;
+  const scene = $('.scene', st), ring = $('#ring'), dial = $('#dial'), logo = $('#logo3d'), arrows = $('#arrows');
+  const osdL = $('#osd-l'), osdT = $('#osd-tc'), frames = $$('.fr', ring);
+  let ang = 0, speed = 14, tc = 6432, busy = false, seen = false, last = performance.now(), dAng = 0, vis = true;
+  const fmt = (t) => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return [h, m, s].map((x) => String(x).padStart(2, '0')).join(':'); };
+  st.classList.remove('done');
+  if (matchMedia('(pointer: coarse)').matches) { const h = $('#grab span'); h.dataset.t = 'hint_t'; h.textContent = T[lang].hint_t; }
+  osdL.textContent = '● REC'; osdL.classList.add('rec');
+  // sound (only after the visitor does something; browsers block it before)
+  let AC = null;
+  const ctx = () => { try { if (!AC) AC = new AudioContext(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return null; } return AC; };
+  const noise = (c, len) => { const n = Math.max(1, Math.floor(c.sampleRate * len)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; };
+  function sndRewind(len, vol) {
+    const c = ctx(); if (!c) return; const t0 = c.currentTime + 0.01, t1 = t0 + len, out = c.createGain(); out.gain.value = vol; out.connect(c.destination);
+    const bp = c.createBiquadFilter(), wg = c.createGain(); bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(700, t0); bp.frequency.exponentialRampToValueAtTime(2600, t1);
+    wg.gain.setValueAtTime(0.0001, t0); wg.gain.exponentialRampToValueAtTime(0.3, t0 + 0.08); wg.gain.setValueAtTime(0.3, t1 - 0.12); wg.gain.exponentialRampToValueAtTime(0.0001, t1);
+    for (const det of [0, 9]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(180 + det, t0); o.frequency.exponentialRampToValueAtTime(820 + det * 4, t1); o.connect(bp); o.start(t0); o.stop(t1 + 0.02); }
+    bp.connect(wg); wg.connect(out);
+    const h = noise(c, len), hf = c.createBiquadFilter(), hg = c.createGain(); hf.type = 'highpass'; hf.frequency.value = 2400;
+    hg.gain.setValueAtTime(0.0001, t0); hg.gain.exponentialRampToValueAtTime(0.15, t0 + 0.06); hg.gain.setValueAtTime(0.15, t1 - 0.1); hg.gain.exponentialRampToValueAtTime(0.0001, t1);
+    h.connect(hf); hf.connect(hg); hg.connect(out); h.start(t0); h.stop(t1);
+    const th = c.createOscillator(), tg = c.createGain(); th.frequency.setValueAtTime(140, t1); th.frequency.exponentialRampToValueAtTime(55, t1 + 0.12);
+    tg.gain.setValueAtTime(0.0001, t1); tg.gain.exponentialRampToValueAtTime(0.5, t1 + 0.006); tg.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.16); th.connect(tg); tg.connect(out); th.start(t1); th.stop(t1 + 0.2);
+  }
+  function sndClick() { const c = ctx(); if (!c) return; const t0 = c.currentTime + 0.005, s = noise(c, 0.025), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.frequency.value = 2600; g.gain.setValueAtTime(0.2, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.025); s.connect(f); f.connect(g); g.connect(c.destination); s.start(t0); }
+  st.sound = false;
+
+  // the always-running loop: the tape turns and the counter ticks (paused when the stage is off screen)
+  function loop(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (vis) {
+      ang += speed * dt; if (!busy) tc += dt;
+      ring.style.setProperty('--a', ang.toFixed(2) + 'deg');
+      dial.style.setProperty('--d', (dAng + ang * 0.25).toFixed(2) + 'deg');
+      osdT.textContent = fmt(tc);
+      // the frames facing you are bright, the ones behind dim (depth cue)
+      frames.forEach((f, i) => { const a = ((i * 22.5 + ang) % 360 + 360) % 360, c = Math.cos(a * Math.PI / 180); f.style.filter = `brightness(${(0.45 + 0.55 * (c + 1) / 2).toFixed(2)})`; });
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis && !seen) { seen = true; setTimeout(() => autoplay(), 900); } }).observe(st);
+  else setTimeout(() => autoplay(), 900);
+
+  // tilt with the pointer (whole page area of the hero), and gently by itself on touch screens
+  const hero = $('.hero');
+  hero.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || pull.on) return; const r = st.getBoundingClientRect();
+    const x = (e.clientX - (r.left + r.width / 2)) / innerWidth, y = (e.clientY - (r.top + r.height / 2)) / innerHeight;
+    scene.style.setProperty('--tx', (x * 34).toFixed(2)); scene.style.setProperty('--ty', (-y * 18).toFixed(2)); st.classList.add('tilting');
+  });
+  hero.addEventListener('pointerleave', () => { scene.style.setProperty('--tx', 0); scene.style.setProperty('--ty', 0); st.classList.remove('tilting'); });
+  addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; scene.style.setProperty('--tx', Math.max(-20, Math.min(20, e.gamma * 0.6)).toFixed(1)); }, { passive: true });
+
+  // the rewind itself
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function rewind(user) {
+    if (busy) return; busy = true;
+    st.classList.remove('done'); st.classList.add('rw'); osdL.classList.remove('rec'); osdL.textContent = '◀◀ REWIND';
+    if (user) sndRewind(1.05, 0.42);
+    logo.classList.remove('spin'); void logo.offsetWidth; logo.classList.add('spin');
+    // the frames of the last minute light up as the tape runs back over them
+    const from = tc, s0 = speed, t0 = performance.now(), D = 1100;
+    await new Promise((res) => {
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / D), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        speed = s0 - Math.sin(p * Math.PI) * 620; tc = from - 60 * e; dAng -= Math.sin(p * Math.PI) * 9;
+        const front = Math.round(((-ang % 360) + 360) % 360 / 22.5) % 16;
+        frames.forEach((f, i) => f.classList.toggle('hot', p > 0.15 && ((i - front + 16) % 16 < 4 || (front - i + 16) % 16 < 1)));
+        if (p < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+    speed = 14; st.classList.remove('rw'); osdL.textContent = '▶ PLAY'; st.classList.add('done');
+    if (user) sndClick();
+    await wait(1600); frames.forEach((f) => f.classList.remove('hot'));
+    await wait(1400); if (!st.classList.contains('rw')) { osdL.textContent = '● REC'; osdL.classList.add('rec'); }
+    busy = false;
+  }
+  async function autoplay() {
+    // the arrows pull back by themselves once, then let go
+    st.classList.add('pulling'); for (let i = 0; i <= 12; i++) { arrows.style.setProperty('--pull', (i / 12) ** 0.7 * 70); await wait(22); }
+    await wait(140); st.classList.remove('pulling'); arrows.style.setProperty('--pull', 0); rewind(false);
+  }
+
+  // pulling the arrows: drag anywhere on the logo to the right, with a rubber-band feel; let go past the mark to rewind
+  const pull = { on: false, x: 0, v: 0 };
+  const MAX = 130, NEED = 0.55;
+  st.addEventListener('pointerdown', (e) => {
+    if (busy || e.button > 0 || e.target.closest('.grab')) return; const r = logo.getBoundingClientRect();
+    if (e.clientX < r.left - 30 || e.clientX > r.right + 30 || e.clientY < r.top - 30 || e.clientY > r.bottom + 30) return;
+    pull.on = true; pull.x = e.clientX; pull.v = 0; st.classList.add('pulling'); st.setPointerCapture(e.pointerId); sndClick(); e.preventDefault();
+  });
+  st.addEventListener('pointermove', (e) => {
+    if (!pull.on) return; const dx = Math.max(0, e.clientX - pull.x), v = MAX * (1 - Math.exp(-dx / MAX)); pull.v = v / MAX;
+    arrows.style.setProperty('--pull', (v * 0.75).toFixed(1)); dial.style.setProperty('--d', (dAng + ang * 0.25 - pull.v * 120).toFixed(1) + 'deg');
+    scene.style.setProperty('--tx', (-pull.v * 14).toFixed(1));
+  });
+  const end = () => { if (!pull.on) return; pull.on = false; st.classList.remove('pulling'); arrows.style.setProperty('--pull', 0); scene.style.setProperty('--tx', 0); if (pull.v >= NEED) rewind(true); };
+  st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+  $('#grab').addEventListener('click', () => rewind(true));
+  // the real shortcut works on the page too
+  addEventListener('keydown', (e) => { if (e.altKey && e.key === 'F10') { e.preventDefault(); if (st.getBoundingClientRect().bottom < 0) scrollTo({ top: 0, behavior: 'smooth' }); rewind(true); } });
+  st.rewind = rewind; window.qmRewind = rewind; window.qmSnd = sndRewind;
+})();
+
+// ---- the page's tape counter: scrolling the page runs the tape; scrolling back up rewinds it ----
+(function counter() {
+  const c = $('#counter'); if (!c) return; const l = $('#cnt-l'), tcEl = $('#cnt-tc'); let lastY = scrollY, idle;
+  const fmt = (t) => { t = Math.max(0, Math.floor(t)); return [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map((x) => String(x).padStart(2, '0')).join(':'); };
+  const tick = () => {
+    const y = scrollY, max = Math.max(1, document.documentElement.scrollHeight - innerHeight), back = y < lastY - 1;
+    tcEl.textContent = fmt((y / max) * 600); // the whole page is a ten-minute tape
+    c.classList.toggle('on', y > innerHeight * 0.6); c.classList.toggle('back', back); l.textContent = back ? '◀◀' : '▶';
+    lastY = y; clearTimeout(idle); idle = setTimeout(() => { c.classList.remove('back'); l.textContent = '❚❚'; }, 700);
+  };
+  addEventListener('scroll', tick, { passive: true }); tick();
+})();
+
+// ---- 3D moments for the other sections ----
+(function depth() {
+  // cards and screenshots lean toward the pointer
+  $$('.share-grid3 > div, #demo-save, #share .shot').forEach((el) => {
+    el.classList.add('tilt');
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return; const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      el.style.setProperty('--rx', (x * 10).toFixed(2)); el.style.setProperty('--ry', (-y * 8).toFixed(2));
+      el.style.setProperty('--mx', ((x + 0.5) * 100).toFixed(1) + '%'); el.style.setProperty('--my', ((y + 0.5) * 100).toFixed(1) + '%'); el.classList.add('hover');
+    });
+    el.addEventListener('pointerleave', () => { el.style.setProperty('--rx', 0); el.style.setProperty('--ry', 0); el.classList.remove('hover'); });
+  });
+  // the community feed rises from the floor; the vertical window turns to face you; the dial behind the facts turns
+  const feed = $('.feed-shot'), vert = $('#share .shot'), facts = $('.facts');
+  if (feed) { feed.classList.remove('reveal'); feed.classList.add('floor', 'in'); }
+  if (vert) { vert.classList.remove('reveal'); vert.classList.add('flip3d', 'in'); }
+  if (facts) {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 300 300'); svg.setAttribute('class', 'facts-dial'); svg.setAttribute('aria-hidden', 'true');
+    for (let k = 0; k < 120; k++) { const ln = document.createElementNS(ns, 'line'); ln.setAttribute('x1', 150); ln.setAttribute('y1', k % 10 ? 8 : 2); ln.setAttribute('x2', 150); ln.setAttribute('y2', 16); ln.setAttribute('transform', `rotate(${k * 3} 150 150)`); if (!(k % 10)) ln.setAttribute('class', 'm'); svg.appendChild(ln); }
+    facts.prepend(svg);
+  }
+  const prog = (el, a, b) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (r.top - innerHeight * b) / (innerHeight * (a - b)))); };
+  const run = () => {
+    if (feed) feed.style.setProperty('--f', prog(feed, 1, 0.35).toFixed(4));
+    if (vert) vert.style.setProperty('--v', prog(vert, 1, 0.3).toFixed(4));
+    if (facts) facts.style.setProperty('--fr', (scrollY * 0.06).toFixed(2));
+  };
+  let tk = false; addEventListener('scroll', () => { if (!tk) { tk = true; requestAnimationFrame(() => { tk = false; run(); }); } }, { passive: true }); run();
+  // the big logo at the download: click and it rewinds
+  const dl = $('#dl-logo');
+  if (dl) dl.addEventListener('click', () => { dl.classList.remove('spin'); void dl.offsetWidth; dl.classList.add('spin'); if (window.qmSnd) window.qmSnd(0.6, 0.3); });
+})();
