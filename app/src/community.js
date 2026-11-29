@@ -13,12 +13,15 @@ const cloud = () => share.cloud();
 const token = () => settings.load().socialToken || '';
 
 async function api(method, p, body) {
-  const headers = { authorization: 'Bearer ' + token() };
+  const sent = token(), headers = { authorization: 'Bearer ' + sent };
   let payload = null;
   if (body !== undefined && body !== null) { payload = Buffer.from(JSON.stringify(body)); headers['content-type'] = 'application/json'; headers['content-length'] = payload.length; }
   const r = await share.request(cloud() + p, { method, headers, body: payload });
   const j = r.json() || {};
-  if (r.status === 401 && token()) { settings.save({ socialToken: '' }); }
+  // the account is forgotten only when the server really no longer knows THIS sign-in: a request sent before signing in
+  // (no key, or an old one) that comes back after the new sign-in never wipes it, and one refusal is checked again first
+  // (a moment of trouble on the server used to sign people out right after they signed in)
+  if (r.status === 401 && sent && token() === sent) recheck(sent, p);
   if (r.status >= 400) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
   return j;
 }
@@ -30,6 +33,22 @@ async function apiText(method, p, text) {
   const r = await share.request(cloud() + p, { method, headers, body: payload });
   if (r.status >= 400) { const j = r.json() || {}; throw new Error(j.error || 'HTTP ' + r.status); }
   return r.text;
+}
+
+let rechecking = null;
+function accountLog(line) { try { const { app } = require('electron'); fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `${new Date().toISOString()} account: ${line}\n`); } catch {} }
+function recheck(sent, from) {
+  if (rechecking === sent) return; rechecking = sent;
+  (async () => {
+    for (const wait of [1500, 4000]) {
+      await new Promise((res) => setTimeout(res, wait));
+      if (token() !== sent) { rechecking = null; return; }
+      const r = await share.request(cloud() + '/api/s/me', { method: 'GET', headers: { authorization: 'Bearer ' + sent } }).catch(() => null);
+      if (!r || r.status !== 401) { rechecking = null; accountLog(`refused once at ${from}, still signed in`); return; }
+    }
+    if (token() === sent) { settings.save({ socialToken: '' }); accountLog(`signed out: the server no longer knows this sign-in (first refused at ${from})`); }
+    rechecking = null;
+  })();
 }
 
 let signing = null;

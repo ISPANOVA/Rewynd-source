@@ -46,7 +46,8 @@ const PIN = '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/>
 
 async function cmLoadMe() {
   if (!(await call('cm:signedIn'))) { CM.me = null; cmTb(); if (typeof showGate === 'function') showGate(); return null; }
-  try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; } catch { CM.me = null; }
+  // a moment without internet keeps you signed in; only the server saying "sign in first" signs you out here
+  try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; } catch (e) { if (/sign in first|HTTP 401/i.test(String(e && e.message || e))) CM.me = null; }
   cmTb(); return CM.me;
 }
 // titlebar: your picture opens your profile, or a sign-in button
