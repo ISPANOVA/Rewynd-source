@@ -1387,7 +1387,22 @@ function oneSection() {
   head.innerHTML = `<svg class="big-ic"><use href="#${SET_ICON[i] || 'i-gear'}"/></svg><h1>${h2 ? h2.textContent : ''}</h1><p>${t('sd_' + i)}</p>`;
   v.prepend(head);
 }
+// pages that are drawn again every time they are opened: their old content is let go when you leave them (less memory)
+const GO_FREE = ['library', 'admin', 'help'];
+function goFree(prev, next) {
+  if (!prev || prev === next || !GO_FREE.includes(prev)) return;
+  const el = $('#view-' + prev); if (!el) return;
+  setTimeout(() => { if (S.view === prev) return; el.querySelectorAll('video').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.srcObject = null; v.load(); } catch {} }); el.replaceChildren(); }, 450);
+}
+// while the window is minimized or covered: every video stops (and the ones outside the editor let go of their picture)
+let goSleepT = 0;
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(goSleepT);
+  if (document.hidden) goSleepT = setTimeout(() => { document.querySelectorAll('video').forEach((v) => { try { if (v.srcObject) return; v.pause(); if (!v.closest('#view-editor, .cv, .modal') && v.getAttribute('src')) { v.dataset.sleepSrc = v.getAttribute('src'); v.removeAttribute('src'); v.load(); } } catch {} }); }, 20000);
+  else document.querySelectorAll('video[data-sleep-src]').forEach((v) => { try { v.src = v.dataset.sleepSrc; delete v.dataset.sleepSrc; } catch {} });
+});
 function go(view) {
+  goFree(S.view, view);
   if (view !== S.view) S.prevView = S.view;
   try { if (S.view === 'voice' && view !== 'voice') call('voice:debug', false).catch(() => {}); } catch {}
   try { if (S.view === 'editor' && view !== 'editor') Editor.pause(); } catch {}

@@ -10,6 +10,20 @@ const HELP_IC = {
   repair: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6.1 5.6L3.5 17a1.8 1.8 0 0 0 2.5 2.5l5.1-5.1a4.5 4.5 0 0 0 5.6-6.1l-2.7 2.7-2.4-.6-.6-2.4z"/></svg>',
   logs: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/><path d="M12 9.5v0"/></svg>',
 };
+// the memory each part of Qumrh is using (updates every few seconds while the Help page is open)
+const MET_NAMES = () => ({ window: HL('نافذة Qumrh', 'Qumrh window'), core: HL('قلب التطبيق', 'App core'), gpu: HL('رسم الواجهة', 'Interface drawing'), service: HL('خدمات', 'Services'), notices: HL('الإشعارات فوق اللعبة', 'In-game notices'), overlay: HL('القائمة فوق اللعبة', 'In-game menu'), replay: HL('الإعادة فوق اللعبة', 'In-game replay'), other: HL('أخرى', 'Other'),
+  'qumrh-record': HL('محرك التسجيل', 'Recording engine'), 'qumrh-audio': HL('مساعد الصوت', 'Sound helper'), 'qumrh-voice': HL('أمر «ريويند» بالصوت', '"Rewind" voice command'), ffmpeg: HL('تجهيز الفيديو', 'Video processing'), 'whisper-cli': HL('الترجمة', 'Captions'), 'whisper-server': HL('الترجمة', 'Captions') });
+async function helpMetrics() {
+  const box = $('#hp-met'); if (!box || !box.isConnected) return;
+  let m; try { m = await call('sys:metrics'); if (!m || !m.parts) throw new Error('none'); } catch { box.innerHTML = `<p class="hint">${HL('غير متاح الآن', 'Not available right now')}</p>`; return; }
+  const N = MET_NAMES(), agg = new Map();
+  for (const p of m.parts) agg.set(p.k, (agg.get(p.k) || 0) + p.mb);
+  const rows = [...agg].sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...rows.map((r) => r[1]));
+  box.innerHTML = `<div class="met-top"><div><b class="num">${m.total} MB</b><span>${HL('الذاكرة المستخدمة', 'Memory in use')}</span></div><div><b class="num">${m.cpu}%</b><span>${HL('المعالج (الواجهة)', 'Processor (interface)')}</span></div></div>
+    <div class="met-rows">${rows.map(([k, mb]) => `<div class="met-r"><span>${esc(N[k] || k)}</span><i><em style="width:${(mb / mx * 100).toFixed(1)}%"></em></i><b class="num">${mb} MB</b></div>`).join('')}</div>
+    <p class="hint" style="margin:8px 0 0">${HL('إغلاق النافذة (يبقى Qumrh يسجّل بجانب الساعة) يوفّر ذاكرة «نافذة Qumrh» كلها.', 'Closing the window (Qumrh keeps recording beside the clock) frees all of the "Qumrh window" memory.')}</p>`;
+  clearTimeout(helpMetrics._t); helpMetrics._t = setTimeout(() => { if (S.view === 'help') helpMetrics(); }, 4000);
+}
 // what changed, newest first
 const HELP_NEWS = () => [
   ['1.2.4', HL('تفعيل الحساب الجديد بكود على البريد · الدخول ينتقل بك للتطبيق بحركة ترجيع · إيموجي في التعليقات · تكمل الفيديو الطويل من حيث توقفت · إشعار عند وصول لقطتك لعدد كبير من المشاهدات · رد تلقائي على التذاكر بالعربية والإنجليزية', 'Confirm new accounts with a code by e-mail · Signing in rewinds you into the app · Emoji in comments · Long clips carry on where you stopped · A notification when your clip reaches a big view count · Tickets get an instant answer in Arabic or English')],
@@ -50,6 +64,8 @@ async function renderHelp() {
         <div class="hp-card wide"><i>${HELP_IC.repair}</i><div><b>${HL('وضع الإصلاح', 'Repair mode')}</b><span>${HL('يعيد تشغيل التسجيل من البداية ويحذف الملفات المؤقتة. لقطاتك وإعداداتك لن تتأثر.', 'Restarts recording from scratch and clears temporary files. Your clips and settings stay safe.')}</span></div><button class="btn sm ghost" id="hp-fix">${HL('ابدأ الإصلاح', 'Start repair')}</button></div>
         <div class="hp-card wide"><i>${HELP_IC.logs}</i><div><b>${HL('أرسل السجلات', 'Send logs')}</b><span>${HL('إذا طلب منك الفريق ذلك، أرسل سجلات البرنامج ليعرف سبب المشكلة.', 'When the team asks, send the app’s logs so they can find the cause.')}</span></div><button class="btn sm ghost" id="hp-logs">${HL('أرسل السجلات', 'Send logs')}</button></div>
       </div></section>
+    <section class="hp-sec"><h2>${HL('استهلاك Qumrh الآن', 'What Qumrh is using now')}</h2>
+      <div class="hp-card wide hp-met" id="hp-met"><div class="cm-load sm"><div class="spin"></div></div></div></section>
     <section class="hp-sec" id="hp-faq-sec"><h2>${HL('الأسئلة الشائعة', 'Frequently asked questions')}</h2>
       <div class="hp-faq">${HELP_FAQ().map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>
   </div>`;
@@ -59,6 +75,7 @@ async function renderHelp() {
   $('#hp-logs').onclick = helpSendLogs;
   $('#hp-fix').onclick = helpRepair;
   $('#hp-mine').onclick = helpMine;
+  helpMetrics();
   if (CM.me) call('cm:api', 'GET', '/api/s/tickets').then((r) => { const n = r.tickets.filter((x) => x.status === 'answered').length, el = $('#hp-mine-s'); if (el && r.tickets.length) el.textContent = n ? HL(`${n} تذكرة بها رد جديد`, `${n} ticket(s) with a reply`) : HL(`${r.tickets.length} تذكرة`, `${r.tickets.length} ticket(s)`); }).catch(() => {});
 }
 

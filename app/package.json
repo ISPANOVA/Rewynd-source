@@ -36,7 +36,26 @@
     "extraResources": [
       {
         "from": "bin",
-        "to": "bin"
+        "to": "bin",
+        "filter": [
+          "**/*",
+          "!ffprobe.exe",
+          "!whisper/bench.exe",
+          "!whisper/command.exe",
+          "!whisper/main.exe",
+          "!whisper/stream.exe",
+          "!whisper/wchess.exe",
+          "!whisper/whisper-bench.exe",
+          "!whisper/whisper-command.exe",
+          "!whisper/whisper-lsp.exe",
+          "!whisper/whisper-quantize.exe",
+          "!whisper/whisper-stream.exe",
+          "!whisper/whisper-talk-llama.exe",
+          "!whisper/whisper-vad-speech-segments.exe",
+          "!whisper/parakeet-cli.exe",
+          "!whisper/parakeet-quantize.exe",
+          "!whisper/test-*.exe"
+        ]
       },
       {
         "from": "models",
@@ -44,7 +63,11 @@
       },
       {
         "from": "obs",
-        "to": "obs"
+        "to": "obs",
+        "filter": [
+          "**/*",
+          "!**/*.pdb"
+        ]
       }
     ],
     "asar": true,
@@ -77,7 +100,11 @@
       "addAutoLaunchExtension": true,
       "showNameOnTiles": false,
       "artifactName": "Rewynd-${version}.${ext}"
-    }
+    },
+    "electronLanguages": [
+      "ar",
+      "en-US"
+    ]
   },
   "dependencies": {
     "onnxruntime-node": "1.20.1"

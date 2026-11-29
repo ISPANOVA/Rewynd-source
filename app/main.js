@@ -238,8 +238,12 @@ function makeOverlay(d) {
   ovWin.on('blur', () => { if (ovOpen) hideOverlay(); });
   return ovWin.loadFile(path.join(__dirname, 'renderer', 'overlay.html')).catch(() => {});
 }
+// the menu over the game is kept ready only while it is being used or a game is running; after 10 quiet minutes it is
+// closed to give its memory back, and opens again (a moment slower, once) the next time it is wanted
+let ovUsed = 0;
+setInterval(() => { if (ovWin && !ovWin.isDestroyed() && !ovOpen && !gameRun && Date.now() - ovUsed > 10 * 60e3) { try { ovWin.destroy(); } catch {} ovWin = null; } }, 60e3);
 function hideOverlay() { // animate out first, then hide
-  if (!ovWin || ovWin.isDestroyed()) return; ovOpen = false;
+  if (!ovWin || ovWin.isDestroyed()) return; ovOpen = false; ovUsed = Date.now();
   ovWin.webContents.executeJavaScript('window.rwClose && window.rwClose()').catch(() => { try { ovWin.hide(); } catch {} });
 }
 function warmOverlay() { if (!ovWin || ovWin.isDestroyed()) makeOverlay(screen.getPrimaryDisplay()); }
@@ -293,7 +297,7 @@ function toggleOverlay() {
 }
 function showOverlay(d) {
   if (!ovWin || ovWin.isDestroyed()) return;
-  ovOpen = true;
+  ovOpen = true; ovUsed = Date.now();
   ovWin.setBounds(d.bounds); ovWin.setAlwaysOnTop(true, 'screen-saver', 1);
   ovWin.show(); ovWin.focus(); ovWin.moveTop();
   ovWin.webContents.executeJavaScript('window.rwOpen && window.rwOpen()').catch(() => {});
@@ -313,6 +317,7 @@ function exeAlive(exe) {
 async function onGameSeen(exe) {
   if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
   gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
+  ovUsed = Date.now(); setTimeout(() => { try { warmOverlay(); } catch {} }, 3000); // the menu is ready while the game runs
   try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
   clearInterval(gameCheck);
   let missing = 0;
@@ -565,6 +570,18 @@ function ipc() {
   h('sys:pickFolder', async (cur) => { const r = await dialog.showOpenDialog(win, { defaultPath: cur, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
   h('sys:version', () => app.getVersion());
   // help & support: the app's logs with this PC's basics (no sign-in, keys, passwords or links)
+  // how much of the PC Qumrh is using right now: each of its windows, and its own programs (the recording engine, sound helpers)
+  h('sys:metrics', async () => {
+    const kind = new Map();
+    const tag = (w, k) => { try { if (w && !w.isDestroyed()) kind.set(w.webContents.getOSProcessId(), k); } catch {} };
+    tag(win, 'window'); tag(toastWin, 'notices'); tag(ovWin, 'overlay'); tag(replayWin, 'replay');
+    const parts = app.getAppMetrics().map((m) => ({ k: kind.get(m.pid) || ({ Browser: 'core', GPU: 'gpu', Utility: 'service' }[m.type] || 'other'), mb: Math.round((m.memory.workingSetSize || 0) / 1024), cpu: Math.round((m.cpu.percentCPUUsage || 0) * 10) / 10 }));
+    const helpers = await new Promise((res) => require('child_process').execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, maxBuffer: 1 << 22 }, (e, out) => {
+      const r = []; if (!e) for (const line of String(out).split(/\r?\n/)) { const c = line.match(/"([^"]*)"/g); if (!c || c.length < 5) continue; const name = c[0].slice(1, -1).toLowerCase(); if (!/^(qumrh-(record|audio|voice)|ffmpeg|whisper-(cli|server))\.exe$/.test(name)) continue; r.push({ k: name.replace(/\.exe$/, ''), mb: Math.round(Number(c[4].replace(/[^0-9]/g, '')) / 1024) }); }
+      res(r); }));
+    const all = [...parts, ...helpers], sum = (l) => l.reduce((a, x) => a + x.mb, 0);
+    return { parts: all, total: sum(all), app: sum(parts), cpu: Math.round(parts.reduce((a, x) => a + x.cpu, 0) * 10) / 10 };
+  });
   h('sys:logs', async () => {
     const os = require('os'), s = settings.load(), lf = path.join(app.getPath('userData'), 'engine.log');
     let tail = ''; try { const st = fs.statSync(lf), n = Math.min(st.size, 1_200_000), fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString('utf8'); } catch {}
@@ -779,7 +796,7 @@ app.whenReady().then(async () => {
   const atLogin = process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240);
   const hidden = atLogin && s.startMinimized && !s.firstRun;
   if (!hidden || !signedIn()) createWindow(); // no account yet: always open the window so the sign-in shows
-  setTimeout(() => { try { warmOverlay(); } catch {} }, 4000); // ready before the first Ctrl+Shift+Z
+  // the menu over the game is no longer loaded at start: it is made ready when a game starts (or the first time it is opened)
   buildTray();
   registerHotkeys();
   watchClips();

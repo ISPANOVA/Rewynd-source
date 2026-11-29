@@ -7,7 +7,6 @@ const { app } = require('electron');
 const binDir = () => app.isPackaged ? path.join(process.resourcesPath, 'bin') : path.join(__dirname, '..', 'bin');
 const tool = (name) => path.join(binDir(), name);
 const ffmpeg = () => tool('ffmpeg.exe');
-const ffprobe = () => tool('ffprobe.exe');
 const audioHelper = () => tool('qumrh-audio.exe');
 const voiceHelper = () => tool('qumrh-voice.exe');
 const rnnoiseModel = () => tool('std.rnnn');
@@ -47,4 +46,4 @@ function ffmpegProgress(args, durationSec, onProgress, cwd) {
   });
 }
 
-module.exports = { binDir, tool, ffmpeg, ffprobe, audioHelper, voiceHelper, rnnoiseModel, obsDir, obsHost, has, run, start, ffmpegProgress };
+module.exports = { binDir, tool, ffmpeg, audioHelper, voiceHelper, rnnoiseModel, obsDir, obsHost, has, run, start, ffmpegProgress };

@@ -515,8 +515,8 @@ class Recorder extends EventEmitter {
     if (!r.ok) throw new Error(r.stderr || 'join failed');
     // exact length: pieces start on keyframes (every 2 s); the extra start is hidden with an mp4 edit list (no re-encode, ~1 s)
     if (wantSeconds > 0) {
-      const pr = await bin.run(bin.ffprobe(), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], { timeout: 20000 });
-      const extra = parseFloat(pr.stdout) - wantSeconds;
+      const pr = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostdin', '-i', out], { timeout: 20000 });
+      const dm = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(pr.stderr || ''), extra = (dm ? Number(dm[1]) * 3600 + Number(dm[2]) * 60 + Number(dm[3]) : NaN) - wantSeconds;
       if (extra > 0.02) {
         const tmp = out + '.trim.part';
         const t = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-itsoffset', (-extra).toFixed(3), '-i', out, '-map', '0', '-c', 'copy',

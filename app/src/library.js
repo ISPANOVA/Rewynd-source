@@ -20,17 +20,37 @@ function loadDb() {
 function saveDb() { fs.mkdirSync(metaDir(), { recursive: true }); fs.writeFileSync(metaFile(), JSON.stringify(loadDb(), null, 1)); }
 function update(name, patch) { const d = loadDb(); d[name] = { ...(d[name] || {}), ...patch }; saveDb(); return d[name]; }
 
+/** What a video holds (length, picture size, frame rate, its sound tracks and their names), read from ffmpeg's own
+ *  description of the file (Qumrh no longer ships a second, separate program just for this). */
+function parseInfo(txt) {
+  const out = { duration: 0, width: undefined, height: undefined, fps: 60, streams: [] };
+  const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(txt); if (d) out.duration = Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]);
+  let cur = null, inMeta = false;
+  for (const line of String(txt).split(/\r?\n/)) {
+    const st = /^\s*Stream #\d+:\d+(?:\[[^\]]*\])?(?:\([^)]*\))?:\s*(Video|Audio|Data|Subtitle|Attachment):\s*(.*)$/.exec(line);
+    if (st) { cur = { type: st[1].toLowerCase(), info: st[2], tags: {} }; out.streams.push(cur); inMeta = false; continue; }
+    if (!cur) continue;
+    if (/^\s{4,}Metadata:\s*$/.test(line)) { inMeta = true; continue; }
+    const kv = /^\s{6,}([A-Za-z_]+)\s*:\s?(.*)$/.exec(line);
+    if (inMeta && kv) { const k = kv[1].toLowerCase(); if (!(k in cur.tags)) cur.tags[k] = kv[2].trim(); continue; }
+    if (!/^\s{6,}/.test(line)) { inMeta = false; if (!/^\s{4}/.test(line)) cur = null; }
+  }
+  const v = out.streams.find((x) => x.type === 'video');
+  if (v) {
+    const wh = /(?:^|[\s,(])(\d{2,5})x(\d{2,5})(?=[\s,\[]|$)/.exec(v.info); if (wh) { out.width = Number(wh[1]); out.height = Number(wh[2]); }
+    const fr = /([\d.]+)(k?) (?:fps|tbr)/.exec(v.info); if (fr) out.fps = Number(fr[1]) * (fr[2] ? 1000 : 1) || 60;
+  }
+  return out;
+}
 async function probe(file) {
-  const r = await bin.run(bin.ffprobe(), ['-v', 'error', '-show_entries', 'format=duration:stream=index,codec_type,width,height,r_frame_rate:stream_tags=title,handler_name',
-    '-of', 'json', file], { timeout: 15000 });
+  const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostdin', '-i', file], { timeout: 15000 });
   try {
-    const j = JSON.parse(r.stdout);
-    const v = j.streams.find((x) => x.codec_type === 'video') || {};
-    const [a, b] = String(v.r_frame_rate || '60/1').split('/').map(Number);
+    const j = parseInfo(r.stderr);
+    if (!j.streams.length && !j.duration) throw new Error('unreadable');
     return {
-      duration: Number(j.format.duration) || 0, width: v.width, height: v.height, fps: b ? a / b : 60,
+      duration: j.duration, width: j.width, height: j.height, fps: j.fps,
       tracks: (() => {
-        const au = j.streams.filter((x) => x.codec_type === 'audio');
+        const au = j.streams.filter((x) => x.type === 'audio');
         const guess = au.length === 4 ? ['Mix (all sounds)', 'Game & PC', 'Voice chat', 'Microphone'] : au.length === 3 ? ['Mix (all sounds)', 'Game & PC', 'Microphone'] : ['Mix (all sounds)', 'Game & PC'];
         return au.map((x, i) => {
           const tg = x.tags || {}; const h = tg.handler_name && !/^(SoundHandler|Sound Media Handler)$/i.test(tg.handler_name) ? tg.handler_name : '';
@@ -772,4 +792,4 @@ async function importClips(items, _opts, onProgress) {
   return ok;
 }
 
-module.exports = { withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+module.exports = { parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
