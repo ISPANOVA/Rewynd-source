@@ -486,7 +486,8 @@ function ipc() {
   // ---- community ----
   h('cm:cloud', () => share.cloud());
   h('cm:signedIn', () => community.signedIn());
-  h('cm:signIn', (prov) => community.signIn(prov));
+  // after signing in through the browser, bring Qumrh back to the front so the way in plays where the person can see it
+  h('cm:signIn', async (prov) => { const r = await community.signIn(prov); try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch {} return r; });
   h('cm:cancelSignIn', () => community.cancelSignIn());
   h('cm:signOut', async () => { await community.signOut(); manualOn = false; gameRun = null; if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
   h('cm:local', (kind, body) => community.local(kind, body));

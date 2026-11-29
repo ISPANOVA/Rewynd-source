@@ -7,6 +7,11 @@ const GT = { tab: 'in', busy: false, lit: false };
 function gateErr(e) {
   const m = String((e && e.message) || e || '');
   if (/^handle taken/.test(m)) return t('g_e_taken');
+  if (/^email taken/.test(m)) return t('g_e_mail_taken');
+  if (/^email/.test(m)) return t('g_e_mail');
+  if (/^code expired/.test(m)) return t('g_e_code_old');
+  if (/^code/.test(m)) return t('g_e_code');
+  if (/^mail/.test(m)) return t('g_e_send');
   if (/^handle/.test(m)) return t('g_e_handle');
   if (/^password/.test(m)) return t('g_e_pass');
   if (/^bad words/.test(m)) return t('g_e_words');
@@ -50,7 +55,7 @@ function showGate(redraw) {
           </svg>
         </div>
         <div class="gt-tc num" id="gt-tc" dir="ltr">00:00:00</div>
-        <p class="gt-pull" id="gt-pull"><span>${GT.lit ? t(GT.tab === 'up' ? 'g_pull_in' : 'g_pull_up') : t('g_pull')}</span><i class="gt-chev" aria-hidden="true"><b>›</b><b>›</b><b>›</b></i></p>
+        <p class="gt-pull" id="gt-pull"><span dir="auto">${GT.lit ? t(GT.tab === 'up' ? 'g_pull_in' : 'g_pull_up') : t('g_pull')}</span><i class="gt-chev" aria-hidden="true"><b>›</b><b>›</b><b>›</b></i></p>
         ${GT.lit ? '' : `<button class="gt-skip" id="gt-skip">${t('g_pull_skip')}</button>`}
       </div>
     </div>
@@ -66,7 +71,9 @@ function showGate(redraw) {
 /** The card's content (sign in or create account); swapping only redraws this, never the whole screen. */
 function gateCard(g) {
   const card = $('.gt-card', g); if (!card) return;
+  if (GT.verify) return gateVerify(g, card);
   const reg = GT.tab === 'up';
+  if (GT.mailOn === undefined) { GT.mailOn = null; call('cm:api', 'GET', '/api/s/mailon').then((r) => { GT.mailOn = !!r.on; if (GT.tab === 'up' && GT.mailOn && !$('#gt-mail', g)) gateCard(g); }).catch(() => { GT.mailOn = false; }); }
   card.innerHTML = `
       <h1>${t(reg ? 'g_h_up' : 'g_h_in')}</h1>
       <p class="gt-sub">${t('g_sub')}</p>
@@ -78,6 +85,7 @@ function gateCard(g) {
         ${reg ? `<label><span>${t('g_name')}</span><input id="gt-name" maxlength="40" dir="auto" placeholder="${t('g_name_ph')}"></label>` : ''}
         <label><span>${t('g_user')}</span><input id="gt-user" maxlength="21" dir="ltr" spellcheck="false" placeholder="${reg ? 'player_one' : ''}"></label>
         ${reg ? `<em class="gt-hint">${t('g_user_d')}</em>` : ''}
+        ${reg && GT.mailOn ? `<label><span>${t('g_mail')}</span><input id="gt-mail" type="email" maxlength="254" dir="ltr" spellcheck="false" placeholder="name@example.com"></label><em class="gt-hint">${t('g_mail_d')}</em>` : ''}
         <label><span>${t('g_pass')}</span><span class="gt-pw"><input id="gt-pass" type="password" maxlength="128" dir="ltr"><button type="button" id="gt-eye" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
         ${reg ? `<em class="gt-hint">${t('g_pass_d')}</em>` : ''}
         <p class="gt-err" id="gt-err"></p>
@@ -98,13 +106,69 @@ function gateCard(g) {
     if (reg && !/^[a-z0-9_.]{3,20}$/.test(handle)) { err.textContent = t('g_e_handle'); return; }
     if (!handle || !password) { err.textContent = t('g_e_fill'); return; }
     if (reg && password.length < 8) { err.textContent = t('g_e_pass'); return; }
+    const email = reg && $('#gt-mail', card) ? $('#gt-mail', card).value.trim() : '';
+    if (reg && $('#gt-mail', card) && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { err.textContent = t('g_e_mail'); return; }
     GT.busy = true; go.disabled = true; go.classList.add('wait');
     try {
-      CM.me = await call('cm:local', reg ? 'register' : 'login', reg ? { handle, password, name: $('#gt-name', card).value.trim() } : { handle, password });
+      const r = await call('cm:local', reg ? 'register' : 'login', reg ? { handle, password, email, name: $('#gt-name', card).value.trim() } : { handle, password });
+      if (r && r.verify) { GT.verify = { handle: r.handle || handle, email: r.email, sentAt: Date.now(), mailError: r.mailError }; GT.busy = false; return gateSwapTo(g, () => gateCard(g)); }
+      CM.me = r;
       await gateDone(true);
     } catch (x) { err.textContent = gateErr(x); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
     finally { GT.busy = false; go.disabled = false; go.classList.remove('wait'); }
   };
+}
+
+/** "Confirm your e-mail": six boxes for the code we sent, send it again, or go back. */
+function gateVerify(g, card) {
+  const v = GT.verify;
+  card.innerHTML = `
+    <div class="gt-mailic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></div>
+    <h1>${t('g_v_h')}</h1>
+    <p class="gt-sub">${t('g_v_sub').replace('{e}', `<b dir="ltr">${esc(v.email || '')}</b>`)}</p>
+    <form class="gt-form gt-vf" id="gt-vf" autocomplete="one-time-code">
+      <div class="gt-code" dir="ltr">${Array.from({ length: 6 }, (_, i) => `<input inputmode="numeric" maxlength="1" data-c="${i}" aria-label="${i + 1}">`).join('')}</div>
+      <p class="gt-err" id="gt-err">${v.mailError ? t('g_e_send') : ''}</p>
+      <button class="btn brass gt-go" id="gt-go" type="submit">${t('g_v_go')}</button>
+      <div class="gt-vrow"><button type="button" class="gt-link" id="gt-resend"></button><button type="button" class="gt-link" id="gt-vback">${t('g_v_back')}</button></div>
+      <em class="gt-hint" style="text-align:center">${t('g_v_spam')}</em>
+    </form>`;
+  [...card.children].forEach((el, i) => el.style.setProperty('--i', i));
+  const boxes = $$('[data-c]', card), err = $('#gt-err', card), rs = $('#gt-resend', card);
+  const code = () => boxes.map((b) => b.value).join('');
+  boxes.forEach((b, i) => {
+    b.oninput = () => { b.value = b.value.replace(/\D/g, '').slice(-1); if (b.value && boxes[i + 1]) boxes[i + 1].focus(); if (code().length === 6) $('#gt-vf', card).requestSubmit(); };
+    b.onkeydown = (e) => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].focus(); boxes[i - 1].value = ''; } };
+    b.onpaste = (e) => { const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (!d) return; e.preventDefault(); d.split('').forEach((c, k) => { if (boxes[k]) boxes[k].value = c; }); (boxes[d.length] || boxes[5]).focus(); if (d.length === 6) $('#gt-vf', card).requestSubmit(); };
+  });
+  setTimeout(() => boxes[0].focus({ preventScroll: true }), 350);
+  let tick = 0;
+  const timer = () => { clearInterval(tick); const left = () => Math.max(0, 55 - Math.round((Date.now() - (v.sentAt || 0)) / 1000));
+    const draw = () => { const n = left(); rs.disabled = n > 0; rs.textContent = n > 0 ? t('g_v_wait').replace('{n}', n) : t('g_v_resend'); if (!n) clearInterval(tick); };
+    draw(); tick = setInterval(() => { if (!rs.isConnected) return clearInterval(tick); draw(); }, 1000); };
+  timer();
+  rs.onclick = async () => {
+    rs.disabled = true; err.textContent = '';
+    try { const r = await call('cm:local', 'resend', { handle: v.handle }); v.sentAt = Date.now() - (r.wait ? (55 - r.wait) * 1000 : 0); flash(t('g_v_sent')); timer(); }
+    catch (x) { if (/^already/.test(x.message)) { GT.verify = null; GT.tab = 'in'; return gateCard(g); } err.textContent = gateErr(x); rs.disabled = false; }
+  };
+  $('#gt-vback', card).onclick = () => { GT.verify = null; gateSwapTo(g, () => gateCard(g)); };
+  $('#gt-vf', card).onsubmit = async (e) => {
+    e.preventDefault(); if (GT.busy) return; const c = code(); if (c.length !== 6) { err.textContent = t('g_e_code'); return; }
+    const go = $('#gt-go', card); GT.busy = true; go.disabled = true; go.classList.add('wait'); err.textContent = '';
+    try { CM.me = await call('cm:local', 'verify', { handle: v.handle, code: c }); GT.verify = null; await gateDone(true); }
+    catch (x) { err.textContent = gateErr(x); boxes.forEach((b) => (b.value = '')); boxes[0].focus(); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    finally { GT.busy = false; go.disabled = false; go.classList.remove('wait'); }
+  };
+}
+/** The same tape glitch as switching tabs, around any change of the card's content. */
+function gateSwapTo(g, draw) {
+  const card = $('.gt-card', g); if (!card) return draw();
+  if (gtStill()) return draw();
+  if (window.sfxRewind) sfxRewind(0.42, 0.4);
+  const mark = $('#gt-mark', g); if (mark) { mark.classList.remove('rw2'); void mark.offsetWidth; mark.classList.add('rw2'); }
+  card.classList.add('glitch');
+  setTimeout(() => { draw(); card.classList.remove('glitch'); card.classList.add('glitch2'); setTimeout(() => card.classList.remove('glitch2'), 420); }, 230);
 }
 
 /** Grab the arrows and pull them back (to the right): the dial around the logo winds back with them. */
@@ -178,6 +242,25 @@ function gateRewind(g, quick) {
   setTimeout(done, 820);
 }
 
+/** Signed in: the card goes, the logo comes back to the middle, says hello, rewinds once more, then opens into the app. */
+function gateEnter(g) {
+  return new Promise((res) => {
+    const name = (CM.me && (CM.me.name || CM.me.handle)) || '';
+    const p = $('#gt-pull span', g); if (p) p.textContent = t('g_welcome').replace('{n}', name);
+    $('.gt-chev', g)?.remove(); $('#gt-skip', g)?.remove();
+    const osd = $('.gt-vhs .osd', g);
+    if (gtStill()) { g.classList.add('enter'); setTimeout(res, 700); return; }
+    g.classList.remove('asm', 'play'); g.classList.add('enter');
+    setTimeout(() => {
+      if (osd) osd.innerHTML = '<b>◀◀</b> <span>REWIND</span>';
+      g.classList.add('rewinding'); if (window.sfxRewind) sfxRewind(0.9, 0.45);
+      const mark = $('#gt-mark', g); if (mark) { mark.classList.remove('rw'); void mark.offsetWidth; mark.classList.add('rw'); }
+    }, 650);
+    setTimeout(() => { g.classList.remove('rewinding'); g.classList.add('play', 'zoom'); if (osd) osd.innerHTML = '<b>▶</b> <span>PLAY</span>'; }, 1650);
+    setTimeout(res, 2150);
+  });
+}
+
 /** Between "sign in" and "create account": a short rewind of the card (tracking lines, colour split), new content mid-way. */
 function gateSwap(g, tab) {
   const card = $('.gt-card', g); if (!card || card.classList.contains('glitch')) return;
@@ -193,11 +276,12 @@ function gateSwap(g, tab) {
 }
 
 async function gateDone(local) {
-  const g = $('#gate');
+  const g = $('#gate'); GT.verify = null;
   await cmLoadMe().catch(() => {});
   if (!CM.me) return;
-  if (local) flash(t('cm_welcome').replace('{n}', CM.me.name));
-  if (g) { g.classList.add('out'); setTimeout(() => g.remove(), 450); }
+  if (g && !g.classList.contains('out')) await gateEnter(g);
+  else if (local) flash(t('cm_welcome').replace('{n}', CM.me.name));
+  if (g) { g.classList.add('out'); setTimeout(() => g.remove(), 650); }
   GT.lit = false;
   S.status = await call('cm:ready').catch(() => S.status); renderStatus();
   if (S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();

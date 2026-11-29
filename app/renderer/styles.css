@@ -2382,3 +2382,58 @@ html:not(.rm) .brand svg.rw-spin { animation: rw-spin .9s cubic-bezier(.45,0,.2,
 /* the card's old entry animation must not play again once the rewind is over (it made the card jump) */
 .gt-scene .gt-card { animation: none; }
 .gt-scene .gt-card.shake { animation: gt-shake .4s ease; }
+.nt .nt-cele { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; flex: none; background: linear-gradient(140deg, rgba(var(--accent-rgb), .35), rgba(var(--accent-rgb), .12)); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .45); }
+/* "carry on where you stopped" on long clips */
+.qp-resume { position: absolute; left: 50%; top: 16px; transform: translate(-50%, -8px); z-index: 6; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 14px; border-radius: 999px;
+  background: rgba(12,13,17,.82); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); color: #fff; font-size: 13px; opacity: 0; transition: opacity .25s, transform .25s; white-space: nowrap; }
+.qp-resume.on { opacity: 1; transform: translate(-50%, 0); }
+.qp-resume button { border: 0; border-radius: 999px; padding: 5px 12px; background: rgba(255,255,255,.14); color: #fff; font: 600 12px var(--font); cursor: pointer; } .qp-resume button:hover { background: var(--gold); color: #111; }
+/* emoji in comments */
+.cm-emo-b { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); font-size: 18px; line-height: 1; cursor: pointer; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; transition: transform .12s, border-color .12s; }
+.cm-emo-b:hover { transform: scale(1.08); border-color: rgba(var(--accent-rgb), .6); }
+.emo-pop { position: fixed; z-index: 2100; width: 300px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 18px 50px rgba(0,0,0,.55); animation: mm-in .14s ease both; }
+.emo-tabs { display: flex; gap: 4px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.emo-tabs button, .emo-grid button { border: 0; background: none; cursor: pointer; border-radius: 8px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; line-height: 1; }
+.emo-tabs button { font-size: 16px; padding: 6px 8px; opacity: .55; } .emo-tabs button.on { opacity: 1; background: var(--surface-2); }
+.emo-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 190px; overflow-y: auto; }
+.emo-grid button { font-size: 21px; padding: 5px 0; transition: transform .1s; } .emo-grid button:hover { background: var(--surface-2); transform: scale(1.18); }
+/* tickets: a page of its own (list beside the conversation) */
+.tk-page { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; height: calc(100vh - 200px); min-height: 460px; }
+.tk-side-list { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.tk-tabs { display: flex; } .tk-tabs button { flex: 1; }
+.tk-search { position: relative; } .tk-search svg { position: absolute; top: 50%; inset-inline-start: 10px; width: 15px; height: 15px; transform: translateY(-50%); fill: none; stroke: var(--muted); stroke-width: 2; }
+.tk-search input { width: 100%; height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); padding-inline: 32px 10px; font: 13px var(--font); }
+.tk-list { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 4px; }
+.tk-item { display: flex; gap: 10px; padding: 10px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--text); text-align: start; cursor: pointer; font: inherit; }
+.tk-item:hover { background: var(--surface-2); } .tk-item.on { background: rgba(var(--accent-rgb), .1); border-color: rgba(var(--accent-rgb), .45); }
+.tk-item[hidden] { display: none; }
+.tk-ib { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.tk-it { display: flex; gap: 8px; align-items: baseline; } .tk-it b { flex: 1; min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tk-it em { flex: none; font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tk-ib p { margin: 0; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-im { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--muted); }
+.tk-pane { min-height: 0; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; display: flex; }
+.tk-view.page { flex: 1; min-width: 0; max-height: none; padding: 18px 20px; }
+.tk-view.page .tk-grid { flex: 1; min-height: 0; }
+.tk-view.page .tk-chat { max-height: none; }
+.tk-none { margin: auto; display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--muted); padding: 30px; }
+.tk-none svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .6; } .tk-none b { color: var(--text); font-size: 15px; } .tk-none span { font-size: 13px; max-width: 320px; }
+.tk-lang { display: inline-flex; border: 1px solid var(--line-2); border-radius: 999px; overflow: hidden; margin-inline-end: 4px; }
+.tk-lang button { border: 0; background: none; color: var(--muted); font: 700 11.5px var(--font); padding: 4px 10px; cursor: pointer; } .tk-lang button.on { background: var(--gold); color: #111; }
+.can-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .can-l { display: grid; gap: 6px; align-content: start; }
+.can-tag { font-size: 11px; font-weight: 700; color: var(--muted); }
+@media (max-width: 1100px) { .tk-page { grid-template-columns: 1fr; height: auto; } .tk-list { max-height: 40vh; } .can-2 { grid-template-columns: 1fr; } }
+/* signed in: the card leaves, the logo returns to the middle with a hello, rewinds, then opens into the app */
+#gate.enter .gt-cardwrap { opacity: 0; transform: translate(-50%, -50%) translateX(-40px) scale(.96); filter: blur(8px); pointer-events: none; transition: opacity .45s ease, transform .5s cubic-bezier(.4,0,.2,1), filter .45s ease; }
+#gate.enter .gt-stage { left: 50%; transform: translate(-50%, -50%) scale(1.08); }
+#gate.enter .gt-pull { font-size: 17px; color: #fff; font-weight: 700; } #gate.enter .gt-tc { opacity: 0; }
+#gate.zoom .gt-mark { transition: transform .5s cubic-bezier(.7,0,.84,0), opacity .5s ease; transform: scale(7); opacity: 0; }
+#gate.zoom .gt-pull { opacity: 0; transition: opacity .2s; }
+#gate.out { transition: opacity .6s ease !important; }
+/* confirm your e-mail */
+.gt-mailic { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(145deg, rgba(var(--accent-rgb), .25), rgba(var(--accent-rgb), .08)); border: 1px solid rgba(var(--accent-rgb), .4); }
+.gt-mailic svg { width: 28px; height: 28px; fill: none; stroke: #ff8a66; stroke-width: 1.8; stroke-linejoin: round; }
+.gt-vf { margin-top: 18px; }
+.gt-code { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.gt-code input { height: 54px; text-align: center; font: 700 24px "Consolas", var(--mono, monospace); padding: 0; border-radius: 12px; }
+.gt-vrow { display: flex; justify-content: space-between; gap: 10px; }
+.gt-link { border: 0; background: none; color: var(--gold); font: 600 12.5px var(--font); cursor: pointer; padding: 4px 0; } .gt-link:disabled { color: var(--muted); cursor: default; }

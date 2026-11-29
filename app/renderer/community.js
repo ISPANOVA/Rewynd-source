@@ -97,10 +97,43 @@ async function cmNotes() {
   let r; try { r = await call('cm:api', 'GET', '/api/s/notes'); } catch (e) { $('.nt-list', pop).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
   const txt = (n) => cmT('nt_' + n.kind);
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
-      ${avatarHtml(n.user, 36)}<span class="nt-tx"><span><b>${nameHtml(n.user)}</b> ${txt(n)}</span>${n.body ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>
+      ${n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
+        : `${avatarHtml(n.user, 36)}<span class="nt-tx"><span><b>${nameHtml(n.user)}</b> ${txt(n)}</span>${n.body ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>`}
       ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
   $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
   if (r.unread) { call('cm:api', 'POST', '/api/s/notes').catch(() => {}); cmSetUnread(0); }
+}
+// emoji for comments: a small panel by the box; a click puts the emoji where the cursor is (recent ones first)
+const CM_EMO = {
+  smile: ['😂', '🤣', '😅', '😁', '😎', '🥹', '😍', '🤩', '😏', '🤔', '😮', '😱', '😭', '😤', '😡', '🤯', '🥶', '🥵', '😴', '🤡', '💀', '👻', '🫡', '🤫'],
+  hands: ['👍', '👎', '👏', '🙌', '🙏', '💪', '🤝', '✌️', '🤞', '👌', '🫶', '👀', '🫠', '🤌', '☝️', '👊'],
+  game: ['🔥', '💯', '⚡', '🎯', '🏆', '🥇', '👑', '🎮', '🕹️', '🔫', '💣', '💥', '🚗', '⚽', '🏀', '🐐', '🗿', '🧠', '🎉', '✨'],
+  heart: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💔', '❤️‍🔥', '💖', '😘']
+};
+function cmEmoji(btn, input) {
+  const old = document.querySelector('.emo-pop'); if (old) { old.remove(); if (old._for === input) return; }
+  let rec = []; try { rec = JSON.parse(localStorage.getItem('emo-rec') || '[]'); } catch {}
+  const pop = document.createElement('div'); pop.className = 'emo-pop'; pop._for = input;
+  const tabs = [['rec', '🕘'], ['smile', '😂'], ['hands', '👍'], ['game', '🔥'], ['heart', '❤️']].filter(([k]) => k !== 'rec' || rec.length);
+  let cur = tabs[0][0];
+  const draw = () => {
+    const list = cur === 'rec' ? rec : CM_EMO[cur];
+    pop.innerHTML = `<div class="emo-tabs">${tabs.map(([k, i]) => `<button type="button" data-et="${k}" class="${k === cur ? 'on' : ''}" title="${cmT('emo_' + k)}">${i}</button>`).join('')}</div>
+      <div class="emo-grid">${list.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div>`;
+    $$('[data-et]', pop).forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); cur = b.dataset.et; draw(); }));
+    $$('[data-e]', pop).forEach((b) => (b.onclick = (ev) => {
+      ev.stopPropagation(); const e = b.dataset.e, st = input.selectionStart ?? input.value.length, en = input.selectionEnd ?? st;
+      if (input.value.length + e.length > (input.maxLength > 0 ? input.maxLength : 500)) return;
+      input.value = input.value.slice(0, st) + e + input.value.slice(en); input.focus(); input.setSelectionRange(st + e.length, st + e.length); input.dispatchEvent(new Event('input'));
+      rec = [e, ...rec.filter((x) => x !== e)].slice(0, 16); try { localStorage.setItem('emo-rec', JSON.stringify(rec)); } catch {}
+    }));
+  };
+  draw(); document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(), w = 300, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  pop.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  const close = (e) => { if (!pop.contains(e.target) && e.target !== btn) { pop.remove(); document.removeEventListener('pointerdown', close, true); } };
+  setTimeout(() => document.addEventListener('pointerdown', close, true));
 }
 // report a clip, a comment or an account
 function cmReport(kind, id) {
@@ -359,7 +392,7 @@ async function cmOpenPost(id) {
         ${p.title ? `<p class="cm-title" dir="auto">${esc(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
         <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><span class="grow"></span><button class="cm-a dc" data-dshare="${p.id}" title="${cmT('share_dc')}">${ICO.discord}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
         <div class="cm-cs" id="cm-cs">${cmThread(r.comments) || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
-        ${CM.me ? `<div class="cm-rto" id="cm-rto" hidden><span></span><button type="button" class="cm-x" id="cm-rto-x">✕</button></div><form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
+        ${CM.me ? `<div class="cm-rto" id="cm-rto" hidden><span></span><button type="button" class="cm-x" id="cm-rto-x">✕</button></div><form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="cm-emo-b" type="button" id="cm-emo" title="${cmT('emoji')}" aria-label="${cmT('emoji')}">😊</button><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
       </div>`;
     call('cm:api', 'POST', `/api/s/posts/${p.id}/view`).catch(() => {});
     const el = m.el;
@@ -380,6 +413,7 @@ async function cmOpenPost(id) {
     });
     $$('[data-dshare]', el).forEach((b) => (b.onclick = () => cmShareDiscord(p.id)));
     if ($('#cm-cf-in', el)) $('#cm-cf-in', el).onclick = () => { m.close(); cmSignInModal(); };
+    if ($('#cm-emo', el)) $('#cm-emo', el).onclick = (e) => cmEmoji(e.currentTarget, $('#cm-cf input', el));
     if ($('#cm-cf', el)) $('#cm-cf', el).onsubmit = async (e) => {
       e.preventDefault(); const inp = $('input', e.target); const body = inp.value.trim(); if (!body) return; inp.disabled = true;
       try { const c = (await call('cm:api', 'POST', `/api/s/posts/${p.id}/comments`, { body, replyTo })).comment; const cs = $('#cm-cs', el); $('.cm-nocs', cs)?.remove();
@@ -557,7 +591,7 @@ async function cmSsoButtons(box, after) {
     if (CM.signing) call('cm:cancelSignIn');
     CM.signing = true; $$('[data-sso]', box).forEach((x) => x.classList.toggle('wait', x === b));
     if (st) st.textContent = cmT('gate_wait'); else flash(cmT('gate_wait'), 4000);
-    try { CM.me = await call('cm:signIn', b.dataset.sso); CM.signing = false; await cmLoadMe(); flash(cmT('welcome').replace('{n}', CM.me.name)); after && after(); if (S.view === 'home') renderCommunity(); }
+    try { CM.me = await call('cm:signIn', b.dataset.sso); CM.signing = false; await cmLoadMe(); if (!(typeof gateDone === 'function' && after === gateDone)) flash(cmT('welcome').replace('{n}', CM.me.name)); after && after(); if (S.view === 'home') renderCommunity(); }
     catch (e) { CM.signing = false; $$('[data-sso]', box).forEach((x) => x.classList.remove('wait')); if (!/CANCELLED/.test(e.message)) { if (st) st.textContent = cmT('gate_fail'); else flash(cmT('gate_fail'), 4000); } }
   }));
 }

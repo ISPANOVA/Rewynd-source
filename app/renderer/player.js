@@ -1,5 +1,5 @@
 // Qumrh's one video player: the same controls everywhere — the library, community posts, and the editor in full screen.
-/* global S, call */
+/* global S, call, t */
 const QP_SV = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
@@ -112,7 +112,31 @@ function qPlayer(video, opts = {}) {
     offs.push(on(video, 'error', proxy));
     setTimeout(() => { if (video.isConnected && video.readyState >= 1 && !video.videoWidth) proxy(); }, 2500);
   }
-  function destroy() { offs.forEach((f) => f()); clearTimeout(hideT); ui.remove(); }
+  // long clips carry on where you stopped watching (kept on this PC only)
+  const rkey = opts.onlyFullscreen ? '' : String(opts.resumeKey || opts.file || video.currentSrc || video.src || '').replace(/[?#].*$/, '');
+  const rAll = () => { try { return JSON.parse(localStorage.getItem('qp-pos') || '{}'); } catch { return {}; } };
+  let lastSave = 0;
+  const rSave = (force) => {
+    if (!rkey) return; const d = video.duration || 0, ts = Date.now(); if (!force && ts - lastSave < 2000) return; lastSave = ts;
+    const all = rAll();
+    if (d >= 60 && video.currentTime > 10 && video.currentTime < d - 8) all[rkey] = [Math.round(video.currentTime * 10) / 10, Math.round(d), ts]; else delete all[rkey];
+    const ks = Object.keys(all); if (ks.length > 300) ks.sort((x, y) => all[x][2] - all[y][2]).slice(0, ks.length - 300).forEach((k) => delete all[k]);
+    try { localStorage.setItem('qp-pos', JSON.stringify(all)); } catch {}
+  };
+  if (rkey) {
+    offs.push(on(video, 'timeupdate', () => rSave(false)), on(video, 'pause', () => rSave(true)), on(video, 'ended', () => rSave(true)));
+    const offer = () => {
+      const p = rAll()[rkey], d = video.duration || 0; if (!p || d < 60 || p[0] < 10 || p[0] > d - 8 || video.currentTime > 3) return;
+      seek(p[0]);
+      const chip = document.createElement('div'); chip.className = 'qp-resume';
+      chip.innerHTML = `<span>${(typeof t === 'function' ? t('qp_resumed') : 'Resumed from {t}').replace('{t}', `<b class="num">${qpFmt(p[0])}</b>`)}</span><button type="button">${typeof t === 'function' ? t('qp_restart') : 'Start over'}</button>`;
+      fr.appendChild(chip); requestAnimationFrame(() => chip.classList.add('on'));
+      chip.querySelector('button').onclick = (e) => { e.stopPropagation(); seek(0); chip.classList.remove('on'); setTimeout(() => chip.remove(), 300); };
+      setTimeout(() => { chip.classList.remove('on'); setTimeout(() => chip.remove(), 300); }, 7000);
+    };
+    if (video.readyState >= 1) offer(); else offs.push(on(video, 'loadedmetadata', offer));
+  }
+  function destroy() { rSave(true); offs.forEach((f) => f()); clearTimeout(hideT); ui.remove(); }
   setPP(); setFsIcon(); paint(); wake();
   return { frame: fr, toggle, seek, fs, paint, drawGaps, destroy, toggleMute: () => { muted = !muted; setMute(); } };
 }

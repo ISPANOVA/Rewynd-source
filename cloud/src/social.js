@@ -10,7 +10,7 @@ const J = (data, status = 200) => new Response(JSON.stringify(data), { status, h
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f​-‏‪-‮]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f​‌‎‏‪-‮]/g, ' ') /* the joiner (U+200D) stays: emoji like ❤️‍🔥 need it */.replace(/\s+/g, ' ').trim().slice(0, n);
 
 const CAP = 5.5 * 1024 ** 3;   // social videos + pictures, total (the share links have their own small cap)
 const FLOOR = 5.0 * 1024 ** 3; // when over CAP, remove until under this
@@ -52,6 +52,7 @@ async function schema(env) {
     `CREATE TABLE IF NOT EXISTS identities (provider TEXT, pid TEXT, uid TEXT, email TEXT, created INTEGER, PRIMARY KEY (provider, pid))`,
     `CREATE INDEX IF NOT EXISTS identities_uid ON identities (uid)`,
     `CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT)`,
+    `CREATE TABLE IF NOT EXISTS email_codes (uid TEXT PRIMARY KEY, hash TEXT, exp INTEGER, tries INTEGER DEFAULT 0, sent INTEGER)`,
     `CREATE TABLE IF NOT EXISTS activity (day INTEGER, uid TEXT, PRIMARY KEY (day, uid))`,
     `CREATE TABLE IF NOT EXISTS game_follows (uid TEXT, game TEXT, created INTEGER, PRIMARY KEY (uid, game))`,
     `CREATE INDEX IF NOT EXISTS game_follows_g ON game_follows (game)`,
@@ -60,6 +61,7 @@ async function schema(env) {
     `CREATE TABLE IF NOT EXISTS login_fail (k TEXT PRIMARY KEY, n INTEGER, t INTEGER)`,
   ];
   await env.DB.batch(q.map((s) => env.DB.prepare(s)));
+  await env.DB.prepare('ALTER TABLE users ADD COLUMN email_ok INTEGER DEFAULT 1').run().catch(() => {}); // accounts made before 1.2.4 count as confirmed
   for (const c of ['email TEXT DEFAULT \'\'', 'verified INTEGER DEFAULT 0', 'handle_changed INTEGER DEFAULT 0', 'banned INTEGER DEFAULT 0', 'ban_reason TEXT DEFAULT \'\'', 'role TEXT DEFAULT \'\'', 'links TEXT DEFAULT \'\'', 'pinned TEXT DEFAULT \'\''])
     await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare('ALTER TABLE auth_states ADD COLUMN link_uid TEXT').run().catch(() => {});
@@ -186,15 +188,32 @@ function seen(env, uid) {
 }
 // ready-made answers for tickets (shared by the team, editable in the panel)
 const CANNED_DEFAULT = [
-  { id: 'black', title: 'شاشة سوداء', body: 'أهلًا {name}، شكرًا لتواصلك معنا.\nإذا ظهرت اللقطة سوداء فجرّب ما يلي:\n1. من الإعدادات ← التسجيل، غيّر المصدر إلى «الشاشة كاملة».\n2. إذا كانت اللعبة تعمل بوضع ملء الشاشة الحصري، اجعلها «ملء الشاشة بلا حدود» (Borderless).\n3. أعد تشغيل Qumrh بعد التغيير.\nإن استمرت المشكلة أرسل لنا السجلات من صفحة المساعدة وسنتابع معك.' },
-  { id: 'sound', title: 'لا يوجد صوت', body: 'أهلًا {name}،\nتأكد من أن جهاز الصوت الصحيح مختار في الإعدادات ← الصوت (السماعات والميكروفون)، ثم سجّل لقطة تجريبية.\nإذا كنت تستخدم سماعة USB أو كارت صوت خارجي فاختره بالاسم بدل «الافتراضي».\nإن لم يُحل الأمر أرسل السجلات من صفحة المساعدة.' },
-  { id: 'capture', title: 'كارت الالتقاط', body: 'أهلًا {name}،\nلكارت الالتقاط: أغلق أي برنامج آخر يستخدم الكارت (برامج البث أو الكاميرا)، ثم افتح Qumrh ← المصدر ← كارت الالتقاط واختره من جديد.\nإذا ظهرت الصورة بلا صوت فاختر صوت الكارت يدويًا من نفس القائمة.' },
-  { id: 'lag', title: 'بطء أو تقطيع', body: 'أهلًا {name}،\nلتخفيف الضغط على جهازك: من الإعدادات ← التسجيل اختر جودة 1080p و60 إطارًا أو أقل، وتأكد أن الترميز على كارت الشاشة (NVIDIA / AMD / Intel) وليس على المعالج.\nويمكنك تفعيل «التسجيل أثناء اللعب فقط».' },
-  { id: 'logs', title: 'طلب السجلات', body: 'أهلًا {name}،\nحتى نعرف السبب بدقة، افتح Qumrh ← المساعدة ← «أرسل السجلات» وأضفها إلى هذه التذكرة. لا تحتوي السجلات على أي كلمات مرور أو بيانات خاصة.' },
-  { id: 'update', title: 'حدّث التطبيق', body: 'أهلًا {name}،\nتم إصلاح هذه المشكلة في آخر إصدار من Qumrh. حدّث التطبيق من الإعدادات ← حول، أو حمّله من جديد من الموقع، ثم أخبرنا بالنتيجة.' },
-  { id: 'done', title: 'تم الحل', body: 'سعداء بأن المشكلة حُلّت يا {name}! إذا احتجت أي شيء آخر افتح تذكرة جديدة في أي وقت. لعب ممتع 🎮' }
+  { id: 'black', title: 'شاشة سوداء', body: 'أهلًا {name}، شكرًا لتواصلك معنا.\nإذا ظهرت اللقطة سوداء فجرّب ما يلي:\n1. من الإعدادات ← التسجيل، غيّر المصدر إلى «الشاشة كاملة».\n2. إذا كانت اللعبة تعمل بوضع ملء الشاشة الحصري، اجعلها «ملء الشاشة بلا حدود» (Borderless).\n3. أعد تشغيل Qumrh بعد التغيير.\nإن استمرت المشكلة أرسل لنا السجلات من صفحة المساعدة وسنتابع معك.',
+    title_en: 'Black screen', body_en: 'Hi {name}, thanks for reaching out.\nIf your clip shows black, try this:\n1. In Settings → Recording, change the source to "Whole screen".\n2. If the game runs in exclusive full screen, switch it to borderless full screen.\n3. Restart Qumrh after the change.\nIf it still happens, send us your logs from the Help page and we will follow up.' },
+  { id: 'sound', title: 'لا يوجد صوت', body: 'أهلًا {name}،\nتأكد من أن جهاز الصوت الصحيح مختار في الإعدادات ← الصوت (السماعات والميكروفون)، ثم سجّل لقطة تجريبية.\nإذا كنت تستخدم سماعة USB أو كارت صوت خارجي فاختره بالاسم بدل «الافتراضي».\nإن لم يُحل الأمر أرسل السجلات من صفحة المساعدة.',
+    title_en: 'No sound', body_en: 'Hi {name},\nMake sure the right sound devices are picked in Settings → Audio (speakers and microphone), then record a test clip.\nIf you use a USB headset or an external sound card, pick it by name instead of "Default".\nIf that doesn’t fix it, send your logs from the Help page.' },
+  { id: 'capture', title: 'كارت الالتقاط', body: 'أهلًا {name}،\nلكارت الالتقاط: أغلق أي برنامج آخر يستخدم الكارت (برامج البث أو الكاميرا)، ثم افتح Qumrh ← المصدر ← كارت الالتقاط واختره من جديد.\nإذا ظهرت الصورة بلا صوت فاختر صوت الكارت يدويًا من نفس القائمة.',
+    title_en: 'Capture card', body_en: 'Hi {name},\nFor your capture card: close any other app using it (streaming or camera apps), then open Qumrh → Source → Capture card and pick it again.\nIf the picture shows without sound, pick the card’s audio by hand in the same list.' },
+  { id: 'lag', title: 'بطء أو تقطيع', body: 'أهلًا {name}،\nلتخفيف الضغط على جهازك: من الإعدادات ← التسجيل اختر جودة 1080p و60 إطارًا أو أقل، وتأكد أن الترميز على كارت الشاشة (NVIDIA / AMD / Intel) وليس على المعالج.\nويمكنك تفعيل «التسجيل أثناء اللعب فقط».',
+    title_en: 'Lag or stutter', body_en: 'Hi {name},\nTo ease the load on your PC: in Settings → Recording pick 1080p at 60 fps or lower, and make sure encoding runs on your graphics card (NVIDIA / AMD / Intel), not the processor.\nYou can also turn on "Record only while playing".' },
+  { id: 'logs', title: 'طلب السجلات', body: 'أهلًا {name}،\nحتى نعرف السبب بدقة، افتح Qumrh ← المساعدة ← «أرسل السجلات» وأضفها إلى هذه التذكرة. لا تحتوي السجلات على أي كلمات مرور أو بيانات خاصة.',
+    title_en: 'Ask for logs', body_en: 'Hi {name},\nSo we can find the exact cause, open Qumrh → Help → "Send logs" and add them to this ticket. Logs never contain passwords or private data.' },
+  { id: 'update', title: 'حدّث التطبيق', body: 'أهلًا {name}،\nتم إصلاح هذه المشكلة في آخر إصدار من Qumrh. حدّث التطبيق من الإعدادات ← حول، أو حمّله من جديد من الموقع، ثم أخبرنا بالنتيجة.',
+    title_en: 'Update the app', body_en: 'Hi {name},\nThis is fixed in the latest version of Qumrh. Update from Settings → About, or download it again from the website, then let us know how it goes.' },
+  { id: 'done', title: 'تم الحل', body: 'سعداء بأن المشكلة حُلّت يا {name}! إذا احتجت أي شيء آخر افتح تذكرة جديدة في أي وقت. لعب ممتع 🎮',
+    title_en: 'Solved', body_en: 'Glad it’s sorted, {name}! If you need anything else, open a new ticket any time. Have fun 🎮' }
 ];
-async function canned(env) { const r = await env.DB.prepare("SELECT v FROM s_settings WHERE k = 'canned'").first(); try { const a = r ? JSON.parse(r.v) : null; return Array.isArray(a) ? a : CANNED_DEFAULT; } catch { return CANNED_DEFAULT; } }
+// the answer every new ticket gets at once, in the player's language
+const TICKET_ACK = {
+  ar: 'شكرًا لك! وصلتنا تذكرتك رقم #{id}، وسيرد عليك فريق Qumrh هنا في أقرب وقت (عادةً خلال 24 ساعة). سيصلك إشعار عند الرد.',
+  en: 'Thanks! We got your ticket #{id}. The Qumrh Team will answer here as soon as we can (usually within 24 hours). You’ll get a notification when we reply.'
+};
+async function canned(env) {
+  const r = await env.DB.prepare("SELECT v FROM s_settings WHERE k = 'canned'").first(); let a = null; try { a = r ? JSON.parse(r.v) : null; } catch {}
+  if (!Array.isArray(a)) return CANNED_DEFAULT;
+  // lists saved before replies had English: the built-in ones get their English back
+  return a.map((x) => { const d = CANNED_DEFAULT.find((y) => y.id === x.id); return d && !x.body_en ? { ...x, title_en: d.title_en, body_en: d.body_en } : x; });
+}
 
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
@@ -222,6 +241,7 @@ function postOut(p, origin) {
 }
 const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role`;
 const OK_USER = 'COALESCE(u.banned, 0) = 0';
+const VIEW_MARKS = [100, 500, 1000, 5000, 10000, 50000, 100000, 1000000];
 // someone did something to your clip / your account: one line in your notifications (never for your own actions)
 async function notify(env, to, actor, kind, post, body) {
   if (!to || to === actor) return;
@@ -290,37 +310,87 @@ async function newSession(env, uid) {
   await env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(token, uid, now()).run();
   return token;
 }
+// ---------------- confirming the e-mail of a new account (a 6-digit code, sent through Resend) ----------------
+const mailOn = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM);
+const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(e || '');
+const maskMail = (e) => { const [a, d] = String(e).split('@'); return (a.length <= 2 ? a[0] + '*' : a.slice(0, 2) + '*'.repeat(Math.min(6, a.length - 2))) + '@' + d; };
+async function codeHash(uid, code) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uid + ':' + code + ':qumrh')); return b64(new Uint8Array(d)); }
+async function sendCode(env, u) {
+  const row = await env.DB.prepare('SELECT sent FROM email_codes WHERE uid = ?').bind(u.id).first();
+  if (row && now() - row.sent < 55e3) return { wait: Math.ceil((55e3 - (now() - row.sent)) / 1000) };
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+  await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent) VALUES (?, ?, ?, 0, ?)').bind(u.id, await codeHash(u.id, code), now() + 30 * 60e3, now()).run();
+  const name = u.name || u.handle;
+  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0c10;padding:32px;color:#eceef2"><div style="max-width:460px;margin:0 auto;background:#15161c;border:1px solid #2a2b33;border-radius:18px;padding:28px">
+    <div style="font-weight:800;font-size:20px;color:#ff5b3a;margin-bottom:18px">◀◀ Qumrh</div>
+    <div dir="rtl" style="text-align:right;font-size:15px;line-height:1.7">أهلًا ${esc(name)}، هذا كود تفعيل حسابك في Qumrh:</div>
+    <div style="font-size:15px;line-height:1.7;margin-top:6px">Hi ${esc(name)}, here is the code to confirm your Qumrh account:</div>
+    <div style="font:800 34px Consolas,monospace;letter-spacing:10px;text-align:center;margin:22px 0;padding:16px;border-radius:12px;background:#0b0c10;color:#fff">${code}</div>
+    <div dir="rtl" style="text-align:right;color:#9aa0ab;font-size:13px;line-height:1.7">ينتهي الكود بعد 30 دقيقة. إذا لم تطلب هذا فتجاهل الرسالة.</div>
+    <div style="color:#9aa0ab;font-size:13px;line-height:1.7">The code works for 30 minutes. If you didn’t ask for it, ignore this e-mail.</div></div></div>`;
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM, to: [u.email], subject: `${code} — كود تفعيل Qumrh · Qumrh code`, html, text: `Qumrh: ${code}\n\nكود تفعيل حسابك · Your account code (30 min).` }) }).catch(() => null);
+  if (!r || !r.ok) { await env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id).run(); return { error: 'mail' }; }
+  return { ok: true };
+}
 async function register(env, req, origin) {
   const b = await req.json().catch(() => ({}));
   const handle = String(b.handle || '').trim().toLowerCase(), pass = b.password, name = clean(b.name, 40);
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 254);
   if (!/^[a-z0-9_.]{3,20}$/.test(handle)) return J({ error: 'handle' }, 400);
   if (!pwOk(pass)) return J({ error: 'password' }, 400);
+  if (mailOn(env)) {
+    if (!emailOk(email)) return J({ error: 'email' }, 400);
+    if (await env.DB.prepare('SELECT 1 x FROM users WHERE lower(email) = ?').bind(email).first()) return J({ error: 'email taken' }, 409);
+  }
   if (filterText(handle).hits || (name && filterText(name).hits)) return J({ error: 'bad words' }, 400);
+  // a name held by an account that was never confirmed (over a day old) becomes free again
+  const stale = await env.DB.prepare('SELECT id FROM users WHERE (lower(handle) = ? OR (? != \'\' AND lower(email) = ?)) AND email_ok = 0 AND created < ?').bind(handle, email, email, now() - 864e5).all();
+  for (const x of stale.results || []) await env.DB.batch(['users', 'passwords', 'identities', 'email_codes'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE ${tb === 'users' ? 'id' : 'uid'} = ?`).bind(x.id)));
   if (await env.DB.prepare('SELECT 1 x FROM users WHERE lower(handle) = ?').bind(handle).first()) return J({ error: 'handle taken' }, 409);
   const ip = req.headers.get('cf-connecting-ip') || '';
   const k = 'reg:' + ip, f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
   if (f && now() - f.t < 3600e3 && f.n >= 10) return J({ error: 'too many' }, 429);
   await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 3600000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 3600000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
-  const id = rnd(12), salt = rnd(24), hash = await pwHash(pass, salt);
+  const id = rnd(12), salt = rnd(24), hash = await pwHash(pass, salt), verify = mailOn(env), mail = verify ? email : '';
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, 'local', id, handle, name || handle, '', now(), ''),
-    env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', id, id, '', now()),
+    env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email, email_ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, 'local', id, handle, name || handle, '', now(), mail, verify ? 0 : 1),
+    env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', id, id, mail, now()),
     env.DB.prepare('INSERT INTO passwords (uid, hash, salt, created) VALUES (?, ?, ?, ?)').bind(id, hash, salt, now()),
   ]);
+  // the account works only once its e-mail is confirmed with the code we send
+  if (verify) { const s0 = await sendCode(env, { id, email: mail, name: name || handle, handle }); return J({ verify: true, handle, email: maskMail(mail), mailError: !!s0.error }); }
   return J({ token: await newSession(env, id), me: await meFull(env, id, origin) });
+}
+async function verifyEmail(env, req, origin, resend) {
+  const b = await req.json().catch(() => ({}));
+  const handle = String(b.handle || '').trim().replace(/^@/, '').toLowerCase();
+  const u = await env.DB.prepare('SELECT id, handle, name, email, email_ok, banned FROM users WHERE lower(handle) = ? AND provider = ?').bind(handle, 'local').first();
+  if (!u || !u.email) return J({ error: 'not found' }, 404);
+  if (u.email_ok) return J({ error: 'already' }, 409);
+  if (resend) { const r = await sendCode(env, u); return r.error ? J({ error: 'mail' }, 502) : J({ ok: true, wait: r.wait || 0, email: maskMail(u.email) }); }
+  const c = await env.DB.prepare('SELECT hash, exp, tries FROM email_codes WHERE uid = ?').bind(u.id).first();
+  if (!c || c.exp < now()) return J({ error: 'code expired' }, 410);
+  if (c.tries >= 6) return J({ error: 'too many' }, 429);
+  if ((await codeHash(u.id, String(b.code || '').replace(/\D/g, ''))) !== c.hash) { await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE uid = ?').bind(u.id).run(); return J({ error: 'code' }, 400); }
+  await env.DB.batch([env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ?').bind(u.id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id)]);
+  if (u.banned) return J({ error: 'banned' }, 403);
+  return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
 }
 async function login(env, req, origin) {
   const b = await req.json().catch(() => ({}));
   const handle = String(b.handle || '').trim().replace(/^@/, '').toLowerCase(), pass = String(b.password || '');
   const k = 'in:' + handle, f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
   if (f && now() - f.t < 900e3 && f.n >= 8) return J({ error: 'too many' }, 429);
-  const u = await env.DB.prepare('SELECT u.id, u.banned, u.ban_reason, p.hash, p.salt FROM users u JOIN passwords p ON p.uid = u.id WHERE lower(u.handle) = ?').bind(handle).first();
+  const u = await env.DB.prepare('SELECT u.id, u.banned, u.ban_reason, u.email, u.email_ok, u.name, u.handle, p.hash, p.salt FROM users u JOIN passwords p ON p.uid = u.id WHERE lower(u.handle) = ?').bind(handle).first();
   if (!u || (await pwHash(pass, u.salt)) !== u.hash) {
     await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 900000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 900000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
     return J({ error: 'wrong' }, 401);
   }
   if (u.banned) return J({ error: 'banned', reason: u.ban_reason || '' }, 403);
   await env.DB.prepare('DELETE FROM login_fail WHERE k = ?').bind(k).run();
+  // e-mail not confirmed yet: no session; a fresh code is sent and the app asks for it
+  if (!u.email_ok && u.email) { const r = mailOn(env) ? await sendCode(env, u) : {}; return J({ verify: true, handle: u.handle, email: maskMail(u.email), mailError: !!r.error }); }
   return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
 }
 
@@ -337,6 +407,9 @@ export async function social(req, env, url, ctx) {
   if ((m = /^\/auth\/(google|discord)\/callback$/.exec(p))) return authCallback(env, m[1], url);
   if (p === '/auth/poll') return authPoll(env, url);
   if (p === '/api/s/register' && M === 'POST') return register(env, req, origin);
+  if (p === '/api/s/verify' && M === 'POST') return verifyEmail(env, req, origin, false);
+  if (p === '/api/s/verify/resend' && M === 'POST') return verifyEmail(env, req, origin, true);
+  if (p === '/api/s/mailon') return J({ on: mailOn(env) });
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
   if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
@@ -586,7 +659,12 @@ export async function social(req, env, url, ctx) {
     let viewer = uid ? 'u:' + uid : '';
     if (!viewer) { const ip = req.headers.get('cf-connecting-ip') || ''; const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip + '|' + (req.headers.get('user-agent') || '') + '|rw')); viewer = 'a:' + [...new Uint8Array(d)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join(''); }
     const r = await env.DB.prepare('INSERT OR IGNORE INTO views (pid, viewer, created) VALUES (?, ?, ?)').bind(m[1], viewer, now()).run();
-    if (r.meta.changes) await env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(m[1]).run();
+    if (r.meta.changes) {
+      await env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(m[1]).run();
+      // a round number of views: tell the owner once (100, 500, 1K, 5K, 10K, 50K, 100K, 1M)
+      const v = await env.DB.prepare('SELECT views FROM posts WHERE id = ?').bind(m[1]).first();
+      if (v && VIEW_MARKS.includes(v.views)) await env.DB.prepare("INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, 'views', ?, ?, ?)").bind(rnd(12), post.uid, post.uid, m[1], String(v.views), now()).run().catch(() => {});
+    }
     return J({ ok: true, counted: !!r.meta.changes });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/like$/.exec(p))) {
@@ -656,7 +734,7 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/tickets') {
     if (!uid) return need();
     if (M === 'GET') {
-      const { results } = await env.DB.prepare(`SELECT t.*, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id ORDER BY m.created DESC LIMIT 1) last, (SELECT staff FROM ticket_msgs m WHERE m.tid = t.id ORDER BY m.created DESC LIMIT 1) laststaff FROM tickets t WHERE t.uid = ? ORDER BY t.updated DESC LIMIT 50`).bind(uid).all();
+      const { results } = await env.DB.prepare(`SELECT t.*, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) last, (SELECT staff FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) laststaff FROM tickets t WHERE t.uid = ? ORDER BY t.updated DESC LIMIT 50`).bind(uid).all();
       return J({ tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last || '', answered: !!t.laststaff, logs: !!t.logs })) });
     }
     if (M === 'POST') {
@@ -671,6 +749,7 @@ export async function social(req, env, url, ctx) {
       await env.DB.batch([
         env.DB.prepare('INSERT INTO tickets (id, uid, kind, subject, status, info, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, uid, kind, subject, 'open', info, t, t),
         env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 0, ?, ?)').bind(rnd(12), id, uid, body || '—', t),
+        env.DB.prepare("INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, '', 1, ?, ?)").bind(rnd(12), id, (b.info && b.info.lang === 'ar' ? TICKET_ACK.ar : b.info && b.info.lang === 'en' ? TICKET_ACK.en : /[\u0600-\u06FF]/.test(subject + body) ? TICKET_ACK.ar : TICKET_ACK.en).replace('{id}', id), t + 1),
       ]);
       return J({ id });
     }
@@ -898,7 +977,8 @@ async function admin(req, env, url) {
   if (p === 'canned' && M === 'GET') return J({ replies: await canned(env) });
   if (p === 'canned' && M === 'PUT') {
     const b = await req.json().catch(() => ({}));
-    const list = (Array.isArray(b.replies) ? b.replies : []).slice(0, 40).map((x) => ({ id: String(x.id || rnd(6)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || rnd(6), title: clean(x.title, 40), body: String(x.body || '').replace(/\r/g, '').slice(0, 2000).trim() })).filter((x) => x.title && x.body);
+    const txt = (v) => String(v || '').replace(/\r/g, '').slice(0, 2000).trim();
+    const list = (Array.isArray(b.replies) ? b.replies : []).slice(0, 40).map((x) => ({ id: String(x.id || rnd(6)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || rnd(6), title: clean(x.title, 40), body: txt(x.body), title_en: clean(x.title_en, 40), body_en: txt(x.body_en) })).filter((x) => (x.title && x.body) || (x.title_en && x.body_en));
     await env.DB.prepare("INSERT INTO s_settings (k, v) VALUES ('canned', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(list)).run();
     return J({ replies: list });
   }
@@ -946,7 +1026,7 @@ async function admin(req, env, url) {
   // ---------------- tickets (owner and Qumrh Team) ----------------
   if (p === 'tickets' && M === 'GET') {
     const st = ['open', 'answered', 'closed'].includes(url.searchParams.get('status')) ? url.searchParams.get('status') : 'open';
-    const { results } = await env.DB.prepare(`SELECT t.*, u.handle, u.name, u.avatar, u.verified, u.role, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id ORDER BY m.created DESC LIMIT 1) last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.tid = t.id) n FROM tickets t LEFT JOIN users u ON u.id = t.uid WHERE t.status = ? ORDER BY t.updated DESC LIMIT 200`).bind(st).all();
+    const { results } = await env.DB.prepare(`SELECT t.*, u.handle, u.name, u.avatar, u.verified, u.role, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.tid = t.id) n FROM tickets t LEFT JOIN users u ON u.id = t.uid WHERE t.status = ? ORDER BY t.updated DESC LIMIT 200`).bind(st).all();
     const cnt = await env.DB.prepare("SELECT SUM(status = 'open') open, SUM(status = 'answered') answered, SUM(status = 'closed') closed FROM tickets").first();
     return J({ counts: { open: cnt.open || 0, answered: cnt.answered || 0, closed: cnt.closed || 0 }, tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last || '', messages: t.n, logs: !!t.logs,
       user: { handle: t.handle || '', name: t.name || '', avatar: media(origin, t.avatar), verified: !!t.verified, role: t.role || '' } })) });

@@ -12,6 +12,7 @@ const HELP_IC = {
 };
 // what changed, newest first
 const HELP_NEWS = () => [
+  ['1.2.4', HL('تفعيل الحساب الجديد بكود على البريد · الدخول ينتقل بك للتطبيق بحركة ترجيع · إيموجي في التعليقات · تكمل الفيديو الطويل من حيث توقفت · إشعار عند وصول لقطتك لعدد كبير من المشاهدات · رد تلقائي على التذاكر بالعربية والإنجليزية', 'Confirm new accounts with a code by e-mail · Signing in rewinds you into the app · Emoji in comments · Long clips carry on where you stopped · A notification when your clip reaches a big view count · Tickets get an instant answer in Arabic or English')],
   ['1.2.3', HL('دخول جديد: اسحب سهمي الشعار واتركهما فيُعاد الزمن إلى شاشة الدخول · صوت شريط يُعاد للخلف · الشعار يلف عند حفظ تعديل أو نشر لقطة · نصوص وستيكرات وتبطيء وتسريع في المحرر · صفحة لكل لعبة ومتابعتها', 'New way in: pull the logo’s arrows and let go to rewind into sign-in · A tape-rewind sound · The logo turns when you save an edit or post a clip · Text, stickers, slow and fast parts in the editor · A page for every game, and following games')],
   ['1.2.2', HL('ألعاب حقيقية فقط في قائمة الألعاب بصورتها واسمها · علامة Qumrh على كل فيديو تشاركه · صفحة المساعدة والتذاكر · إصلاح التسجيل بضغطة', 'Real games only in the games row, with their art and name · Qumrh mark on every clip you share · Help page and tickets · One-click repair')],
   ['1.2.1', HL('صوت كارت الكابتشر في التسجيل وفي المعاينة مباشرةً · رسالة المعاينة تختفي وحدها', 'Capture card sound in recordings and live in the preview · The preview notice fades by itself')],
@@ -70,7 +71,7 @@ function helpNews() {
 // the basics of this PC that help the team (no names, no keys)
 function helpInfo() {
   const st = S.status || {};
-  return { version: '', os: (navigator.userAgent.match(/Windows NT [\d.]+/) || [''])[0], gpu: st.encoder || '', mode: S.settings.captureMode || '', encoder: S.settings.encoder || 'auto', fps: S.settings.fps, resolution: S.settings.resolution };
+  return { version: '', os: (navigator.userAgent.match(/Windows NT [\d.]+/) || [''])[0], gpu: st.encoder || '', mode: S.settings.captureMode || '', encoder: S.settings.encoder || 'auto', fps: S.settings.fps, resolution: S.settings.resolution, lang: S.settings.language === 'en' ? 'en' : 'ar' };
 }
 async function helpUploadLogs(id) {
   const txt = await call('sys:logs');
