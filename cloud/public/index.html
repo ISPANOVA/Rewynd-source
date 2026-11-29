@@ -8,7 +8,7 @@
 <meta property="og:type" content="website"><meta property="og:url" content="https://rewynd.z7fxgamer.workers.dev/"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="Qumrh — سجّل لعبك واحفظ لقطاتك، مجانًا"><meta property="og:description" content="برنامج مجاني للويندوز يحتفظ بآخر دقائق من لعبك ويحفظها باختصار أو حين تقول «ريويند». بلا حساب ولا إعلانات."><meta property="og:image" content="https://rewynd.z7fxgamer.workers.dev/og-4.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="https://rewynd.z7fxgamer.workers.dev/og-4.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0e1014">
 <link rel="icon" href="/icon.png?v=5">
 <link rel="preload" href="/fonts/alexandria.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="/home.css?v=4">
+<link rel="stylesheet" href="/home.css?v=5">
 <script>(function(){var l=(location.search.match(/[?&]lang=(ar|en)/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.documentElement.className='js';})();</script>
 </head>
 <body>
@@ -25,6 +25,7 @@
   </div>
 </header>
 
+<canvas class="space" id="space" aria-hidden="true"></canvas>
 <main id="main">
   <section class="hero" id="top">
     <div class="wrap hero-in">
@@ -57,11 +58,18 @@
   <section class="tour" id="tour" aria-label="Qumrh">
     <div class="tour-pin">
       <div class="wrap tour-in">
+        <div class="tour-3d">
         <figure class="window tour-win">
           <img class="tz" data-shot="v3-home" src="/shots/v3-home-ar.webp" alt="" width="1600" height="1000">
           <img class="tz" data-shot="v3-library" src="/shots/v3-library-ar.webp" alt="" width="1600" height="1000">
           <img class="tz" data-shot="v3-editor" src="/shots/v3-editor-ar.webp" alt="" width="1600" height="1000">
         </figure>
+          <div class="chip c-rec" style="--z:90" aria-hidden="true"><i class="dot"></i>REC <b>00:59</b></div>
+          <div class="chip c-saved" style="--z:140" aria-hidden="true"><svg class="logo" viewBox="0 0 256 256" width="22" height="22"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="#ff5b3a" fill-rule="evenodd"/></svg><span data-t="toast_t">حُفظت آخر دقيقة</span></div>
+          <div class="chip c-wave" style="--z:110" aria-hidden="true"><b>Discord</b><span class="wv"><i style="--h:3"></i><i style="--h:6"></i><i style="--h:4"></i><i style="--h:9"></i><i style="--h:5"></i><i style="--h:12"></i><i style="--h:7"></i><i style="--h:4"></i><i style="--h:10"></i><i style="--h:6"></i><i style="--h:3"></i><i style="--h:8"></i><i style="--h:11"></i><i style="--h:5"></i><i style="--h:7"></i><i style="--h:4"></i><i style="--h:9"></i><i style="--h:6"></i><i style="--h:3"></i><i style="--h:7"></i></span></div>
+          <div class="chip c-keys" style="--z:160" aria-hidden="true"><kbd>Alt</kbd><kbd>F10</kbd></div>
+          <div class="chip c-heart" style="--z:70" aria-hidden="true">♥ 128</div>
+        </div>
         <ol class="tour-steps" aria-hidden="true">
           <li><b data-t="t1_b">الرئيسية</b><span data-t="t1_s">احفظ آخر دقيقة بضغطة واحدة.</span></li>
           <li><b data-t="t2_b">اللقطات</b><span data-t="t2_s">كل لقطاتك مرتّبة حسب اللعبة واليوم.</span></li>
@@ -157,6 +165,6 @@
 
 <div class="counter" id="counter" aria-hidden="true"><b id="cnt-l">▶</b><span id="cnt-tc">00:00:00</span></div>
 <footer class="foot"><div class="wrap foot-in"><span class="brand"><svg class="logo" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="#ff5b3a" fill-rule="evenodd"/></svg><span>Qumrh</span></span><span data-t="foot">مجاني للويندوز</span><span class="foot-links"><a href="/privacy" data-page="privacy" data-t="f_priv">الخصوصية</a> <a href="/terms" data-page="terms" data-t="f_terms">شروط الاستخدام</a></span></div></footer>
-<script src="/home.js?v=4"></script>
+<script src="/home.js?v=5"></script>
 </body>
 </html>

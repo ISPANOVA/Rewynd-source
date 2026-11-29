@@ -365,3 +365,72 @@ marker();
   const dl = $('#dl-logo');
   if (dl) dl.addEventListener('click', () => { dl.classList.remove('spin'); void dl.offsetWidth; dl.classList.add('spin'); if (window.qmSnd) window.qmSnd(0.6, 0.3); });
 })();
+
+// ================= v5: more depth =================
+// the space behind the page: frames and stars fly toward you; the faster you scroll, the faster they fly,
+// and scrolling back up sends them flying away (the tape rewinding)
+(function space() {
+  const cv = $('#space'); if (!cv || !cv.getContext) return; const g = cv.getContext('2d');
+  const COLS = ['255,91,58', '255,132,102', '170,90,255', '60,200,255', '255,200,120'];
+  let W = 0, H = 0, dpr = 1, items = [], mx = 0, my = 0, cx = 0, cy = 0, vel = 0, lastY = scrollY, last = performance.now(), run = true;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const make = (z) => { const f = Math.random() < 0.28; return { x: rnd(-1.6, 1.6), y: rnd(-1.1, 1.1), z: z == null ? rnd(0.15, 3) : z, f, c: COLS[(Math.random() * COLS.length) | 0], r: rnd(-0.5, 0.5), s: f ? rnd(0.7, 1.3) : rnd(0.4, 1.4) }; };
+  function size() { dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round(Math.min(220, (W * H) / 7000)); while (items.length < n) items.push(make()); items.length = n; }
+  size(); addEventListener('resize', size);
+  addEventListener('pointermove', (e) => { mx = e.clientX / W - 0.5; my = e.clientY / H - 0.5; }, { passive: true });
+  addEventListener('scroll', () => { const y = scrollY; vel += (y - lastY) * 0.0009; lastY = y; }, { passive: true });
+  document.addEventListener('visibilitychange', () => { run = !document.hidden; if (run) { last = performance.now(); requestAnimationFrame(draw); } });
+  function draw(t) {
+    if (!run) return;
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    vel *= 0.92; const v = 0.12 + Math.max(-2.5, Math.min(2.5, vel * 60)) ; // depth units per second
+    cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;
+    g.clearRect(0, 0, W, H);
+    const F = Math.min(W, H) * 0.9, ox = W / 2 - cx * 120, oy = H / 2 - cy * 80, fast = Math.abs(v) > 0.6;
+    for (const p of items) {
+      p.z -= v * dt;
+      if (p.z < 0.12) Object.assign(p, make(3)); else if (p.z > 3) Object.assign(p, make(0.15));
+      const k = F / p.z / 2.2, X = ox + p.x * k, Y = oy + p.y * k; if (X < -80 || X > W + 80 || Y < -80 || Y > H + 80) continue;
+      const a = Math.min(1, (3 - p.z) / 1.2) * Math.min(1, p.z / 0.35);
+      if (p.f) { // a small clip frame
+        const w = 26 * p.s * k / F * 2.2, h = w * 0.62; if (w < 2) continue;
+        g.save(); g.translate(X, Y); g.rotate(p.r + cx * 0.5);
+        g.globalAlpha = a * 0.42 * Math.min(1, (p.z - 0.12) / 0.6); g.strokeStyle = `rgb(${p.c})`; g.lineWidth = Math.max(0.6, w / 26);
+        g.fillStyle = `rgba(${p.c},0.10)`; g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -h / 2, w, h, w * 0.08) : g.rect(-w / 2, -h / 2, w, h); g.fill(); g.stroke();
+        if (w > 18) { g.fillStyle = `rgba(${p.c},0.5)`; g.beginPath(); g.moveTo(-w * 0.12, -h * 0.18); g.lineTo(w * 0.14, 0); g.lineTo(-w * 0.12, h * 0.18); g.fill(); }
+        g.restore();
+      } else { // a star; when fast it draws a streak along its path
+        const r = Math.max(0.5, 1.6 * p.s * (1.4 - p.z / 3)); g.globalAlpha = a * 0.7; g.fillStyle = `rgb(${p.c})`;
+        if (fast) { const z2 = p.z + v * 0.06, k2 = F / z2 / 2.2; g.strokeStyle = `rgba(${p.c},${(a * 0.6).toFixed(2)})`; g.lineWidth = r; g.beginPath(); g.moveTo(X, Y); g.lineTo(ox + p.x * k2, oy + p.y * k2); g.stroke(); }
+        else { g.beginPath(); g.arc(X, Y, r, 0, 6.283); g.fill(); }
+      }
+    }
+    g.globalAlpha = 1; requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+
+// the tour: the floating cards follow the mouse, each by its own depth
+(function tourChips() {
+  const t = $('.tour-3d'); if (!t) return;
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; t.style.setProperty('--mx', ((e.clientX / innerWidth - 0.5) * 2).toFixed(3)); t.style.setProperty('--my', ((e.clientY / innerHeight - 0.5) * 2).toFixed(3)); }, { passive: true });
+})();
+
+// the editor: the tracks come apart into layers in the air and fall into place as you scroll down to them
+(function lanes3d() {
+  const fig = $('#demo-lanes'); if (!fig || innerWidth <= 700) return;
+  const img = $('img', fig), lx = document.createElement('div'); lx.className = 'lx';
+  const bands = [[0, 75], [25, 65], [35, 52], [48, 38], [62, 24], [76, 10], [90, 0]];
+  bands.forEach(([t, b], i) => { const c = document.createElement('img'); c.className = 'band3d'; c.dataset.shot = img.dataset.shot; c.src = img.src; c.alt = ''; c.setAttribute('aria-hidden', 'true');
+    c.style.setProperty('--t', t + '%'); c.style.setProperty('--b', b + '%'); c.style.setProperty('--i', i - 3); lx.appendChild(c); });
+  fig.appendChild(lx); fig.classList.add('x3d');
+  const run = () => { const r = fig.getBoundingClientRect(), e = Math.max(0, Math.min(1, (r.top - innerHeight * 0.22) / (innerHeight * 0.6))); fig.style.setProperty('--e', (e * e * (3 - 2 * e)).toFixed(4)); };
+  let tk = false; addEventListener('scroll', () => { if (!tk) { tk = true; requestAnimationFrame(() => { tk = false; run(); }); } }, { passive: true }); run();
+})();
+// the fact cards lean toward the mouse too
+$$('.facts-in > div').forEach((el) => {
+  el.classList.add('tilt');
+  el.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const r = el.getBoundingClientRect(); el.style.setProperty('--rx', (((e.clientX - r.left) / r.width - 0.5) * 12).toFixed(2)); el.style.setProperty('--ry', (-((e.clientY - r.top) / r.height - 0.5) * 10).toFixed(2)); el.classList.add('hover'); });
+  el.addEventListener('pointerleave', () => { el.style.setProperty('--rx', 0); el.style.setProperty('--ry', 0); el.classList.remove('hover'); });
+});
