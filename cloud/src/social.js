@@ -22,8 +22,12 @@ export async function isOwnerReq(env, req) { await schema(env); return (await wh
 // handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
 const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\/\\?#%&+@\s<>"'`]/g, '').slice(0, 30);
 let ready = false;
+// the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
+// first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
+const SCHEMA_V = '1.2.6-b';
 async function schema(env) {
   if (ready) return;
+  try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
   const q = [
     `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, provider TEXT, pid TEXT, handle TEXT UNIQUE, name TEXT, bio TEXT DEFAULT '', avatar TEXT DEFAULT '', banner TEXT DEFAULT '', accent TEXT DEFAULT '', created INTEGER, UNIQUE(provider, pid))`,
     `CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, uid TEXT, created INTEGER)`,
@@ -66,10 +70,15 @@ async function schema(env) {
     await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare('ALTER TABLE auth_states ADD COLUMN link_uid TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE comments ADD COLUMN reply_to TEXT').run().catch(() => {});
+  await env.DB.prepare("ALTER TABLE ticket_msgs ADD COLUMN img TEXT DEFAULT ''").run().catch(() => {}); // a picture in a ticket (pictures only)
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_st ON tickets (status, updated)').run().catch(() => {});
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_uid ON tickets (uid, updated)').run().catch(() => {});
   // every account's own sign-in becomes its first identity (Google or Discord); more can be linked later
   await env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) SELECT provider, pid, id, email, created FROM users').run().catch(() => {});
   // the owner's account is marked as the developer of Qumrh (can be changed from the admin panel)
   await env.DB.prepare("UPDATE users SET role = 'dev' WHERE id = 'X6t3gn9eXyfw' AND (role IS NULL OR role = '')").run().catch(() => {});
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)").bind(SCHEMA_V).run();
   ready = true;
 }
 
@@ -282,7 +291,7 @@ async function deletePost(env, p) {
 
 // ---------------- media files (range requests for video seeking) ----------------
 async function serveMedia(env, req, key) {
-  if (!env.CLIPS || !/^s\/[A-Za-z0-9_\-\/.]+$/.test(key)) return new Response('not found', { status: 404 });
+  if (!env.CLIPS || !/^s\/[A-Za-z0-9_\-\/.]+$/.test(key) || key.startsWith('s/logs/')) return new Response('not found', { status: 404 }); // logs are for the team only
   const range = req.headers.get('range');
   let obj;
   if (range) {
@@ -735,13 +744,22 @@ export async function social(req, env, url, ctx) {
     if (!uid) return need();
     if (M === 'GET') {
       const { results } = await env.DB.prepare(`SELECT t.*, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) last, (SELECT staff FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) laststaff FROM tickets t WHERE t.uid = ? ORDER BY t.updated DESC LIMIT 50`).bind(uid).all();
-      return J({ tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last || '', answered: !!t.laststaff, logs: !!t.logs })) });
+      return J({ tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last === '' ? '📷' : t.last || '', answered: !!t.laststaff, logs: !!t.logs })) });
     }
     if (M === 'POST') {
       const b = await req.json().catch(() => ({}));
       const kind = ['bug', 'recording', 'account', 'community', 'idea', 'logs', 'other'].includes(b.kind) ? b.kind : 'other';
       const subject = clean(b.subject, 100), body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);
       if (!subject || (!body && kind !== 'logs')) return J({ error: 'empty' }, 400);
+      if (TK_LINK.test(subject + ' ' + body)) return J({ error: 'no links' }, 400);
+      // one ticket at a time: while one is still open, logs go into it and a new ticket is refused
+      const cur = await env.DB.prepare("SELECT id FROM tickets WHERE uid = ? AND status != 'closed' ORDER BY updated DESC LIMIT 1").bind(uid).first();
+      if (cur) {
+        if (kind !== 'logs') return J({ error: 'one open', id: cur.id }, 409);
+        if (body) await env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 0, ?, ?)').bind(rnd(12), cur.id, uid, body, now()).run();
+        await env.DB.prepare("UPDATE tickets SET status = 'open', updated = ? WHERE id = ?").bind(now(), cur.id).run();
+        return J({ id: cur.id, existing: true });
+      }
       const recent = await env.DB.prepare('SELECT COUNT(*) n FROM tickets WHERE uid = ? AND created > ?').bind(uid, now() - 864e5).first();
       if (recent.n >= 8) return J({ error: 'daily limit' }, 429);
       const id = rnd(8), t = now();
@@ -754,7 +772,7 @@ export async function social(req, env, url, ctx) {
       return J({ id });
     }
   }
-  if ((m = /^\/api\/s\/tickets\/([A-Za-z0-9]+)(\/logs|\/messages)?$/.exec(p))) {
+  if ((m = /^\/api\/s\/tickets\/([A-Za-z0-9]+)(\/logs|\/messages|\/image)?$/.exec(p))) {
     if (!uid) return need();
     const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(m[1]).first();
     if (!t || t.uid !== uid) return J({ error: 'not found' }, 404);
@@ -772,11 +790,19 @@ export async function social(req, env, url, ctx) {
     if (m[2] === '/messages' && M === 'POST') {
       const b = await req.json().catch(() => ({})); const body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);
       if (!body) return J({ error: 'empty' }, 400);
+      if (t.status === 'closed') return J({ error: 'closed' }, 403);
+      if (TK_LINK.test(body)) return J({ error: 'no links' }, 400);
+      const fl = await tkFlood(env, t, uid, body); if (fl) return J({ error: fl }, 429);
       await env.DB.batch([
         env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 0, ?, ?)').bind(rnd(12), t.id, uid, body, now()),
         env.DB.prepare("UPDATE tickets SET status = 'open', updated = ? WHERE id = ?").bind(now(), t.id),
       ]);
       return J({ ok: true });
+    }
+    if (m[2] === '/image' && M === 'PUT') {
+      if (t.status === 'closed') return J({ error: 'closed' }, 403);
+      const fl = await tkFlood(env, t, uid, ''); if (fl) return J({ error: fl }, 429);
+      return tkPicSave(env, req, t, uid, false);
     }
     if (!m[2] && M === 'POST') { const b = await req.json().catch(() => ({})); if (b.close) await env.DB.prepare("UPDATE tickets SET status = 'closed', updated = ? WHERE id = ?").bind(now(), t.id).run(); return J({ ok: true }); }
   }
@@ -857,13 +883,47 @@ async function deleteUser(env, id) {
 }
 
 // one ticket with its conversation (staff = Qumrh's team; the logs only for the team)
+// tickets: no links from players, pictures only, and no flood of messages
+const TK_LINK = /(https?:\/\/|www\.|discord\.gg|\b[a-z0-9-]{2,}\.(com|net|org|io|gg|me|co|xyz|ly|ru|tk|app|dev|link|site|online|store|info|biz|tv|cc|us|uk|de|eg|sa)\b)/i;
+async function tkFlood(env, t, uid, body) {
+  const { results } = await env.DB.prepare('SELECT uid, staff, body, created FROM ticket_msgs WHERE tid = ? ORDER BY created DESC LIMIT 12').bind(t.id).all();
+  const mine = (results || []).filter((x) => x.uid === uid && !x.staff), n = now();
+  if (mine[0] && n - mine[0].created < 4000) return 'slow down';
+  if (mine.filter((x) => n - x.created < 60e3).length >= 4) return 'slow down';
+  let run = 0; for (const x of results || []) { if (x.uid === uid && !x.staff) run++; else if (x.uid) break; }
+  if (run >= 6) return 'wait reply';
+  if (body && mine[0] && mine[0].body === body) return 'duplicate';
+  return '';
+}
+// a picture: JPEG, PNG or WebP only (checked from the file itself), up to 5 MB
+function tkPic(buf) {
+  const u = new Uint8Array(buf.slice(0, 12));
+  if (u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff) return ['jpg', 'image/jpeg'];
+  if (u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) return ['png', 'image/png'];
+  if (u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 && u[10] === 0x42 && u[11] === 0x50) return ['webp', 'image/webp'];
+  return null;
+}
+async function tkPicSave(env, req, t, uid, staff) {
+  if (!env.CLIPS) return J({ error: 'storage off' }, 503);
+  const buf = await req.arrayBuffer();
+  if (!buf.byteLength) return J({ error: 'empty' }, 400);
+  if (buf.byteLength > 5 * 1024 * 1024) return J({ error: 'too big' }, 413);
+  const kind = tkPic(buf); if (!kind) return J({ error: 'pictures only' }, 415);
+  const key = `s/tk/${t.id}/${rnd(16)}.${kind[0]}`;
+  await env.CLIPS.put(key, buf, { httpMetadata: { contentType: kind[1] } });
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created, img) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), t.id, uid, staff ? 1 : 0, '', now(), key),
+    env.DB.prepare('UPDATE tickets SET status = ?, updated = ? WHERE id = ?').bind(staff ? 'answered' : 'open', now(), t.id),
+  ]);
+  return J({ ok: true });
+}
 async function ticketOut(env, t, origin, forStaff) {
   const { results } = await env.DB.prepare('SELECT m.*, u.handle, u.name, u.avatar, u.verified, u.role FROM ticket_msgs m LEFT JOIN users u ON u.id = m.uid WHERE m.tid = ? ORDER BY m.created ASC LIMIT 300').bind(t.id).all();
   const u = forStaff ? await env.DB.prepare('SELECT id, handle, name, avatar, verified, role, email, created FROM users WHERE id = ?').bind(t.uid).first() : null;
   let info = {}; try { info = JSON.parse(t.info || '{}'); } catch {}
   return { ticket: { id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, logs: !!t.logs, info: forStaff ? info : undefined,
     user: u ? { id: u.id, handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '', email: u.email || '', created: u.created } : undefined },
-    messages: (results || []).map((x) => ({ id: x.id, body: x.body, created: x.created, staff: !!x.staff, user: { handle: x.handle || '', name: x.staff ? x.name || 'Qumrh' : x.name || '', avatar: media(origin, x.avatar), verified: !!x.verified, role: x.role || '' } })) };
+    messages: (results || []).map((x) => ({ id: x.id, body: x.body, img: x.img ? media(origin, x.img) : '', created: x.created, staff: !!x.staff, user: { handle: x.handle || '', name: x.staff ? x.name || 'Qumrh' : x.name || '', avatar: media(origin, x.avatar), verified: !!x.verified, role: x.role || '' } })) };
 }
 
 async function admin(req, env, url) {
@@ -1028,16 +1088,21 @@ async function admin(req, env, url) {
     const st = ['open', 'answered', 'closed'].includes(url.searchParams.get('status')) ? url.searchParams.get('status') : 'open';
     const { results } = await env.DB.prepare(`SELECT t.*, u.handle, u.name, u.avatar, u.verified, u.role, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.tid = t.id) n FROM tickets t LEFT JOIN users u ON u.id = t.uid WHERE t.status = ? ORDER BY t.updated DESC LIMIT 200`).bind(st).all();
     const cnt = await env.DB.prepare("SELECT SUM(status = 'open') open, SUM(status = 'answered') answered, SUM(status = 'closed') closed FROM tickets").first();
-    return J({ counts: { open: cnt.open || 0, answered: cnt.answered || 0, closed: cnt.closed || 0 }, tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last || '', messages: t.n, logs: !!t.logs,
+    return J({ counts: { open: cnt.open || 0, answered: cnt.answered || 0, closed: cnt.closed || 0 }, tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last === '' ? '📷' : t.last || '', messages: t.n, logs: !!t.logs,
       user: { handle: t.handle || '', name: t.name || '', avatar: media(origin, t.avatar), verified: !!t.verified, role: t.role || '' } })) });
   }
-  if ((m = /^tickets\/([A-Za-z0-9]+)(\/logs|\/reply)?$/.exec(p))) {
+  if ((m = /^tickets\/([A-Za-z0-9]+)(\/logs|\/reply|\/image)?$/.exec(p))) {
     const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(m[1]).first(); if (!t) return J({ error: 'not found' }, 404);
     if (!m[2] && M === 'GET') return J(await ticketOut(env, t, origin, true));
     if (m[2] === '/logs' && M === 'GET') {
       if (!t.logs || !env.CLIPS) return J({ error: 'no logs' }, 404);
       const o = await env.CLIPS.get(t.logs); if (!o) return J({ error: 'no logs' }, 404);
       return new Response(o.body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="qumrh-logs-${t.id}.txt"` } });
+    }
+    if (m[2] === '/image' && M === 'PUT') {
+      const r = await tkPicSave(env, req, t, me, true);
+      if (r.status === 200) await notify(env, t.uid, me, 'ticket', t.id, '📷');
+      return r;
     }
     if (m[2] === '/reply' && M === 'POST') {
       const b = await req.json().catch(() => ({})); const body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);

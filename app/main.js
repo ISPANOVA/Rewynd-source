@@ -506,6 +506,7 @@ function ipc() {
   h('cm:api', (method, p, body) => community.api(method, p, body));
   h('games:mine', () => require('./src/games').names());
   h('cm:apiText', (method, p, text) => community.apiText(method, p, text));
+  h('cm:putBytes', (p, type, bytes) => { if (!/^\/api\/s\/(admin\/)?tickets\/[A-Za-z0-9]+\/image$/.test(p) || !/^image\/(jpeg|png|webp)$/.test(type)) throw new Error('pictures only'); return community.putBytes(p, type, bytes); });
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
   h('cm:link', (prov) => community.link(prov));
   h('cm:image', async (kind) => {

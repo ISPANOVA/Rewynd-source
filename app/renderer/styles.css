@@ -2529,3 +2529,75 @@ html[dir=rtl] .mt-back svg { transform: scaleX(-1); }
 html[data-mode=light] .mt-who, html[data-mode=light] .tt-team { color: var(--gold-ink); }
 html[data-mode=light] .tt-side { background: var(--bg); }
 @media (max-width: 1100px) { .tt-body { grid-template-columns: 1fr; } .tt-side { display: none; } .mt-page { height: auto; } .mt-page .tk-pane { height: 70vh; } }
+
+/* tickets, round 2: bigger conversation, pictures, tidy controls */
+.ad-box { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tk-page { height: calc(100vh - 190px); }
+.tk-page { grid-template-columns: 320px minmax(0, 1fr); }
+.tk-pane { container-type: inline-size; }
+.tt-m { max-width: min(86%, 860px); gap: 12px; }
+.tt-bub { font-size: 15px; line-height: 1.75; padding: 12px 16px; border-radius: 18px; }
+.tt-meta { font-size: 12px; } .tt-meta b { font-size: 13.5px; }
+.tt-thread { padding: 22px 26px 26px; gap: 12px; }
+.tt-head h3 { font-size: 19px; }
+.tt-who { display: none; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); cursor: pointer; font: inherit; min-width: 0; max-width: 260px; flex: none; }
+html[dir=rtl] .tt-who { padding: 5px 6px 5px 12px; }
+.tt-who span { display: grid; text-align: start; min-width: 0; line-height: 1.25; } .tt-who b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tt-who em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.tt-who:hover { border-color: rgba(var(--accent-rgb), .55); }
+/* when the conversation has little room, the player's card folds into the header and the messages get the space */
+@container (max-width: 1080px) { .tt-body { grid-template-columns: minmax(0, 1fr); } .tt-side { display: none; } .tt-who { display: flex; } }
+/* ready replies: one row you scroll with the mouse wheel, no scrollbar */
+.tt-can { scrollbar-width: none; mask-image: linear-gradient(90deg, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); padding-bottom: 0; }
+html[dir=rtl] .tt-can { mask-image: linear-gradient(270deg, #000 92%, transparent); -webkit-mask-image: linear-gradient(270deg, #000 92%, transparent); }
+.tt-can::-webkit-scrollbar { display: none; }
+.tt-chip { padding: 6px 13px; font-size: 13px; }
+/* the checkbox */
+.tt-check { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--text-2); font-size: 13px; user-select: none; }
+.tt-check input { position: absolute; opacity: 0; pointer-events: none; }
+.tt-check i { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--line-2); background: var(--surface-2); display: grid; place-items: center; transition: background .15s, border-color .15s; flex: none; }
+.tt-check i::after { content: ''; width: 9px; height: 5px; border-inline-start: 2px solid #2b2d31; border-bottom: 2px solid #2b2d31; transform: rotate(-45deg) translate(1px, -1px) scale(0); transition: transform .15s; }
+html[dir=rtl] .tt-check i::after { transform: rotate(45deg) translate(-1px, -1px) scale(0); }
+.tt-check:hover i { border-color: rgba(var(--accent-rgb), .7); }
+.tt-check input:checked + i { background: var(--gold); border-color: var(--gold); }
+.tt-check input:checked + i::after { transform: rotate(-45deg) translate(1px, -1px) scale(1); }
+html[dir=rtl] .tt-check input:checked + i::after { transform: rotate(45deg) translate(-1px, -1px) scale(1); }
+.tt-check input:focus-visible + i { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .35); }
+/* the reply box: picture button, the box, send */
+.tt-in { align-items: flex-end; }
+.tt-att { width: 46px; height: 46px; flex: none; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-2); display: grid; place-items: center; cursor: pointer; transition: color .15s, border-color .15s; }
+.tt-att:hover { color: var(--gold); border-color: rgba(var(--accent-rgb), .6); }
+.tt-att svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tt-in textarea { min-height: 46px; font-size: 14.5px; }
+.tt-keys { font-size: 11.5px; color: var(--muted); }
+.tt-prev { position: relative; width: max-content; max-width: 100%; }
+.tt-prev[hidden] { display: none; }
+.tt-prev img { display: block; max-height: 110px; max-width: 220px; border-radius: 12px; border: 1px solid var(--line-2); }
+.tt-prev-x { position: absolute; top: -8px; inset-inline-end: -8px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #e5484d; color: #fff; font-size: 12px; cursor: pointer; display: grid; place-items: center; }
+.tt-comp.drop { outline: 2px dashed rgba(var(--accent-rgb), .7); outline-offset: -6px; }
+/* a picture in the conversation */
+.tt-pic { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 16px; overflow: hidden; display: block; max-width: min(420px, 100%); box-shadow: 0 0 0 1px var(--line-2); }
+.tt-pic img { display: block; width: 100%; max-height: 360px; object-fit: cover; }
+.tt-lbm { background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; max-width: 94vw !important; }
+.tt-lb img { display: block; max-width: 92vw; max-height: 88vh; border-radius: 14px; cursor: zoom-out; box-shadow: 0 30px 80px -20px rgba(0,0,0,.8); }
+/* My tickets fills the window */
+.mt { gap: 14px; }
+.mt-page { height: auto; }
+.tk-ib { grid-template-columns: minmax(0, 1fr); }
+.tk-tabs button { white-space: nowrap; padding-inline: 8px; }
+
+/* tickets: as much room as the window has */
+#view-admin.wide, #view-help.wide { max-width: none; }
+.ad.ad-wide { grid-template-columns: 64px minmax(0, 1fr); gap: 18px; }
+.ad.ad-wide .ad-who { padding: 10px; justify-content: center; } .ad.ad-wide .ad-who > div { display: none; }
+.ad.ad-wide .ad-nav button { justify-content: center; padding: 0; } .ad.ad-wide .ad-nav button span { display: none; }
+.ad.ad-wide .ad-nav button i { position: absolute; top: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; padding: 0 4px; margin: 0; }
+.ad.ad-wide .ad-nav button { overflow: visible; }
+/* My tickets list: one tidy line under each ticket */
+.mt-im { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.mt-st { flex: none; font-size: 11.5px; font-weight: 700; }
+.mt-st.st-open { color: #4ade80; } .mt-st.st-answered { color: var(--gold); } .mt-st.st-closed { color: var(--muted); }
+html[data-mode=light] .mt-st.st-answered { color: var(--gold-ink); }
+.mt-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.mt-k::before { content: '·'; margin-inline-end: 8px; }
+.mt-n { flex: none; margin-inline-start: auto; color: var(--muted); font-size: 11px; }
+.mt-k:empty { display: none; }

@@ -4,7 +4,16 @@
 const AD = { tab: 'overview', rst: 'open', q: '', users: [], busy: false };
 const A = (ar, en) => (S.settings.language === 'en' ? en : ar);
 const adApi = (method, path, body) => call('cm:api', method, path, body);
-const sapi = (path, method = 'GET', body) => adApi(method, '/api/s/admin/' + path, body);
+// the same question asked twice at once is asked only once; answers to look-ups are kept for a short time,
+// so going back to a page shows it at once (it refreshes behind)
+const AD_INFL = new Map(), AD_KEEP = new Map();
+const sapi = (path, method = 'GET', body) => {
+  if (method !== 'GET') return adApi(method, '/api/s/admin/' + path, body);
+  if (AD_INFL.has(path)) return AD_INFL.get(path);
+  const p = adApi('GET', '/api/s/admin/' + path).then((r) => { AD_KEEP.set(path, { t: Date.now(), r }); return r; }).finally(() => AD_INFL.delete(path));
+  AD_INFL.set(path, p); return p;
+};
+const sapiKept = (path, ms = 60e3) => { const k = AD_KEEP.get(path); return k && Date.now() - k.t < ms ? k.r : null; };
 const oapi = (path, method = 'GET', body) => adApi(method, '/api/admin/' + path, body);
 const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const PROV_N = { google: 'Google', discord: 'Discord' };
@@ -54,16 +63,23 @@ async function renderAdmin() {
 function adBadge(n) { const b = $('#ad-rn'); if (b) { b.hidden = !n; b.textContent = n; } }
 function adHead(title, sub, right = '') { return `<header class="ad-h"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`; }
 async function adShow() {
-  const el = $('#ad-main'); if (!el) return;
-  el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
+  const main = $('#ad-main'); if (!main) return;
+  // tickets get the whole width: the panel's menu folds to icons
+  const ad = $('.ad'); if (ad) ad.classList.toggle('ad-wide', AD.tab === 'tickets');
+  const vw = $('#view-admin'); if (vw) vw.classList.toggle('wide', AD.tab === 'tickets');
+  // every page draws into a box of its own: if you pick another page before this one has loaded,
+  // the late answer lands in a box that is no longer shown (it never covers the page you picked)
+  const el = document.createElement('div'); el.className = 'ad-box'; el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
+  main.replaceChildren(el);
   try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks })[AD.tab](el); }
-  catch (e) { el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
-  pop(el);
+  catch (e) { if (!el.isConnected) return; el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
+  if (el.isConnected) pop(el);
 }
 
 // ---------- overview ----------
 async function adOverview(el) {
-  const [s, o] = await Promise.all([sapi('stats'), oapi('stats').catch(() => null)]);
+  const [s, o] = await Promise.all([sapiKept('stats') || sapi('stats'), AD.ostats && Date.now() - AD.ostats.t < 60e3 ? AD.ostats.r : oapi('stats').then((r) => ((AD.ostats = { t: Date.now(), r }), r)).catch(() => null)]);
+  if (!el.isConnected) return;
   const t0 = s.totals; adBadge(t0.openReports);
   const dayAt = (st) => (i) => new Date(st + i * 864e5).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short' });
   const chart = (a, label, st = s.start, total) => { const day = dayAt(st), mx = Math.max(1, ...a), sum = total ?? a.reduce((x, y) => x + y, 0);
@@ -323,12 +339,21 @@ async function adTickets(el) {
       <section class="tk-pane" id="tk-pane"></section></div>`;
   $$('[data-tst]', el).forEach((x) => (x.onclick = () => { AD.tst = x.dataset.tst; $$('[data-tst]', el).forEach((y) => y.classList.toggle('on', y === x)); adTkList(); }));
   $('#tk-q', el).oninput = () => adTkFilter();
+  requestAnimationFrame(ttFit);
   await adTkList(); adTkPane();
+  for (const st of ['open', 'answered', 'closed']) if (st !== AD.tst && !sapiKept('tickets?status=' + st)) sapi('tickets?status=' + st).catch(() => {}); // the other tabs open at once
 }
 let AD_TK = [];
 async function adTkList() {
   const host = $('#tk-list'); if (!host) return;
-  const r = await sapi('tickets?status=' + AD.tst), K = TK_KIND();
+  const key = 'tickets?status=' + AD.tst, kept = sapiKept(key, 5 * 60e3);
+  if (kept) adTkDraw(host, kept); else host.innerHTML = `<div class="cm-load sm"><div class="spin"></div></div>`;
+  const st = AD.tst, r = await sapi(key);
+  if (st !== AD.tst || !host.isConnected) return; // another tab was picked meanwhile
+  adTkDraw(host, r);
+}
+function adTkDraw(host, r) {
+  const K = TK_KIND();
   const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; }
   for (const k of ['open', 'answered', 'closed']) { const c = $(`[data-tsc="${k}"]`); if (c) c.textContent = r.counts[k] || 0; }
   AD_TK = r.tickets;
@@ -337,7 +362,8 @@ async function adTkList() {
       <p dir="auto">${esc(String(x.last || '').slice(0, 110))}</p>
       <div class="tk-im"><span class="ad-tag k-${x.kind === 'logs' ? 'user' : 'post'}">${K[x.kind] || x.kind}</span>${x.logs ? `<span class="ad-tag">${A('سجلات', 'Logs')}</span>` : ''}<bdi>@${esc(x.user.handle || '?')}</bdi></div></div></button>`).join('')
     || adEmpty(ICA.tickets, A('لا توجد تذاكر هنا', 'No tickets here'));
-  $$('[data-tk]', host).forEach((x) => (x.onclick = () => { AD.tkSel = x.dataset.tk; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === x)); adTkPane(); }));
+  for (const x of r.tickets.slice(0, 8)) if (!sapiKept('tickets/' + x.id, 10 * 60e3)) sapi('tickets/' + x.id).catch(() => {}); // the first tickets open at once
+  $$('[data-tk]', host).forEach((x) => (x.onclick = () => { if (AD.tkSel === x.dataset.tk) return; AD.tkSel = x.dataset.tk; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === x)); adTkPane(); }));
   adTkFilter();
 }
 function adTkFilter() { const q = ($('#tk-q') || {}).value; const v = String(q || '').trim().toLowerCase(); $$('#tk-list .tk-item').forEach((x) => (x.hidden = !!v && !x.dataset.q.includes(v))); }
@@ -349,20 +375,32 @@ function adTkPane() {
 async function adTicket(id, host) {
   // on the tickets page it opens beside the list (host); elsewhere in a window of its own
   let m = null, R;
-  if (host) { R = host; R.innerHTML = `<div class="tt"><div class="cm-load"><div class="spin"></div></div></div>`; }
+  if (host) { R = host; if (!sapiKept('tickets/' + id, 10 * 60e3)) R.innerHTML = `<div class="tt"><div class="cm-load"><div class="spin"></div></div></div>`; }
   else { m = modal(`<div class="tt tt-modal"><div class="cm-load"><div class="spin"></div></div></div>`, { paper: false }); R = m.el; R.classList.add('ad-modal', 'wide'); }
   const relist = () => { if (AD.tab !== 'tickets') return; if ($('#tk-list')) adTkList(); else adShow(); };
-  const load = async () => {
-    const r = await sapi('tickets/' + id), tk = r.ticket, u = tk.user || {}, K = TK_KIND(), ST = TK_ST(), info = tk.info || {};
+  const thread = (r) => ttThread(r.messages, { mine: (x) => !!x.staff, team: A('فريق Qumrh', 'Qumrh Team'), today: A('اليوم', 'Today') });
+  // shown at once from what was loaded before, then brought up to date quietly; once the ticket is on screen only the
+  // conversation and the status are redrawn (no reload, the reply box keeps what you typed)
+  const draw = (r) => {
+    if (host && AD.tkSel !== id) return;
+    const tk = r.ticket, u = tk.user || {}, K = TK_KIND(), ST = TK_ST(), info = tk.info || {};
+    const tt = $('.tt', R);
+    if (tt && tt.dataset.id === id && tt.dataset.st === tk.status) { ttPaint($('#tk-chat', R), thread(r)); return; }
+    if (tt && tt.dataset.id === id) { // the status changed: header buttons and tags only
+      tt.dataset.st = tk.status; $('.tt-tags', tt).innerHTML = `<span class="ad-tag">${K[tk.kind] || tk.kind}</span><span class="ad-tag st-${tk.status}">${ST[tk.status]}</span>`;
+      const sb = $('[data-tks]', tt); if (sb) { sb.dataset.tks = tk.status !== 'closed' ? 'closed' : 'open'; sb.textContent = tk.status !== 'closed' ? A('إغلاق التذكرة', 'Close ticket') : A('إعادة فتحها', 'Reopen'); }
+      ttPaint($('#tk-chat', R), thread(r)); return;
+    }
     const rows = [['Qumrh', info.version], [A('اللغة', 'Language'), info.lang === 'en' ? 'English' : info.lang === 'ar' ? 'العربية' : ''], [A('ويندوز', 'Windows'), info.os], [A('كارت الشاشة', 'Graphics'), info.gpu], [A('التسجيل', 'Recording'), info.mode], [A('الترميز', 'Encoder'), info.encoder]].filter(([, v]) => v);
-    $('.tt', R).innerHTML = `
+    const html = `<div class="tt${m ? ' tt-modal' : ''}" data-id="${esc(id)}" data-st="${tk.status}">
       <header class="tt-head"><div class="tt-ttl"><div class="tt-tags"><span class="ad-tag">${K[tk.kind] || tk.kind}</span><span class="ad-tag st-${tk.status}">${ST[tk.status]}</span></div>
-          <h3 dir="auto">${esc(tk.subject)}</h3><p class="tt-sub"><span class="num">#${esc(tk.id)}</span> · ${adDate(tk.created, true)}</p></div>
+          <h3 dir="auto">${esc(tk.subject)}</h3><p class="tt-sub"><span class="num">#${esc(tk.id)}</span> · ${adDate(tk.created, true)}${info.version ? ` · Qumrh ${esc(info.version)}` : ''}</p></div>
+        <button class="tt-who" type="button" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 34)}<span><b dir="auto">${esc(u.name || u.handle || '')}</b><em><bdi>@${esc(u.handle || '')}</bdi></em></span></button>
         <div class="tt-acts">${tk.logs ? `<button class="btn sm ghost" id="tk-logs">${A('السجلات', 'Logs')}</button>` : ''}
           ${tk.status !== 'closed' ? `<button class="btn sm ghost" data-tks="closed">${A('إغلاق التذكرة', 'Close ticket')}</button>` : `<button class="btn sm ghost" data-tks="open">${A('إعادة فتحها', 'Reopen')}</button>`}
           ${m ? `<button class="btn sm ghost" data-close>✕</button>` : ''}</div></header>
       <div class="tt-body">
-        <div class="tt-thread" id="tk-chat">${ttThread(r.messages, { mine: (x) => !!x.staff, team: A('فريق Qumrh', 'Qumrh Team'), today: A('اليوم', 'Today') })}</div>
+        <div class="tt-thread" id="tk-chat"></div>
         <aside class="tt-side">
           <div class="tt-user" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 72)}<b dir="auto">${nameHtml(u)}</b><span><bdi>@${esc(u.handle || '')}</bdi></span>
             ${u.created ? `<em>${A('عضو منذ', 'Member since')} ${adDate(u.created)}</em>` : ''}<button class="btn sm ghost" type="button">${A('الملف الشخصي', 'Profile')}</button></div>
@@ -370,25 +408,33 @@ async function adTicket(id, host) {
           <div class="tt-card"><h4>${A('السجلات', 'Logs')}</h4>${tk.logs ? `<button class="btn sm" id="tk-logs2">${A('عرض السجلات', 'View logs')}</button>` : `<p class="hint">${A('لم تُرسل سجلات مع هذه التذكرة.', 'No logs were sent with this ticket.')}</p>`}</div>
         </aside>
       </div>
-      <form class="tt-comp" id="tk-f"><div class="tt-can" id="tk-can"><span>${A('ردود جاهزة', 'Ready replies')}</span><i class="spin"></i></div>
-        <div class="tt-in"><textarea id="tk-t" rows="1" maxlength="4000" dir="auto" placeholder="${A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications')}"></textarea>
-          <button class="btn brass tt-send" type="submit">${A('إرسال', 'Send')}</button></div>
-        <div class="tt-opts"><label><input type="checkbox" id="tk-cl"> ${A('أغلق التذكرة بعد الرد', 'Close the ticket after replying')}</label><span class="grow"></span><span>Ctrl + Enter</span></div></form>`;
+      ${ttCompHtml({ id: 'tk-f', taId: 'tk-t', ph: A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications'),
+        top: `<div class="tt-can" id="tk-can"><span>${A('ردود جاهزة', 'Ready replies')}</span><i class="spin"></i></div>`,
+        left: `<label class="tt-check"><input type="checkbox" id="tk-cl"><i></i><span>${A('أغلق التذكرة بعد الرد', 'Close the ticket after replying')}</span></label>` })}</div>`;
+    if (tt) tt.outerHTML = html; else R.innerHTML = html;
+    ttPaint($('#tk-chat', R), thread(r), true);
     $$('[data-close]', R).forEach((x) => (x.onclick = () => (m ? m.close() : (AD.tkSel = null, adTkPane()))));
-    const ch = $('#tk-chat', R); ch.scrollTop = ch.scrollHeight;
-    const pr = $('[data-tkprof]', R); if (pr && pr.dataset.tkprof) pr.onclick = () => { if (m) m.close(); cmProfile(pr.dataset.tkprof); };
+    $$('[data-tkprof]', R).forEach((pr) => { if (pr.dataset.tkprof) pr.onclick = () => { if (m) m.close(); cmProfile(pr.dataset.tkprof); }; });
     for (const b of [$('#tk-logs', R), $('#tk-logs2', R)]) if (b) b.onclick = () => adLogs(id);
     adCanned(R, u, tk, r.messages);
-    $$('[data-tks]', R).forEach((x) => (x.onclick = async () => { await sapi(`tickets/${id}/reply`, 'POST', { status: x.dataset.tks }); load(); relist(); }));
-    const f = $('#tk-f', R), ta = $('#tk-t', R); ttGrow(ta, f);
-    f.onsubmit = async (e) => {
-      e.preventDefault(); const body = ta.value.trim(); if (!body) return;
-      const btn = $('.tt-send', R); btn.disabled = true;
-      try { await sapi(`tickets/${id}/reply`, 'POST', { body, status: $('#tk-cl', R).checked ? 'closed' : 'answered' }); flash(A('أُرسل الرد', 'Reply sent')); load(); relist(); }
-      catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); btn.disabled = false; }
-    };
+    $$('[data-tks]', R).forEach((x) => (x.onclick = async () => { const st = x.dataset.tks; cur().ticket.status = st; draw(cur()); await sapi(`tickets/${id}/reply`, 'POST', { status: st }).catch(() => {}); load(); relist(); }));
+    ttComposer($('#tk-f', R), {
+      picPath: `/api/s/admin/tickets/${id}/image`,
+      send: (body) => sapi(`tickets/${id}/reply`, 'POST', { body, status: $('#tk-cl', R).checked ? 'closed' : 'answered' }),
+      local: (x) => {
+        const c = cur(), msg = { id: 'tmp' + Date.now(), created: Date.now(), staff: true, user: { ...(CM.me || {}) } };
+        c.messages = [...c.messages, ...(x.img ? [{ ...msg, body: '', img: x.img }] : []), ...(x.body ? [{ ...msg, body: x.body, img: '' }] : [])];
+        c.ticket.status = $('#tk-cl', R).checked ? 'closed' : 'answered'; draw(c);
+        return () => { c.messages = c.messages.filter((y) => y.created !== msg.created); draw(c); };
+      },
+      after: async () => { if ($('#tk-cl', R).checked) await sapi(`tickets/${id}/reply`, 'POST', { status: 'closed' }).catch(() => {}); load(); relist(); },
+    });
   };
-  load().catch((e) => { $('.tt', R).innerHTML = `<p class="hint" style="padding:20px">${esc(friendly(e.message))}</p>`; });
+  let last = sapiKept('tickets/' + id, 10 * 60e3);
+  const cur = () => last;
+  const load = async () => { const r = await sapi('tickets/' + id); last = r; draw(r); };
+  if (last) draw(last);
+  load().catch((e) => { if (!last) R.innerHTML = `<div class="tt"><p class="hint" style="padding:20px">${esc(friendly(e.message))}</p></div>`; });
 }
 // ready-made replies, in Arabic and English: one click puts the answer (with the player's name) in the box,
 // in the player's language (from their app, else from what they wrote); the team can switch it and edit the list
@@ -407,6 +453,7 @@ async function adCanned(root, u, tk, msgs) {
     $$('[data-cl]', host).forEach((b) => (b.onclick = () => { lang = b.dataset.cl; draw(); }));
     $$('[data-can]', host).forEach((b) => (b.onclick = () => { const ta = $('#tk-t', root), add = fill(pick(AD_CANNED[Number(b.dataset.can)]).body); ta.value = ta.value.trim() ? ta.value.trim() + '\n\n' + add : add; ta.dir = lang === 'ar' ? 'rtl' : 'ltr'; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new Event('input')); ta.scrollTop = ta.scrollHeight; }));
     $('#tk-canedit', host).onclick = () => adCannedEdit(() => adCanned(root, u, tk, msgs));
+    host.onwheel = (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { host.scrollLeft += (document.dir === 'rtl' ? -1 : 1) * e.deltaY; e.preventDefault(); } };
   };
   draw();
 }

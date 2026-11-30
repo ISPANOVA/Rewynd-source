@@ -12,7 +12,7 @@ const HELP_IC = {
 };
 // what changed, newest first
 const HELP_NEWS = () => [
-  ['1.2.6', HL('ألوان جديدة: رمادي وفضي وأصفر في الوضع الداكن والفاتح، وشعار أصفر جديد · صفحة «تذاكري» جديدة بمحادثة واضحة مع الفريق', 'New colours: gray, silver and yellow in dark and light mode, and a new yellow logo · A new My tickets page with a clear conversation with the team')],
+  ['1.2.6', HL('ألوان جديدة: رمادي وفضي وأصفر في الوضع الداكن والفاتح، وشعار أصفر جديد · صفحة «تذاكري» جديدة بمحادثة واضحة مع الفريق · إرسال صور في التذاكر · تذكرة مفتوحة واحدة في كل مرة', 'New colours: gray, silver and yellow in dark and light mode, and a new yellow logo · A new My tickets page with a clear conversation with the team · Send pictures in tickets · One open ticket at a time')],
   ['1.2.5', HL('إصلاح خروج الحساب وحده بعد تسجيل الدخول (لوحة التحكم وتذاكري والإعدادات) · صفحة المساعدة أبسط', 'Fixed being signed out on its own right after signing in (control panel, my tickets, settings) · A simpler Help page')],
   ['1.2.4', HL('تفعيل الحساب الجديد بكود على البريد · الدخول ينتقل بك للتطبيق بحركة ترجيع · إيموجي في التعليقات · تكمل الفيديو الطويل من حيث توقفت · إشعار عند وصول لقطتك لعدد كبير من المشاهدات · رد تلقائي على التذاكر بالعربية والإنجليزية', 'Confirm new accounts with a code by e-mail · Signing in rewinds you into the app · Emoji in comments · Long clips carry on where you stopped · A notification when your clip reaches a big view count · Tickets get an instant answer in Arabic or English')],
   ['1.2.3', HL('دخول جديد: اسحب سهمي الشعار واتركهما فيُعاد الزمن إلى شاشة الدخول · صوت شريط يُعاد للخلف · الشعار يلف عند حفظ تعديل أو نشر لقطة · نصوص وستيكرات وتبطيء وتسريع في المحرر · صفحة لكل لعبة ومتابعتها', 'New way in: pull the logo’s arrows and let go to rewind into sign-in · A tape-rewind sound · The logo turns when you save an edit or post a clip · Text, stickers, slow and fast parts in the editor · A page for every game, and following games')],
@@ -36,6 +36,7 @@ async function renderHelp() {
   const root = $('#view-help'); if (!root) return;
   const ver = await call('sys:version').catch(() => '');
   if (S.helpPage === 'tickets') return helpMinePage();
+  root.classList.remove('wide');
   root.innerHTML = `<div class="hp">
     <h1 class="hp-h1">${HL('المساعدة والدعم', 'Help & support')}</h1>
     <section class="hp-sec"><h2>${HL('ما الجديد؟', 'What’s new?')}</h2>
@@ -83,6 +84,8 @@ async function helpUploadLogs(id) {
 
 async function helpNewTicket(kind) {
   if (!CM.me) return cmSignInModal();
+  // one ticket at a time: if one is still open, it opens instead
+  try { const cur = (await call('cm:api', 'GET', '/api/s/tickets')).tickets.find((x) => x.status !== 'closed'); if (cur) { flash(ttErr('one open'), 5000); return helpMine(cur.id); } } catch {}
   const m = modal(`<h3>${HL('تذكرة دعم جديدة', 'New support ticket')}</h3><p class="hint">${HL('اكتب ما حدث بالتفصيل، وسيرد عليك فريق Qumrh هنا وفي الإشعارات.', 'Describe what happened; the Qumrh Team replies here and in your notifications.')}</p>
     <label class="cm-fl"><span>${HL('الموضوع', 'Topic')}</span><select id="tk-k">${HELP_KINDS().map(([k, l]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <label class="cm-fl"><span>${HL('العنوان', 'Title')}</span><input id="tk-s" maxlength="100" dir="auto" placeholder="${HL('مثال: الصوت لا يظهر في اللقطات', 'e.g. No sound in my clips')}"></label>
@@ -94,6 +97,7 @@ async function helpNewTicket(kind) {
   $('#tk-go', m.el).onclick = async () => {
     const subject = $('#tk-s', m.el).value.trim(), body = $('#tk-b', m.el).value.trim(), err = $('#tk-e', m.el);
     if (!subject || !body) { err.textContent = HL('اكتب العنوان والتفاصيل', 'Write a title and the details'); return; }
+    if (TT_LINK.test(subject + ' ' + body)) { err.textContent = ttErr('no links'); return; }
     const b = $('#tk-go', m.el); b.disabled = true; b.textContent = HL('جارٍ الإرسال…', 'Sending…');
     try {
       const info = helpInfo(); info.version = await call('sys:version').catch(() => '');
@@ -101,7 +105,10 @@ async function helpNewTicket(kind) {
       if ($('#tk-l', m.el).checked) await helpUploadLogs(r.id).catch(() => {});
       m.close(); flash(HL(`وصلت تذكرتك (#${r.id}). سنرد عليك قريبًا.`, `Ticket sent (#${r.id}). We’ll reply soon.`), 4500);
       helpMine(r.id); // the new ticket opens on the My tickets page
-    } catch (e) { err.textContent = friendly(e.message); b.disabled = false; b.textContent = HL('إرسال', 'Send'); }
+    } catch (e) {
+      if (/one open/.test(e.message)) { m.close(); flash(ttErr(e.message), 5000); MT.sel = null; return helpMine(); }
+      err.textContent = ttErr(e.message); b.disabled = false; b.textContent = HL('إرسال', 'Send');
+    }
   };
 }
 
@@ -155,52 +162,81 @@ async function helpMinePage() {
     <div class="tk-page mt-page"><aside class="tk-side-list"><div class="tk-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="mt-q" placeholder="${HL('ابحث في تذاكرك', 'Search your tickets')}" dir="auto"></div>
       <div class="tk-list" id="mt-list"><div class="cm-load sm"><div class="spin"></div></div></div></aside>
       <section class="tk-pane" id="mt-pane"></section></div></div>`;
-  $('#mt-back').onclick = () => { S.helpPage = null; MT.sel = null; renderHelp(); };
+  root.classList.add('wide');
+  $('#mt-back').onclick = () => { S.helpPage = null; MT.sel = null; root.classList.remove('wide'); renderHelp(); };
   $('#mt-new').onclick = () => helpNewTicket();
   $('#mt-q').oninput = (e) => { const v = e.target.value.trim().toLowerCase(); $$('#mt-list .tk-item').forEach((x) => (x.hidden = !!v && !x.dataset.q.includes(v))); };
+  $('#main').scrollTop = 0; ttFit();
   await helpMineList();
-  if (!MT.sel && MT.list.length) MT.sel = MT.list[0].id;
+  if (!MT.sel && MT.list.length) MT.sel = (MT.list.find((x) => x.status !== 'closed') || MT.list[0]).id;
   helpMineList(true); helpMinePane();
 }
 async function helpMineList(paintOnly) {
   const host = $('#mt-list'); if (!host) return;
-  if (!paintOnly) { try { MT.list = (await call('cm:api', 'GET', '/api/s/tickets')).tickets; } catch (e) { host.innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; return; } }
+  if (!paintOnly) {
+    if (!MT.list.length) host.innerHTML = `<div class="cm-load sm"><div class="spin"></div></div>`;
+    try { MT.list = (await call('cm:api', 'GET', '/api/s/tickets')).tickets; } catch (e) { if (!MT.list.length) host.innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; return; }
+    if (!host.isConnected) return;
+  }
   const ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS());
-  host.innerHTML = MT.list.map((x) => `<button class="tk-item mt-item ${MT.sel === x.id ? 'on' : ''}" data-mt="${x.id}" data-q="${esc((x.subject + ' ' + x.id).toLowerCase())}">
+  const html = MT.list.map((x) => `<button class="tk-item mt-item ${MT.sel === x.id ? 'on' : ''}" data-mt="${x.id}" data-q="${esc((x.subject + ' ' + x.id).toLowerCase())}">
       <i class="mt-dot st-${x.status}"></i><div class="tk-ib"><div class="tk-it"><b dir="auto">${esc(x.subject)}</b><em>${helpDate(x.updated)}</em></div>
       <p dir="auto">${x.last ? (x.answered ? `<span class="mt-who">${HL('الفريق:', 'Team:')}</span> ` : '') + esc(String(x.last).slice(0, 110)) : '&nbsp;'}</p>
-      <div class="tk-im"><span class="ad-tag st-${x.status}">${ST[x.status]}</span><span>${esc(K[x.kind] || '')}</span><span class="num">#${esc(x.id)}</span></div></div></button>`).join('')
+      <div class="tk-im mt-im"><span class="mt-st st-${x.status}">${ST[x.status]}</span><span class="mt-k">${esc(K[x.kind] || '')}</span><span class="num mt-n">#${esc(x.id)}</span></div></div></button>`).join('')
     || `<div class="tk-none">${HELP_IC.ticket}<b>${HL('لا توجد تذاكر بعد', 'No tickets yet')}</b><span>${HL('عندك مشكلة أو فكرة؟ افتح تذكرة ويرد عليك الفريق هنا.', 'A problem or an idea? Open a ticket and the team replies here.')}</span></div>`;
-  $$('[data-mt]', host).forEach((b) => (b.onclick = () => { MT.sel = b.dataset.mt; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === b)); helpMinePane(); }));
+  if (host.innerHTML !== html) host.innerHTML = html;
+  if (!paintOnly) for (const x of MT.list.slice(0, 6)) if (!MT.cache[x.id]) call('cm:api', 'GET', `/api/s/tickets/${x.id}`).then((r) => (MT.cache[x.id] = r)).catch(() => {}); // open at once later
+  $$('[data-mt]', host).forEach((b) => (b.onclick = () => { if (MT.sel === b.dataset.mt) return; MT.sel = b.dataset.mt; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === b)); helpMinePane(); }));
 }
+// one ticket: shown at once from what was loaded before, then brought up to date quietly (no reload, no spinner)
+MT.cache = MT.cache || {};
+const mtThreadHtml = (r) => ttThread(r.messages, { mine: (x) => !x.staff, you: HL('أنت', 'You'), team: HL('فريق Qumrh', 'Qumrh Team'), today: HL('اليوم', 'Today') })
+  + (r.ticket.status === 'open' && !r.messages.some((x) => x.staff && x.user && x.user.handle) ? `<div class="tt-note">${HL('وصلت تذكرتك للفريق، وسيصلك إشعار عند الرد.', 'Your ticket reached the team. You’ll get a notification when they reply.')}</div>` : '');
 async function helpMinePane() {
   const host = $('#mt-pane'); if (!host) return;
   if (!MT.sel) { host.innerHTML = `<div class="tk-none">${HELP_IC.ticket}<b>${HL('اختر تذكرة', 'Pick a ticket')}</b><span>${HL('تظهر المحادثة مع فريق Qumrh هنا.', 'Your conversation with the Qumrh Team shows here.')}</span></div>`; return; }
-  const id = MT.sel;
-  host.innerHTML = `<div class="tt"><div class="cm-load"><div class="spin"></div></div></div>`;
-  let r; try { r = await call('cm:api', 'GET', `/api/s/tickets/${id}`); } catch (e) { $('.tt', host).innerHTML = `<p class="hint" style="padding:20px">${esc(friendly(e.message))}</p>`; return; }
-  if (MT.sel !== id) return;
-  const tk = r.ticket, ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS()), open = tk.status !== 'closed';
-  $('.tt', host).innerHTML = `
+  const id = MT.sel, kept = MT.cache[id];
+  if (kept) mtDraw(host, kept); else host.innerHTML = `<div class="tt"><div class="cm-load"><div class="spin"></div></div></div>`;
+  let r; try { r = await call('cm:api', 'GET', `/api/s/tickets/${id}`); } catch (e) { if (!kept && MT.sel === id) $('.tt', host).innerHTML = `<p class="hint" style="padding:20px">${esc(friendly(e.message))}</p>`; return; }
+  MT.cache[id] = r;
+  if (MT.sel === id && host.isConnected) mtDraw(host, r);
+}
+function mtDraw(host, r) {
+  const tk = r.ticket, ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS()), open = tk.status !== 'closed', id = tk.id;
+  const tt = $('.tt', host);
+  // the same ticket is already on screen: only the conversation and the status change (what you are typing stays)
+  if (tt && tt.dataset.id === id && tt.dataset.open === String(open)) {
+    const tags = $('.tt-tags', tt); if (tags) tags.innerHTML = `<span class="ad-tag st-${tk.status}">${ST[tk.status]}</span>${K[tk.kind] ? `<span class="ad-tag">${esc(K[tk.kind])}</span>` : ''}`;
+    ttPaint($('#mt-chat', host), mtThreadHtml(r));
+    return;
+  }
+  host.innerHTML = `<div class="tt" data-id="${esc(id)}" data-open="${open}">
     <header class="tt-head"><div class="tt-ttl"><div class="tt-tags"><span class="ad-tag st-${tk.status}">${ST[tk.status]}</span>${K[tk.kind] ? `<span class="ad-tag">${esc(K[tk.kind])}</span>` : ''}</div>
         <h3 dir="auto">${esc(tk.subject)}</h3><p class="tt-sub"><span class="num">#${esc(tk.id)}</span> · ${helpDate(tk.created)}</p></div>
       <div class="tt-acts">${open ? `<button class="btn sm ghost" id="mt-close">✓ ${HL('حُلّت المشكلة', 'Solved')}</button>` : ''}</div></header>
-    <div class="tt-body solo"><div class="tt-thread" id="mt-chat">${ttThread(r.messages, { mine: (x) => !x.staff, you: HL('أنت', 'You'), team: HL('فريق Qumrh', 'Qumrh Team'), today: HL('اليوم', 'Today') })}
-      ${tk.status === 'open' && !r.messages.some((x) => x.staff && x.user && x.user.handle) ? `<div class="tt-note">${HL('وصلت تذكرتك للفريق، وسيصلك إشعار عند الرد.', 'Your ticket reached the team. You’ll get a notification when they reply.')}</div>` : ''}</div></div>
-    ${open ? `<form class="tt-comp" id="mt-f"><div class="tt-in"><textarea id="mt-t" rows="1" maxlength="4000" dir="auto" placeholder="${HL('اكتب رسالة للفريق…', 'Write to the team…')}"></textarea><button class="btn brass tt-send" type="submit">${HL('إرسال', 'Send')}</button></div>
-        <div class="tt-opts"><span>${HL('اكتب كل التفاصيل التي تساعد الفريق.', 'Add any detail that helps the team.')}</span><span class="grow"></span><span>Ctrl + Enter</span></div></form>`
-      : `<div class="tt-closed"><span>${HL('هذه التذكرة مغلقة.', 'This ticket is closed.')}</span><button class="btn sm" id="mt-new2">${HL('افتح تذكرة جديدة', 'Open a new ticket')}</button></div>`}`;
-  const ch = $('#mt-chat', host); ch.scrollTop = ch.scrollHeight;
+    <div class="tt-body solo"><div class="tt-thread" id="mt-chat"></div></div>
+    ${open ? ttCompHtml({ id: 'mt-f', taId: 'mt-t', ph: HL('اكتب رسالة للفريق… يمكنك إرفاق صورة', 'Write to the team… you can attach a picture'), left: `<span>${HL('الصور فقط، بلا روابط', 'Pictures only, no links')}</span>` })
+      : `<div class="tt-closed"><span>${HL('هذه التذكرة مغلقة.', 'This ticket is closed.')}</span><button class="btn sm" id="mt-new2">${HL('افتح تذكرة جديدة', 'Open a new ticket')}</button></div>`}</div>`;
+  ttPaint($('#mt-chat', host), mtThreadHtml(r), true);
   if ($('#mt-new2', host)) $('#mt-new2', host).onclick = () => helpNewTicket();
-  if ($('#mt-close', host)) $('#mt-close', host).onclick = async () => { await call('cm:api', 'POST', `/api/s/tickets/${id}`, { close: true }).catch(() => {}); await helpMineList(); helpMinePane(); };
+  if ($('#mt-close', host)) $('#mt-close', host).onclick = async () => {
+    await call('cm:api', 'POST', `/api/s/tickets/${id}`, { close: true }).catch(() => {});
+    r.ticket = { ...r.ticket, status: 'closed' }; const it = MT.list.find((x) => x.id === id); if (it) it.status = 'closed';
+    mtDraw(host, r); helpMineList(true); helpMineList();
+  };
   const f = $('#mt-f', host);
-  if (f) {
-    const ta = $('#mt-t', host); ttGrow(ta, f);
-    f.onsubmit = async (e) => {
-      e.preventDefault(); const body = ta.value.trim(); if (!body) return;
-      const b = $('.tt-send', host); b.disabled = true;
-      try { await call('cm:api', 'POST', `/api/s/tickets/${id}/messages`, { body }); await helpMineList(); helpMinePane(); }
-      catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); b.disabled = false; }
-    };
-  }
+  if (f) ttComposer(f, {
+    noLinks: true, picPath: `/api/s/tickets/${id}/image`,
+    send: (body) => call('cm:api', 'POST', `/api/s/tickets/${id}/messages`, { body }),
+    // your message appears at once; it is taken back if it could not be sent
+    local: (x) => {
+      const msg = { id: 'tmp' + Date.now(), body: x.body, img: x.img, created: Date.now(), staff: false, user: CM.me || {} };
+      const cur = MT.cache[id] || r; cur.messages = [...cur.messages, ...(x.img ? [{ ...msg, body: '' }] : []), ...(x.body ? [{ ...msg, img: '' }] : [])];
+      if (cur.ticket.status === 'answered') cur.ticket.status = 'open';
+      MT.cache[id] = cur; mtDraw(host, cur);
+      const it = MT.list.find((y) => y.id === id); if (it) { it.last = x.body || '📷'; it.answered = false; it.updated = Date.now(); it.status = cur.ticket.status; helpMineList(true); }
+      return () => { cur.messages = cur.messages.filter((m) => m.created !== msg.created); mtDraw(host, cur); };
+    },
+    after: () => { helpMinePane(); helpMineList(); },
+  });
 }

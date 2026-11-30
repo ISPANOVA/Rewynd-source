@@ -26,6 +26,14 @@ async function api(method, p, body) {
   return j;
 }
 
+/** A picture up to a ticket (the bytes come from the window; the server accepts pictures only). */
+async function putBytes(p, type, bytes) {
+  const buf = Buffer.from(bytes); if (!buf.length || buf.length > 5 * 1024 * 1024) throw new Error('too big');
+  const r = await share.request(cloud() + p, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': type, 'content-length': buf.length }, body: buf });
+  const j = r.json() || {};
+  if (r.status >= 400) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
 /** Plain text both ways (the app's logs up to a ticket; the team reads them back). */
 async function apiText(method, p, text) {
   const headers = { authorization: 'Bearer ' + token() }; let payload = null;
@@ -152,4 +160,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { apiText, api, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };
+module.exports = { apiText, api, putBytes, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };

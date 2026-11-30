@@ -749,12 +749,106 @@ function ttThread(msgs, o) {
     const name = own && o.you ? o.you : x.staff ? (x.user.name || 'Qumrh') : (x.user.name || x.user.handle || '');
     const time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
     return sep + `<div class="tt-m ${own ? 'me' : 'them'}${x.staff ? ' staff' : ''}${grp ? ' grp' : ''}">${grp ? '<i class="tt-sp"></i>' : ttAvatar(x.user, x.staff, 34)}
-      <div class="tt-bw">${grp ? '' : `<div class="tt-meta"><b dir="auto">${esc(name)}</b>${x.staff ? `<span class="tt-team">${esc(o.team)}</span>` : ''}<time>${esc(time)}</time></div>`}<div class="tt-bub" dir="auto">${esc(x.body)}</div></div></div>`;
+      <div class="tt-bw">${grp ? '' : `<div class="tt-meta"><b dir="auto">${esc(name)}</b>${x.staff ? `<span class="tt-team">${esc(o.team)}</span>` : ''}<time>${esc(time)}</time></div>`}${x.img ? `<button type="button" class="tt-pic" data-ttpic="${esc(x.img)}"><img src="${esc(x.img)}" alt="" loading="lazy"></button>` : ''}${x.body ? `<div class="tt-bub" dir="auto">${esc(x.body)}</div>` : ''}</div></div>`;
   }).join('');
 }
-// the reply box grows with the text; Ctrl+Enter sends
-function ttGrow(ta, form) {
-  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(180, ta.scrollHeight + 2) + 'px'; };
+// the reply box: grows with the text; Enter sends, Ctrl+Enter (or Shift+Enter) starts a new line;
+// a picture can be attached with the button, pasted or dropped — pictures only, never other files
+const TT_LINK = /(https?:\/\/|www\.|discord\.gg|\b[a-z0-9-]{2,}\.(com|net|org|io|gg|me|co|xyz|ly|ru|tk|app|dev|link|site|online|store|info|biz|tv|cc|us|uk|de|eg|sa)\b)/i;
+function ttErr(msg) {
+  const ar = S.settings.language !== 'en', L = (a, b) => (ar ? a : b);
+  msg = String(msg || '');
+  if (/no links/.test(msg)) return L('الروابط غير مسموحة في التذاكر.', 'Links are not allowed in tickets.');
+  if (/slow down/.test(msg)) return L('أرسلت رسائل كثيرة بسرعة. انتظر قليلًا ثم أرسل.', 'Too many messages too fast. Wait a moment, then send.');
+  if (/wait reply/.test(msg)) return L('أرسلت عدة رسائل. انتظر رد الفريق قبل أن ترسل المزيد.', 'You sent several messages. Wait for the team to reply before sending more.');
+  if (/duplicate/.test(msg)) return L('أرسلت هذه الرسالة بالفعل.', 'You already sent this message.');
+  if (/one open/.test(msg)) return L('عندك تذكرة مفتوحة بالفعل. أكمل فيها، أو أغلقها قبل أن تفتح تذكرة جديدة.', 'You already have an open ticket. Carry on in it, or close it before opening a new one.');
+  if (/pictures only/.test(msg)) return L('يمكنك إرسال الصور فقط (JPG أو PNG أو WebP).', 'Only pictures can be sent (JPG, PNG or WebP).');
+  if (/too big/.test(msg)) return L('الصورة كبيرة جدًا.', 'The picture is too big.');
+  if (/closed/.test(msg)) return L('هذه التذكرة مغلقة.', 'This ticket is closed.');
+  return friendly(msg);
+}
+async function ttShrink(file) {
+  if (!file || !/^image\/(png|jpe?g|webp|gif|bmp)$/i.test(file.type)) throw new Error('pictures only');
+  if (file.size > 25 * 1024 * 1024) throw new Error('too big');
+  const src = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error('pictures only')); fr.readAsDataURL(file); });
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('pictures only')); i.src = src; });
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.86));
+  if (!blob || blob.size > 5 * 1024 * 1024) throw new Error('too big');
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), type: 'image/webp', preview: c.toDataURL('image/webp', 0.5) };
+}
+function ttComposer(f, o) {
+  const ta = $('textarea', f), btn = $('.tt-send', f), att = $('.tt-att', f), prev = $('.tt-prev', f), inp = $('input[type=file]', f);
+  let pic = null;
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(200, ta.scrollHeight + 2) + 'px'; };
   ta.addEventListener('input', fit); fit();
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+  ta.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd; ta.setRangeText('\n', a, b, 'end'); fit(); return; }
+    if (e.shiftKey) return;
+    e.preventDefault(); f.requestSubmit();
+  });
+  const show = () => { prev.hidden = !pic; prev.innerHTML = pic ? `<img src="${pic.preview}" alt=""><button type="button" class="tt-prev-x" aria-label="x">✕</button>` : ''; if (pic) $('.tt-prev-x', prev).onclick = () => { pic = null; show(); }; };
+  const take = async (file) => { try { pic = await ttShrink(file); show(); ta.focus(); } catch (er) { flash(ttErr(er.message), 3500, { kind: 'err' }); } };
+  if (att) att.onclick = () => inp.click();
+  if (inp) inp.onchange = () => { const x = inp.files && inp.files[0]; inp.value = ''; if (x) take(x); };
+  ta.addEventListener('paste', (e) => {
+    const items = [...(e.clipboardData ? e.clipboardData.items : [])], img = items.find((x) => x.kind === 'file' && /^image\//.test(x.type));
+    if (img) { e.preventDefault(); take(img.getAsFile()); } else if (items.some((x) => x.kind === 'file')) { e.preventDefault(); flash(ttErr('pictures only'), 3000, { kind: 'err' }); }
+  });
+  f.addEventListener('dragover', (e) => { e.preventDefault(); f.classList.add('drop'); });
+  f.addEventListener('dragleave', () => f.classList.remove('drop'));
+  f.addEventListener('drop', (e) => { e.preventDefault(); f.classList.remove('drop'); const x = e.dataTransfer && e.dataTransfer.files[0]; if (x) take(x); });
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const body = ta.value.trim(); if (!body && !pic) return;
+    if (o.noLinks && TT_LINK.test(body)) { flash(ttErr('no links'), 3500, { kind: 'err' }); return; }
+    // shown at once in the conversation (no reload); taken back if the server refuses it
+    const p0 = pic, undo = o.local ? o.local({ body, img: p0 ? p0.preview : '' }) : null;
+    ta.value = ''; fit(); pic = null; show();
+    try {
+      if (p0) await call('cm:putBytes', o.picPath, p0.type, p0.bytes);
+      if (body) await o.send(body);
+      o.after && o.after();
+    } catch (er) {
+      flash(ttErr(er.message), 4000, { kind: 'err' }); if (undo) undo();
+      if (!ta.value) { ta.value = body; fit(); } if (!pic && p0) { pic = p0; show(); }
+    }
+  };
+}
+// a picture in a conversation opens big
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ttpic]'); if (!b) return;
+  const m = modal(`<div class="tt-lb"><img src="${esc(b.dataset.ttpic)}" alt=""></div>`, { paper: false }); m.el.classList.add('tt-lbm');
+  m.el.addEventListener('click', () => m.close());
+});
+// the composer's markup (the same for the player and the team)
+function ttCompHtml(o) {
+  const ar = S.settings.language !== 'en', L = (a, b) => (ar ? a : b);
+  return `<form class="tt-comp" id="${o.id}">${o.top || ''}
+    <div class="tt-prev" hidden></div>
+    <div class="tt-in"><button type="button" class="tt-att" title="${L('إرفاق صورة', 'Attach a picture')}"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+      <textarea id="${o.taId}" rows="1" maxlength="4000" dir="auto" placeholder="${esc(o.ph)}"></textarea>
+      <button class="btn brass tt-send" type="submit">${L('إرسال', 'Send')}</button></div>
+    <div class="tt-opts">${o.left || ''}<span class="grow"></span><span class="tt-keys">${L('Enter للإرسال · Ctrl+Enter لسطر جديد', 'Enter to send · Ctrl+Enter for a new line')}</span></div></form>`;
+}
+// the tickets pages fill the window exactly (no scrolling the page to see the reply box)
+function ttFit() {
+  const mn = $('#main');
+  for (const el of $$('.tk-page')) {
+    if (!el.isConnected || !el.offsetParent) continue;
+    const r = el.getBoundingClientRect(); let h = Math.max(440, Math.floor(innerHeight - r.top - 18)); el.style.height = h + 'px';
+    const over = mn ? mn.scrollHeight - mn.clientHeight : 0; if (over > 0) el.style.height = Math.max(440, h - over) + 'px';
+  }
+}
+addEventListener('resize', () => requestAnimationFrame(ttFit));
+
+// put new messages in a conversation without rebuilding the page; stays at the bottom if you were at the bottom
+function ttPaint(el, html, force) {
+  if (!el) return;
+  const atEnd = force || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  if (el.innerHTML !== html) el.innerHTML = html;
+  if (atEnd) el.scrollTop = el.scrollHeight;
 }
