@@ -83,6 +83,24 @@ const T = {
     ]
   }
 };
+// Without the graphics card (browser "hardware acceleration" off, or a PC with no proper driver) the browser draws
+// everything on the processor, and the big blurs, glass and the moving star field make the page stutter.
+// Then the page switches to a light version: same look and the same rewind, without the costly effects.
+(function liteMode() {
+  const de = document.documentElement, go = () => de.classList.add('lite');
+  try {
+    const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return go();
+    const d = gl.getExtension('WEBGL_debug_renderer_info'), r = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : '';
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(r)) return go();
+  } catch (e) { return go(); }
+  // a real check too: if the page can't keep up (fewer than ~24 frames a second while it settles), go light
+  let n = 0, t0 = 0;
+  const tick = (t) => { if (document.hidden) { t0 = 0; n = 0; return setTimeout(() => requestAnimationFrame(tick), 500); } if (!t0) t0 = t; n++;
+    if (t - t0 < 2000) requestAnimationFrame(tick); else if (n / ((t - t0) / 1000) < 24) go(); };
+  setTimeout(() => requestAnimationFrame(tick), 1500);
+})();
+const isLite = () => document.documentElement.classList.contains('lite');
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduce = false; // the site always animates (many PCs have Windows animations off without knowing)
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -250,7 +268,7 @@ marker();
       dial.style.setProperty('--d', (dAng + ang * 0.25).toFixed(2) + 'deg');
       osdT.textContent = fmt(tc);
       // the frames facing you are bright, the ones behind dim (depth cue)
-      frames.forEach((f, i) => { const a = ((i * 22.5 + ang) % 360 + 360) % 360, c = Math.cos(a * Math.PI / 180); f.style.filter = `brightness(${(0.45 + 0.55 * (c + 1) / 2).toFixed(2)})`; });
+      if (!isLite()) frames.forEach((f, i) => { const a = ((i * 22.5 + ang) % 360 + 360) % 360, c = Math.cos(a * Math.PI / 180); f.style.filter = `brightness(${(0.45 + 0.55 * (c + 1) / 2).toFixed(2)})`; });
     }
     requestAnimationFrame(loop);
   }
@@ -383,6 +401,7 @@ marker();
   document.addEventListener('visibilitychange', () => { run = !document.hidden; if (run) { last = performance.now(); requestAnimationFrame(draw); } });
   function draw(t) {
     if (!run) return;
+    if (isLite()) { g.clearRect(0, 0, W, H); cv.style.display = 'none'; return; } // no star field without the graphics card
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
     vel *= 0.92; const v = 0.12 + Math.max(-2.5, Math.min(2.5, vel * 60)) ; // depth units per second
     cx += (mx - cx) * 0.05; cy += (my - cy) * 0.05;

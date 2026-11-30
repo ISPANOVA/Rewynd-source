@@ -12,7 +12,7 @@ const HELP_IC = {
 };
 // what changed, newest first
 const HELP_NEWS = () => [
-  ['1.2.6', HL('ألوان جديدة: رمادي وفضي وأصفر في الوضع الداكن والفاتح، وشعار أصفر جديد', 'New colours: gray, silver and yellow in dark and light mode, and a new yellow logo')],
+  ['1.2.6', HL('ألوان جديدة: رمادي وفضي وأصفر في الوضع الداكن والفاتح، وشعار أصفر جديد · صفحة «تذاكري» جديدة بمحادثة واضحة مع الفريق', 'New colours: gray, silver and yellow in dark and light mode, and a new yellow logo · A new My tickets page with a clear conversation with the team')],
   ['1.2.5', HL('إصلاح خروج الحساب وحده بعد تسجيل الدخول (لوحة التحكم وتذاكري والإعدادات) · صفحة المساعدة أبسط', 'Fixed being signed out on its own right after signing in (control panel, my tickets, settings) · A simpler Help page')],
   ['1.2.4', HL('تفعيل الحساب الجديد بكود على البريد · الدخول ينتقل بك للتطبيق بحركة ترجيع · إيموجي في التعليقات · تكمل الفيديو الطويل من حيث توقفت · إشعار عند وصول لقطتك لعدد كبير من المشاهدات · رد تلقائي على التذاكر بالعربية والإنجليزية', 'Confirm new accounts with a code by e-mail · Signing in rewinds you into the app · Emoji in comments · Long clips carry on where you stopped · A notification when your clip reaches a big view count · Tickets get an instant answer in Arabic or English')],
   ['1.2.3', HL('دخول جديد: اسحب سهمي الشعار واتركهما فيُعاد الزمن إلى شاشة الدخول · صوت شريط يُعاد للخلف · الشعار يلف عند حفظ تعديل أو نشر لقطة · نصوص وستيكرات وتبطيء وتسريع في المحرر · صفحة لكل لعبة ومتابعتها', 'New way in: pull the logo’s arrows and let go to rewind into sign-in · A tape-rewind sound · The logo turns when you save an edit or post a clip · Text, stickers, slow and fast parts in the editor · A page for every game, and following games')],
@@ -35,6 +35,7 @@ const helpDate = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en
 async function renderHelp() {
   const root = $('#view-help'); if (!root) return;
   const ver = await call('sys:version').catch(() => '');
+  if (S.helpPage === 'tickets') return helpMinePage();
   root.innerHTML = `<div class="hp">
     <h1 class="hp-h1">${HL('المساعدة والدعم', 'Help & support')}</h1>
     <section class="hp-sec"><h2>${HL('ما الجديد؟', 'What’s new?')}</h2>
@@ -60,7 +61,7 @@ async function renderHelp() {
   $('#hp-new').onclick = () => helpNewTicket();
   $('#hp-logs').onclick = helpSendLogs;
   $('#hp-fix').onclick = helpRepair;
-  $('#hp-mine').onclick = helpMine;
+  $('#hp-mine').onclick = () => helpMine();
   if (CM.me) call('cm:api', 'GET', '/api/s/tickets').then((r) => { const n = r.tickets.filter((x) => x.status === 'answered').length, el = $('#hp-mine-s'); if (el && r.tickets.length) el.textContent = n ? HL(`${n} تذكرة بها رد جديد`, `${n} ticket(s) with a reply`) : HL(`${r.tickets.length} تذكرة`, `${r.tickets.length} ticket(s)`); }).catch(() => {});
 }
 
@@ -99,7 +100,7 @@ async function helpNewTicket(kind) {
       const r = await call('cm:api', 'POST', '/api/s/tickets', { kind: $('#tk-k', m.el).value, subject, body, info });
       if ($('#tk-l', m.el).checked) await helpUploadLogs(r.id).catch(() => {});
       m.close(); flash(HL(`وصلت تذكرتك (#${r.id}). سنرد عليك قريبًا.`, `Ticket sent (#${r.id}). We’ll reply soon.`), 4500);
-      if (S.view === 'help') renderHelp();
+      helpMine(r.id); // the new ticket opens on the My tickets page
     } catch (e) { err.textContent = friendly(e.message); b.disabled = false; b.textContent = HL('إرسال', 'Send'); }
   };
 }
@@ -134,36 +135,72 @@ async function helpRepair() {
   };
 }
 
-async function helpMine() {
+// "My tickets": a page of its own — your tickets on one side, the conversation with the team on the other
+const MT = { sel: null, list: [] };
+async function helpMine(sel) {
   if (!CM.me) return cmSignInModal();
-  const m = modal(`<div class="hp-mine"><div class="cm-load"><div class="spin"></div></div></div>`, { small: true });
-  try {
-    const r = await call('cm:api', 'GET', '/api/s/tickets'), ST = HELP_ST();
-    $('.hp-mine', m.el).innerHTML = `<h3>${HL('تذاكري', 'My tickets')}</h3>${r.tickets.length ? `<div class="hp-tl">${r.tickets.map((x) => `<button class="hp-tk st-${x.status}" data-mt="${x.id}"><b dir="auto">${esc(x.subject)}</b><span>${ST[x.status]} · ${helpDate(x.updated)} · #${esc(x.id)}</span></button>`).join('')}</div>` : `<p class="hint">${HL('لا توجد تذاكر بعد.', 'No tickets yet.')}</p>`}
-      <div class="row" style="margin-top:14px"><button class="btn sm ghost" id="mt-new">${HL('تذكرة جديدة', 'New ticket')}</button><span class="grow"></span><button class="btn" data-close>${HL('إغلاق', 'Close')}</button></div>`;
-    $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
-    $('#mt-new', m.el).onclick = () => { m.close(); helpNewTicket(); };
-    $$('[data-mt]', m.el).forEach((x) => (x.onclick = () => { m.close(); helpTicket(x.dataset.mt); }));
-  } catch (e) { $('.hp-mine', m.el).innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; }
+  if (sel) MT.sel = sel;
+  S.helpPage = 'tickets';
+  if (S.view !== 'help') { S._keepHelp = true; go('help'); S._keepHelp = false; return; }
+  helpMinePage();
 }
-
-// one ticket: the conversation with the team
-async function helpTicket(id) {
-  if (!CM.me) return cmSignInModal();
-  const m = modal(`<div class="tk-view"><div class="cm-load"><div class="spin"></div></div></div>`, { paper: false });
-  m.el.classList.add('ad-modal');
-  const load = async () => {
-    const r = await call('cm:api', 'GET', `/api/s/tickets/${id}`), tk = r.ticket, ST = HELP_ST();
-    $('.tk-view', m.el).innerHTML = `<header class="tk-h"><div><span class="ad-tag st-${tk.status}">${ST[tk.status]}</span><h3 dir="auto">${esc(tk.subject)}</h3><p class="hint">#${esc(tk.id)} · ${helpDate(tk.created)}</p></div></header>
-      <div class="tk-chat solo" id="tk-chat">${r.messages.map((x) => `<div class="tk-msg ${x.staff ? 'staff' : 'me'}">${avatarHtml(x.staff ? x.user : CM.me, 30)}<div><b>${x.staff ? `${esc(x.user.name || 'Qumrh')} · ${HL('فريق Qumrh', 'Qumrh Team')}` : HL('أنت', 'You')}</b><p dir="auto">${esc(x.body)}</p><em>${helpDate(x.created)}</em></div></div>`).join('')}</div>
-      ${tk.status !== 'closed' ? `<form class="tk-reply" id="mt-f"><textarea id="mt-t" rows="2" maxlength="4000" dir="auto" placeholder="${HL('اكتب ردك…', 'Write a reply…')}"></textarea><div class="row"><button type="button" class="btn sm ghost" id="mt-close">${HL('حُلّت المشكلة، أغلقها', 'Solved, close it')}</button><span class="grow"></span><button class="btn brass" type="submit">${HL('إرسال', 'Send')}</button></div></form>` : `<p class="hint" style="text-align:center">${HL('هذه التذكرة مغلقة. افتح تذكرة جديدة إن احتجت.', 'This ticket is closed. Open a new one if you need.')}</p>`}`;
-    $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
-    const ch = $('#tk-chat', m.el); ch.scrollTop = ch.scrollHeight;
-    if ($('#mt-close', m.el)) $('#mt-close', m.el).onclick = async () => { await call('cm:api', 'POST', `/api/s/tickets/${id}`, { close: true }); load(); };
-    if ($('#mt-f', m.el)) $('#mt-f', m.el).onsubmit = async (e) => {
-      e.preventDefault(); const body = $('#mt-t', m.el).value.trim(); if (!body) return;
-      try { await call('cm:api', 'POST', `/api/s/tickets/${id}/messages`, { body }); load(); } catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); }
+function helpTicket(id) { return helpMine(id); }
+async function helpMinePage() {
+  const root = $('#view-help'); if (!root) return;
+  const back = `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`;
+  root.innerHTML = `<div class="mt">
+    <div class="mt-top"><button class="btn sm ghost mt-back" id="mt-back">${back}<span>${HL('المساعدة', 'Help')}</span></button>
+      <div class="mt-h"><h1>${HL('تذاكري', 'My tickets')}</h1><p>${HL('محادثاتك مع فريق Qumrh. يصلك إشعار عند كل رد.', 'Your conversations with the Qumrh Team. You get a notification for every reply.')}</p></div>
+      <span class="grow"></span><button class="btn brass" id="mt-new">+ ${HL('تذكرة جديدة', 'New ticket')}</button></div>
+    <div class="tk-page mt-page"><aside class="tk-side-list"><div class="tk-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="mt-q" placeholder="${HL('ابحث في تذاكرك', 'Search your tickets')}" dir="auto"></div>
+      <div class="tk-list" id="mt-list"><div class="cm-load sm"><div class="spin"></div></div></div></aside>
+      <section class="tk-pane" id="mt-pane"></section></div></div>`;
+  $('#mt-back').onclick = () => { S.helpPage = null; MT.sel = null; renderHelp(); };
+  $('#mt-new').onclick = () => helpNewTicket();
+  $('#mt-q').oninput = (e) => { const v = e.target.value.trim().toLowerCase(); $$('#mt-list .tk-item').forEach((x) => (x.hidden = !!v && !x.dataset.q.includes(v))); };
+  await helpMineList();
+  if (!MT.sel && MT.list.length) MT.sel = MT.list[0].id;
+  helpMineList(true); helpMinePane();
+}
+async function helpMineList(paintOnly) {
+  const host = $('#mt-list'); if (!host) return;
+  if (!paintOnly) { try { MT.list = (await call('cm:api', 'GET', '/api/s/tickets')).tickets; } catch (e) { host.innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; return; } }
+  const ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS());
+  host.innerHTML = MT.list.map((x) => `<button class="tk-item mt-item ${MT.sel === x.id ? 'on' : ''}" data-mt="${x.id}" data-q="${esc((x.subject + ' ' + x.id).toLowerCase())}">
+      <i class="mt-dot st-${x.status}"></i><div class="tk-ib"><div class="tk-it"><b dir="auto">${esc(x.subject)}</b><em>${helpDate(x.updated)}</em></div>
+      <p dir="auto">${x.last ? (x.answered ? `<span class="mt-who">${HL('الفريق:', 'Team:')}</span> ` : '') + esc(String(x.last).slice(0, 110)) : '&nbsp;'}</p>
+      <div class="tk-im"><span class="ad-tag st-${x.status}">${ST[x.status]}</span><span>${esc(K[x.kind] || '')}</span><span class="num">#${esc(x.id)}</span></div></div></button>`).join('')
+    || `<div class="tk-none">${HELP_IC.ticket}<b>${HL('لا توجد تذاكر بعد', 'No tickets yet')}</b><span>${HL('عندك مشكلة أو فكرة؟ افتح تذكرة ويرد عليك الفريق هنا.', 'A problem or an idea? Open a ticket and the team replies here.')}</span></div>`;
+  $$('[data-mt]', host).forEach((b) => (b.onclick = () => { MT.sel = b.dataset.mt; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === b)); helpMinePane(); }));
+}
+async function helpMinePane() {
+  const host = $('#mt-pane'); if (!host) return;
+  if (!MT.sel) { host.innerHTML = `<div class="tk-none">${HELP_IC.ticket}<b>${HL('اختر تذكرة', 'Pick a ticket')}</b><span>${HL('تظهر المحادثة مع فريق Qumrh هنا.', 'Your conversation with the Qumrh Team shows here.')}</span></div>`; return; }
+  const id = MT.sel;
+  host.innerHTML = `<div class="tt"><div class="cm-load"><div class="spin"></div></div></div>`;
+  let r; try { r = await call('cm:api', 'GET', `/api/s/tickets/${id}`); } catch (e) { $('.tt', host).innerHTML = `<p class="hint" style="padding:20px">${esc(friendly(e.message))}</p>`; return; }
+  if (MT.sel !== id) return;
+  const tk = r.ticket, ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS()), open = tk.status !== 'closed';
+  $('.tt', host).innerHTML = `
+    <header class="tt-head"><div class="tt-ttl"><div class="tt-tags"><span class="ad-tag st-${tk.status}">${ST[tk.status]}</span>${K[tk.kind] ? `<span class="ad-tag">${esc(K[tk.kind])}</span>` : ''}</div>
+        <h3 dir="auto">${esc(tk.subject)}</h3><p class="tt-sub"><span class="num">#${esc(tk.id)}</span> · ${helpDate(tk.created)}</p></div>
+      <div class="tt-acts">${open ? `<button class="btn sm ghost" id="mt-close">✓ ${HL('حُلّت المشكلة', 'Solved')}</button>` : ''}</div></header>
+    <div class="tt-body solo"><div class="tt-thread" id="mt-chat">${ttThread(r.messages, { mine: (x) => !x.staff, you: HL('أنت', 'You'), team: HL('فريق Qumrh', 'Qumrh Team'), today: HL('اليوم', 'Today') })}
+      ${tk.status === 'open' && !r.messages.some((x) => x.staff && x.user && x.user.handle) ? `<div class="tt-note">${HL('وصلت تذكرتك للفريق، وسيصلك إشعار عند الرد.', 'Your ticket reached the team. You’ll get a notification when they reply.')}</div>` : ''}</div></div>
+    ${open ? `<form class="tt-comp" id="mt-f"><div class="tt-in"><textarea id="mt-t" rows="1" maxlength="4000" dir="auto" placeholder="${HL('اكتب رسالة للفريق…', 'Write to the team…')}"></textarea><button class="btn brass tt-send" type="submit">${HL('إرسال', 'Send')}</button></div>
+        <div class="tt-opts"><span>${HL('اكتب كل التفاصيل التي تساعد الفريق.', 'Add any detail that helps the team.')}</span><span class="grow"></span><span>Ctrl + Enter</span></div></form>`
+      : `<div class="tt-closed"><span>${HL('هذه التذكرة مغلقة.', 'This ticket is closed.')}</span><button class="btn sm" id="mt-new2">${HL('افتح تذكرة جديدة', 'Open a new ticket')}</button></div>`}`;
+  const ch = $('#mt-chat', host); ch.scrollTop = ch.scrollHeight;
+  if ($('#mt-new2', host)) $('#mt-new2', host).onclick = () => helpNewTicket();
+  if ($('#mt-close', host)) $('#mt-close', host).onclick = async () => { await call('cm:api', 'POST', `/api/s/tickets/${id}`, { close: true }).catch(() => {}); await helpMineList(); helpMinePane(); };
+  const f = $('#mt-f', host);
+  if (f) {
+    const ta = $('#mt-t', host); ttGrow(ta, f);
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const body = ta.value.trim(); if (!body) return;
+      const b = $('.tt-send', host); b.disabled = true;
+      try { await call('cm:api', 'POST', `/api/s/tickets/${id}/messages`, { body }); await helpMineList(); helpMinePane(); }
+      catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); b.disabled = false; }
     };
-  };
-  load().catch((e) => { $('.tk-view', m.el).innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; });
+  }
 }

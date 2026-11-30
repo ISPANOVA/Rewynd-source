@@ -732,3 +732,29 @@ async function cmAnnounce() {
 setTimeout(() => { cmAnnounce(); setInterval(cmAnnounce, 30 * 60e3); }, 4000);
 // a Windows notification was clicked
 window.smrh.on('open-note', (n) => { if (!n) return; if (n.post) cmOpenPost(n.post); else if (n.handle) cmProfile(n.handle); });
+
+// ---- a support-ticket conversation, the same in "My tickets" and in the control panel ----
+// the other side's messages on one side, yours on the other; messages close together are grouped; a line for each day
+const TT_LOGO = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill-rule="evenodd"/></svg>';
+function ttAvatar(u, staff, size) { return staff && !(u && u.avatar) ? `<span class="tt-logo" style="--sz:${size}px">${TT_LOGO}</span>` : avatarHtml(u, size); }
+function ttThread(msgs, o) {
+  const loc = S.settings.language === 'en' ? 'en-GB' : 'ar-EG', today = new Date().toDateString();
+  let lastDay = '';
+  return msgs.map((x, i) => {
+    const d = new Date(x.created), day = d.toDateString();
+    const sep = day !== lastDay ? `<div class="tt-day"><span>${day === today ? esc(o.today) : esc(d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>` : '';
+    lastDay = day;
+    const own = o.mine(x), prev = msgs[i - 1];
+    const grp = !sep && prev && !!prev.staff === !!x.staff && (prev.user.handle || '') === (x.user.handle || '') && x.created - prev.created < 5 * 60e3;
+    const name = own && o.you ? o.you : x.staff ? (x.user.name || 'Qumrh') : (x.user.name || x.user.handle || '');
+    const time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
+    return sep + `<div class="tt-m ${own ? 'me' : 'them'}${x.staff ? ' staff' : ''}${grp ? ' grp' : ''}">${grp ? '<i class="tt-sp"></i>' : ttAvatar(x.user, x.staff, 34)}
+      <div class="tt-bw">${grp ? '' : `<div class="tt-meta"><b dir="auto">${esc(name)}</b>${x.staff ? `<span class="tt-team">${esc(o.team)}</span>` : ''}<time>${esc(time)}</time></div>`}<div class="tt-bub" dir="auto">${esc(x.body)}</div></div></div>`;
+  }).join('');
+}
+// the reply box grows with the text; Ctrl+Enter sends
+function ttGrow(ta, form) {
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(180, ta.scrollHeight + 2) + 'px'; };
+  ta.addEventListener('input', fit); fit();
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } });
+}

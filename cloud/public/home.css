@@ -398,3 +398,20 @@ html[dir=rtl] #demo-lanes .lx { --fd: -1; }
 .row { border-top-color: rgba(255,255,255,.04); }
 html[dir=rtl] .hero-txt h1 { --gd: 260deg; }
 .saved b, .saved span { white-space: nowrap; }
+
+/* ---------- light version (no graphics card: the browser paints on the processor) ----------
+   the same page and the same rewind, without big blurs, glass, endless animations and the star field */
+.lite body { background: var(--bg); }
+.lite .space, .lite .hero::after, .lite .ring::after, .lite #community::before, .lite #share::before, .lite .facts-dial, .lite .logo3d::before { display: none !important; }
+.lite .nav, .lite .chip, .lite .counter { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.lite .nav { background: rgba(35,36,40,.98); }
+.lite .chip { background: #34363c; animation: none; }
+.lite .logo3d { animation: none; }
+.lite .c-wave .wv i, .lite .c-rec .dot { animation: none; }
+.lite .fr { box-shadow: none; }
+.lite .facts-in > div::before { animation: none; }
+.lite .vhs { -webkit-mask-image: none; mask-image: none; }
+.lite .stage.rw .scene { filter: none; }
+.lite #demo-lanes .band3d { filter: none; }
+.lite .feed-shot, .lite .window, .lite .tour-win { box-shadow: 0 20px 40px -24px rgba(0,0,0,.9); }
+.lite .hero-txt h1 { background: none; color: var(--text); }

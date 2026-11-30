@@ -1407,6 +1407,7 @@ function go(view) {
   try { if (S.view === 'voice' && view !== 'voice') call('voice:debug', false).catch(() => {}); } catch {}
   try { if (S.view === 'editor' && view !== 'editor') Editor.pause(); } catch {}
   if (view !== 'home') liveStop();
+  if (view === 'help' && !S._keepHelp) S.helpPage = null; // the Help button always opens Help itself
   S.view = view;
   setTimeout(renderChips, 0);
   const grp = ['settings', 'hotkeys', 'voice', 'about'].includes(view) ? 'settings' : view;
