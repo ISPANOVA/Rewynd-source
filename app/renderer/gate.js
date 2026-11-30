@@ -49,7 +49,7 @@ function showGate(redraw) {
         <div class="gt-mark" id="gt-mark">
           <svg viewBox="0 0 300 300" class="gt-dial" aria-hidden="true"><g class="gt-dial-r">${ticks}</g></svg>
           <svg viewBox="0 0 256 256" class="gt-svg" id="gt-svg">
-            <defs><linearGradient id="gt-gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset=".55" stop-color="#ff5b3a"/><stop offset="1" stop-color="#d93a1c"/></linearGradient></defs>
+            <defs><linearGradient id="gt-gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdd7a"/><stop offset=".55" stop-color="#ffc93c"/><stop offset="1" stop-color="#e6a412"/></linearGradient></defs>
             <g class="gt-spin"><path class="gt-body" d="${GT_BODY}" fill-rule="evenodd"/><path class="gt-socket" d="${GT_ARROWS}"/></g>
             <g class="gt-arrows" id="gt-arrows" tabindex="0" role="button" aria-label="${t('g_pull_aria')}"><rect x="60" y="80" width="150" height="96" fill="transparent"/><path d="${GT_ARROWS}"/></g>
           </svg>

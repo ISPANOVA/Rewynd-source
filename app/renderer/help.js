@@ -12,6 +12,7 @@ const HELP_IC = {
 };
 // what changed, newest first
 const HELP_NEWS = () => [
+  ['1.2.6', HL('ألوان جديدة: رمادي وفضي وأصفر في الوضع الداكن والفاتح، وشعار أصفر جديد', 'New colours: gray, silver and yellow in dark and light mode, and a new yellow logo')],
   ['1.2.5', HL('إصلاح خروج الحساب وحده بعد تسجيل الدخول (لوحة التحكم وتذاكري والإعدادات) · صفحة المساعدة أبسط', 'Fixed being signed out on its own right after signing in (control panel, my tickets, settings) · A simpler Help page')],
   ['1.2.4', HL('تفعيل الحساب الجديد بكود على البريد · الدخول ينتقل بك للتطبيق بحركة ترجيع · إيموجي في التعليقات · تكمل الفيديو الطويل من حيث توقفت · إشعار عند وصول لقطتك لعدد كبير من المشاهدات · رد تلقائي على التذاكر بالعربية والإنجليزية', 'Confirm new accounts with a code by e-mail · Signing in rewinds you into the app · Emoji in comments · Long clips carry on where you stopped · A notification when your clip reaches a big view count · Tickets get an instant answer in Arabic or English')],
   ['1.2.3', HL('دخول جديد: اسحب سهمي الشعار واتركهما فيُعاد الزمن إلى شاشة الدخول · صوت شريط يُعاد للخلف · الشعار يلف عند حفظ تعديل أو نشر لقطة · نصوص وستيكرات وتبطيء وتسريع في المحرر · صفحة لكل لعبة ومتابعتها', 'New way in: pull the logo’s arrows and let go to rewind into sign-in · A tape-rewind sound · The logo turns when you save an edit or post a clip · Text, stickers, slow and fast parts in the editor · A page for every game, and following games')],

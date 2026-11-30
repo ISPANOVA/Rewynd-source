@@ -599,7 +599,7 @@ const Editor = {
         <input type="number" id="cm-custom" class="hidden" placeholder="MB" min="2" style="margin-top:8px;width:140px"></div><div class="spacer"></div>
       <div class="field"><label>${t('resolution')}</label><select id="cm-res"><option value="0">${t('keep_res')}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
       <div class="spacer"></div><div class="progress hidden" id="cm-prog"><div></div></div><div class="hint" id="cm-msg"></div>
-      <button class="btn red" id="cm-go">${t('do_compress')}</button>`);
+      <button class="btn brass" id="cm-go">${t('do_compress')}</button>`);
     let mb = 10; const el = m.el;
     $$('[data-mb]', el).forEach((c) => (c.onclick = () => { $$('[data-mb]', el).forEach((x) => x.classList.remove('active')); c.classList.add('active'); mb = Number(c.dataset.mb); $('#cm-custom', el).classList.toggle('hidden', mb !== 0); }));
     $('#cm-go', el).onclick = async (e) => {
@@ -615,7 +615,7 @@ const Editor = {
 
   renameDialog() {
     const base = this.clip.name.replace(/\.(mp4|png)$/i, '');
-    const m = modal(`<h2>${t('rename')}</h2><div class="spacer"></div><input type="text" id="rn" value="${esc(base)}" style="width:100%"><div class="spacer"></div><button class="btn red" id="rn-ok">${t('ok')}</button>`);
+    const m = modal(`<h2>${t('rename')}</h2><div class="spacer"></div><input type="text" id="rn" value="${esc(base)}" style="width:100%"><div class="spacer"></div><button class="btn brass" id="rn-ok">${t('ok')}</button>`);
     $('#rn-ok', m.el).onclick = async () => {
       this.pause();
       const out = await call('lib:rename', this.clip.file, $('#rn', m.el).value); m.close(); await refreshClips();

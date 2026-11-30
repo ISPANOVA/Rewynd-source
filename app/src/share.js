@@ -186,7 +186,7 @@ async function discord(file, { message, webhook } = {}) {
   const text = (message || '').slice(0, 1800);
   if (size <= 9.5 * 1048576) {
     const boundary = '----smrh' + Date.now().toString(16);
-    const payload = JSON.stringify({ content: text, username: 'Qumrh', avatar_url: `${CLOUD}/icon.png?v=5` });
+    const payload = JSON.stringify({ content: text, username: 'Qumrh', avatar_url: `${CLOUD}/icon.png?v=6` });
     const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
       `--${boundary}\r\nContent-Disposition: form-data; name="files[0]"; filename="${path.basename(file).replace(/[^\w.\- ]/g, '_')}"\r\nContent-Type: ${/\.png$/i.test(file) ? 'image/png' : 'video/mp4'}\r\n\r\n`);
     const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
@@ -203,7 +203,7 @@ async function discord(file, { message, webhook } = {}) {
     const small = await library.compress(file, { out: path.join(require('os').tmpdir(), `rewynd-share-${Date.now()}.mp4`), targetMB: 9, encoder: recorder.ffEncoder() });
     try { return await discord(small, { message, webhook: url }); } finally { try { fs.unlinkSync(small); } catch {} }
   }
-  const r = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: `${text}\n${link}`.trim(), username: 'Qumrh', avatar_url: `${CLOUD}/icon.png?v=5` }) });
+  const r = await request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: `${text}\n${link}`.trim(), username: 'Qumrh', avatar_url: `${CLOUD}/icon.png?v=6` }) });
   if (r.status >= 300) throw new Error('discord ' + r.status);
   return { mode: 'link', link };
 }

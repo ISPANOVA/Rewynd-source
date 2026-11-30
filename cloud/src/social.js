@@ -104,8 +104,8 @@ async function uniqueHandle(env, hint) {
 
 function donePage(ok, msg) {
   return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title>
-<style>html,body{margin:0;height:100%;background:#0e1014;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center}
-.c{text-align:center;max-width:420px;padding:24px}.i{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:${ok ? 'rgba(58,214,120,.14)' : 'rgba(255,91,58,.14)'};color:${ok ? '#3ad678' : '#ff5b3a'};font-size:30px}
+<style>html,body{margin:0;height:100%;background:#232428;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center}
+.c{text-align:center;max-width:420px;padding:24px}.i{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:${ok ? 'rgba(58,214,120,.14)' : 'rgba(255,201,60,.14)'};color:${ok ? '#3ad678' : '#ffc93c'};font-size:30px}
 h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#8d94a3}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p></div>
 ${ok ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
@@ -322,7 +322,7 @@ async function sendCode(env, u) {
   await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent) VALUES (?, ?, ?, 0, ?)').bind(u.id, await codeHash(u.id, code), now() + 30 * 60e3, now()).run();
   const name = u.name || u.handle;
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0c10;padding:32px;color:#eceef2"><div style="max-width:460px;margin:0 auto;background:#15161c;border:1px solid #2a2b33;border-radius:18px;padding:28px">
-    <div style="font-weight:800;font-size:20px;color:#ff5b3a;margin-bottom:18px">◀◀ Qumrh</div>
+    <div style="font-weight:800;font-size:20px;color:#ffc93c;margin-bottom:18px">◀◀ Qumrh</div>
     <div dir="rtl" style="text-align:right;font-size:15px;line-height:1.7">أهلًا ${esc(name)}، هذا كود تفعيل حسابك في Qumrh:</div>
     <div style="font-size:15px;line-height:1.7;margin-top:6px">Hi ${esc(name)}, here is the code to confirm your Qumrh account:</div>
     <div style="font:800 34px Consolas,monospace;letter-spacing:10px;text-align:center;margin:22px 0;padding:16px;border-radius:12px;background:#0b0c10;color:#fff">${code}</div>
@@ -793,7 +793,7 @@ export async function socialPage(req, env, url) {
     if (!x) return new Response('not found', { status: 404 });
     const v = media(url.origin, x.vkey), poster = x.tkey ? media(url.origin, x.tkey) : '';
     return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(x.title)} — Qumrh</title>
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}a{position:fixed;top:10px;right:10px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font:600 12px system-ui,sans-serif;text-decoration:none}a b{color:#ff5b3a}</style></head>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}a{position:fixed;top:10px;right:10px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font:600 12px system-ui,sans-serif;text-decoration:none}a b{color:#ffc93c}</style></head>
 <body><video src="${esc(v)}" ${poster ? `poster="${esc(poster)}"` : ''} controls autoplay muted loop playsinline preload="metadata"></video><a href="${esc(url.origin)}/p/${esc(m[1])}" target="_blank" rel="noopener"><b>▶</b> Qumrh</a></body></html>`,
       { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
   }
@@ -806,13 +806,13 @@ export async function socialPage(req, env, url) {
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
-      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-4.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
+      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-5.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
   if (!(m = /^\/(u|p)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-4.png`, video = '', vw = 1280, vh = 720, embed = '';
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-5.png`, video = '', vw = 1280, vh = 720, embed = '';
   if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
@@ -827,7 +827,7 @@ export async function socialPage(req, env, url) {
   }
   const page = await env.ASSETS.fetch(new Request(new URL('/community.html', url.origin)));
   let html = await page.text();
-  const tags = `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ff5b3a">`
+  const tags = `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ffc93c">`
     + (video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${vw}"><meta property="og:video:height" content="${vh}"><meta property="og:image:width" content="${vw}"><meta property="og:image:height" content="${vh}">`
       + `<meta name="twitter:card" content="player"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:player" content="${esc(embed)}"><meta name="twitter:player:width" content="${vw}"><meta name="twitter:player:height" content="${vh}"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">`
       + `<link rel="alternate" type="application/json+oembed" href="${esc(url.origin)}/oembed?url=${encodeURIComponent(url.href)}" title="${esc(title)}">`

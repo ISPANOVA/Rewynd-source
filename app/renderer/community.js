@@ -245,7 +245,7 @@ async function cmGamePage(name) {
   catch (e) { if (CM.gamePage !== name) return; root.innerHTML = `<div class="cm-empty"><h3>${cmT('offline')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="cm-back">${cmT('back')}</button></div>`; $('#cm-back').onclick = back; return; }
   if (CM.view !== 'game' || CM.gamePage !== name || !root.isConnected) return;
   const g = r.game, st = r.stats; CM.gtop = r.top; CM.game = g.name;
-  const bg = g.cover && !g.logo ? `background-image:url('${esc(g.cover)}')` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : `background:linear-gradient(135deg, ${esc(g.c1 || '#ff5b3a')}, ${esc(g.c2 || g.c1 || '#1b1f2a')})`;
+  const bg = g.cover && !g.logo ? `background-image:url('${esc(g.cover)}')` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : `background:linear-gradient(135deg, ${esc(g.c1 || '#ffc93c')}, ${esc(g.c2 || g.c1 || '#1b1f2a')})`;
   const stat = (v, k) => `<div class="gp-n"><b class="num">${nfmt(v)}</b><span>${cmT(k)}</span></div>`;
   root.innerHTML = `
     <div class="gp">
@@ -299,7 +299,7 @@ async function cmLoadFriends() {
 
 function cmBanStyle(u) {
   if (u.banner) return `background-image:url('${esc(u.banner)}')`;
-  const a = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ff5b3a';
+  const a = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
   return `background:radial-gradient(120% 140% at 0% 0%, ${a} 0%, transparent 55%), radial-gradient(90% 120% at 100% 100%, ${a}55 0%, transparent 60%), var(--surface-3)`;
 }
 
@@ -445,7 +445,7 @@ async function cmProfile(handle) {
   root.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
   let r; try { r = await call('cm:api', 'GET', `/api/s/u/${encodeURIComponent(handle)}`); } catch (e) { root.innerHTML = `<div class="cm-empty"><h3>${cmT('no_user')}</h3><button class="btn" id="cm-back">${cmT('back')}</button></div>`; $('#cm-back').onclick = () => { CM.view = 'feed'; renderCommunity(); }; return; }
   CM.profile = r; const u = r.user;
-  const acc = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ff5b3a';
+  const acc = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
   const since = new Date(u.created).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { month: 'long', year: 'numeric' });
   const posts = u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts;
   const stat = (k, v, list) => `<div class="pf-stat ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : ''}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></div>`;
@@ -488,7 +488,7 @@ async function cmProfile(handle) {
 
 // ---------- edit profile: only how the profile looks (name, bio, colour, pictures) ----------
 function cmEditProfile(u) {
-  const colors = ['#ff5b3a', '#f4b740', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
+  const colors = ['#ffc93c', '#ff5b3a', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
   let accent = u.accent || '', cur = { ...u };
   const m = modal(`<div class="pe">
       <h3>${cmT('edit')}</h3>

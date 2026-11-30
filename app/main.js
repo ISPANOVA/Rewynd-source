@@ -39,7 +39,7 @@ function createWindow() {
   const wa = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
     width: Math.min(1600, wa.width), height: Math.min(960, wa.height), minWidth: 1100, minHeight: 680,
-    frame: false, backgroundColor: '#1c1510', show: false, icon: icon(), title: 'Qumrh',
+    frame: false, backgroundColor: '#2b2d31', show: false, icon: icon(), title: 'Qumrh',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: true }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));

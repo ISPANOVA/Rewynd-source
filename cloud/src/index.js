@@ -72,25 +72,25 @@ function sharePage(c, origin) {
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
 <meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
-<meta property="og:image" content="${origin}/og-4.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta property="og:image" content="${origin}/og-5.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
-<meta name="theme-color" content="#0e1014"><link rel="icon" href="/icon.png?v=5">
+<meta name="theme-color" content="#232428"><link rel="icon" href="/icon.png?v=6">
 <style>
 @font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
-*{box-sizing:border-box}html,body{margin:0;background:#0e1014;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html,body{margin:0;background:#232428;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 .top{display:flex;align-items:center;gap:12px;max-width:1120px;margin:0 auto;padding:18px 22px}
-.brand{display:flex;align-items:center;gap:10px;font:600 18px 'Rw',sans-serif}.brand svg{width:28px;height:28px;color:#ff5b3a}
-.cta{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#ff5b3a;color:#140805;font:600 14px 'Rw',sans-serif;transition:background .15s}
-.cta:hover{background:#ff8466}
+.brand{display:flex;align-items:center;gap:10px;font:600 18px 'Rw',sans-serif}.brand svg{width:28px;height:28px;color:#ffc93c}
+.cta{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#ffc93c;color:#140805;font:600 14px 'Rw',sans-serif;transition:background .15s}
+.cta:hover{background:#ffd86b}
 main{max-width:1120px;margin:0 auto;padding:4px 22px 60px}
 .frame{border-radius:16px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.08)}
 video{display:block;width:100%;max-height:78vh;background:#000}
 h1{font:600 24px/1.35 'Rw',sans-serif;margin:20px 0 6px;letter-spacing:-.01em;word-break:break-word}
 .meta{display:flex;flex-wrap:wrap;gap:8px;color:#8d94a3;font-size:13.5px}
-.meta span{padding:4px 10px;border-radius:99px;background:#171a21;border:1px solid rgba(255,255,255,.07)}
-.promo{display:flex;align-items:center;gap:16px;margin-top:28px;padding:18px 20px;border-radius:14px;background:#171a21;border:1px solid rgba(255,255,255,.07)}
-.promo svg{width:40px;height:40px;color:#ff5b3a;flex:none}.promo b{display:block;font:600 15px 'Rw',sans-serif}.promo p{margin:2px 0 0;color:#8d94a3;font-size:13.5px}
+.meta span{padding:4px 10px;border-radius:99px;background:#313338;border:1px solid rgba(255,255,255,.07)}
+.promo{display:flex;align-items:center;gap:16px;margin-top:28px;padding:18px 20px;border-radius:14px;background:#313338;border:1px solid rgba(255,255,255,.07)}
+.promo svg{width:40px;height:40px;color:#ffc93c;flex:none}.promo b{display:block;font:600 15px 'Rw',sans-serif}.promo p{margin:2px 0 0;color:#8d94a3;font-size:13.5px}
 .promo .cta{flex:none}
 @media(max-width:600px){h1{font-size:19px}.promo{flex-wrap:wrap}.promo .cta{width:100%;justify-content:center}.top .cta{display:none}}
 </style></head><body>

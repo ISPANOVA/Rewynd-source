@@ -93,7 +93,7 @@ function render() {
   root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = lang === 'ar' ? 'Qumrh — سجّل لعبك واحفظ لقطاتك' : 'Qumrh — record your games, keep your clips';
   $$('[data-t]').forEach((e) => { if (L[e.dataset.t] != null) e.textContent = L[e.dataset.t]; });
-  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp?v=6`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
+  $$('[data-shot]').forEach((i) => { const k = i.dataset.shot; i.src = `/shots/${k}-${lang}.webp?v=7`; i.alt = L['alt_' + k.replace(/^v\d-/, '').replace('menucrop', 'menu')] || ''; });
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
   $('#faqs').innerHTML = L.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="ans"><p>${esc(a)}</p></div></details>`).join('');
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}?lang=${lang}`));
@@ -371,7 +371,7 @@ marker();
 // and scrolling back up sends them flying away (the tape rewinding)
 (function space() {
   const cv = $('#space'); if (!cv || !cv.getContext) return; const g = cv.getContext('2d');
-  const COLS = ['255,91,58', '255,132,102', '170,90,255', '60,200,255', '255,200,120'];
+  const COLS = ['255,201,60', '255,216,107', '170,90,255', '60,200,255', '255,200,120'];
   let W = 0, H = 0, dpr = 1, items = [], mx = 0, my = 0, cx = 0, cy = 0, vel = 0, lastY = scrollY, last = performance.now(), run = true;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const make = (z) => { const f = Math.random() < 0.28; return { x: rnd(-1.6, 1.6), y: rnd(-1.1, 1.1), z: z == null ? rnd(0.15, 3) : z, f, c: COLS[(Math.random() * COLS.length) | 0], r: rnd(-0.5, 0.5), s: f ? rnd(0.7, 1.3) : rnd(0.4, 1.4) }; };
@@ -421,9 +421,9 @@ marker();
 (function lanes3d() {
   const fig = $('#demo-lanes'); if (!fig || innerWidth <= 700) return;
   const img = $('img', fig), lx = document.createElement('div'); lx.className = 'lx';
-  const bands = [[0, 75], [25, 65], [35, 52], [48, 38], [62, 24], [76, 10], [90, 0]];
+  const bands = [[0, 80.5], [19.5, 71.2], [28.8, 61.8], [38.2, 51], [49, 42.5], [57.5, 31], [69, 20], [80, 8.5], [91.5, 0]];
   bands.forEach(([t, b], i) => { const c = document.createElement('img'); c.className = 'band3d'; c.dataset.shot = img.dataset.shot; c.src = img.src; c.alt = ''; c.setAttribute('aria-hidden', 'true');
-    c.style.setProperty('--t', t + '%'); c.style.setProperty('--b', b + '%'); c.style.setProperty('--i', i - 3); lx.appendChild(c); });
+    c.style.setProperty('--t', t + '%'); c.style.setProperty('--b', b + '%'); c.style.setProperty('--i', i - 4); lx.appendChild(c); });
   fig.appendChild(lx); fig.classList.add('x3d');
   const run = () => { const r = fig.getBoundingClientRect(), e = Math.max(0, Math.min(1, (r.top - innerHeight * 0.22) / (innerHeight * 0.6))); fig.style.setProperty('--e', (e * e * (3 - 2 * e)).toFixed(4)); };
   let tk = false; addEventListener('scroll', () => { if (!tk) { tk = true; requestAnimationFrame(() => { tk = false; run(); }); } }, { passive: true }); run();
