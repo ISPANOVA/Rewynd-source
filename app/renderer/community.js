@@ -665,21 +665,33 @@ function cmPickClip() {
 }
 async function cmPublish(c) {
   if (!CM.me) { await cmLoadMe(); if (!CM.me) return cmSignInModal(() => cmPublish(c)); }
-  const long = (c.duration || 0) > 60.5;
-  const m = modal(`<h3>${cmT('pub_h')}</h3>
-    <div class="cm-pub">
-      <div class="cm-pub-v">${long ? `<video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata"></video>` : c.thumbUrl ? `<img src="${esc(c.thumbUrl)}">` : ''}<span class="cm-dur num" id="pb-dur">${long ? '0:00 – 1:00' : fmtTime(c.duration || 0)}</span></div>
-      <div class="cm-pub-f">
-        <label class="cm-fl"><span>${cmT('f_title')}</span><input id="pb-t" maxlength="120" value="${esc(c.name.replace(/\.mp4$/i, '').replace(/ \d{4}-\d\d-\d\d.*$/, ''))}" dir="auto"></label>
-        <label class="cm-fl"><span>${cmT('f_game')}</span><input id="pb-g" maxlength="60" value="${esc(c.game || '')}" dir="auto"></label>
-        ${long ? `<div class="cm-pick-min"><span>${cmT('pick_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - 60)}" step="1" value="0"><div class="row"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><span class="grow"></span><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div></div>` : ''}
-      </div>
+  const long = (c.duration || 0) > 60.5, L = (k) => t(k);
+  const kg = await call('cm:kept', '/api/s/games').catch(() => null);
+  const games = [...new Set([c.game, ...((kg && kg.games) || []).map((g) => g.name)].filter((x) => x && !/^(desktop|screenshots|imported)$/i.test(x)))];
+  const m = modal(`<div class="pb2">
+    <header class="pb2-h">${avatarHtml(CM.me, 34)}<b dir="auto">${esc(CM.me.name || CM.me.handle)}</b><span class="grow"></span><button class="pb2-x" data-close aria-label="✕">✕</button></header>
+    <div class="pb2-media"><video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata" ${long ? '' : 'autoplay loop'}></video><span class="cm-dur num" id="pb-dur">${long ? '0:00 – 1:00' : fmtTime(c.duration || 0)}</span></div>
+    <div class="pb2-body">
+      <input id="pb-t" class="pb2-title" maxlength="120" placeholder="${esc(L('pb_title_ph'))}" value="${esc(c.name.replace(/\.mp4$/i, '').replace(/ \d{4}-\d\d-\d\d.*$/, ''))}" dir="auto">
+      ${long ? `<div class="pb2-min"><span class="pb2-k">${L('pb_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - 60)}" step="1" value="0"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div>` : ''}
+      <div class="pb2-row"><span class="pb2-k">${L('pb_with')}</span><input id="pb-g" maxlength="60" list="pb-games" placeholder="${esc(L('pb_game_ph'))}" value="${esc(c.game || '')}" dir="auto"><datalist id="pb-games">${games.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></div>
+      <div class="pb2-row"><span class="pb2-k">${L('pb_share')}</span><button type="button" class="pb2-dc" id="pb-dc" aria-pressed="false" title="${esc(L('pb_dc_t'))}">${icon('i-discord')}<span>${L('pb_dc')}</span></button></div>
+      <div class="pb2-sub">${L('pb_file')}</div>
+      <button type="button" class="pb2-file" id="pb-file">${icon('i-folder')}<b>${L('pb_on_pc')}</b><span class="num">(${fmtSize(c.size || 0)} | ${fmtTime(c.duration || 0)})</span><i>›</i></button>
+      <details class="pb2-adv"><summary>${L('pb_adv')}</summary><div class="cm-policy">${icon('i-info')}<span>${cmT('policy')}</span></div></details>
     </div>
-    <div class="cm-policy">${icon('i-info')}<span>${cmT('policy')}</span></div>
-    <div class="cm-pub-prog hidden" id="pb-pr"><div class="bar"><div></div></div><span id="pb-st"></span></div>
-    <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pb-go">${cmT('publish')}</button></div>`);
+    <footer class="pb2-f">
+      <span class="pb2-chip">${L('pb_public')}</span><span class="pb2-chip num">720p</span><span class="grow"></span>
+      <div class="pb2-prog hidden" id="pb-pr"><div class="pb2-pt"><span id="pb-st">${L('pb_compress')}</span><b class="num" id="pb-pct">0%</b></div><div class="bar"><div></div></div></div>
+      <button class="btn ghost hidden" id="pb-cancel">✕ ${t('cancel')}</button>
+      <button class="btn brass" id="pb-go">${cmT('publish')}</button>
+    </footer></div>`, { paper: false });
+  m.el.classList.add('pb2-m');
   let posting = false;
-  $$('[data-close]', m.el).forEach((x) => (x.onclick = () => { const v = $('#pb-v', m.el); if (v) v.pause(); if (posting) call('share:cancel').catch(() => {}); off(); m.close(); }));
+  const stop = () => { const v = $('#pb-v', m.el); if (v) v.pause(); };
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = () => { stop(); if (posting) call('share:cancel').catch(() => {}); off(); m.close(); }));
+  $('#pb-file', m.el).onclick = () => call('lib:reveal', c.file);
+  $('#pb-dc', m.el).onclick = (e) => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); };
   let from = 0;
   if (long) {
     const v = $('#pb-v', m.el), r = $('#pb-s', m.el), lab = $('#pb-dur', m.el);
@@ -700,20 +712,33 @@ async function cmPublish(c) {
       } catch (er) { flash(friendly(er.message)); } finally { b.disabled = false; }
     };
   }
+  const prog = (p) => { const pr = $('#pb-pr', m.el); if (!pr) return; pr.querySelector('.bar > div').style.width = (p * 100).toFixed(1) + '%'; $('#pb-pct', m.el).textContent = Math.round(p * 100) + '%'; };
   const off = window.smrh.on('progress', ({ kind, p }) => {
-    if (!kind.startsWith('publish')) return; const pr = $('#pb-pr', m.el); if (!pr) return;
-    if (kind === 'publish-compress') $('#pb-st', m.el).textContent = cmT('st_compress');
-    else if (kind === 'publish-upload') $('#pb-st', m.el).textContent = cmT('st_upload');
-    else { pr.firstElementChild.firstElementChild.style.width = (p * 100).toFixed(1) + '%'; }
+    if (!kind.startsWith('publish') || !$('#pb-pr', m.el)) return;
+    if (kind === 'publish-compress') $('#pb-st', m.el).textContent = t('pb_compress');
+    else if (kind === 'publish-upload') $('#pb-st', m.el).textContent = t('pb_uploading');
+    else prog(p);
   });
+  // while it posts, the footer becomes the progress (with Cancel), like a download bar
+  const busy = (on) => { posting = on; $('#pb-pr', m.el).classList.toggle('hidden', !on); $('#pb-cancel', m.el).classList.toggle('hidden', !on); $('#pb-go', m.el).classList.toggle('hidden', on); $$('.pb2-chip', m.el).forEach((x) => x.classList.toggle('hidden', on)); };
+  $('#pb-cancel', m.el).onclick = () => call('share:cancel').catch(() => {});
   $('#pb-go', m.el).onclick = async () => {
-    const b = $('#pb-go', m.el); b.disabled = true; $('#pb-pr', m.el).classList.remove('hidden'); posting = true;
+    const title = $('#pb-t', m.el).value.trim();
+    if (!title) { $('#pb-t', m.el).focus(); return; }
+    stop(); busy(true); prog(0); $('#pb-st', m.el).textContent = t('pb_compress');
     try {
-      const r = await call('cm:publish', c.file, { title: $('#pb-t', m.el).value.trim(), game: $('#pb-g', m.el).value.trim(), start: long ? from : 0, end: long ? from + 60 : undefined });
-      off(); m.close(); if (window.rwSpin) rwSpin(); flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
-      if (r.removedOld) flash(cmT('pruned'), 5000);
+      const r = await call('cm:publish', c.file, { title, game: $('#pb-g', m.el).value.trim(), start: long ? from : 0, end: long ? from + 60 : undefined });
+      const dc = $('#pb-dc', m.el).getAttribute('aria-pressed') === 'true';
+      off(); m.close(); if (window.rwSpin) rwSpin();
+      if (dc && r && r.id) cmShareDiscord(r.id);
+      else flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
+      if (r && r.removedOld) flash(cmT('pruned'), 5000);
       if (S.view === 'home' && CM.view !== 'profile') renderCommunity();
-    } catch (e) { posting = false; if (/CANCELLED/.test(e.message)) { if (m.el.isConnected) { b.disabled = false; $('#pb-pr', m.el).classList.add('hidden'); } return; } b.disabled = false; $('#pb-st', m.el).textContent = /daily/.test(e.message) ? cmT('daily') : /401|sign in/.test(e.message) ? cmT('need_signin') : friendly(e.message); }
+    } catch (e) {
+      busy(false);
+      if (/CANCELLED/.test(e.message)) return;
+      flash(/daily/.test(e.message) ? cmT('daily') : /401|sign in/.test(e.message) ? cmT('need_signin') : friendly(e.message), 5000, { kind: 'err' });
+    }
   };
 }
 
@@ -913,7 +938,8 @@ addEventListener('error', (e) => cmNote('error ' + (e.error && e.error.stack || 
 addEventListener('unhandledrejection', (e) => cmNote('rejection ' + (e.reason && e.reason.stack || e.reason)));
 (function cmStart() {
   if (!S.settings) { setTimeout(cmStart, 30); return; }
-  cmNote(`view=${S.view} community=${$('#view-community') ? $('#view-community').childElementCount : 'none'} me=${!!CM.me}`);
+  cmNote(`view=${S.view} me=${!!CM.me}`);
   cmLoadMe().catch(() => {});
-  if (S.view === 'home' && !$('#view-community').childElementCount) renderCommunity();
+  const vc = $('#view-community'); // (not there yet: the home screen draws it and starts it itself)
+  if (S.view === 'home' && vc && !vc.childElementCount) renderCommunity();
 })();

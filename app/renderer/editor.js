@@ -1,4 +1,54 @@
 const ED_ICONS = {"cut": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/></svg>", "undo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 0 12h-3\"/></svg>", "crop": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M2 6h14a2 2 0 0 1 2 2v14\"/></svg>", "mic": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg>", "chat": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>", "game": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"11\" rx=\"5\"/><path d=\"M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01\"/></svg>", "mix": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2\"/></svg>", "app": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18\"/></svg>", "video": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"14\" height=\"14\" rx=\"2\"/><path d=\"M17 10l4-2v8l-4-2\"/></svg>", "vert": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/></svg>", "fx": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 4.7L19 9l-4.2 2.9L16 17l-4-2.8L8 17l1.2-5.1L5 9l5.2-1.3z\"/></svg>", "caps": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M7 12h4M13 12h4M7 15h10\"/></svg>", "text": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 6V4h14v2M12 4v16M9 20h6\"/></svg>", "speed": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 13l4-4\"/><path d=\"M3.5 17a9 9 0 1 1 17 0\"/></svg>", "save": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v12m0 0-4-4m4 4 4-4M5 21h14\"/></svg>"};
+Object.assign(ED_ICONS, {
+  gen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  tin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16"/><path d="M18 8l-6 4 6 4z"/></svg>',
+  tout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 4v16"/><path d="M6 8l6 4-6 4z"/></svg>',
+});
+// the render window: our logo rewinding while the video is made, the share, then "Video ready!" with what to do next
+const ED_LOGO = '<svg viewBox="0 0 256 256" class="rd-mark"><path class="rd-body" d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z"/><g class="rd-arr"><path d="M76 128 L126 95 L126 161 Z"/><path d="M126 128 L176 95 L176 161 Z"/></g></svg>';
+function edRender() {
+  document.querySelector('.ed-rend')?.remove();
+  const el = document.createElement('div'); el.className = 'ed-rend';
+  el.innerHTML = `<div class="rd-card" role="dialog" aria-live="polite">
+    <div class="rd-head"><b id="rd-h">${t('ed_rend_h')}</b><button class="rd-x hidden" id="rd-x" aria-label="✕">✕</button></div>
+    <div class="rd-logo"><svg class="rd-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="54"/><circle class="rd-run" cx="60" cy="60" r="54" pathLength="100"/></svg>${ED_LOGO}</div>
+    <p class="rd-s" id="rd-s">${t('ed_rend_s')}</p>
+    <div class="rd-bar" id="rd-bar"><i></i></div><b class="rd-p num" id="rd-p">0%</b>
+    <div class="rd-acts hidden" id="rd-acts"></div></div>`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
+  const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 220); };
+  $('#rd-x', el).onclick = close;
+  const api = {
+    set(p) { const v = Math.max(0, Math.min(1, p)); $('#rd-bar i', el).style.width = (v * 100).toFixed(1) + '%'; $('#rd-p', el).textContent = Math.round(v * 100) + '%'; el.style.setProperty('--p', v * 100); },
+    label(x) { $('#rd-s', el).textContent = x; },
+    done(file) {
+      const c = S.clips.find((x) => x.file === file);
+      el.classList.add('ok'); $('#rd-h', el).textContent = t('ed_done_h'); $('#rd-s', el).textContent = t('ed_done_s');
+      $('#rd-x', el).classList.remove('hidden'); $('#rd-bar', el).classList.add('hidden'); $('#rd-p', el).classList.add('hidden');
+      const acts = $('#rd-acts', el); acts.classList.remove('hidden');
+      acts.innerHTML = `<button class="btn" data-rd="view">${t('ed_view')}</button>${c && c.type === 'video' ? `<button class="btn brass" data-rd="post">${icon('i-up')} ${t('ed_post_now')}</button>` : ''}<button class="btn ghost" data-rd="keep">${t('ed_keep')}</button>`;
+      $$('[data-rd]', acts).forEach((b) => (b.onclick = () => { close(); const a = b.dataset.rd; if (a === 'view') doneScreen(file); else if (a === 'post' && c) cmPublish(c); }));
+    },
+    fail(msg) {
+      el.classList.add('bad'); $('#rd-h', el).textContent = t('error'); $('#rd-s', el).textContent = msg; $('#rd-x', el).classList.remove('hidden');
+      $('#rd-bar', el).classList.add('hidden'); $('#rd-p', el).classList.add('hidden');
+      const acts = $('#rd-acts', el); acts.classList.remove('hidden'); acts.innerHTML = `<button class="btn" data-rd="keep">${t('ok')}</button>`; $('[data-rd]', acts).onclick = close;
+    },
+    close,
+  };
+  return api;
+}
+// the editor fills the window: the video takes what is left above the bar and the timeline
+function edFit() {
+  const box = $('#ed-viewbox'), ed = $('#ed3'), tl = $('#ed-tlw'), bar = $('.ed3-bar'), mn = $('#main');
+  if (!box || !ed || !ed.offsetParent) return;
+  const top = ed.getBoundingClientRect().top, below = (bar ? bar.offsetHeight : 0) + (tl ? tl.offsetHeight : 0) + 26;
+  const h = Math.max(240, Math.floor(innerHeight - top - below));
+  ed.style.height = h + 'px';
+  box.style.setProperty('--avail', Math.max(160, h - 24) + 'px');
+  if (mn && mn.scrollHeight > mn.clientHeight + 2) { const over = mn.scrollHeight - mn.clientHeight; ed.style.height = Math.max(240, h - over) + 'px'; box.style.setProperty('--avail', Math.max(160, h - over - 24) + 'px'); }
+}
+addEventListener('resize', () => { if (S.view === 'editor') requestAnimationFrame(edFit); });
 /* Qumrh — editor: frame-accurate trim, separate audio tracks, 9:16 crop, speed, compress, share */
 const Editor = {
   clip: null, info: null, start: 0, end: 0, vols: [], muted: [], speed: 1, crop: false, keepTracks: true, strip: '', audios: [], syncTimer: null,
@@ -54,47 +104,49 @@ const Editor = {
       return;
     }
     const c = this.clip, inf = this.info, sep = this.separate();
-    const tabs = [['audio', ED_ICONS.mix, t('tab_audio')], ['ovl', ED_ICONS.text, t('tab_ovl')], ['vertical', ED_ICONS.vert, t('tab_vertical')], ['fx', ED_ICONS.fx, t('tab_fx')], ['caps', ED_ICONS.caps, t('tab_caps')], ['out', ED_ICONS.save, t('tab_out')]];
+    // left: things you add to the clip · right: the clip's own settings · the panel between them shows the one picked
+    const left = [['ovl', ED_ICONS.text, t('tab_ovl')], ['caps', ED_ICONS.caps, t('tab_caps')], ['fx', ED_ICONS.fx, t('tab_fx')], ['vertical', ED_ICONS.vert, t('tab_vertical')]];
+    const right = [['gen', ED_ICONS.gen, t('ed_general')], ['audio', ED_ICONS.mix, t('tab_audio')], ['out', ED_ICONS.save, t('tab_out')]];
+    const label = Object.fromEntries([...left, ...right].map(([k, , l]) => [k, l]));
+    if (!label[this.tab]) this.tab = 'gen';
+    const railBtn = ([k, ic, lb]) => `<button data-tab="${k}" class="${this.tab === k && this.panel !== false ? 'on' : ''}" title="${esc(lb)}"><i>${ic}</i><span>${lb}</span></button>`;
     const lanes = sep ? inf.tracks.map((n, i) => i).filter((i) => i > 0 && !((inf.trackFiles[i] || {}).silent && !/^Micro(phone)?$|Game|^Mix/i.test(inf.tracks[i] || ''))) : inf.tracks.length ? [0] : [];
     root.innerHTML = `
-      <div class="ed-head">
-        <button class="ed-back" id="ed-back" title="${t('cm_back')}">${icon('i-arrow')}</button>
-        <div class="ed-ht"><h1>${t('ed_title')}</h1><div class="sub" dir="auto" title="${esc(c.name)}">${esc(c.name.replace(/\.mp4$/i, ''))}</div></div>
+      <div class="ed3-top">
+        <button class="btn sm ghost ed3-exit" id="ed-back" title="${t('cm_back')}">${icon('i-arrow')}<span>${t('ed_exit')}</span></button>
+        <div class="ed-ht"><div class="ed3-name" dir="auto" title="${esc(c.name)}">${icon('i-edit')}<b>${esc(c.name.replace(/\.mp4$/i, ''))}</b></div></div>
+        <span class="grow"></span>
+        <select class="ed3-orient" id="ed-orient" title="${t('ed_vertical')}"><option value="none" ${this.vmode === 'none' ? 'selected' : ''}>${t('ed_land')}</option><option value="v" ${this.vmode !== 'none' ? 'selected' : ''}>${t('ed_vert_short')}</option></select>
         <span class="grow"></span>
         <span class="ed-meta num" dir="ltr">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps</span>
-        <button class="btn brass ed-savetop" id="ed-save">${icon('i-dl')} ${t('save_edit')}</button>
+        <button class="btn brass ed-savetop" id="ed-save">${icon('i-dl')} ${t('ed_render')}</button>
       </div>
-      <div class="ed2">
-        <div class="ed2-top">
-          <div class="ed2-view">
-            <div class="stage" id="ed-stage">
-              <video id="ed-video" src="${esc(c.url)}" preload="auto"></video>
-              <div class="crop-guide ${this.vmode !== 'none' ? '' : 'hidden'}" id="ed-crop"></div>
-              <div class="cropbox hidden" id="ed-cropbox">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-h="${h}"></i>`).join('')}<span class="cb-size num" id="ed-cbsize"></span></div>
-              <div class="boxes" id="ed-boxes"></div><div class="ovl" id="ed-ovl"></div><div class="guides" id="ed-guides"></div>
-              <div class="overlay-controls"><button class="btn sm" id="ed-play2">${icon('i-play')}</button><span class="grow"></span><button class="btn sm" id="ed-fs2">${icon('i-full')}</button></div>
-            </div>
-            <div class="transport">
-              <button class="btn icon" id="ed-fprev" title="${t('frame_prev')}">${icon('i-fprev')}</button>
-              <button class="btn icon brass" id="ed-play">${icon('i-play')}</button>
-              <button class="btn icon" id="ed-fnext" title="${t('frame_next')}">${icon('i-fnext')}</button>
-              <span class="timecode" id="ed-tc">0:00.000</span>
-              <span class="tp-sep"></span>
-              <button class="btn sm tool" id="ed-split" title="S">${ED_ICONS.cut}<span>${t('ed_split')}</span></button>
-              <button class="btn sm tool" id="ed-del" title="Delete" disabled>${ED_ICONS.trash}<span id="ed-del-l">${t('ed_del_part')}</span></button>
-              <button class="btn sm tool" id="ed-undo" title="Ctrl+Z" disabled>${ED_ICONS.undo}<span>${t('ed_undo')}</span></button>
-              <span class="tp-sep"></span>
-              <button class="btn sm tool ${this.cropRect ? 'on' : ''}" id="ed-cropbtn" title="C">${ED_ICONS.crop}<span>${t('ed_crop')}</span></button>
-              <button class="btn sm tool" id="ed-mark" title="M">◆ <span>${t('mk_add')}</span></button>
-              <button class="hidden" id="ed-in"></button><button class="hidden" id="ed-out"></button>
-              <span class="grow"></span>
-              <select id="ed-speed" title="${t('speed')}">${[0.25, 0.5, 1, 1.5, 2].map((x) => `<option value="${x}" ${x === this.speed ? 'selected' : ''}>${x}×</option>`).join('')}</select>
-              <button class="btn icon" id="ed-fs" title="${t('fullscreen')}">${icon('i-full')}</button>
-            </div>
+      <div class="ed2 ed3 ${this.panel === false ? 'nopanel' : ''}" id="ed3">
+        <nav class="ed3-rail l">${left.map(railBtn).join('')}</nav>
+        <div class="ed3-view ed2-view" id="ed-viewbox">
+          <div class="stage" id="ed-stage">
+            <video id="ed-video" src="${esc(c.url)}" preload="auto"></video>
+            <div class="crop-guide ${this.vmode !== 'none' ? '' : 'hidden'}" id="ed-crop"></div>
+            <div class="cropbox hidden" id="ed-cropbox">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-h="${h}"></i>`).join('')}<span class="cb-size num" id="ed-cbsize"></span></div>
+            <div class="boxes" id="ed-boxes"></div><div class="ovl" id="ed-ovl"></div><div class="guides" id="ed-guides"></div>
+            <div class="overlay-controls"><button class="btn sm" id="ed-play2">${icon('i-play')}</button><span class="grow"></span><button class="btn sm" id="ed-fs2">${icon('i-full')}</button></div>
           </div>
-          <aside class="ed2-side card ed-tools">
-            <div class="ed2-tabs">${tabs.map(([k, ic, lb]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}"><i>${ic}</i><span>${lb}</span></button>`).join('')}</div>
-            <div class="ed2-acc">
+        </div>
+        <aside class="ed3-panel ed2-side ed-tools">
+          <div class="ed3-ph"><b id="ed-ptitle">${esc(label[this.tab])}</b><button class="ed3-px" id="ed-pclose" title="${t('ed_panel_x')}">✕</button></div>
+          <div class="ed2-acc">
+            <div class="ed2-pane ${this.tab === 'gen' ? '' : 'hidden'}" data-pane="gen">
+              <div class="ed3-card"><h4>${t('ed_prev_speed')}</h4>
+                <div class="ed3-seg" id="ed-spdbtn">${[0.5, 1, 1.5, 2].map((x) => `<button type="button" data-ps="${x}" class="${x === this.speed ? 'on' : ''}">${x}×</button>`).join('')}</div>
+                <select id="ed-speed" class="hidden">${[0.25, 0.5, 1, 1.5, 2].map((x) => `<option value="${x}" ${x === this.speed ? 'selected' : ''}>${x}×</option>`).join('')}</select></div>
+              <div class="ed3-card"><h4>${t('ed_tools')}</h4>
+                <div class="ed3-grid2"><button class="btn sm tool ${this.cropRect ? 'on' : ''}" id="ed-cropbtn" title="C">${ED_ICONS.crop}<span>${t('ed_crop')}</span></button>
+                <button class="btn sm tool" id="ed-mark" title="M">◆ <span>${t('mk_add')}</span></button></div></div>
+              <div class="ed3-card"><h4>${t('ed_info')}</h4>
+                <dl class="ed3-info"><div><dt>${t('start')}</dt><dd class="mono" id="ed-s"></dd></div><div><dt>${t('end')}</dt><dd class="mono" id="ed-e"></dd></div><div><dt>${t('length')}</dt><dd class="mono" id="ed-l"></dd></div>
+                <div><dt>${t('ed_res')}</dt><dd class="num" dir="ltr">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps</dd></div><div><dt>${t('ed_size')}</dt><dd class="num">${fmtSize(c.size)}</dd></div></dl>
+                <p class="hint" style="margin:8px 0 0" dir="auto">${t('ed_keys')}</p></div>
+            </div>
             <div class="ed2-pane ${this.tab === 'audio' ? '' : 'hidden'}" data-pane="audio">
               <h3>${t('audio_tracks')}</h3><div class="hint" style="margin-top:0">${t('lanes_d')}</div>
               ${sep ? `<label class="row" style="margin-top:10px;font-size:14px"><input type="checkbox" id="ed-keep" ${this.keepTracks ? 'checked' : ''}> ${t('keep_tracks')}</label>` : `<div class="hint">${t('single_track')} ${t('single_track_how')}</div>`}
@@ -131,12 +183,33 @@ const Editor = {
               <div class="row ed-small"><button class="btn sm ghost grow" id="ed-reveal">${icon('i-folder')} ${t('reveal')}</button><button class="btn sm ghost grow" id="ed-rename">${icon('i-edit')} ${t('rename')}</button></div>
               <div class="muted" style="font-size:12.5px;margin-top:10px">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps · ${fmtSize(c.size)}</div>
             </div>
-            </div>
-            <div class="ed2-foot"><div class="progress hidden" id="ed-prog"><div></div></div><div class="hint" id="ed-msg" style="margin:0"></div></div>
-          </aside>
+          </div>
+          <div class="ed2-foot"><div class="progress hidden" id="ed-prog"><div></div></div><div class="hint" id="ed-msg" style="margin:0"></div></div>
+        </aside>
+        <nav class="ed3-rail r">${right.map(railBtn).join('')}</nav>
+      </div>
+      <div class="ed3-bar transport" dir="ltr">
+        <div class="ed3-bl">
+          <button class="btn icon tool" id="ed-split" title="${t('ed_split')} (S)">${ED_ICONS.cut}</button>
+          <button class="btn icon tool" id="ed-del" title="${t('ed_del_part')} (Delete)" disabled>${ED_ICONS.trash}<span id="ed-del-l" class="hidden">${t('ed_del_part')}</span></button>
+          <button class="btn icon tool" id="ed-in" title="${t('ed_trim_in')}">${ED_ICONS.tin}</button>
+          <button class="btn icon tool" id="ed-out" title="${t('ed_trim_out')}">${ED_ICONS.tout}</button>
         </div>
-        <div class="ed2-tl" dir="ltr" id="ed-tlw" style="--z:${this.zoom || 1}">
-          <div class="lane ruler"><div class="lh"><div class="ed-zm" title="${t('ed_zoom_t')}"><button type="button" data-zm="-">−</button><input type="range" id="ed-zr" min="0" max="1" step="0.001" value="${Math.log(this.zoom || 1) / Math.log(40)}"><button type="button" data-zm="+">+</button><button type="button" class="fit" data-zm="fit" title="${t('ed_zoom_fit')}">⤢</button><span class="zoom num" id="ed-zoom">${Math.round((this.zoom || 1) * 100)}%</span></div></div><div class="lb"><div class="rul" id="ed-rul"></div></div></div>
+        <div class="ed3-bc">
+          <button class="btn icon" id="ed-fprev" title="${t('frame_prev')}">${icon('i-fprev')}</button>
+          <button class="btn icon brass" id="ed-play">${icon('i-play')}</button>
+          <button class="btn icon" id="ed-fnext" title="${t('frame_next')}">${icon('i-fnext')}</button>
+          <span class="timecode" id="ed-tc">0:00.000</span><span class="ed3-total num" id="ed-tt">/ ${fmtTime(inf.duration || 0)}</span>
+        </div>
+        <div class="ed3-br">
+          <button class="btn icon tool" id="ed-undo" title="${t('ed_undo')} (Ctrl+Z)" disabled>${ED_ICONS.undo}</button>
+          <button class="btn icon" id="ed-fs" title="${t('fullscreen')}">${icon('i-full')}</button>
+          <span class="tp-sep"></span>
+          <div class="ed-zm" title="${t('ed_zoom_t')}"><button type="button" data-zm="-">−</button><input type="range" id="ed-zr" min="0" max="1" step="0.001" value="${Math.log(this.zoom || 1) / Math.log(40)}"><button type="button" data-zm="+">+</button><button type="button" class="fit" data-zm="fit" title="${t('ed_zoom_fit')}">⤢</button><span class="zoom num" id="ed-zoom">${Math.round((this.zoom || 1) * 100)}%</span></div>
+        </div>
+      </div>
+      <div class="ed2-tl ed3-tl" dir="ltr" id="ed-tlw" style="--z:${this.zoom || 1}">
+        <div class="lane ruler"><div class="lh"></div><div class="lb"><div class="rul" id="ed-rul"></div></div></div>
           <div class="lane vid"><div class="lh"><span class="ico">${ED_ICONS.video}</span><div class="names"><b>${t('lane_video')}</b></div></div>
             <div class="lb"><div class="timeline" id="ed-tl"><div class="fstrip" id="ed-fstrip"></div>
               <div class="slowmark hidden" id="ed-slowmark"></div><div class="shade" id="ed-sl"></div><div class="shade" id="ed-sr"></div><div class="range" id="ed-range"></div>
@@ -145,10 +218,8 @@ const Editor = {
           ${EdLayers.laneHtml()}
           <div class="moments" id="ed-moments"></div>
           ${lanes.map((i) => this.lane(inf.tracks[i], i, sep)).join('')}
-          <div class="ed2-times"><span class="muted">${t('start')}</span> <b class="mono" id="ed-s"></b> <span class="muted">${t('end')}</span> <b class="mono" id="ed-e"></b> <span class="muted">${t('length')}</span> <b class="mono" id="ed-l"></b>
-            <span class="grow"></span><span class="hint" style="margin:0" dir="auto">${t('ed_keys')}</span></div>
-        </div>
       </div>`;
+    edFit();
     this.bind();
   },
 
@@ -222,13 +293,23 @@ const Editor = {
     if (this.qp) this.qp.destroy();
     this.qp = qPlayer(v, { frame: $('#ed-stage'), onlyFullscreen: true, click: false, keys: 'fs', frames: true, fps, noAudio: true,
       gaps: () => this.segs().filter((x) => x.gone).map((x) => [x.a, x.b]),
-      onRate: (r) => { this.speed = r; const sp = $('#ed-speed'); if (sp) { if (![...sp.options].some((o) => Number(o.value) === r)) sp.add(new Option(r + '×', r)); sp.value = r; } sync(); } });
+      onRate: (r) => { this.speed = r; const sp = $('#ed-speed'); if (sp) { if (![...sp.options].some((o) => Number(o.value) === r)) sp.add(new Option(r + '×', r)); sp.value = r; } $$('[data-ps]').forEach((x) => x.classList.toggle('on', Number(x.dataset.ps) === r)); sync(); } });
     const fs = () => this.qp.fs();
     $('#ed-fs').onclick = fs; $('#ed-fs2').onclick = fs;
     $$('[data-solo]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.solo); this.solo = this.solo === i ? null : i; $$('[data-solo]').forEach((x) => x.classList.toggle('on', Number(x.dataset.solo) === this.solo)); $$('.lane[data-lane]').forEach((l) => l.classList.toggle('dim', this.solo != null && Number(l.dataset.lane) !== this.solo)); applyVol(); }));
     $$('[data-mute]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.mute); this.muted[i] = !this.muted[i]; b.classList.toggle('on', this.muted[i]); b.innerHTML = this.muted[i] ? icon('i-mute') : icon('i-sound'); const row = b.closest('.lane'); if (row) row.classList.toggle('off', this.muted[i]); applyVol(); }));
     // tabs: one group of tools at a time
-    $$('[data-tab]').forEach((b) => (b.onclick = () => { this.tab = b.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === this.tab)); $$('[data-pane]').forEach((x) => x.classList.toggle('hidden', x.dataset.pane !== this.tab)); }));
+    // the rails: a tool opens its panel; the same tool again (or ✕) folds the panel away and the video gets the room
+    const showPanel = (open) => { this.panel = open; $('#ed3').classList.toggle('nopanel', !open); $$('[data-tab]').forEach((x) => x.classList.toggle('on', open && x.dataset.tab === this.tab)); requestAnimationFrame(edFit); };
+    $$('[data-tab]').forEach((b) => (b.onclick = () => {
+      if (this.tab === b.dataset.tab && this.panel !== false) return showPanel(false);
+      this.tab = b.dataset.tab; $$('[data-pane]').forEach((x) => x.classList.toggle('hidden', x.dataset.pane !== this.tab));
+      const ttl = $('#ed-ptitle'); if (ttl) ttl.textContent = (b.querySelector('span') || b).textContent; showPanel(true);
+    }));
+    $('#ed-pclose').onclick = () => showPanel(false);
+    $$('[data-ps]').forEach((b) => (b.onclick = () => { const sp = $('#ed-speed'); sp.value = b.dataset.ps; sp.dispatchEvent(new Event('change')); $$('[data-ps]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    // the orientation at the top is the same choice as the Vertical panel (landscape, or 9:16 in the way picked there)
+    $('#ed-orient').onchange = (e) => { const vm = $('#ed-vmode'); if (!vm) return; vm.value = e.target.value === 'none' ? 'none' : (this.vmode !== 'none' ? this.vmode : 'center'); vm.dispatchEvent(new Event('change')); };
     // drag a sound's block left / right to move it in time (double-click puts it back)
     const offLabel = (i) => { const o = this.offs[i] || 0, el = $(`[data-off="${i}"]`), ab = $(`[data-ab="${i}"]`); if (el) el.textContent = o ? `${o > 0 ? '+' : ''}${o.toFixed(2)}s` : ''; if (ab) { ab.style.left = (o / this.end0() * 100).toFixed(3) + '%'; ab.classList.toggle('moved', !!o); } };
     $$('.ablock:not(.fixed)').forEach((ab) => {
@@ -379,7 +460,7 @@ const Editor = {
 
   // ---------------- tools: vertical, slow part, text, blur, captions ----------------
   bindTools(v) {
-    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; $('#ed-crop').classList.toggle('hidden', this.vmode === 'none'); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); };
+    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; $('#ed-crop').classList.toggle('hidden', this.vmode === 'none'); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode === 'none' ? 'none' : 'v'; };
     $('#ed-camc').onchange = (e) => (this.camCorner = e.target.value);
     $('#ed-cams').onchange = (e) => (this.camSize = Number(e.target.value));
     const sel = () => ({ start: this.start, end: this.end });
@@ -484,21 +565,23 @@ const Editor = {
   async export(replace = false) {
     this.pause();
     const btn = $('#ed-save'); btn.disabled = true;
-    const off = this.progress('export', t('exporting'));
+    const ov = edRender(); // the render window: the logo working, then "Video ready!"
+    const off = window.smrh.on('progress', ({ kind, p }) => { if (kind === 'export') ov.set(p); });
     try {
       const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
       const overlays = await EdLayers.forExport(this);
       const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null };
       const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate })),
         overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game });
+      ov.set(1);
       if (replace) {
-        $('#ed-msg').textContent = t('replacing');
+        ov.label(t('ed_rend_rep'));
         document.querySelectorAll('#view-editor video, #view-editor audio, .ed2 video, .ed2 audio').forEach((v) => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch {} });
         const done = await call('lib:replace', this.clip.file, out);
-        await refreshClips(); flash(t('replaced'), 3500); doneScreen(done);
-      } else { await refreshClips(); doneScreen(out); }
+        await refreshClips(); ov.done(done);
+      } else { await refreshClips(); ov.done(out); }
       if (window.rwSpin) rwSpin();
-    } catch (e) { flash(t('error') + ': ' + e.message.slice(0, 200), 5000); }
+    } catch (e) { ov.fail(e.message.slice(0, 200)); }
     off(); btn.disabled = false;
   },
 
