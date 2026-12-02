@@ -253,9 +253,8 @@ function cmDrawGames(el, r) {
   if (!el.isConnected) return;
   CM.followedGames = new Set(fol);
   const all = `<button class="hf-g on" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
-  // each game: its cover art (from the server, checked to be a real game), its proper name; the more clips, the bigger its circle
-  const gs = (n) => (1 + Math.min(0.42, Math.log10(Math.max(1, n)) * 0.3)).toFixed(3);
-  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" style="--gs:${gs(g.posts)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('')
+  // each game: its cover art (from the server, checked to be a real game), its proper name; every circle the same size
+  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('')
     + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
   // arrows to move along the row (like a store shelf)
@@ -701,44 +700,44 @@ async function gpGames() {
 function gamePicker(host, { value = '', detected = '' } = {}) {
   let val = value, all = [], open = false;
   const gkey = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
-  const art = (g) => g && g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : `<span class="gp-ph">${ICO.pad}</span>`;
+  const art = (g) => g && g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : `<span class="gk-ph">${ICO.pad}</span>`;
   const find = (n) => all.find((g) => gkey(g.name) === gkey(n));
-  host.innerHTML = `<button type="button" class="gp-b" aria-haspopup="listbox"></button>
-    <div class="gp-pop hidden" role="listbox"><div class="gp-s">${icon('i-search')}<input type="text" maxlength="60" placeholder="${esc(t('gp_search'))}" dir="auto"></div><div class="gp-l"></div></div>`;
-  const btn = $('.gp-b', host), pop = $('.gp-pop', host), inp = $('input', pop), list = $('.gp-l', pop);
+  host.innerHTML = `<button type="button" class="gk-b" aria-haspopup="listbox"></button>
+    <div class="gk-pop hidden" role="listbox"><div class="gk-s">${icon('i-search')}<input type="text" maxlength="60" placeholder="${esc(t('gp_search'))}" dir="auto"></div><div class="gk-l"></div></div>`;
+  const btn = $('.gk-b', host), pop = $('.gk-pop', host), inp = $('input', pop), list = $('.gk-l', pop);
   const paint = () => {
     const g = find(val);
-    btn.innerHTML = val ? `${art(g)}<b dir="auto">${esc(g ? g.name : val)}</b>${detected && gkey(val) === gkey(detected) ? `<em>${t('gp_detected')}</em>` : ''}<i>⌄</i>` : `<span class="gp-ph">${ICO.pad}</span><span class="gp-none">${t('pb_game_ph')}</span><i>⌄</i>`;
+    btn.innerHTML = val ? `${art(g)}<b dir="auto">${esc(g ? g.name : val)}</b>${detected && gkey(val) === gkey(detected) ? `<em>${t('gp_detected')}</em>` : ''}<i>⌄</i>` : `<span class="gk-ph">${ICO.pad}</span><span class="gk-none">${t('pb_game_ph')}</span><i>⌄</i>`;
   };
-  const row = (g, tag) => `<button type="button" role="option" class="gp-o${gkey(g.name) === gkey(val) ? ' on' : ''}" data-n="${esc(g.name)}">${art(g)}<span dir="auto">${esc(g.name)}</span>${tag ? `<em>${tag}</em>` : ''}</button>`;
+  const row = (g, tag) => `<button type="button" role="option" class="gk-o${gkey(g.name) === gkey(val) ? ' on' : ''}" data-n="${esc(g.name)}">${art(g)}<span dir="auto">${esc(g.name)}</span>${tag ? `<em>${tag}</em>` : ''}</button>`;
   const fill = () => {
     const q = gkey(inp.value), out = [];
     if (!q) {
-      if (detected) out.push(`<div class="gp-h">${t('gp_detected')}</div>` + row(find(detected) || { name: detected }, ''));
-      out.push(`<div class="gp-h">${t('gp_all')} <span class="num">${all.length}</span></div>`);
+      if (detected) out.push(`<div class="gk-h">${t('gp_detected')}</div>` + row(find(detected) || { name: detected }, ''));
+      out.push(`<div class="gk-h">${t('gp_all')} <span class="num">${all.length}</span></div>`);
       out.push(all.map((g) => row(g)).join(''));
     } else {
       const hits = all.filter((g) => gkey(g.name).includes(q)).sort((a, b) => (gkey(b.name).startsWith(q) ? 1 : 0) - (gkey(a.name).startsWith(q) ? 1 : 0));
       out.push(hits.slice(0, 80).map((g) => row(g)).join(''));
-      if (!all.some((g) => gkey(g.name) === q)) out.push(`<button type="button" class="gp-o gp-use" data-n="${esc(inp.value.trim())}"><span class="gp-ph">+</span><span dir="auto">${t('gp_use')} «${esc(inp.value.trim())}»</span></button>`);
+      if (!all.some((g) => gkey(g.name) === q)) out.push(`<button type="button" class="gk-o gk-use" data-n="${esc(inp.value.trim())}"><span class="gk-ph">+</span><span dir="auto">${t('gp_use')} «${esc(inp.value.trim())}»</span></button>`);
     }
-    out.push(`<button type="button" class="gp-o gp-clr" data-n=""><span class="gp-ph">✕</span><span>${t('gp_none')}</span></button>`);
+    out.push(`<button type="button" class="gk-o gk-clr" data-n=""><span class="gk-ph">✕</span><span>${t('gp_none')}</span></button>`);
     list.innerHTML = out.join('');
-    $$('.gp-o', list).forEach((b) => (b.onclick = () => { val = b.dataset.n; paint(); close(); }));
+    $$('.gk-o', list).forEach((b) => (b.onclick = () => { val = b.dataset.n; paint(); close(); }));
   };
   const close = () => { open = false; pop.classList.add('hidden'); host.classList.remove('open'); };
   btn.onclick = async (e) => {
     e.stopPropagation(); if (open) return close();
-    open = true; host.classList.add('open'); pop.classList.remove('hidden'); inp.value = ''; list.innerHTML = '<div class="gp-h">…</div>';
+    open = true; host.classList.add('open'); pop.classList.remove('hidden'); inp.value = ''; list.innerHTML = '<div class="gk-h">…</div>';
     // on top of everything (the form scrolls), below the button or above it when there is no room
     const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, up = below < 240 && r.top > below;
     Object.assign(pop.style, { position: 'fixed', left: r.left + 'px', width: r.width + 'px', top: up ? 'auto' : r.bottom + 6 + 'px', bottom: up ? innerHeight - r.top + 6 + 'px' : 'auto' });
     list.style.maxHeight = Math.max(160, Math.min(300, (up ? r.top : below) - 70)) + 'px';
     all = await gpGames(); if (!open) return; fill(); inp.focus();
-    const on = $('.gp-o.on', list); if (on) on.scrollIntoView({ block: 'center' });
+    const on = $('.gk-o.on', list); if (on) on.scrollIntoView({ block: 'center' });
   };
   inp.oninput = fill;
-  inp.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter') { e.preventDefault(); const f = $('.gp-o', list); if (f) f.click(); } };
+  inp.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter') { e.preventDefault(); const f = $('.gk-o', list); if (f) f.click(); } };
   document.addEventListener('click', (e) => { if (open && !host.contains(e.target)) close(); });
   gpGames().then((a) => { all = a; paint(); }).catch(() => {});
   paint();
@@ -757,7 +756,7 @@ async function cmPublish(c) {
     <div class="pb2-body">
       <input id="pb-t" class="pb2-title" maxlength="120" placeholder="${esc(L('pb_title_ph'))}" value="${esc(c.name.replace(/\.mp4$/i, '').replace(/ \d{4}-\d\d-\d\d.*$/, ''))}" dir="auto">
       ${long ? `<div class="pb2-min"><span class="pb2-k">${L('pb_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - 60)}" step="1" value="0"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div>` : ''}
-      <div class="pb2-row"><span class="pb2-k">${L('pb_with')}</span><div class="gp" id="pb-gp"></div></div>
+      <div class="pb2-row"><span class="pb2-k">${L('pb_with')}</span><div class="gk" id="pb-gp"></div></div>
       <div class="pb2-row"><span class="pb2-k">${L('pb_share')}</span><button type="button" class="pb2-dc" id="pb-dc" aria-pressed="false" title="${esc(L('pb_dc_t'))}">${icon('i-discord')}<span>${L('pb_dc')}</span></button></div>
       <div class="pb2-sub">${L('pb_file')}</div>
       <button type="button" class="pb2-file" id="pb-file">${icon('i-folder')}<b>${L('pb_on_pc')}</b><span class="num">(${fmtSize(c.size || 0)} | ${fmtTime(c.duration || 0)})</span><i>›</i></button>

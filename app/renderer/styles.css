@@ -2216,10 +2216,8 @@ html[dir=rtl] .hf-gw::after { --fade-dir: right; }
 .sp-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); margin-top: 6px; cursor: pointer; font-size: 12.5px; }
 .sp-row.on { border-color: var(--gold); background: rgba(var(--accent-rgb), .08); }
 
-/* games row: the more clips a game has, the bigger its circle; a game page of its own */
+/* games row: every circle the same size as «All»; a game page of its own */
 .hf-games { align-items: flex-end; }
-.hf-g { width: calc(82px * var(--gs, 1)); }
-.hf-g i { width: calc(70px * var(--gs, 1)); height: calc(70px * var(--gs, 1)); }
 .hf-g small { font: 600 10.5px var(--mono); color: var(--muted); margin-top: -5px; }
 .hf-g.fol i::after { content: ''; position: absolute; top: 3%; inset-inline-end: 3%; width: 13px; height: 13px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2.5px var(--bg); }
 .gp { display: grid; gap: 4px; }
@@ -2735,30 +2733,30 @@ html[dir=rtl] .pb2-dc { padding: 0 6px 0 12px; }
 .ed3-tl .lane .lh .btn { flex: none; }
 
 /* 1.2.8: game picker + who can see a clip */
-.gp { position: relative; min-width: 0; }
-.gp-b { width: 100%; height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 6px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: 600 14px var(--font); cursor: pointer; text-align: start; }
-html[dir=rtl] .gp-b { padding: 0 6px 0 10px; }
-.gp-b:hover, .gp.open .gp-b { border-color: rgba(var(--accent-rgb), .6); }
-.gp.open .gp-b { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .16); }
-.gp-b b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.gp-b i { font-style: normal; color: var(--muted); }
-.gp-b em, .gp-o em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(var(--accent-rgb), .16); color: var(--gold-ink, var(--gold)); white-space: nowrap; }
-.gp-none { flex: 1; color: var(--muted); font-weight: 500; }
-.gp img, .gp-ph { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; flex: none; background: var(--surface-3); display: grid; place-items: center; color: var(--muted); font-size: 13px; }
-.gp-ph svg { width: 16px; height: 16px; }
-.gp-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 18px 48px rgba(0,0,0,.45); overflow: hidden; }
-.gp-pop.hidden { display: none; }
-.gp-s { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.gp-s svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
-.pb2 .gp-s input:not([type=range]) { height: 34px !important; border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; }
-.gp-l { max-height: 260px; overflow-y: auto; padding: 4px; scrollbar-width: thin; }
-.gp-h { padding: 8px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.gp-o { width: 100%; display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13.5px var(--font); cursor: pointer; text-align: start; }
-.gp-o span[dir] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-o:hover { background: var(--surface-2); }
-.gp-o.on { background: rgba(var(--accent-rgb), .14); }
-.gp-o img, .gp-o .gp-ph { width: 26px; height: 26px; }
-.gp-clr span:last-child, .gp-use span:last-child { color: var(--text-2); }
+.gk { position: relative; min-width: 0; }
+.gk-b { width: 100%; height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 6px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: 600 14px var(--font); cursor: pointer; text-align: start; }
+html[dir=rtl] .gk-b { padding: 0 6px 0 10px; }
+.gk-b:hover, .gk.open .gk-b { border-color: rgba(var(--accent-rgb), .6); }
+.gk.open .gk-b { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .16); }
+.gk-b b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.gk-b i { font-style: normal; color: var(--muted); }
+.gk-b em, .gk-o em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(var(--accent-rgb), .16); color: var(--gold-ink, var(--gold)); white-space: nowrap; }
+.gk-none { flex: 1; color: var(--muted); font-weight: 500; }
+.gk img, .gk-ph { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; flex: none; background: var(--surface-3); display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.gk-ph svg { width: 16px; height: 16px; }
+.gk-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 18px 48px rgba(0,0,0,.45); overflow: hidden; }
+.gk-pop.hidden { display: none; }
+.gk-s { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.gk-s svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.pb2 .gk-s input:not([type=range]) { height: 34px !important; border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; }
+.gk-l { max-height: 260px; overflow-y: auto; padding: 4px; scrollbar-width: thin; }
+.gk-h { padding: 8px 8px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.gk-o { width: 100%; display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 500 13.5px var(--font); cursor: pointer; text-align: start; }
+.gk-o span[dir] { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gk-o:hover { background: var(--surface-2); }
+.gk-o.on { background: rgba(var(--accent-rgb), .14); }
+.gk-o img, .gk-o .gk-ph { width: 26px; height: 26px; }
+.gk-clr span:last-child, .gk-use span:last-child { color: var(--text-2); }
 .pb2-vw { position: relative; }
 .pb2-vis { gap: 7px; cursor: pointer; font-family: var(--font); }
 .pb2-vis svg, .pv-vis svg, .pb2-vm svg, .hf-vis svg { width: 16px; height: 16px; flex: none; }
