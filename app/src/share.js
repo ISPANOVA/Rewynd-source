@@ -31,7 +31,9 @@ function request(urlStr, { method = 'GET', headers = {}, body = null, stream = n
       res.on('end', () => resolve({ status: res.statusCode, text: data, json: () => { try { return JSON.parse(data); } catch { return null; } } }));
     });
     req.on('error', reject);
-    req.setTimeout(10 * 60 * 1000, () => req.destroy(new Error('timeout')));
+    // uploads may take long; a plain question to the server gives up after 20 s of silence (a PC that just started can
+    // have a half-ready network, and an answer that never comes left the app waiting forever)
+    req.setTimeout(stream ? 10 * 60 * 1000 : 20 * 1000, () => req.destroy(new Error('timeout')));
     if (stream) {
       let sent = 0;
       const parts = Array.isArray(stream) ? stream : [stream];

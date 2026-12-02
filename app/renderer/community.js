@@ -45,17 +45,33 @@ const FLAG = '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></sv
 const PIN = '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg>';
 
 async function cmLoadMe() {
-  if (!(await call('cm:signedIn'))) { CM.me = null; cmTb(); if (typeof showGate === 'function') showGate(); return null; }
+  if (!(await call('cm:signedIn'))) { CM.me = null; CM.pending = false; cmTb(); if (typeof showGate === 'function') showGate(); return null; }
   // a moment without internet keeps you signed in; only the server saying "sign in first" signs you out here
-  try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; } catch (e) { if (/sign in first|HTTP 401/i.test(String(e && e.message || e))) CM.me = null; }
-  cmTb(); return CM.me;
+  const had = !!CM.me;
+  try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; CM.pending = false; cmRetry(true); }
+  catch (e) { if (/sign in first|HTTP 401/i.test(String(e && e.message || e))) { CM.me = null; CM.pending = false; } else { CM.pending = !CM.me; cmRetry(); } }
+  cmTb();
+  // the account arrived late (the PC had just started and the internet wasn't ready): fill in what was drawn without it
+  if (!had && CM.me && CM.ready && S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
+  return CM.me;
 }
+// still signed in but the server couldn't be reached: try again by itself (3 s, 6 s, … up to a minute), and at once when
+// the internet comes back or the window is opened
+let cmRetryT = null, cmRetryN = 0;
+function cmRetry(done) {
+  clearTimeout(cmRetryT); cmRetryT = null;
+  if (done || CM.me) { cmRetryN = 0; return; }
+  cmRetryT = setTimeout(() => cmLoadMe().catch(() => {}), Math.min(60e3, 3000 * 2 ** cmRetryN++));
+}
+addEventListener('online', () => { if (CM.pending) cmLoadMe().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && CM.pending) cmLoadMe().catch(() => {}); });
 // titlebar: your picture opens your profile, or a sign-in button
 function cmTb() {
   const b = $('#tb-me'); if (!b) return;
-  b.innerHTML = CM.me ? `${avatarHtml(CM.me, 26)}<span>${esc(CM.me.name)}</span>` : `<span>${cmT('signin')}</span>`;
+  // signed in but the account hasn't arrived yet: a small waiting sign, never a wrong "Sign in" button
+  b.innerHTML = CM.me ? `${avatarHtml(CM.me, 26)}<span>${esc(CM.me.name)}</span>` : CM.pending ? '<i class="spin tb-wait"></i>' : `<span>${cmT('signin')}</span>`;
   b.classList.toggle('in', !!CM.me);
-  b.onclick = () => (CM.me ? cmMeMenu(b) : cmSignInModal());
+  b.onclick = () => (CM.me ? cmMeMenu(b) : CM.pending ? cmLoadMe() : cmSignInModal());
   const bell = $('#tb-bell'); if (bell) { bell.hidden = !CM.me; bell.onclick = cmNotes; }
   if (CM.me) cmPollNotes(); else cmSetUnread(0);
   if (typeof adRail === 'function') adRail();

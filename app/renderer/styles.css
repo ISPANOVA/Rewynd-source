@@ -2601,3 +2601,4 @@ html[data-mode=light] .mt-st.st-answered { color: var(--gold-ink); }
 .mt-k::before { content: '·'; margin-inline-end: 8px; }
 .mt-n { flex: none; margin-inline-start: auto; color: var(--muted); font-size: 11px; }
 .mt-k:empty { display: none; }
+.tb-wait { width: 16px; height: 16px; margin: 0 6px; }
