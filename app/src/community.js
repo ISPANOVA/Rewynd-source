@@ -30,7 +30,7 @@ async function api(method, p, body) {
 // What the app showed last time (your account, the games row, the first page of clips) is kept on disk for this
 // sign-in, so a window that opens — even right after Windows starts, before the internet is ready — shows it at once
 // and then brings it up to date. Only for the same sign-in; removed when you sign out.
-const KEEP_PATHS = /^\/api\/s\/(me|games|suggest|feed\?tab=(all|following|top)(&game=[^&]*)?)$/;
+const KEEP_PATHS = /^\/api\/s\/(me|games|games\/all|suggest|feed\?tab=(all|following|top)(&game=[^&]*)?)$/;
 let kept = null, keptFor = '', keepT = null;
 const keepFile = () => path.join(require('electron').app.getPath('userData'), 'account-cache.json');
 const tokId = (t) => crypto.createHash('sha256').update(t).digest('hex').slice(0, 16);
@@ -112,7 +112,7 @@ function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }
 
 /** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
-async function publish(file, { title, game, start = 0, end }, onProgress, onStage) {
+async function publish(file, { title, game, vis, start = 0, end }, onProgress, onStage) {
   share.begin();
   const info = await library.probe(file);
   const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
@@ -124,7 +124,7 @@ async function publish(file, { title, game, start = 0, end }, onProgress, onStag
   if (share.isCancelled()) { try { fs.unlinkSync(tmp); } catch {} throw new Error('CANCELLED'); }
   const size = fs.statSync(tmp).size;
   if (/^(desktop|screenshots|imported)$/i.test(String(game || '').trim())) game = ''; // not a game: the server also checks every name
-  const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', dur: String(Math.round(dur)), w: '1280', h: '720' });
+  const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: '1280', h: '720' });
   onStage && onStage('upload');
   try {
     const r = await share.request(`${cloud()}/api/s/posts?${q}`, { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'video/mp4' }, stream: [tmp], size, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.58) });

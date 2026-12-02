@@ -4,7 +4,7 @@
 // (the person who uploads is told this before posting).
 
 import { clean as filterText } from './filter.js';
-import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey } from './games.js';
+import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey, CATALOG } from './games.js';
 export { warmGames };
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
@@ -24,7 +24,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.2.6-b';
+const SCHEMA_V = '1.2.8-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -71,6 +71,7 @@ async function schema(env) {
   await env.DB.prepare('ALTER TABLE auth_states ADD COLUMN link_uid TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE comments ADD COLUMN reply_to TEXT').run().catch(() => {});
   await env.DB.prepare("ALTER TABLE ticket_msgs ADD COLUMN img TEXT DEFAULT ''").run().catch(() => {}); // a picture in a ticket (pictures only)
+  await env.DB.prepare("ALTER TABLE posts ADD COLUMN vis TEXT DEFAULT 'public'").run().catch(() => {}); // who can see a clip: public / followers / private
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_st ON tickets (status, updated)').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_uid ON tickets (uid, updated)').run().catch(() => {});
   // every account's own sign-in becomes its first identity (Google or Discord); more can be linked later
@@ -245,10 +246,15 @@ function cleanLinks(b) {
   return r;
 }
 function postOut(p, origin) {
-  return { id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked,
+  return { id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked, vis: p.vis || 'public',
     user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '' } };
 }
 const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role`;
+// who can see a clip: everyone (public), the owner's followers, or only the owner (private)
+const VIS = ['public', 'followers', 'private'];
+const PUB = "COALESCE(p.vis, 'public') = 'public'";
+const visOk = (uid) => { const v = String(uid || '').replace(/[^A-Za-z0-9]/g, ''); return v ? `(COALESCE(p.vis, 'public') = 'public' OR p.uid = '${v}' OR (p.vis = 'followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.a = '${v}' AND f.b = p.uid)))` : PUB; };
+const seePost = (env, id, uid) => env.DB.prepare(`SELECT p.uid, p.vis FROM posts p WHERE p.id = ? AND ${visOk(uid)}`).bind(id).first();
 const OK_USER = 'COALESCE(u.banned, 0) = 0';
 const VIEW_MARKS = [100, 500, 1000, 5000, 10000, 50000, 100000, 1000000];
 // someone did something to your clip / your account: one line in your notifications (never for your own actions)
@@ -567,12 +573,13 @@ export async function social(req, env, url, ctx) {
     // the game: only a real one, by its proper name (checked against Steam / Wikipedia); a window title or "Desktop" is not a game
     let game = clean(url.searchParams.get('game'), 60);
     if (game) { const gm = await gameMeta(env, game).catch(() => null); game = gm && gm.ok === 1 ? gm.name : gm && gm.ok === -1 ? game : ''; }
+    const vis = VIS.includes(url.searchParams.get('vis')) ? url.searchParams.get('vis') : 'public';
     const removed = await makeRoom(env, len);
     const id = rnd(10), vkey = `s/v/${id}.mp4`;
     await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
-    await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)')
-      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now()).run();
-    return J({ id, removedOld: removed });
+    await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)')
+      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now(), vis).run();
+    return J({ id, vis, removedOld: removed });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/thumb$/.exec(p)) && M === 'PUT') {
     if (!uid) return need();
@@ -586,6 +593,14 @@ export async function social(req, env, url, ctx) {
   }
   // what Qumrh knows about a game name (real game or not, proper name, cover) — public, the result is kept
   if (p === '/api/s/gamecheck') { const n = clean(url.searchParams.get('name'), 60); if (!n) return J({ error: 'name' }, 400); const g = await gameMeta(env, n).catch((e) => ({ error: String(e.message || e) })); return J({ ...g, cover: g.ok === 1 ? coverUrl(origin, g.name) : '' }); }
+  // every game Qumrh knows (for the game picker when posting): name + cover
+  if (p === '/api/s/games/all') {
+    const mm = await metaMap(env), out = [], seen = new Set();
+    for (const g of mm.values()) { const k = gkey(g.name); if (seen.has(k)) continue; seen.add(k); out.push({ name: g.name, cover: g.cover ? coverUrl(origin, g.name) : '' }); }
+    for (const n of CATALOG) { const k = gkey(n); if (seen.has(k)) continue; seen.add(k); out.push({ name: n, cover: '' }); }
+    out.sort((a, b) => a.name.localeCompare(b.name));
+    return new Response(JSON.stringify({ games: out }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  }
   if (p === '/api/s/games') {
     await tidyGames(env, 3).catch(() => {}); // older clips: proper game names, and no more "games" that aren't
     const warm = warmGames(env, 6).catch(() => {});
@@ -600,14 +615,14 @@ export async function social(req, env, url, ctx) {
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     const week = now() - 7 * 864e5;
     const [st, fo, me, top, tk] = await Promise.all([
-      env.DB.prepare(`SELECT COUNT(*) n, COUNT(DISTINCT p.uid) players, COALESCE(SUM(p.created > ?), 0) wk, COALESCE(SUM(p.views), 0) views FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.game = ?`).bind(week, gname).first(),
+      env.DB.prepare(`SELECT COUNT(*) n, COUNT(DISTINCT p.uid) players, COALESCE(SUM(p.created > ?), 0) wk, COALESCE(SUM(p.views), 0) views FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${PUB} AND p.game = ?`).bind(week, gname).first(),
       env.DB.prepare('SELECT COUNT(*) n FROM game_follows WHERE game = ?').bind(gname).first(),
       uid ? env.DB.prepare('SELECT 1 x FROM game_follows WHERE uid = ? AND game = ?').bind(uid, gname).first() : null,
-      env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.game = ? AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname, week).all(),
-      env.DB.prepare(`SELECT tkey FROM posts WHERE game = ? AND tkey IS NOT NULL ORDER BY likes DESC, created DESC LIMIT 1`).bind(gname).first()
+      env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.game = ? AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname, week).all(),
+      env.DB.prepare(`SELECT tkey FROM posts p WHERE p.game = ? AND ${PUB} AND p.tkey IS NOT NULL ORDER BY p.likes DESC, p.created DESC LIMIT 1`).bind(gname).first()
     ]);
     let best = top.results || [], allTime = false;
-    if (best.length < 3) { best = (await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.game = ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname).all()).results || []; allTime = true; }
+    if (best.length < 3) { best = (await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.game = ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname).all()).results || []; allTime = true; }
     return J({ game: gameOut(origin, m || { name: gname }, st ? st.n : 0, tk && tk.tkey), stats: { posts: st ? st.n : 0, players: st ? st.players : 0, week: st ? st.wk : 0, views: st ? st.views : 0, followers: fo ? fo.n : 0 }, following: !!me, allTime, top: best.map((x) => postOut(x, origin)) });
   }
   if (p === '/api/s/game/follow' && (M === 'POST' || M === 'DELETE')) {
@@ -625,11 +640,11 @@ export async function social(req, env, url, ctx) {
     let q;
     if (tab === 'following') {
       if (!uid) return need();
-      q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created < ? AND (p.uid IN (SELECT b FROM follows WHERE a = ?) OR p.uid = ? OR p.game IN (SELECT game FROM game_follows WHERE uid = ?)) ORDER BY p.created DESC LIMIT 20`).bind(before, uid, uid, uid);
+      q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.created < ? AND (p.uid IN (SELECT b FROM follows WHERE a = ?) OR p.uid = ? OR p.game IN (SELECT game FROM game_follows WHERE uid = ?)) ORDER BY p.created DESC LIMIT 20`).bind(before, uid, uid, uid);
     } else if (tab === 'top') {
-      q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 30`).bind(now() - 7 * 864e5);
-    } else if (game) q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created < ? AND p.game = ? ORDER BY p.created DESC LIMIT 20`).bind(before, game);
-    else q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND p.created < ? ORDER BY p.created DESC LIMIT 20`).bind(before);
+      q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 30`).bind(now() - 7 * 864e5);
+    } else if (game) q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.created < ? AND p.game = ? ORDER BY p.created DESC LIMIT 20`).bind(before, game);
+    else q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.created < ? ORDER BY p.created DESC LIMIT 20`).bind(before);
     const { results } = await q.all();
     return J({ posts: (results || []).map((x) => postOut(x, origin)) });
   }
@@ -639,10 +654,10 @@ export async function social(req, env, url, ctx) {
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
     const [posts, fo, fi, st, me] = await Promise.all([
-      env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.uid = ? ORDER BY p.created DESC LIMIT 60`).bind(u.id).all(),
+      env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.uid = ? AND ${visOk(uid)} ORDER BY p.created DESC LIMIT 60`).bind(u.id).all(),
       env.DB.prepare('SELECT COUNT(*) n FROM follows WHERE b = ?').bind(u.id).first(),
       env.DB.prepare('SELECT COUNT(*) n FROM follows WHERE a = ?').bind(u.id).first(),
-      env.DB.prepare('SELECT COALESCE(SUM(likes),0) l, COALESCE(SUM(views),0) v, COUNT(*) n FROM posts WHERE uid = ?').bind(u.id).first(),
+      env.DB.prepare(`SELECT COALESCE(SUM(p.likes),0) l, COALESCE(SUM(p.views),0) v, COUNT(*) n FROM posts p WHERE p.uid = ? AND ${visOk(uid)}`).bind(u.id).first(),
       uid ? env.DB.prepare('SELECT 1 x FROM follows WHERE a = ? AND b = ?').bind(uid, u.id).first() : null,
     ]);
     return J({ user: { ...userOut(u, origin), followers: fo.n, following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me }, posts: (posts.results || []).map((x) => postOut(x, origin)) });
@@ -655,15 +670,22 @@ export async function social(req, env, url, ctx) {
       if (!post || post.uid !== uid) return J({ error: 'not yours' }, 403);
       await deletePost(env, post); return J({ ok: true });
     }
+    if (M === 'PATCH') { // the owner changes who can see the clip
+      if (!uid) return need();
+      const b = await req.json().catch(() => ({})); if (!VIS.includes(b.vis)) return J({ error: 'vis' }, 400);
+      const r = await env.DB.prepare('UPDATE posts SET vis = ? WHERE id = ? AND uid = ?').bind(b.vis, id, uid).run();
+      if (!r.meta.changes) return J({ error: 'not yours' }, 403);
+      return J({ ok: true, vis: b.vis });
+    }
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
-    const post = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ${OK_USER}`).bind(id).first();
+    const post = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ${OK_USER} AND ${visOk(uid)}`).bind(id).first();
     if (!post) return J({ error: 'not found' }, 404);
     const { results } = await env.DB.prepare(`SELECT c.id, c.body, c.created, c.reply_to, u.handle, u.name, u.avatar, u.verified, u.role, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? AND ${OK_USER} ORDER BY c.created ASC LIMIT 200`).bind(id).all();
     return J({ post: postOut(post, origin), comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, replyTo: c.reply_to || null, mine: c.uid === uid, canDelete: !!uid && (c.uid === uid || post.uid === uid), user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '' } })) });
   }
   // one view per person (signed in: the account; otherwise the network address, hashed), never the clip's own owner
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/view$/.exec(p)) && M === 'POST') {
-    const post = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (!post) return J({ ok: true });
+    const post = await seePost(env, m[1], uid); if (!post) return J({ ok: true });
     if (uid && uid === post.uid) return J({ ok: true, own: true });
     let viewer = uid ? 'u:' + uid : '';
     if (!viewer) { const ip = req.headers.get('cf-connecting-ip') || ''; const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip + '|' + (req.headers.get('user-agent') || '') + '|rw')); viewer = 'a:' + [...new Uint8Array(d)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join(''); }
@@ -678,6 +700,7 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/like$/.exec(p))) {
     if (!uid) return need();
+    if (M === 'POST' && !(await seePost(env, m[1], uid))) return J({ error: 'not found' }, 404);
     if (M === 'POST') { const r = await env.DB.prepare('INSERT OR IGNORE INTO likes (pid, uid, created) VALUES (?, ?, ?)').bind(m[1], uid, now()).run(); if (r.meta.changes) { await env.DB.prepare('UPDATE posts SET likes = likes + 1 WHERE id = ?').bind(m[1]).run(); const o = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (o) await notify(env, o.uid, uid, 'like', m[1]); } }
     if (M === 'DELETE') { const r = await env.DB.prepare('DELETE FROM likes WHERE pid = ? AND uid = ?').bind(m[1], uid).run(); if (r.meta.changes) await env.DB.prepare('UPDATE posts SET likes = MAX(0, likes - 1) WHERE id = ?').bind(m[1]).run(); }
     const x = await env.DB.prepare('SELECT likes FROM posts WHERE id = ?').bind(m[1]).first();
@@ -686,7 +709,7 @@ export async function social(req, env, url, ctx) {
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/comments$/.exec(p)) && M === 'POST') {
     if (!uid) return need();
     const b = await req.json().catch(() => ({})); let body = clean(b.body, 500); if (!body) return J({ error: 'empty' }, 400);
-    const o = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(m[1]).first(); if (!o) return J({ error: 'not found' }, 404);
+    const o = await seePost(env, m[1], uid); if (!o) return J({ error: 'not found' }, 404);
     const cfg = await sget(env);
     // slow down spam: a few comments a minute, and never the same words twice in a row
     if (uid !== OWNER_ID) {
@@ -730,7 +753,7 @@ export async function social(req, env, url, ctx) {
     const like = `%${q.replace(/[%_]/g, '')}%`;
     const [us, gs] = await Promise.all([
       env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE ${OK_USER} AND (u.handle LIKE ? OR lower(u.name) LIKE ?) ORDER BY (u.handle = ?) DESC, (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) DESC LIMIT 12`).bind(like, like, q).all(),
-      env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT key FROM game_icons gi WHERE gi.name = p.game) icon, (SELECT tkey FROM posts q2 WHERE q2.game = p.game AND q2.tkey IS NOT NULL ORDER BY q2.created DESC LIMIT 1) tkey FROM posts p WHERE p.game != '' AND lower(p.game) LIKE ? GROUP BY p.game ORDER BY n DESC LIMIT 8`).bind(like).all(),
+      env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT key FROM game_icons gi WHERE gi.name = p.game) icon, (SELECT tkey FROM posts q2 WHERE q2.game = p.game AND COALESCE(q2.vis, 'public') = 'public' AND q2.tkey IS NOT NULL ORDER BY q2.created DESC LIMIT 1) tkey FROM posts p WHERE p.game != '' AND ${PUB} AND lower(p.game) LIKE ? GROUP BY p.game ORDER BY n DESC LIMIT 8`).bind(like).all(),
     ]);
     return J({ users: (us.results || []).map((u) => userOut(u, origin)), games: await (async () => { const mm = await metaMap(env); return (gs.results || []).map((g) => { const m = mm.get(gkey(g.game)); return m ? gameOut(origin, m, g.n, g.tkey) : null; }).filter(Boolean); })() });
   }
@@ -815,7 +838,7 @@ export async function socialPage(req, env, url) {
   // a link's own little player (X / Twitter cards, sites that embed through oEmbed): just the clip, playing
   if ((m = /^\/e\/([A-Za-z0-9_-]{1,40})$/.exec(p))) {
     await schema(env);
-    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0').bind(m[1]).first();
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + PUB).bind(m[1]).first();
     if (!x) return new Response('not found', { status: 404 });
     const v = media(url.origin, x.vkey), poster = x.tkey ? media(url.origin, x.tkey) : '';
     return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(x.title)} — Qumrh</title>
@@ -828,7 +851,7 @@ export async function socialPage(req, env, url) {
     const q = /\/p\/([A-Za-z0-9_-]{1,40})/.exec(url.searchParams.get('url') || '');
     if (!q) return new Response('not found', { status: 404 });
     await schema(env);
-    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ?').bind(q[1]).first();
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ' + PUB).bind(q[1]).first();
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
@@ -843,7 +866,7 @@ export async function socialPage(req, env, url) {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
   } else {
-    const x = await env.DB.prepare('SELECT p.id, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0').bind(m[2]).first();
+    const x = await env.DB.prepare('SELECT p.id, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + PUB).bind(m[2]).first();
     if (x) {
       title = x.title || x.game || 'Qumrh clip';
       desc = [x.game, `@${x.handle}`, x.likes ? `❤ ${x.likes}` : '', x.views ? `▶ ${x.views}` : ''].filter(Boolean).join(' · ');

@@ -213,7 +213,7 @@ export async function warmGames(env, max = 6, extra = []) {
 /** The games row: only games someone has posted a clip of (most clips first), each with its picture. */
 export async function gameRow(env, origin) {
   const meta = new Map(((await env.DB.prepare(`SELECT key, name, cover, logo, c1, c2, text FROM ${T} WHERE ok = 1`).all()).results || []).map((r) => [r.key, r]));
-  const posted = ((await env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT tkey FROM posts q WHERE q.game = p.game AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND COALESCE(u.banned, 0) = 0 GROUP BY p.game ORDER BY n DESC`).all()).results || []);
+  const posted = ((await env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT tkey FROM posts q WHERE q.game = p.game AND COALESCE(q.vis, 'public') = 'public' AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND COALESCE(p.vis, 'public') = 'public' AND COALESCE(u.banned, 0) = 0 GROUP BY p.game ORDER BY n DESC`).all()).results || []);
   const out = [], seen = new Set();
   for (const p of posted) {
     const m = meta.get(gkey(p.game)); if (!m) continue;

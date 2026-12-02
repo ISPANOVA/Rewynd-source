@@ -376,7 +376,7 @@ function cmFeedErr(el, e) {
 function cmPostHtml(p) {
   return `<article class="hf-t" data-post="${p.id}">
     <div class="hf-th" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : ''}
-      <span class="hf-pl">${ICO.play}</span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}${p.game ? `<span class="hf-gm" dir="auto">${esc(p.game)}</span>` : ''}
+      <span class="hf-pl">${ICO.play}</span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}${p.game ? `<span class="hf-gm" dir="auto">${esc(p.game)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="hf-vis" title="${esc(t('vis_' + p.vis))}">${VIS_ICO[p.vis] || ''}</span>` : ''}
       ${CM.me && p.user.id === CM.me.id ? `<button class="cm-x" data-del="${p.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}</div>
     <div class="hf-meta"><span data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 34)}</span>
       <div class="hf-tx"><b dir="auto" data-open="${p.id}" title="${esc(p.title || '')}">${esc(p.title || p.game || '—')}</b>
@@ -441,12 +441,24 @@ async function cmOpenPost(id) {
       <div class="cm-pv-s">
         <header class="cm-ph" data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 40)}<div class="cm-who"><b>${nameHtml(p.user)}</b><span><bdi dir="ltr">@${esc(p.user.handle)}</bdi> · ${ago(p.created)}</span></div></header>
         ${p.title ? `<p class="cm-title" dir="auto">${esc(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
-        <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><span class="grow"></span><button class="cm-a dc" data-dshare="${p.id}" title="${cmT('share_dc')}">${ICO.discord}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
+        <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span>${CM.me && p.user.id === CM.me.id ? `<div class="pb2-vw up"><button type="button" class="cm-a pv-vis" id="pv-vis"></button><div class="pb2-vm hidden" id="pv-vm" role="menu"></div></div>` : ''}<span class="grow"></span><button class="cm-a dc" data-dshare="${p.id}" title="${cmT('share_dc')}">${ICO.discord}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
         <div class="cm-cs" id="cm-cs">${cmThread(r.comments) || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
         ${CM.me ? `<div class="cm-rto" id="cm-rto" hidden><span></span><button type="button" class="cm-x" id="cm-rto-x">✕</button></div><form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="cm-emo-b" type="button" id="cm-emo" title="${cmT('emoji')}" aria-label="${cmT('emoji')}">😊</button><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
       </div>`;
     call('cm:api', 'POST', `/api/s/posts/${p.id}/view`).catch(() => {});
     const el = m.el;
+    if ($('#pv-vis', el)) {
+      const vb = $('#pv-vis', el), vm = $('#pv-vm', el);
+      const paintV = () => {
+        const v = p.vis || 'public';
+        vb.innerHTML = `${VIS_ICO[v]}<span>${t('vis_' + v)}</span>`; vb.title = t('vis_who');
+        vm.innerHTML = VIS_KEYS.map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === v}" data-v="${k}">${VIS_ICO[k]}<span><b>${t('vis_' + k)}</b><small>${t('vis_' + k + '_d')}</small></span>${k === v ? '<em>✓</em>' : ''}</button>`).join('');
+        $$('[data-v]', vm).forEach((b) => (b.onclick = () => { vm.classList.add('hidden'); if (b.dataset.v !== (p.vis || 'public')) cmSetVis(p, b.dataset.v, () => { paintV(); const f = cmFind(p.id); if (f) f.vis = p.vis; }); }));
+      };
+      paintV();
+      vb.onclick = (e) => { e.stopPropagation(); vm.classList.toggle('hidden'); };
+      el.addEventListener('click', (e) => { if (!e.target.closest('.pb2-vw')) vm.classList.add('hidden'); });
+    }
     { const pv = $('.cm-pv-v video', el); if (pv) qPlayer(pv, { keys: true }); }
     $$('[data-like]', el).forEach((b) => (b.onclick = () => cmLike(b)));
     $$('[data-copy]', el).forEach((b) => (b.onclick = async () => { call('share:copyText', `${await call('cm:cloud')}/p/${p.id}`); flash(t('copied')); }));
@@ -462,7 +474,7 @@ async function cmOpenPost(id) {
       const rb = e.target.closest('[data-creply]'); if (rb) { if (!CM.me) { m.close(); return cmSignInModal(); } setReply(rb.dataset.creply, rb.dataset.h); }
       const mb = e.target.closest('[data-mention]'); if (mb) { m.close(); cmProfile(mb.dataset.mention); }
     });
-    $$('[data-dshare]', el).forEach((b) => (b.onclick = () => cmShareDiscord(p.id)));
+    $$('[data-dshare]', el).forEach((b) => (b.onclick = () => ((p.vis || 'public') === 'public' ? cmShareDiscord(p.id) : flash(t('pb_dc_pub'), 4000))));
     if ($('#cm-cf-in', el)) $('#cm-cf-in', el).onclick = () => { m.close(); cmSignInModal(); };
     if ($('#cm-emo', el)) $('#cm-emo', el).onclick = (e) => cmEmoji(e.currentTarget, $('#cm-cf input', el));
     if ($('#cm-cf', el)) $('#cm-cf', el).onsubmit = async (e) => {
@@ -663,31 +675,114 @@ function cmPickClip() {
     <div class="cm-pick">${vids.length ? vids.map((c) => `<button class="cm-pk" data-f="${esc(c.file)}">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" loading="lazy">` : '<span></span>'}<b>${esc(c.name.replace(/\.mp4$/i, ''))}</b><i class="num">${c.duration ? fmtTime(c.duration) : ''}</i></button>`).join('') : `<p class="muted">${cmT('no_clips')}</p>`}</div>`);
   $$('[data-f]', m.el).forEach((b) => (b.onclick = () => { m.close(); const c = S.clips.find((x) => x.file === b.dataset.f); if (c) cmPublish(c); }));
 }
+// ---------- who can see a clip ----------
+const VIS_KEYS = ['public', 'followers', 'private'];
+const VIS_ICO = {
+  public: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9s1.2-6.2 3.8-9z"/></svg>',
+  followers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg>',
+  private: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
+};
+// the owner changes who can see a clip that is already posted
+async function cmSetVis(p, v, after) {
+  try { const r = await call('cm:api', 'PATCH', `/api/s/posts/${p.id}`, { vis: v }); p.vis = r.vis; flash(t('vis_set') + ' ' + t('vis_' + r.vis)); after && after(r.vis); } catch (e) { flash(friendly(e.message), 4000, { kind: 'err' }); }
+}
+
+// ---------- the game picker: every game Qumrh knows, the one being played first ----------
+let GP_ALL = null;
+async function gpGames() {
+  if (GP_ALL) return GP_ALL;
+  const kept = await call('cm:kept', '/api/s/games/all').catch(() => null);
+  if (kept && kept.games && kept.games.length) { GP_ALL = kept.games; call('cm:api', 'GET', '/api/s/games/all').then((r) => { if (r && r.games && r.games.length) GP_ALL = r.games; }).catch(() => {}); return GP_ALL; }
+  const r = await call('cm:api', 'GET', '/api/s/games/all').catch(() => null);
+  GP_ALL = (r && r.games) || []; return GP_ALL;
+}
+function gamePicker(host, { value = '', detected = '' } = {}) {
+  let val = value, all = [], open = false;
+  const gkey = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
+  const art = (g) => g && g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : `<span class="gp-ph">${ICO.pad}</span>`;
+  const find = (n) => all.find((g) => gkey(g.name) === gkey(n));
+  host.innerHTML = `<button type="button" class="gp-b" aria-haspopup="listbox"></button>
+    <div class="gp-pop hidden" role="listbox"><div class="gp-s">${icon('i-search')}<input type="text" maxlength="60" placeholder="${esc(t('gp_search'))}" dir="auto"></div><div class="gp-l"></div></div>`;
+  const btn = $('.gp-b', host), pop = $('.gp-pop', host), inp = $('input', pop), list = $('.gp-l', pop);
+  const paint = () => {
+    const g = find(val);
+    btn.innerHTML = val ? `${art(g)}<b dir="auto">${esc(g ? g.name : val)}</b>${detected && gkey(val) === gkey(detected) ? `<em>${t('gp_detected')}</em>` : ''}<i>⌄</i>` : `<span class="gp-ph">${ICO.pad}</span><span class="gp-none">${t('pb_game_ph')}</span><i>⌄</i>`;
+  };
+  const row = (g, tag) => `<button type="button" role="option" class="gp-o${gkey(g.name) === gkey(val) ? ' on' : ''}" data-n="${esc(g.name)}">${art(g)}<span dir="auto">${esc(g.name)}</span>${tag ? `<em>${tag}</em>` : ''}</button>`;
+  const fill = () => {
+    const q = gkey(inp.value), out = [];
+    if (!q) {
+      if (detected) out.push(`<div class="gp-h">${t('gp_detected')}</div>` + row(find(detected) || { name: detected }, ''));
+      out.push(`<div class="gp-h">${t('gp_all')} <span class="num">${all.length}</span></div>`);
+      out.push(all.map((g) => row(g)).join(''));
+    } else {
+      const hits = all.filter((g) => gkey(g.name).includes(q)).sort((a, b) => (gkey(b.name).startsWith(q) ? 1 : 0) - (gkey(a.name).startsWith(q) ? 1 : 0));
+      out.push(hits.slice(0, 80).map((g) => row(g)).join(''));
+      if (!all.some((g) => gkey(g.name) === q)) out.push(`<button type="button" class="gp-o gp-use" data-n="${esc(inp.value.trim())}"><span class="gp-ph">+</span><span dir="auto">${t('gp_use')} «${esc(inp.value.trim())}»</span></button>`);
+    }
+    out.push(`<button type="button" class="gp-o gp-clr" data-n=""><span class="gp-ph">✕</span><span>${t('gp_none')}</span></button>`);
+    list.innerHTML = out.join('');
+    $$('.gp-o', list).forEach((b) => (b.onclick = () => { val = b.dataset.n; paint(); close(); }));
+  };
+  const close = () => { open = false; pop.classList.add('hidden'); host.classList.remove('open'); };
+  btn.onclick = async (e) => {
+    e.stopPropagation(); if (open) return close();
+    open = true; host.classList.add('open'); pop.classList.remove('hidden'); inp.value = ''; list.innerHTML = '<div class="gp-h">…</div>';
+    // on top of everything (the form scrolls), below the button or above it when there is no room
+    const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, up = below < 240 && r.top > below;
+    Object.assign(pop.style, { position: 'fixed', left: r.left + 'px', width: r.width + 'px', top: up ? 'auto' : r.bottom + 6 + 'px', bottom: up ? innerHeight - r.top + 6 + 'px' : 'auto' });
+    list.style.maxHeight = Math.max(160, Math.min(300, (up ? r.top : below) - 70)) + 'px';
+    all = await gpGames(); if (!open) return; fill(); inp.focus();
+    const on = $('.gp-o.on', list); if (on) on.scrollIntoView({ block: 'center' });
+  };
+  inp.oninput = fill;
+  inp.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter') { e.preventDefault(); const f = $('.gp-o', list); if (f) f.click(); } };
+  document.addEventListener('click', (e) => { if (open && !host.contains(e.target)) close(); });
+  gpGames().then((a) => { all = a; paint(); }).catch(() => {});
+  paint();
+  return { value: () => val };
+}
+
 async function cmPublish(c) {
   if (!CM.me) { await cmLoadMe(); if (!CM.me) return cmSignInModal(() => cmPublish(c)); }
   const long = (c.duration || 0) > 60.5, L = (k) => t(k);
-  const kg = await call('cm:kept', '/api/s/games').catch(() => null);
-  const games = [...new Set([c.game, ...((kg && kg.games) || []).map((g) => g.name)].filter((x) => x && !/^(desktop|screenshots|imported)$/i.test(x)))];
+  const notGame = (x) => !x || /^(desktop|screenshots|imported)$/i.test(x);
+  const detected = notGame(c.game) ? '' : c.game;
+  let vis = 'public'; try { vis = VIS_KEYS.includes(localStorage.getItem('pbVis')) ? localStorage.getItem('pbVis') : 'public'; } catch {}
   const m = modal(`<div class="pb2">
     <header class="pb2-h">${avatarHtml(CM.me, 34)}<b dir="auto">${esc(CM.me.name || CM.me.handle)}</b><span class="grow"></span><button class="pb2-x" data-close aria-label="✕">✕</button></header>
     <div class="pb2-media"><video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata" ${long ? '' : 'autoplay loop'}></video><span class="cm-dur num" id="pb-dur">${long ? '0:00 – 1:00' : fmtTime(c.duration || 0)}</span></div>
     <div class="pb2-body">
       <input id="pb-t" class="pb2-title" maxlength="120" placeholder="${esc(L('pb_title_ph'))}" value="${esc(c.name.replace(/\.mp4$/i, '').replace(/ \d{4}-\d\d-\d\d.*$/, ''))}" dir="auto">
       ${long ? `<div class="pb2-min"><span class="pb2-k">${L('pb_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - 60)}" step="1" value="0"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div>` : ''}
-      <div class="pb2-row"><span class="pb2-k">${L('pb_with')}</span><input id="pb-g" maxlength="60" list="pb-games" placeholder="${esc(L('pb_game_ph'))}" value="${esc(c.game || '')}" dir="auto"><datalist id="pb-games">${games.map((g) => `<option value="${esc(g)}">`).join('')}</datalist></div>
+      <div class="pb2-row"><span class="pb2-k">${L('pb_with')}</span><div class="gp" id="pb-gp"></div></div>
       <div class="pb2-row"><span class="pb2-k">${L('pb_share')}</span><button type="button" class="pb2-dc" id="pb-dc" aria-pressed="false" title="${esc(L('pb_dc_t'))}">${icon('i-discord')}<span>${L('pb_dc')}</span></button></div>
       <div class="pb2-sub">${L('pb_file')}</div>
       <button type="button" class="pb2-file" id="pb-file">${icon('i-folder')}<b>${L('pb_on_pc')}</b><span class="num">(${fmtSize(c.size || 0)} | ${fmtTime(c.duration || 0)})</span><i>›</i></button>
       <details class="pb2-adv"><summary>${L('pb_adv')}</summary><div class="cm-policy">${icon('i-info')}<span>${cmT('policy')}</span></div></details>
     </div>
     <footer class="pb2-f">
-      <span class="pb2-chip">${L('pb_public')}</span><span class="pb2-chip num">720p</span><span class="grow"></span>
+      <div class="pb2-vw"><button type="button" class="pb2-chip pb2-vis" id="pb-vis" aria-haspopup="menu"></button><div class="pb2-vm hidden" id="pb-vm" role="menu"></div></div><span class="pb2-chip num" title="${esc(L('pb_quality'))}">720p</span><span class="grow"></span>
       <div class="pb2-prog hidden" id="pb-pr"><div class="pb2-pt"><span id="pb-st">${L('pb_compress')}</span><b class="num" id="pb-pct">0%</b></div><div class="bar"><div></div></div></div>
       <button class="btn ghost hidden" id="pb-cancel">✕ ${t('cancel')}</button>
       <button class="btn brass" id="pb-go">${cmT('publish')}</button>
     </footer></div>`, { paper: false });
   m.el.classList.add('pb2-m');
   let posting = false;
+  const gp = gamePicker($('#pb-gp', m.el), { value: detected, detected });
+  // who can see it: everyone / followers / only me (Discord sharing needs a public clip)
+  const dcB = $('#pb-dc', m.el), vb = $('#pb-vis', m.el), vm = $('#pb-vm', m.el);
+  const setVis = (v) => {
+    vis = v; try { localStorage.setItem('pbVis', v); } catch {}
+    vb.innerHTML = `${VIS_ICO[v]}<span>${L('vis_' + v)}</span><i>⌄</i>`;
+    vm.innerHTML = VIS_KEYS.map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === v}" data-v="${k}">${VIS_ICO[k]}<span><b>${L('vis_' + k)}</b><small>${L('vis_' + k + '_d')}</small></span>${k === v ? '<em>✓</em>' : ''}</button>`).join('');
+    $$('[data-v]', vm).forEach((b) => (b.onclick = () => { setVis(b.dataset.v); vm.classList.add('hidden'); }));
+    const pub = v === 'public'; dcB.disabled = !pub; dcB.title = pub ? L('pb_dc_t') : L('pb_dc_pub');
+    if (!pub) { dcB.setAttribute('aria-pressed', 'false'); dcB.classList.remove('on'); }
+  };
+  setVis(vis);
+  vb.onclick = (e) => { e.stopPropagation(); vm.classList.toggle('hidden'); };
+  m.el.addEventListener('click', (e) => { if (!e.target.closest('.pb2-vw')) vm.classList.add('hidden'); });
   const stop = () => { const v = $('#pb-v', m.el); if (v) v.pause(); };
   $$('[data-close]', m.el).forEach((x) => (x.onclick = () => { stop(); if (posting) call('share:cancel').catch(() => {}); off(); m.close(); }));
   $('#pb-file', m.el).onclick = () => call('lib:reveal', c.file);
@@ -720,14 +815,14 @@ async function cmPublish(c) {
     else prog(p);
   });
   // while it posts, the footer becomes the progress (with Cancel), like a download bar
-  const busy = (on) => { posting = on; $('#pb-pr', m.el).classList.toggle('hidden', !on); $('#pb-cancel', m.el).classList.toggle('hidden', !on); $('#pb-go', m.el).classList.toggle('hidden', on); $$('.pb2-chip', m.el).forEach((x) => x.classList.toggle('hidden', on)); };
+  const busy = (on) => { posting = on; $('#pb-pr', m.el).classList.toggle('hidden', !on); $('#pb-cancel', m.el).classList.toggle('hidden', !on); $('#pb-go', m.el).classList.toggle('hidden', on); $$('.pb2-chip', m.el).forEach((x) => x.classList.toggle('hidden', on)); vm.classList.add('hidden'); };
   $('#pb-cancel', m.el).onclick = () => call('share:cancel').catch(() => {});
   $('#pb-go', m.el).onclick = async () => {
     const title = $('#pb-t', m.el).value.trim();
     if (!title) { $('#pb-t', m.el).focus(); return; }
     stop(); busy(true); prog(0); $('#pb-st', m.el).textContent = t('pb_compress');
     try {
-      const r = await call('cm:publish', c.file, { title, game: $('#pb-g', m.el).value.trim(), start: long ? from : 0, end: long ? from + 60 : undefined });
+      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, start: long ? from : 0, end: long ? from + 60 : undefined });
       const dc = $('#pb-dc', m.el).getAttribute('aria-pressed') === 'true';
       off(); m.close(); if (window.rwSpin) rwSpin();
       if (dc && r && r.id) cmShareDiscord(r.id);
