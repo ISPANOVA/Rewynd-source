@@ -474,7 +474,7 @@ async function cmOpenPost(id) {
       const rb = e.target.closest('[data-creply]'); if (rb) { if (!CM.me) { m.close(); return cmSignInModal(); } setReply(rb.dataset.creply, rb.dataset.h); }
       const mb = e.target.closest('[data-mention]'); if (mb) { m.close(); cmProfile(mb.dataset.mention); }
     });
-    $$('[data-dshare]', el).forEach((b) => (b.onclick = () => ((p.vis || 'public') === 'public' ? cmShareDiscord(p.id) : flash(t('pb_dc_pub'), 4000))));
+    $$('[data-dshare]', el).forEach((b) => (b.onclick = () => (VIS_LINK(p.vis) ? cmShareDiscord(p.id) : flash(t('pb_dc_pub'), 4000))));
     if ($('#cm-cf-in', el)) $('#cm-cf-in', el).onclick = () => { m.close(); cmSignInModal(); };
     if ($('#cm-emo', el)) $('#cm-emo', el).onclick = (e) => cmEmoji(e.currentTarget, $('#cm-cf input', el));
     if ($('#cm-cf', el)) $('#cm-cf', el).onsubmit = async (e) => {
@@ -676,9 +676,11 @@ function cmPickClip() {
   $$('[data-f]', m.el).forEach((b) => (b.onclick = () => { m.close(); const c = S.clips.find((x) => x.file === b.dataset.f); if (c) cmPublish(c); }));
 }
 // ---------- who can see a clip ----------
-const VIS_KEYS = ['public', 'followers', 'private'];
+const VIS_KEYS = ['public', 'unlisted', 'followers', 'private'];
+const VIS_LINK = (v) => !v || v === 'public' || v === 'unlisted'; // a link opens it for anyone
 const VIS_ICO = {
   public: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9s1.2-6.2 3.8-9z"/></svg>',
+  unlisted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
   followers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg>',
   private: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
 };
@@ -777,7 +779,7 @@ async function cmPublish(c) {
     vb.innerHTML = `${VIS_ICO[v]}<span>${L('vis_' + v)}</span><i>⌄</i>`;
     vm.innerHTML = VIS_KEYS.map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === v}" data-v="${k}">${VIS_ICO[k]}<span><b>${L('vis_' + k)}</b><small>${L('vis_' + k + '_d')}</small></span>${k === v ? '<em>✓</em>' : ''}</button>`).join('');
     $$('[data-v]', vm).forEach((b) => (b.onclick = () => { setVis(b.dataset.v); vm.classList.add('hidden'); }));
-    const pub = v === 'public'; dcB.disabled = !pub; dcB.title = pub ? L('pb_dc_t') : L('pb_dc_pub');
+    const pub = VIS_LINK(v); dcB.disabled = !pub; dcB.title = pub ? L('pb_dc_t') : L('pb_dc_pub');
     if (!pub) { dcB.setAttribute('aria-pressed', 'false'); dcB.classList.remove('on'); }
   };
   setVis(vis);

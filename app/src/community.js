@@ -124,7 +124,7 @@ async function publish(file, { title, game, vis, start = 0, end }, onProgress, o
   if (share.isCancelled()) { try { fs.unlinkSync(tmp); } catch {} throw new Error('CANCELLED'); }
   const size = fs.statSync(tmp).size;
   if (/^(desktop|screenshots|imported)$/i.test(String(game || '').trim())) game = ''; // not a game: the server also checks every name
-  const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: '1280', h: '720' });
+  const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'unlisted', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: '1280', h: '720' });
   onStage && onStage('upload');
   try {
     const r = await share.request(`${cloud()}/api/s/posts?${q}`, { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'video/mp4' }, stream: [tmp], size, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.58) });

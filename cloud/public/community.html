@@ -2,66 +2,17 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!--OG-->
 <meta name="theme-color" content="#232428"><link rel="icon" href="/icon.png?v=6">
-<style>
-@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
-:root{--bg:#232428;--s1:#14171d;--s2:#1b1f27;--s3:#252a34;--tx:#eceef2;--t2:#a7adb9;--mu:#717887;--a:#ffc93c;--ln:rgba(255,255,255,.07)}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.top{display:flex;align-items:center;gap:12px;max-width:1040px;margin:0 auto;padding:18px 22px}
-.brand{display:flex;align-items:center;gap:10px;font:600 18px 'Rw',sans-serif}.brand svg{width:28px;height:28px;color:var(--a)}
-.cta{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:var(--a);color:#140805;font:600 14px 'Rw',sans-serif}
-main{max-width:1040px;margin:0 auto;padding:4px 22px 70px}
-.ban{height:220px;border-radius:22px;background-size:cover;background-position:center;border:1px solid var(--ln)}
-.pi{display:flex;gap:22px;align-items:flex-start;padding:0 26px;margin-top:-62px}
-.av{width:124px;height:124px;border-radius:50%;flex:none;overflow:hidden;background:linear-gradient(140deg,#ffc93ccc,#ffc93c33);display:grid;place-items:center;box-shadow:0 0 0 6px var(--bg);font:700 40px 'Rw',sans-serif;color:#fff}
-.av img{width:100%;height:100%;object-fit:cover}
-.nm{padding-top:72px}.nm h1{margin:0;font:700 28px/1.15 'Rw',sans-serif;letter-spacing:-.02em}.nm span{color:var(--mu)}.nm p{margin:8px 0 0;color:var(--t2);max-width:520px}
-.st{display:flex;flex-wrap:wrap;gap:26px;margin:24px 26px;padding:14px 0;border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)}
-.st b{display:block;font-size:20px}.st span{font-size:12px;color:var(--mu)}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 26px}
-.tile{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:var(--s2);border:1px solid var(--ln)}
-.tile img{width:100%;height:100%;object-fit:cover}.tile b{position:absolute;inset:auto 0 0 0;padding:26px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.8));font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.post{max-width:860px;margin:0 auto}.frame{border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--ln)}
-video{display:block;width:100%;max-height:76vh;background:#000}
-.ph{display:flex;align-items:center;gap:12px;margin:18px 0 6px}.ph .av{width:44px;height:44px;font-size:16px;box-shadow:none}
-.ph b{display:block}.ph span{color:var(--mu);font-size:13px}
-h2{font:600 21px/1.4 'Rw',sans-serif;margin:8px 0}
-.meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--mu);font-size:13px}.meta span{padding:4px 10px;border-radius:99px;background:var(--s1);border:1px solid var(--ln)}
-.cs{margin-top:22px;display:flex;flex-direction:column;gap:14px}.c{display:flex;gap:10px}.c .av{width:32px;height:32px;font-size:12px;box-shadow:none}.c p{margin:2px 0 0}.c span{color:var(--mu);font-size:12px}
-.promo{display:flex;align-items:center;gap:16px;margin:34px 26px 0;padding:18px 20px;border-radius:14px;background:var(--s1);border:1px solid var(--ln)}
-.promo b{display:block;font:600 15px 'Rw',sans-serif}.promo p{margin:2px 0 0;color:var(--mu);font-size:13.5px}.promo .cta{flex:none}
-.empty{text-align:center;color:var(--mu);padding:60px 0}
-@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.pi{flex-direction:column;align-items:flex-start}.nm{padding-top:0}.top .cta{display:none}.promo{flex-wrap:wrap}}
-.nm-dev{background:linear-gradient(90deg,#ffc93c,#ffb340,#ff7a59,#ffc93c);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nd 5s linear infinite}@keyframes nd{to{background-position:250% 0}}
-.rb{display:inline-block;margin-inline-start:6px;padding:2px 8px;border-radius:6px;font:700 11px/1.5 'Segoe UI',sans-serif;vertical-align:3px;-webkit-text-fill-color:initial}.rb.dev{display:inline-grid;place-items:center;width:17px;height:17px;padding:0;border-radius:5px;background:linear-gradient(135deg,#ff6a3d,#ffa53a);vertical-align:-2px;box-shadow:0 1px 6px -1px rgba(255,106,61,.65)}.rb.team{background:rgba(255,201,60,.15);color:#ffd86b}
-.lks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.lks a{padding:4px 11px;border-radius:8px;border:1px solid var(--ln);background:var(--s2);color:var(--t2);text-decoration:none;font-size:13px}.lks a:hover{color:var(--tx)}
-.foot2{text-align:center;color:var(--mu);font-size:13px;margin:30px 0}.foot2 a{color:var(--mu)}
-</style></head><body>
-<header class="top"><a href="/" class="brand"><svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg><span>Qumrh</span></a><a class="cta" href="/#download">Get Qumrh — free</a></header>
-<main id="m"><div class="empty">…</div></main>
-<script>
-const vb=(u)=>u&&u.verified?'<svg class="vb" viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-inline-start:5px"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>':'';
-const rb=(u)=>u&&u.role==='dev'?'<span class="rb dev" title="Qumrh developer"><svg viewBox="0 0 24 24" width="11" height="11"><path d="m9 8-4 4 4 4M15 8l4 4-4 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>':u&&u.role==='team'?'<span class="rb team">Qumrh team</span>':'';
-const nm=(u)=>`<bdi dir="auto" class="${u.role==='dev'?'nm-dev':''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}`;
-const LK={youtube:'YouTube',twitch:'Twitch',tiktok:'TikTok',x:'X',instagram:'Instagram',kick:'Kick',discord:'Discord'};
-const $m=document.getElementById('m'),e=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const av=(u,cls='')=>`<div class="av ${cls}">${u.avatar?`<img src="${e(u.avatar)}" referrerpolicy="no-referrer">`:e((u.name||'?').trim()[0]||'?').toUpperCase()}</div>`;
-const n=(x)=>x>=1e6?(x/1e6).toFixed(1)+'M':x>=1e3?(x/1e3).toFixed(1)+'K':String(x||0);
-const ban=(u)=>u.banner?`background-image:url('${e(u.banner)}')`:`background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent||'')?u.accent:'#ffc93c'},transparent 55%),#1b1f27`;
-const promo=`<div class="promo"><div><b>Clip your games with Qumrh</b><p>Free for Windows. Save the last minutes with a shortcut or a word, then post here.</p></div><a class="cta" href="/#download">Download free</a></div>`;
-const [,kind,id]=location.pathname.split('/');
-(async()=>{
- try{
-  if(kind==='u'){const r=await (await fetch('/api/s/u/'+id)).json();if(!r.user)throw 0;const u=r.user;
-   $m.innerHTML=`<div class="ban" style="${ban(u)}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span>@${e(u.handle)}</span>${u.bio?`<p dir="auto">${e(u.bio)}</p>`:''}${Object.keys(u.links||{}).length?`<div class="lks">${Object.entries(u.links).map(([k,v])=>LK[k]?`<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>`:'').join('')}</div>`:''}</div></div>
-   <div class="st"><div><b>${n(u.posts)}</b><span>Clips</span></div><div><b>${n(u.followers)}</b><span>Followers</span></div><div><b>${n(u.following)}</b><span>Following</span></div><div><b>${n(u.likes)}</b><span>Likes</span></div><div><b>${n(u.views)}</b><span>Views</span></div></div>
-   <div class="grid">${r.posts.map(p=>`<a class="tile" href="/p/${p.id}">${p.thumb?`<img src="${e(p.thumb)}" loading="lazy">`:''}<b dir="auto">${e(p.title)}</b></a>`).join('')||'<p class="empty">No clips yet</p>'}</div>${promo}`;}
-  else{const r=await (await fetch('/api/s/posts/'+id)).json();if(!r.post)throw 0;const p=r.post;
-   fetch('/api/s/posts/'+id+'/view',{method:'POST'});
-   $m.innerHTML=`<div class="post"><div class="frame"><video src="${e(p.video)}" poster="${e(p.thumb)}" controls autoplay playsinline></video></div>
-   <a class="ph" href="/u/${e(p.user.handle)}">${av(p.user)}<div><b>${nm(p.user)}</b><span>@${e(p.user.handle)}</span></div></a>
-   <h2 dir="auto">${e(p.title)}</h2><div class="meta">${p.game?`<span>${e(p.game)}</span>`:''}<span>${n(p.likes)} likes</span><span>${n(p.views)} views</span><span>${n(p.comments)} comments</span></div>
-   <div class="cs">${r.comments.map(c=>`<div class="c">${av(c.user)}<div><b>${nm(c.user)}</b> <span>@${e(c.user.handle)}</span><p dir="auto">${e(c.body)}</p></div></div>`).join('')}</div></div>${promo}`;}
- }catch{ $m.innerHTML='<div class="empty">Not found.</div>'+promo }
-})();
-</script><p class="foot2"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p></body></html>
+<link rel="stylesheet" href="/cm-web.css?v=1">
+</head><body>
+<header class="top">
+  <a href="/" class="brand"><svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg><span>Qumrh</span></a>
+  <span class="grow"></span>
+  <button class="ghost" id="lang" type="button">العربية</button>
+  <a class="cta" href="/#download" data-t="get">Get Qumrh — free</a>
+  <div id="acct"></div>
+</header>
+<main id="m"><div class="empty"><span class="spin"></span></div></main>
+<p class="foot2"><a href="/privacy" data-t="privacy">Privacy</a> · <a href="/terms" data-t="terms">Terms</a></p>
+<div id="toast" class="toast" hidden></div>
+<script src="/cm-web.js?v=1"></script>
+</body></html>

@@ -250,11 +250,13 @@ function postOut(p, origin) {
     user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '' } };
 }
 const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role`;
-// who can see a clip: everyone (public), the owner's followers, or only the owner (private)
-const VIS = ['public', 'followers', 'private'];
+// who can see a clip: everyone (public), anyone with the link (unlisted: never listed anywhere, opens by its link),
+// the owner's followers, or only the owner (private)
+const VIS = ['public', 'unlisted', 'followers', 'private'];
 const PUB = "COALESCE(p.vis, 'public') = 'public'";
-const visOk = (uid) => { const v = String(uid || '').replace(/[^A-Za-z0-9]/g, ''); return v ? `(COALESCE(p.vis, 'public') = 'public' OR p.uid = '${v}' OR (p.vis = 'followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.a = '${v}' AND f.b = p.uid)))` : PUB; };
-const seePost = (env, id, uid) => env.DB.prepare(`SELECT p.uid, p.vis FROM posts p WHERE p.id = ? AND ${visOk(uid)}`).bind(id).first();
+const LINKED = "COALESCE(p.vis, 'public') IN ('public', 'unlisted')"; // what a link opens for anyone
+const visOk = (uid, byLink) => { const v = String(uid || '').replace(/[^A-Za-z0-9]/g, ''); const base = byLink ? LINKED : PUB; return v ? `(${base} OR p.uid = '${v}' OR (p.vis = 'followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.a = '${v}' AND f.b = p.uid)))` : base; };
+const seePost = (env, id, uid) => env.DB.prepare(`SELECT p.uid, p.vis FROM posts p WHERE p.id = ? AND ${visOk(uid, true)}`).bind(id).first();
 const OK_USER = 'COALESCE(u.banned, 0) = 0';
 const VIEW_MARKS = [100, 500, 1000, 5000, 10000, 50000, 100000, 1000000];
 // someone did something to your clip / your account: one line in your notifications (never for your own actions)
@@ -678,10 +680,11 @@ export async function social(req, env, url, ctx) {
       return J({ ok: true, vis: b.vis });
     }
     const lk = uid ? `, EXISTS(SELECT 1 FROM likes l WHERE l.pid = p.id AND l.uid = '${uid.replace(/[^A-Za-z0-9]/g, '')}') liked` : '';
-    const post = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ${OK_USER} AND ${visOk(uid)}`).bind(id).first();
+    const post = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ${OK_USER} AND ${visOk(uid, true)}`).bind(id).first();
     if (!post) return J({ error: 'not found' }, 404);
+    const fol = uid && uid !== post.uid ? !!(await env.DB.prepare('SELECT 1 x FROM follows WHERE a = ? AND b = ?').bind(uid, post.uid).first()) : false;
     const { results } = await env.DB.prepare(`SELECT c.id, c.body, c.created, c.reply_to, u.handle, u.name, u.avatar, u.verified, u.role, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? AND ${OK_USER} ORDER BY c.created ASC LIMIT 200`).bind(id).all();
-    return J({ post: postOut(post, origin), comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, replyTo: c.reply_to || null, mine: c.uid === uid, canDelete: !!uid && (c.uid === uid || post.uid === uid), user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '' } })) });
+    return J({ post: postOut(post, origin), following: fol, mine: !!uid && uid === post.uid, comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, replyTo: c.reply_to || null, mine: c.uid === uid, canDelete: !!uid && (c.uid === uid || post.uid === uid), user: { handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '' } })) });
   }
   // one view per person (signed in: the account; otherwise the network address, hashed), never the clip's own owner
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/view$/.exec(p)) && M === 'POST') {
@@ -838,7 +841,7 @@ export async function socialPage(req, env, url) {
   // a link's own little player (X / Twitter cards, sites that embed through oEmbed): just the clip, playing
   if ((m = /^\/e\/([A-Za-z0-9_-]{1,40})$/.exec(p))) {
     await schema(env);
-    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + PUB).bind(m[1]).first();
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.vkey, u.handle FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + LINKED).bind(m[1]).first();
     if (!x) return new Response('not found', { status: 404 });
     const v = media(url.origin, x.vkey), poster = x.tkey ? media(url.origin, x.tkey) : '';
     return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(x.title)} — Qumrh</title>
@@ -851,7 +854,7 @@ export async function socialPage(req, env, url) {
     const q = /\/p\/([A-Za-z0-9_-]{1,40})/.exec(url.searchParams.get('url') || '');
     if (!q) return new Response('not found', { status: 404 });
     await schema(env);
-    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ' + PUB).bind(q[1]).first();
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ' + LINKED).bind(q[1]).first();
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
@@ -861,15 +864,16 @@ export async function socialPage(req, env, url) {
   if (!(m = /^\/(u|p)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-5.png`, video = '', vw = 1280, vh = 720, embed = '';
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-5.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
   if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
   } else {
-    const x = await env.DB.prepare('SELECT p.id, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + PUB).bind(m[2]).first();
+    const x = await env.DB.prepare('SELECT p.id, p.vis, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + LINKED).bind(m[2]).first();
     if (x) {
       title = x.title || x.game || 'Qumrh clip';
       desc = [x.game, `@${x.handle}`, x.likes ? `❤ ${x.likes}` : '', x.views ? `▶ ${x.views}` : ''].filter(Boolean).join(' · ');
+      hide = x.vis === 'unlisted'; // link-only clips stay out of search engines
       if (x.tkey) img = media(url.origin, x.tkey); video = media(url.origin, x.vkey); embed = `${url.origin}/e/${x.id}`;
       if (x.w && x.h) { vw = x.w; vh = x.h; }
     }
@@ -881,7 +885,7 @@ export async function socialPage(req, env, url) {
       + `<meta name="twitter:card" content="player"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:player" content="${esc(embed)}"><meta name="twitter:player:width" content="${vw}"><meta name="twitter:player:height" content="${vh}"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">`
       + `<link rel="alternate" type="application/json+oembed" href="${esc(url.origin)}/oembed?url=${encodeURIComponent(url.href)}" title="${esc(title)}">`
       : '<meta name="twitter:card" content="summary_large_image">');
-  html = html.replace('<!--OG-->', tags);
+  html = html.replace('<!--OG-->', tags + (hide ? '<meta name="robots" content="noindex">' : ''));
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
