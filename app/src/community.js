@@ -23,8 +23,31 @@ async function api(method, p, body) {
   // (a moment of trouble on the server used to sign people out right after they signed in)
   if (r.status === 401 && sent && token() === sent) recheck(sent, p);
   if (r.status >= 400) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
+  if (method === 'GET' && sent) keep(sent, p, j);
   return j;
 }
+
+// What the app showed last time (your account, the games row, the first page of clips) is kept on disk for this
+// sign-in, so a window that opens — even right after Windows starts, before the internet is ready — shows it at once
+// and then brings it up to date. Only for the same sign-in; removed when you sign out.
+const KEEP_PATHS = /^\/api\/s\/(me|games|suggest|feed\?tab=(all|following|top)(&game=[^&]*)?)$/;
+let kept = null, keptFor = '', keepT = null;
+const keepFile = () => path.join(require('electron').app.getPath('userData'), 'account-cache.json');
+const tokId = (t) => crypto.createHash('sha256').update(t).digest('hex').slice(0, 16);
+function keptLoad(t) {
+  const id = tokId(t);
+  if (kept && keptFor === id) return kept;
+  kept = {}; keptFor = id;
+  try { const f = JSON.parse(fs.readFileSync(keepFile(), 'utf8')); if (f && f.id === id && f.data) kept = f.data; } catch {}
+  return kept;
+}
+function keep(t, p, j) {
+  if (!KEEP_PATHS.test(p)) return;
+  keptLoad(t)[p] = j;
+  clearTimeout(keepT); keepT = setTimeout(() => { try { fs.writeFileSync(keepFile(), JSON.stringify({ id: keptFor, data: kept })); } catch {} }, 1500);
+}
+function keptGet(p) { const t = token(); if (!t || !KEEP_PATHS.test(p)) return null; return keptLoad(t)[p] || null; }
+function keptDrop() { kept = null; keptFor = ''; try { fs.unlinkSync(keepFile()); } catch {} }
 
 /** A picture up to a ticket (the bytes come from the window; the server accepts pictures only). */
 async function putBytes(p, type, bytes) {
@@ -54,7 +77,7 @@ function recheck(sent, from) {
       const r = await share.request(cloud() + '/api/s/me', { method: 'GET', headers: { authorization: 'Bearer ' + sent } }).catch(() => null);
       if (!r || r.status !== 401) { rechecking = null; accountLog(`refused once at ${from}, still signed in`); return; }
     }
-    if (token() === sent) { settings.save({ socialToken: '' }); accountLog(`signed out: the server no longer knows this sign-in (first refused at ${from})`); }
+    if (token() === sent) { settings.save({ socialToken: '' }); keptDrop(); accountLog(`signed out: the server no longer knows this sign-in (first refused at ${from})`); }
     rechecking = null;
   })();
 }
@@ -86,7 +109,7 @@ async function local(kind, body) {
   settings.save({ socialToken: j.token }); return j.me;
 }
 function cancelSignIn() { if (signing) signing.cancelled = true; }
-async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); return true; }
+async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }
 
 /** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
 async function publish(file, { title, game, start = 0, end }, onProgress, onStage) {
@@ -160,4 +183,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { apiText, api, putBytes, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };
+module.exports = { apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };

@@ -45,12 +45,18 @@ const FLAG = '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></sv
 const PIN = '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg>';
 
 async function cmLoadMe() {
+  if (typeof cmNote === 'function' && !CM.me) cmNote('cmLoadMe begin');
   if (!(await call('cm:signedIn'))) { CM.me = null; CM.pending = false; cmTb(); if (typeof showGate === 'function') showGate(); return null; }
+  // a new window shows your account at once from what was kept last time, then checks it with the server behind
+  if (!CM.me) {
+    const k = await call('cm:kept', '/api/s/me').catch(() => null);
+    if (k && k.me) { CM.me = k.me; CM.usedGB = k.usedGB; CM.capGB = k.capGB; CM.pending = false; cmTb(); cmNote('account from the kept copy'); cmLoadMe().catch(() => {}); return CM.me; }
+  }
   // a moment without internet keeps you signed in; only the server saying "sign in first" signs you out here
   const had = !!CM.me;
   try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; CM.pending = false; cmRetry(true); }
   catch (e) { if (/sign in first|HTTP 401/i.test(String(e && e.message || e))) { CM.me = null; CM.pending = false; } else { CM.pending = !CM.me; cmRetry(); } }
-  cmTb();
+  cmTb(); if (typeof cmNote === 'function') cmNote('cmLoadMe done me=' + !!CM.me + ' pending=' + !!CM.pending);
   // the account arrived late (the PC had just started and the internet wasn't ready): fill in what was drawn without it
   if (!had && CM.me && CM.ready && S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
   return CM.me;
@@ -65,6 +71,14 @@ function cmRetry(done) {
 }
 addEventListener('online', () => { if (CM.pending) cmLoadMe().catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && CM.pending) cmLoadMe().catch(() => {}); });
+// what was shown last time appears at once; the fresh answer replaces it when it comes (only if something changed)
+async function cmFast(p, draw) {
+  let shown = '';
+  const k = await call('cm:kept', p).catch(() => null);
+  if (k) { shown = JSON.stringify(k); await draw(k); }
+  try { const r = await call('cm:api', 'GET', p); if (JSON.stringify(r) !== shown) await draw(r); return r; }
+  catch (e) { if (!k) throw e; return k; }
+}
 // titlebar: your picture opens your profile, or a sign-in button
 function cmTb() {
   const b = $('#tb-me'); if (!b) return;
@@ -170,6 +184,7 @@ function cmReport(kind, id) {
 // Home (below the recording strip): games with posts, clips from friends, then everyone's clips
 async function renderCommunity() {
   const root = $('#view-community'); if (!root) return;
+  if (!CM.ready) cmNote('renderCommunity first');
   $('#view-home').classList.remove('prof');
   if (!CM.ready) { root.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`; await cmLoadMe(); CM.ready = true; }
   if (CM.view === 'profile' && CM.profileHandle) return cmProfile(CM.profileHandle);
@@ -231,7 +246,10 @@ function gameArt(g, cls = '') {
 async function cmLoadGames() {
   const el = $('#hf-games'); if (!el) return;
   // the games someone has posted a clip of (most clips first)
-  let games = [], fol = []; try { const r = await call('cm:api', 'GET', '/api/s/games'); games = r.games || []; fol = r.followed || []; } catch {}
+  try { await cmFast('/api/s/games', (r) => cmDrawGames(el, r)); } catch { cmDrawGames(el, {}); }
+}
+function cmDrawGames(el, r) {
+  const games = r.games || [], fol = r.followed || [];
   if (!el.isConnected) return;
   CM.followedGames = new Set(fol);
   const all = `<button class="hf-g on" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
@@ -297,13 +315,15 @@ async function cmGamePage(name) {
 async function cmLoadFriends() {
   const sec = $('#hf-friends-sec'), el = $('#hf-friends'); if (!el) return;
   if (!CM.me) { sec.hidden = true; return; }
-  let posts = []; try { posts = (await call('cm:api', 'GET', '/api/s/feed?tab=following')).posts; } catch {}
+  try { await cmFast('/api/s/feed?tab=following', (r) => cmDrawFriends(sec, el, r.posts || [])); } catch { cmDrawFriends(sec, el, []); }
+}
+async function cmDrawFriends(sec, el, posts) {
   posts = posts.filter((p) => p.user.id !== CM.me.id && (!CM.game || p.game === CM.game)).slice(0, 12);
   CM.friends = posts;
   if (!el.isConnected) return;
   if (!posts.length) {
     // nobody to show yet: suggest people to follow instead
-    let users = []; try { users = (await call('cm:api', 'GET', '/api/s/suggest')).users; } catch {}
+    let users = []; try { users = (await call('cm:kept', '/api/s/suggest')) || await call('cm:api', 'GET', '/api/s/suggest'); users = users.users || []; } catch {}
     if (!users.length || CM.game) { sec.hidden = true; return; }
     sec.hidden = false; $('h2', sec).textContent = cmT('who');
     el.innerHTML = users.map((u) => `<div class="hf-u" data-prof="${esc(u.handle)}">${avatarHtml(u, 56)}<b>${nameHtml(u)}</b><span><bdi dir="ltr">@${esc(u.handle)}</bdi></span><button class="btn sm cm-follow" data-follow="${esc(u.id)}">${cmT('follow')}</button></div>`).join('');
@@ -324,8 +344,21 @@ async function cmLoadFeed(more) {
   const tok = CM.feedTok = (CM.feedTok || 0) + 1;
   try {
     const before = more && CM.feed.length ? CM.feed[CM.feed.length - 1].created : '';
-    const r = await call('cm:api', 'GET', `/api/s/feed?tab=${CM.tab}${CM.game ? '&game=' + encodeURIComponent(CM.game) : ''}${before ? '&before=' + before : ''}`);
+    const url = `/api/s/feed?tab=${CM.tab}${CM.game ? '&game=' + encodeURIComponent(CM.game) : ''}${before ? '&before=' + before : ''}`;
+    if (!more) { // the first page: what was shown last time at once, then the fresh one
+      const k = await call('cm:kept', url).catch(() => null);
+      if (k && tok === CM.feedTok && el.isConnected) { CM.busy = false; cmFeedDraw(el, k, false); CM.busy = true; }
+      call('cm:api', 'GET', url).then((r) => { if (tok === CM.feedTok && el.isConnected && JSON.stringify(r) !== JSON.stringify(k)) cmFeedDraw(el, r, false); })
+        .catch((e) => { if (!k && tok === CM.feedTok && el.isConnected) cmFeedErr(el, e); }).finally(() => { CM.busy = false; });
+      return;
+    }
+    const r = await call('cm:api', 'GET', url);
     if (tok !== CM.feedTok || !el.isConnected) return;
+    cmFeedDraw(el, r, more);
+  } catch (e) { if (el.isConnected) cmFeedErr(el, e); }
+  finally { if (more) CM.busy = false; }
+}
+function cmFeedDraw(el, r, more) {
     CM.feed = more ? CM.feed.concat(r.posts) : r.posts;
     $('#cm-more')?.remove();
     if (!CM.feed.length) el.innerHTML = `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${CM.game ? cmT('game_empty') : cmT('empty_all')}</h3><p>${cmT('empty_d')}</p><button class="btn brass" id="cm-new2">${icon('i-up')} ${cmT('post_first')}</button></div>`;
@@ -334,8 +367,9 @@ async function cmLoadFeed(more) {
     if ($('#cm-new2')) $('#cm-new2').onclick = () => cmPickClip();
     if ($('#cm-more')) $('#cm-more').onclick = () => cmLoadFeed(true);
     cmBindPosts(el);
-  } catch (e) { if (el.isConnected) { el.innerHTML = `<div class="cm-empty wide"><h3>${cmT('offline')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="cm-retry">${t('retry') || 'Retry'}</button></div>`; $('#cm-retry').onclick = () => cmLoadFeed(); } }
-  finally { CM.busy = false; }
+}
+function cmFeedErr(el, e) {
+  el.innerHTML = `<div class="cm-empty wide"><h3>${cmT('offline')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="cm-retry">${t('retry') || 'Retry'}</button></div>`; $('#cm-retry').onclick = () => cmLoadFeed();
 }
 
 // one clip tile: picture (plays silently on hover), who posted it, likes / comments / views
@@ -868,3 +902,18 @@ function ttPaint(el, html, force) {
   if (el.innerHTML !== html) el.innerHTML = html;
   if (atEnd) el.scrollTop = el.scrollHeight;
 }
+
+// The window draws its first screen while the files are still loading, so the first home screen can come before this
+// file exists — then the account (top right) and the community were never drawn until another page was opened
+// (opening Settings "fixed" it). Start them here as soon as this file has loaded.
+// (start-up notes go to the engine log, so a slow or broken start can be seen afterwards)
+const CM_T0 = performance.now();
+const cmNote = (m) => call('sys:log', `start +${Math.round(performance.now() - CM_T0)}ms ${m}`).catch(() => {});
+addEventListener('error', (e) => cmNote('error ' + (e.error && e.error.stack || e.message)));
+addEventListener('unhandledrejection', (e) => cmNote('rejection ' + (e.reason && e.reason.stack || e.reason)));
+(function cmStart() {
+  if (!S.settings) { setTimeout(cmStart, 30); return; }
+  cmNote(`view=${S.view} community=${$('#view-community') ? $('#view-community').childElementCount : 'none'} me=${!!CM.me}`);
+  cmLoadMe().catch(() => {});
+  if (S.view === 'home' && !$('#view-community').childElementCount) renderCommunity();
+})();
