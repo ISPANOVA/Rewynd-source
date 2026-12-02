@@ -127,11 +127,13 @@ function bindFaq() {
 })();
 
 // light streaks running backwards across the hero (a tape being rewound)
+// a soft light follows the pointer over the hero; the rest of the page stays dark
+(function spot() { const h = $('.hero'); h.addEventListener('pointermove', (e) => { const r = h.getBoundingClientRect(); h.style.setProperty('--mx', e.clientX - r.left + 'px'); h.style.setProperty('--my', e.clientY - r.top + 'px'); }); })();
 (function streaks() {
   const cv = $('#streaks'); if (!cv || lite) return;
   const g = cv.getContext('2d'); let W = 0, H = 0, run = true, last = 0, list = [];
   const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  const make = (any) => ({ x: any ? Math.random() * W : (lang === 'ar' ? -300 : W + 300), y: Math.random() * H, l: 80 + Math.random() * 260, s: 200 + Math.random() * 700, o: 0.05 + Math.random() * 0.22, y2: Math.random() < 0.2 });
+  const make = (any) => ({ x: any ? Math.random() * W : (lang === 'ar' ? -300 : W + 300), y: Math.random() * H, l: 80 + Math.random() * 260, s: 200 + Math.random() * 700, o: 0.03 + Math.random() * 0.1, y2: Math.random() < 0.2 });
   size(); addEventListener('resize', size); list = Array.from({ length: 34 }, () => make(true));
   new IntersectionObserver(([e]) => { run = e.isIntersecting; if (run) requestAnimationFrame(draw); }).observe(cv);
   function draw(t) {
