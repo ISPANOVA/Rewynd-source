@@ -419,6 +419,7 @@ Object.assign(I18N.ar, {
   cm_cover: 'الغلاف', cm_cover_d: 'حرّك لاختيار الصورة التي تظهر في الصفحة الرئيسية', cm_cover_set: 'اجعل اللقطة الحالية غلافًا', cm_cover_ok: 'تغيّر الغلاف',
   fr_ember: 'جمرة', fr_gold: 'ذهبي', fr_neon: 'نيون', fr_rewind: 'ترجيع', fr_aurora: 'شفق', fr_royal: 'ملكي', fr_inferno: 'جحيم', fr_legend: 'أسطورة', fr_staff: 'فريق Qumrh', fr_founder: 'المؤسس', fr_og: 'من الأوائل',
   ad_frames: 'إطارات هدية', ad_frames_d: 'إطارات يقدر يلبسها حتى لو لم يفتحها بالمستوى أو التروفي.',
+  cm_joined_on: 'تاريخ انضمامك', cm_hide_fol: 'إخفاء عدد المتابعين', cm_hide_fol_d: 'لا يظهر لأحد غيرك عدد متابعيك ولا قائمتهم.',
   vm_compact: 'مضغوط', s_wm: 'علامة Qumrh المائية', s_wm_d: 'تظهر على كل مقطع تشاركه أو تنشره خارج البرنامج. تقدر تشيلها مع اشتراك Qumrh Pro (قريبًا).', s_wm_pro: 'Pro قريبًا',
 });
 Object.assign(I18N.en, {
@@ -435,5 +436,6 @@ Object.assign(I18N.en, {
   cm_cover: 'Cover', cm_cover_d: 'Slide to pick the picture shown on the home page', cm_cover_set: 'Use this moment as the cover', cm_cover_ok: 'Cover changed',
   fr_ember: 'Ember', fr_gold: 'Gold', fr_neon: 'Neon', fr_rewind: 'Rewind', fr_aurora: 'Aurora', fr_royal: 'Royal', fr_inferno: 'Inferno', fr_legend: 'Legend', fr_staff: 'Qumrh Team', fr_founder: 'Founder', fr_og: 'Early one',
   ad_frames: 'Gift frames', ad_frames_d: 'Frames they can wear even without the level or trophy.',
+  cm_joined_on: 'Your join date', cm_hide_fol: 'Hide follower count', cm_hide_fol_d: 'Nobody but you sees how many follow you, or who.',
   vm_compact: 'Compact', s_wm: 'Qumrh watermark', s_wm_d: 'Shown on every clip you share or post outside the app. It comes off with Qumrh Pro (soon).', s_wm_pro: 'Pro soon',
 });

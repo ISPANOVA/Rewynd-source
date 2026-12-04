@@ -653,7 +653,7 @@ async function cmProfile(handle) {
           ${u.bio ? `<p class="pf-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf-bio muted">${cmT('bio_empty')}</p>` : ''}
           ${Object.keys(u.links || {}).length ? `<div class="pf-links">${Object.entries(u.links).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>` : ''}
         </div>
-        <div class="pf-stats">${stat('posts', u.posts)}${stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
+        <div class="pf-stats">${stat('posts', u.posts)}${u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
       </section>
       ${u.isMe ? `<div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n">${cmT('saved_only')}</span></div>` : `<div class="pf-sec"><h2>${cmT('st_posts')}</h2><span class="num">${nfmt(u.posts)}</span></div>`}
       <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
@@ -697,6 +697,8 @@ function cmEditProfile(u) {
         <button class="pe-av" id="pe-av" title="${cmT('avatar')}">${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i></button>
       </div>
       <label class="cm-fl"><span>${cmT('f_name')}</span><input id="pe-name" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
+      ${CM.me && CM.me.owner ? `<div class="pe-own"><label class="cm-fl"><span>${cmT('joined_on')}</span><input type="date" id="pe-joined" value="${new Date(u.created || Date.now()).toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}"></label>
+        <label class="pe-hf"><span><b>${cmT('hide_fol')}</b><em>${cmT('hide_fol_d')}</em></span><span class="tt-check"><input type="checkbox" id="pe-hidefol" ${CM.me.hideFollowers ? 'checked' : ''}><i></i></span></label></div>` : ''}
       <label class="cm-fl"><span>${cmT('f_bio')}<em class="pe-cnt num" id="pe-cnt">${(u.bio || '').length}/160</em></span><textarea id="pe-bio" maxlength="160" rows="3" dir="auto" placeholder="${cmT('bio_empty')}">${esc(u.bio)}</textarea></label>
       <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${u.accent === c ? 'on' : ''}"></button>`).join('')}</div></div>
       <div class="cm-fl"><span>${cmT('frame')}</span><div class="pe-frames">${cmFrameChoices(cur)}</div></div>
@@ -713,7 +715,7 @@ function cmEditProfile(u) {
   const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
   $('#pe-av', m.el).onclick = () => img('avatar'); ban.onclick = () => img('banner');
   $('#pe-save', m.el).onclick = async () => {
-    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, bio: $('#pe-bio', m.el).value, accent, frame }); CM.me = r.me; cmTb(); m.close(); flash(t('saved'), 1800); cmProfile(r.me.handle); }
+    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, bio: $('#pe-bio', m.el).value, accent, frame, ...(CM.me && CM.me.owner && $('#pe-joined', m.el) ? { created: Date.parse($('#pe-joined', m.el).value + 'T12:00:00') || undefined, hideFollowers: $('#pe-hidefol', m.el).checked } : {}) }); CM.me = r.me; cmTb(); m.close(); flash(t('saved'), 1800); cmProfile(r.me.handle); }
     catch (e) { flash(friendly(e.message), 4000, { kind: 'err' }); }
   };
 }

@@ -112,7 +112,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.2.9-b';
+const SCHEMA_V = '1.2.9-c';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -169,7 +169,7 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS saves (uid TEXT, pid TEXT, created INTEGER, PRIMARY KEY (uid, pid))', 'CREATE INDEX IF NOT EXISTS saves_p ON saves (pid)',
     'CREATE TABLE IF NOT EXISTS reactions (pid TEXT, uid TEXT, e TEXT, created INTEGER, PRIMARY KEY (pid, uid, e))'])
     await env.DB.prepare(q).run().catch(() => {});
-  for (const c of ["users ADD COLUMN xp INTEGER DEFAULT 0", "users ADD COLUMN frame TEXT DEFAULT ''", "users ADD COLUMN frames TEXT DEFAULT ''", "posts ADD COLUMN rx TEXT DEFAULT ''"])
+  for (const c of ["users ADD COLUMN xp INTEGER DEFAULT 0", "users ADD COLUMN frame TEXT DEFAULT ''", "users ADD COLUMN frames TEXT DEFAULT ''", "posts ADD COLUMN rx TEXT DEFAULT ''", 'users ADD COLUMN hide_fol INTEGER DEFAULT 0'])
     await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
   // the points everyone already earned before levels existed (once)
   if (!(await env.DB.prepare("SELECT v FROM meta WHERE k = 'xp_fill'").first().catch(() => null))) {
@@ -338,13 +338,13 @@ async function canned(env) {
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, pinned, xp, frame FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, pinned, xp, frame, hide_fol FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
   const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
-  return { ...userOut(u, origin), level: levelOf(u.xp), framesOpen: await framesOf(env, uid), owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level };
@@ -562,6 +562,9 @@ export async function social(req, env, url, ctx) {
       if (b.name !== undefined) { sets.push('name = ?'); args.push(clean(b.name, 40) || 'Player'); }
       if (b.bio !== undefined) { sets.push('bio = ?'); args.push(clean(b.bio, 160)); }
       if (b.accent !== undefined) { sets.push('accent = ?'); args.push(/^#[0-9a-f]{6}$/i.test(b.accent) ? b.accent : ''); }
+      // the owner only: his own join date and hiding how many people follow him
+      if (uid === OWNER_ID && b.created !== undefined) { const c = Number(b.created); if (!(c > Date.UTC(1990, 0, 1) && c < now() + 864e5)) return J({ error: 'bad date' }, 400); sets.push('created = ?'); args.push(Math.round(c)); }
+      if (uid === OWNER_ID && b.hideFollowers !== undefined) { sets.push('hide_fol = ?'); args.push(b.hideFollowers ? 1 : 0); }
       if (b.frame !== undefined) { const f = String(b.frame || ''); if (f && !(await framesOf(env, uid)).includes(f)) return J({ error: 'frame locked' }, 403); sets.push('frame = ?'); args.push(f); }
       if (b.links !== undefined) { let l; try { l = cleanLinks(b.links); } catch (e) { return J({ error: e.message }, 400); } sets.push('links = ?'); args.push(JSON.stringify(l)); }
       if (b.pinned !== undefined) {
@@ -674,7 +677,8 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})\/(followers|following)$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
-    const u = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND COALESCE(banned, 0) = 0').bind(hd).first(); if (!u) return J({ error: 'not found' }, 404);
+    const u = await env.DB.prepare('SELECT id, hide_fol FROM users WHERE handle = ? AND COALESCE(banned, 0) = 0').bind(hd).first(); if (!u) return J({ error: 'not found' }, 404);
+    if (m[2] === 'followers' && u.hide_fol && uid !== u.id) return J({ users: [], hidden: true });
     const q = m[2] === 'followers' ? 'SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM follows f JOIN users u ON u.id = f.a WHERE f.b = ? AND COALESCE(u.banned, 0) = 0 ORDER BY f.created DESC LIMIT 300'
       : 'SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM follows f JOIN users u ON u.id = f.b WHERE f.a = ? AND COALESCE(u.banned, 0) = 0 ORDER BY f.created DESC LIMIT 300';
     const { results } = await env.DB.prepare(q).bind(u.id).all();
@@ -827,7 +831,7 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, pinned, banned, xp, frame FROM users WHERE handle = ?').bind(hd).first();
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, pinned, banned, xp, frame, hide_fol FROM users WHERE handle = ?').bind(hd).first();
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     // blocks: someone who blocked you is "not found" for you; someone you blocked shows only the way to unblock
     let rel = { blocked: false, muted: false };
@@ -846,7 +850,7 @@ export async function social(req, env, url, ctx) {
       uid ? env.DB.prepare('SELECT 1 x FROM follows WHERE a = ? AND b = ?').bind(uid, u.id).first() : null,
     ]);
     const tr = await trophiesOf(env, u.id);
-    return J({ user: { ...userOut(u, origin), level: levelOf(u.xp), followers: fo.n, following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
+    return J({ user: { ...userOut(u, origin), level: levelOf(u.xp), followers: u.hide_fol && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)$/.exec(p))) {
     const id = m[1];
