@@ -58,7 +58,7 @@ function defaults() {
     organizeByGame: true,        // each game gets its own folder inside the clips folder
     cleanupDays: 0,              // 0 = off; otherwise unstarred clips older than this go to the Recycle Bin
     cleanupMinFreeGB: 0,         // 0 = off; otherwise oldest unstarred clips go when the drive has less free space than this
-    sounds: { clip: 'chime', shot: 'shutter', rec: 'beep' }, // sound per save type ('off' = silent)
+    sounds: { clip: 'qumrh', shot: 'qumrh_shot', rec: 'qumrh_rec' }, // sound per save type ('off' = silent); Qumrh's own sounds by default
     overlayCorner: 'tr',
     overlayHotkey: 'Ctrl+Shift+Z', // opens the quick menu over any game / the desktop
     regionHotkey: 'Ctrl+Shift+X',  // pick a part of the screen -> saved + copied (paste anywhere)
@@ -84,6 +84,22 @@ function defaults() {
 
 let cache = null;
 
+// the sign-in is kept encrypted by Windows for this Windows account only (a copied settings file is useless elsewhere)
+let ss = null;
+const sstore = () => { if (ss === null) { try { const { safeStorage } = require('electron'); ss = safeStorage && safeStorage.isEncryptionAvailable() ? safeStorage : false; } catch { ss = false; } } return ss; };
+const SECRET = ['socialToken'];
+function toDisk(o) {
+  const out = { ...o }, st = sstore();
+  if (st) for (const k of SECRET) { if (o[k]) { try { out[k + 'Enc'] = st.encryptString(String(o[k])).toString('base64'); out[k] = ''; } catch {} } else { delete out[k + 'Enc']; } }
+  return JSON.stringify(out, null, 2);
+}
+function fromDisk(raw) {
+  const st = sstore();
+  for (const k of SECRET) { if (raw[k + 'Enc'] && st) { try { raw[k] = st.decryptString(Buffer.from(raw[k + 'Enc'], 'base64')); } catch { raw[k] = ''; } } delete raw[k + 'Enc']; }
+  return raw;
+}
+function writeOut() { try { fs.mkdirSync(path.dirname(file()), { recursive: true }); const tmp = file() + '.tmp'; fs.writeFileSync(tmp, toDisk(cache)); fs.renameSync(tmp, file()); } catch { try { fs.writeFileSync(file(), toDisk(cache)); } catch {} } }
+
 function merge(def, val) {
   if (Array.isArray(def)) return Array.isArray(val) ? val : def;
   if (def && typeof def === 'object') {
@@ -98,18 +114,21 @@ function load() {
   if (cache) return cache;
   let raw = {};
   try { raw = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch {}
-  cache = merge(defaults(), raw);
+  const plain = !!raw.socialToken; // written before 1.2.9 in the clear: encrypted from now on
+  cache = merge(defaults(), fromDisk(raw));
+  if (plain && sstore()) writeOut();
+  // 1.2.9: Qumrh's own sounds for everyone who kept the old default ones
+  if (!cache.snd129) { const o = cache.sounds || {}; if (o.clip === 'chime' && o.shot === 'shutter' && o.rec === 'beep') cache.sounds = { clip: 'qumrh', shot: 'qumrh_shot', rec: 'qumrh_rec' }; cache.snd129 = true; writeOut(); }
   // 1.0.9: "a track per app" becomes the normal way once for everyone (it still switches itself off if the engine ever fails with it)
   // 1.1.9: 30 frames per second becomes the normal setting for everyone once (60 cost too much on many laptops)
-  if (!cache.fps30On119) { if (Number(cache.fps) === 60) cache.fps = 30; cache.fps30On119 = true; try { fs.mkdirSync(path.dirname(file()), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cache, null, 2)); } catch {} }
-  if (!cache.perAppOn109) { cache.audio.perApp = true; cache.perAppOn109 = true; try { fs.mkdirSync(path.dirname(file()), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cache, null, 2)); } catch {} }
+  if (!cache.fps30On119) { if (Number(cache.fps) === 60) cache.fps = 30; cache.fps30On119 = true; writeOut(); }
+  if (!cache.perAppOn109) { cache.audio.perApp = true; cache.perAppOn109 = true; writeOut(); }
   return cache;
 }
 
 function save(patch) {
   cache = merge(load(), patch);
-  fs.mkdirSync(path.dirname(file()), { recursive: true });
-  fs.writeFileSync(file(), JSON.stringify(cache, null, 2));
+  writeOut();
   return cache;
 }
 

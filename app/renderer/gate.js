@@ -285,6 +285,7 @@ async function gateDone(local) {
   GT.lit = false;
   S.status = await call('cm:ready').catch(() => S.status); renderStatus();
   if (S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
+  if (S.settings && S.settings.firstRun && typeof showWelcome === 'function') setTimeout(showWelcome, 700); // a new account: the first setup
 }
 
 async function gateCheck() {

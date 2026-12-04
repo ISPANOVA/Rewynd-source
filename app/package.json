@@ -1,7 +1,7 @@
 {
   "name": "rewynd",
   "productName": "Qumrh",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "description": "Qumrh — free instant-replay clipping for PC",
   "main": "main.js",
   "author": "Qumrh",
@@ -104,7 +104,13 @@
     "electronLanguages": [
       "ar",
       "en-US"
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "dependencies": {
     "onnxruntime-node": "1.20.1"

@@ -5,7 +5,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 
 // ---- keep it light ----
-app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,HardwareMediaKeyHandling,MediaSessionService,Translate');
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,HardwareMediaKeyHandling,MediaSessionService,Translate,MediaRouter,DialMediaRouteProvider,OptimizationHints,AutofillServerCommunication,CertificateTransparencyComponentUpdater,BackForwardCache');
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128');
 // (hardware acceleration stays ON: without it Windows drew the see-through notice with a dark box behind it)
 app.commandLine.appendSwitch('renderer-process-limit', '2');
@@ -16,6 +16,15 @@ app.setAppUserModelId('com.rewynd.app');
 try { app.setPath('userData', path.join(app.getPath('appData'), 'Rewynd')); } catch {}
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
+// ---- security: Qumrh's windows only ever show Qumrh's own files ----
+const ownFrame = (e) => { try { const u = e && e.senderFrame && e.senderFrame.url; return typeof u === 'string' && u.startsWith('file:'); } catch { return false; } };
+const openSafe = (url) => { const u = String(url || ''); if (/^(https?:|mailto:|discord:)/i.test(u)) return shell.openExternal(u); };
+app.on('web-contents-created', (_e, wc) => {
+  wc.on('will-navigate', (ev, url) => { if (!String(url).startsWith('file:')) { ev.preventDefault(); openSafe(url); } });
+  wc.on('will-attach-webview', (ev) => ev.preventDefault());
+  wc.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
+});
 
 const bin = require('./src/bin');
 const settings = require('./src/settings');
@@ -45,7 +54,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { win.maximize(); win.show(); }); // opens big
   win.on('closed', () => { win = null; }); // window is destroyed when closed -> its RAM is released; app stays in tray
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => send('fullscreen', false));
 }
@@ -188,7 +197,12 @@ function registerHotkeys() {
 }
 
 async function takeShot() {
-  try { await recorder.screenshot(); toast(L('تم حفظ لقطة الشاشة', 'Screenshot saved'), L('نُسخت — الصقها في أي مكان', 'Copied — paste it anywhere'), 'ok', 'shot'); }
+  try {
+    const out = await recorder.screenshot();
+    // copied at once, ready for Ctrl+V anywhere (Discord, WhatsApp, Paint…)
+    let copied = false; try { const im = nativeImage.createFromPath(out); if (!im.isEmpty()) { clipboard.writeImage(im); copied = true; } } catch {}
+    toast(L('تم حفظ لقطة الشاشة', 'Screenshot saved'), copied ? L('نُسخت — الصقها في أي مكان', 'Copied — paste it anywhere') : '', 'ok', 'shot');
+  }
   catch { toast(L('تعذّرت لقطة الشاشة', 'Screenshot failed'), '', 'err'); }
 }
 // ---- pick a part of the screen (like ShareX): saved in the library AND copied, ready for Ctrl+V ----
@@ -410,10 +424,12 @@ const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'capt
 
 try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf); if (st.size > 6e6) { const n = 2e6, fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); fs.writeFileSync(lf, b); } } catch {}
 function ipc() {
-  const h = (ch, fn) => ipcMain.handle(ch, async (_e, ...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
+  // only Qumrh's own pages (loaded from the app files) may talk to the main process
+  const h = (ch, fn) => ipcMain.handle(ch, async (_e, ...a) => { if (!ownFrame(_e)) return { ok: false, error: 'denied' }; try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
 
-  h('settings:get', () => settings.load());
+  h('settings:get', () => { const { socialToken, ...rest } = settings.load(); return { ...rest, signedIn: !!socialToken }; }); // the sign-in never goes to the page
   h('settings:set', async (patch) => {
+    patch = { ...(patch || {}) }; delete patch.socialToken; // the sign-in is only changed by signing in or out
     const before = JSON.stringify(CAPTURE_KEYS.map((k) => settings.load()[k])), beforeMode = settings.load().captureMode;
     let s = settings.save(patch);
     const wanted = [...s.hotkeys, ...s.voice.phrases].map((x) => x.monitor).filter((m) => m !== undefined && m !== null && m !== 'all').map(Number);
@@ -436,14 +452,15 @@ function ipc() {
     if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
     if (modeCh) send('status', recorder.status());
     buildTray();
-    return { settings: s, failedHotkeys: failed };
+    const { socialToken: _tk, ...shown } = s;
+    return { settings: { ...shown, signedIn: !!_tk }, failedHotkeys: failed };
   });
 
   h('rec:status', () => recorder.status());
   h('rec:save', (sec, mon) => saveClip(sec, 'button', null, mon ?? 'all'));
   h('rec:toggleRecord', () => toggleRecording());
   h('rec:pause', () => recorder.recordPause());
-  h('rec:screenshot', () => recorder.screenshot());
+  h('rec:screenshot', async () => { const out = await recorder.screenshot(); try { const im = nativeImage.createFromPath(out); if (!im.isEmpty()) clipboard.writeImage(im); } catch {} return out; });
   h('rec:toggleBuffer', async () => { if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); } if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); return recorder.status(); });
   h('rec:redetect', async () => { recorder.encoder = null; recorder.capture = null; await recorder.restart(); return recorder.status(); });
 
@@ -480,6 +497,22 @@ function ipc() {
   h('share:unshare', (file) => share.unshare(file));
   h('share:cancel', () => share.cancel());
   h('share:openDiscord', (file) => share.openDiscord(file));
+  // Discord without Nitro takes files up to 10 MB: the clip is made to fit the size picked (or sent as it is), then
+  // dragged straight into any chat. Each size is made once and kept until Qumrh closes.
+  h('share:sized', async (file, mb) => {
+    if (!library.isOwnFile(file) || !fs.existsSync(file)) throw new Error('NOT_FOUND');
+    const size = fs.statSync(file).size;
+    if (mb === 'orig' || !(Number(mb) > 0) || size <= Number(mb) * 1048576 * 0.97) return { file, size, same: true };
+    const dir = path.join(app.getPath('temp'), 'qumrh-discord'); fs.mkdirSync(dir, { recursive: true });
+    const out = path.join(dir, path.basename(file).replace(/\.mp4$/i, '') + ` (${mb}MB).mp4`);
+    try { const st = fs.statSync(out); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0) return { file: out, size: st.size }; } catch {}
+    const p = await library.probe(file), dur = Math.max(1, p.duration || 1), kbps = (Number(mb) * 8192 * 0.92) / dur;
+    const height = kbps < 900 ? 480 : kbps < 2600 ? 720 : (p.height || 1080) > 1080 ? 1080 : undefined;
+    share.begin();
+    await library.compress(file, { targetMB: Number(mb) * 0.92, height, out }, (x) => send('sized:p', { file, mb, p: x }));
+    if (share.isCancelled()) throw new Error('CANCELLED');
+    return { file: out, size: fs.statSync(out).size };
+  });
   h('share:discord', (file, msg, hook) => share.discord(file, { message: msg, webhook: hook }));
   h('share:hookInfo', (url) => share.hookInfo(url));
   h('lib:importScan', (dir) => library.importScan(dir));
@@ -487,6 +520,16 @@ function ipc() {
   h('lib:import', async (items) => { const n = await library.importClips(items, {}, (p) => send('progress', { kind: 'import', p })); send('clips-changed', true); return n; });
   h('share:social', (net, link, text) => share.social(net, link, text));
   h('share:copyFile', (file) => share.copyFile(file));
+  ipcMain.on('drag:file', (e, file) => {
+    if (!ownFrame(e)) return;
+    try {
+      if (typeof file !== 'string' || !/\.(mp4|png|jpe?g)$/i.test(file) || !fs.existsSync(file)) return;
+      const tmp = path.join(app.getPath('temp'), 'qumrh-discord');
+      if (!library.isOwnFile(file) && !path.resolve(file).toLowerCase().startsWith(tmp.toLowerCase())) return; // only clips of the library and their Discord copies
+      let ic = nativeImage.createFromPath(icon()); try { ic = ic.resize({ width: 64, height: 64 }); } catch {}
+      e.sender.startDrag({ file, icon: ic });
+    } catch {}
+  });
   h('share:copyText', (t) => clipboard.writeText(t));
   // ---- community ----
   h('cm:cloud', () => share.cloud());
@@ -612,7 +655,7 @@ function ipc() {
   });
   h('sys:log', (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ui ${String(m).slice(0, 2000)}\n`); } catch {} });
   h('sys:testSound', async (name) => { const t = toastWindow(); await toastReady; if (!t.isDestroyed()) t.webContents.executeJavaScript(`window.rwPlay(${JSON.stringify(String(name))})`).catch(() => {}); return true; });
-  h('sys:open', (url) => shell.openExternal(url));
+  h('sys:open', (url) => openSafe(url));
   h('sys:cloud', () => share.cloud());
 
   h('upd:check', async () => (STORE ? null : (pendingUpdate = await updater.check())));
@@ -622,7 +665,7 @@ function ipc() {
   h('upd:skip', (v) => settings.save({ skipVersion: v }));
 
   ipcMain.on('win', (_e, act) => {
-    if (!win) return;
+    if (!win || !ownFrame(_e)) return;
     if (act === 'min') win.minimize();
     else if (act === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
     else if (act === 'close') win.close();
@@ -639,7 +682,6 @@ recorder.on('clip', async (c) => {
   const e = await library.register({ ...c, facecam: fc && fc.enabled && fc.device && c.source !== 'screenshot' ? { corner: fc.corner || 'br', size: fc.size || 24 } : null });
   if (c.source !== 'screenshot') { const mk = markersFor(c, e); if (mk.length) Object.assign(e, library.update(e.name, { markers: mk })); }
   checkDisk();
-  if (c.source === 'screenshot') try { clipboard.writeImage(nativeImage.createFromPath(e.file || c.file)); } catch {} // ready to paste at once
   send('clip', withUrl({ ...e, file: e.file || c.file })); phone.changed();
 });
 recorder.on('log', (m) => { send('log', m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} });

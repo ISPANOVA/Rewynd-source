@@ -112,14 +112,15 @@ function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }
 
 /** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
-async function publish(file, { title, game, vis, start = 0, end }, onProgress, onStage) {
+async function publish(file, { title, game, vis, max, start = 0, end }, onProgress, onStage) {
   share.begin();
   const info = await library.probe(file);
   const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
-  if (to - from > 60.5) throw new Error('TOO_LONG');
+  const cap = max === 180 ? 180 : 60; // longer only when the owner allowed it (the server checks too)
+  if (to - from > cap + 0.5) throw new Error('TOO_LONG');
   const tmp = path.join(os.tmpdir(), `rewynd-post-${Date.now()}.mp4`);
   onStage && onStage('compress');
-  const dur = to - from, targetMB = Math.min(24, Math.max(4, Math.round(dur * 0.42))); // ~3.4 Mbps: sharp 720p, small file
+  const dur = to - from, targetMB = Math.min(dur > 61 ? 38 : 24, Math.max(4, Math.round(dur * 0.42))); // ~3.4 Mbps: sharp 720p, small file
   await library.exportClip(file, { start: from, end: to, targetMB, height: 720, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4)).catch((e) => { throw share.isCancelled() ? new Error('CANCELLED') : e; });
   if (share.isCancelled()) { try { fs.unlinkSync(tmp); } catch {} throw new Error('CANCELLED'); }
   const size = fs.statSync(tmp).size;

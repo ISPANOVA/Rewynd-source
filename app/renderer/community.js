@@ -11,7 +11,7 @@ const nfmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' :
 const initials = (n) => String(n || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 function avatarHtml(u, size = 40) {
   const st = `--sz:${size}px`;
-  return u && u.avatar ? `<span class="cm-av" style="${st}"><img src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer"></span>`
+  return u && u.avatar ? `<span class="cm-av" style="${st}"><img src="${esc(u.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
     : `<span class="cm-av ph" style="${st}"><b>${esc(initials(u && (u.name || u.handle)))}</b></span>`;
 }
 const ICO = {
@@ -128,10 +128,11 @@ async function cmNotes() {
   let r; try { r = await call('cm:api', 'GET', '/api/s/notes'); } catch (e) { $('.nt-list', pop).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
   const txt = (n) => cmT('nt_' + n.kind);
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
-      ${n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
+      ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : `${avatarHtml(n.user, 36)}<span class="nt-tx"><span><b>${nameHtml(n.user)}</b> ${txt(n)}</span>${n.body ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>`}
-      ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
-  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
+      ${n.thumb ? `<img src="${esc(n.thumb)}" alt="" loading="lazy" decoding="async">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
+  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if (b.dataset.nk === 'trophy' && CM.me) return cmProfile(CM.me.handle); if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
   if (r.unread) { call('cm:api', 'POST', '/api/s/notes').catch(() => {}); cmSetUnread(0); }
 }
 // emoji for comments: a small panel by the box; a click puts the emoji where the cursor is (recent ones first)
@@ -499,6 +500,24 @@ function cmThread(list) {
 const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''}" data-cid="${c.id}">${avatarHtml(c.user, isReply ? 26 : 32)}<div class="cm-cb"><div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${cmBody(c.body)}</p><button class="cm-rb" data-creply="${isReply ? c.replyTo || c.id : c.id}" data-h="${esc(c.user.handle)}">${cmT('reply')}</button></div>${c.canDelete || c.mine ? `<button class="cm-x" data-cdel="${c.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}${CM.me && !c.mine ? `<button class="cm-x" data-crep="${c.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>`;
 
 // ---------- profile ----------
+// ---------- trophies: earned by the number of clips posted (kept once earned) ----------
+const TROPHY = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'],
+  50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
+const trophyName = (lv) => (TROPHY[lv] ? TROPHY[lv][S.settings.language === 'en' ? 1 : 0] : String(lv));
+function trophyIcon(lv, size = 44, locked) {
+  const c = (TROPHY[lv] || TROPHY[1])[2], id = 'tg' + lv + (locked ? 'l' : '');
+  return `<svg class="tr-ic ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient></defs>
+    <path d="M20 10h24v14a12 12 0 0 1-24 0z" fill="url(#${id})"/><path d="M20 14h-7a7 7 0 0 0 9 9M44 14h7a7 7 0 0 1-9 9" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M29 36h6v8h-6z" fill="${c}"/><path d="M22 50h20l-2-6H24z" fill="url(#${id})"/><text x="32" y="25" text-anchor="middle" font-size="${lv >= 100 ? 10 : 12}" font-weight="800" fill="#17120a" font-family="Segoe UI,Arial">${lv}</text></svg>`;
+}
+const trophyNote = (lv) => (S.settings.language === 'en' ? `You earned the <b>${trophyName(lv)}</b> trophy — ${lv} clip${lv > 1 ? 's' : ''} posted!` : `حصلت على تروفي <b>«${trophyName(lv)}»</b> — نشرت ${lv} ${lv === 1 ? 'لقطة' : lv <= 10 ? 'لقطات' : 'لقطة'}!`);
+function trophyShelf(u) {
+  const t = u.trophies, got = t.list.filter((x) => x.got), next = t.list.find((x) => !x.got), en = S.settings.language === 'en';
+  const prev = got.length ? got[got.length - 1].level : 0, pct = next ? Math.round(((t.clips - prev) / (next.level - prev)) * 100) : 100;
+  return `<div class="pf-tr"><div class="pf-tr-h"><b>${en ? 'Trophies' : 'التروفيهات'}</b><span class="num">${got.length}/${t.list.length}</span></div>
+    <div class="pf-tr-row">${t.list.map((x) => `<span class="pf-trc ${x.got ? 'got' : ''}" title="${esc(trophyName(x.level))} — ${x.level} ${en ? 'clips' : 'لقطة'}">${trophyIcon(x.level, 46, !x.got)}<em>${esc(trophyName(x.level))}</em></span>`).join('')}</div>
+    ${next ? `<div class="pf-tr-next"><div class="pf-tr-bar"><i style="width:${Math.max(3, pct)}%"></i></div><span>${en ? `${t.clips}/${next.level} clips to <b>${trophyName(next.level)}</b>` : `${t.clips}/${next.level} لقطة للتروفي الجاي <b>«${trophyName(next.level)}»</b>`}</span></div>` : `<div class="pf-tr-next"><span>${en ? 'Every trophy earned!' : 'جمعت كل التروفيهات!'}</span></div>`}</div>`;
+}
 async function cmProfile(handle) {
   CM.view = 'profile'; CM.profileHandle = handle;
   if (S.view !== 'home' || !$('#view-community')) return go('home');
@@ -526,6 +545,7 @@ async function cmProfile(handle) {
           ${Object.keys(u.links || {}).length ? `<div class="pf-links">${Object.entries(u.links).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>` : ''}
         </div>
         <div class="pf-stats">${stat('posts', u.posts)}${stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
+        ${u.trophies ? trophyShelf(u) : ''}
       </section>
       <div class="pf-sec"><h2>${cmT('st_posts')}</h2><span class="num">${nfmt(u.posts)}</span></div>
       <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
@@ -595,7 +615,7 @@ async function renderAccount() {
   const me = await cmLoadMe().catch(() => null);
   if (!box.isConnected) return;
   if (!me) { box.innerHTML = `<div class="setting"><div class="txt"><b>${t('ac_out')}</b><span>${t('ac_out_d')}</span></div><button class="btn brass" id="ac-in">${t('g_go_in')}</button></div>`; $('#ac-in').onclick = () => showGate(); return; }
-  const own = !!me.owner, hc = me.handleChanged || 0, next = hc + 14 * 864e5, lock = !own && hc && Date.now() < next;
+  const pm = me.perms || [], own = !!me.owner || pm.includes('handle_any'), hc = me.handleChanged || 0, next = hc + 14 * 864e5, lock = !me.owner && !pm.includes('handle_anytime') && hc && Date.now() < next;
   const lockTxt = lock ? cmT('handle_wait').replace('{d}', new Date(next).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long' })) : own ? cmT('handle_free') : t('ac_h_rule');
   box.innerHTML = `
     <div class="ac-me">${avatarHtml(me, 56)}<div class="ac-me-t"><b>${nameHtml(me)}</b><bdi dir="ltr">@${esc(me.handle)}</bdi></div><span class="grow"></span>
@@ -746,16 +766,17 @@ function gamePicker(host, { value = '', detected = '' } = {}) {
 
 async function cmPublish(c) {
   if (!CM.me) { await cmLoadMe(); if (!CM.me) return cmSignInModal(() => cmPublish(c)); }
-  const long = (c.duration || 0) > 60.5, L = (k) => t(k);
+  const PMAX = (CM.me && (CM.me.perms || []).includes('long_clips')) ? 180 : 60; // the owner can allow longer clips
+  const long = (c.duration || 0) > PMAX + 0.5, L = (k) => t(k);
   const notGame = (x) => !x || /^(desktop|screenshots|imported)$/i.test(x);
   const detected = notGame(c.game) ? '' : c.game;
   let vis = 'public'; try { vis = VIS_KEYS.includes(localStorage.getItem('pbVis')) ? localStorage.getItem('pbVis') : 'public'; } catch {}
   const m = modal(`<div class="pb2">
     <header class="pb2-h">${avatarHtml(CM.me, 34)}<b dir="auto">${esc(CM.me.name || CM.me.handle)}</b><span class="grow"></span><button class="pb2-x" data-close aria-label="✕">✕</button></header>
-    <div class="pb2-media"><video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata" ${long ? '' : 'autoplay loop'}></video><span class="cm-dur num" id="pb-dur">${long ? '0:00 – 1:00' : fmtTime(c.duration || 0)}</span></div>
+    <div class="pb2-media"><video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata" ${long ? '' : 'autoplay loop'}></video><span class="cm-dur num" id="pb-dur">${long ? '0:00 – ' + fmtTime(PMAX) : fmtTime(c.duration || 0)}</span></div>
     <div class="pb2-body">
       <input id="pb-t" class="pb2-title" maxlength="120" placeholder="${esc(L('pb_title_ph'))}" value="${esc(c.name.replace(/\.mp4$/i, '').replace(/ \d{4}-\d\d-\d\d.*$/, ''))}" dir="auto">
-      ${long ? `<div class="pb2-min"><span class="pb2-k">${L('pb_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - 60)}" step="1" value="0"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div>` : ''}
+      ${long ? `<div class="pb2-min"><span class="pb2-k">${L('pb_min')}</span><input type="range" id="pb-s" min="0" max="${Math.floor(c.duration - PMAX)}" step="1" value="0"><button class="btn sm ghost" id="pb-best">${icon('i-star')} ${cmT('best_min')}</button><button class="btn sm ghost" id="pb-play">${icon('i-play')} ${cmT('preview')}</button></div>` : ''}
       <div class="pb2-row"><span class="pb2-k">${L('pb_with')}</span><div class="gk" id="pb-gp"></div></div>
       <div class="pb2-row"><span class="pb2-k">${L('pb_share')}</span><button type="button" class="pb2-dc" id="pb-dc" aria-pressed="false" title="${esc(L('pb_dc_t'))}">${icon('i-discord')}<span>${L('pb_dc')}</span></button></div>
       <div class="pb2-sub">${L('pb_file')}</div>
@@ -791,10 +812,10 @@ async function cmPublish(c) {
   let from = 0;
   if (long) {
     const v = $('#pb-v', m.el), r = $('#pb-s', m.el), lab = $('#pb-dur', m.el);
-    const set = (x) => { from = Math.max(0, Math.min(Math.floor(c.duration - 60), Math.round(x))); r.value = from; lab.textContent = fmtTime(from) + ' – ' + fmtTime(from + 60); v.currentTime = from + 0.1; r.style.setProperty('--p', (from / Math.max(1, c.duration - 60)) * 100 + '%'); };
+    const set = (x) => { from = Math.max(0, Math.min(Math.floor(c.duration - PMAX), Math.round(x))); r.value = from; lab.textContent = fmtTime(from) + ' – ' + fmtTime(from + PMAX); v.currentTime = from + 0.1; r.style.setProperty('--p', (from / Math.max(1, c.duration - 60)) * 100 + '%'); };
     v.addEventListener('loadedmetadata', () => set(0), { once: true });
     r.oninput = () => { v.pause(); set(Number(r.value)); };
-    v.ontimeupdate = () => { if (!v.paused && v.currentTime >= from + 60) { v.pause(); v.currentTime = from; } };
+    v.ontimeupdate = () => { if (!v.paused && v.currentTime >= from + PMAX) { v.pause(); v.currentTime = from; } };
     $('#pb-play', m.el).onclick = () => { if (v.paused) { if (v.currentTime < from || v.currentTime >= from + 59.5) v.currentTime = from; v.play(); } else v.pause(); };
     $('#pb-best', m.el).onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true;
@@ -803,7 +824,7 @@ async function cmPublish(c) {
         if (!hs || !hs.length) { flash(cmT('no_best')); return; }
         // the minute that holds the most loud moments
         let best = 0, bestN = -1;
-        for (const h of hs) { const st = Math.max(0, Math.min(c.duration - 60, h - 8)); const n = hs.filter((x) => x >= st && x <= st + 60).length; if (n > bestN) { bestN = n; best = st; } }
+        for (const h of hs) { const st = Math.max(0, Math.min(c.duration - PMAX, h - 8)); const n = hs.filter((x) => x >= st && x <= st + PMAX).length; if (n > bestN) { bestN = n; best = st; } }
         set(best); flash(cmT('best_set'));
       } catch (er) { flash(friendly(er.message)); } finally { b.disabled = false; }
     };
@@ -823,7 +844,7 @@ async function cmPublish(c) {
     if (!title) { $('#pb-t', m.el).focus(); return; }
     stop(); busy(true); prog(0); $('#pb-st', m.el).textContent = t('pb_compress');
     try {
-      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, start: long ? from : 0, end: long ? from + 60 : undefined });
+      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, max: PMAX, start: long ? from : 0, end: long ? from + PMAX : undefined });
       const dc = $('#pb-dc', m.el).getAttribute('aria-pressed') === 'true';
       off(); m.close(); if (window.rwSpin) rwSpin();
       if (dc && r && r.id) cmShareDiscord(r.id);

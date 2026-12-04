@@ -1,3 +1,5 @@
+// weak PCs (little memory or few cores): skip the costly see-through blur and the looping decorations
+try { if ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 2) document.documentElement.classList.add('lite'); } catch {}
 /* Qumrh — renderer */
 (() => { const go = () => document.documentElement.classList.add('shown');
   if (!document.hidden) requestAnimationFrame(() => requestAnimationFrame(go));
@@ -383,7 +385,7 @@ async function liveOpen(kind, key) {
   if (have) return have.stream;
   const id = await call('sys:sourceId', kind, key).catch(() => '');
   if (!id) return null;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } }).catch(() => null);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 640, maxHeight: 360, maxFrameRate: 15 } } }).catch(() => null);
   if (!stream) return null;
   if (LIVE.has(k)) { stream.getTracks().forEach((x) => x.stop()); return LIVE.get(k).stream; }
   LIVE.set(k, { stream }); return stream;
@@ -532,7 +534,7 @@ function viewImage(c) {
     v.innerHTML = `<div class="iv-top"><span class="iv-name">${esc(x.name.replace(/\.png$/i, ''))}</span><span class="grow"></span>
       <button class="btn" data-iv="copy">${icon('i-copy')} ${t('copy')}</button><button class="btn" data-iv="reveal">${icon('i-folder')}</button>
       <button class="btn" data-iv="del">${icon('i-trash')}</button><button class="btn" data-iv="x">✕</button></div>
-      <img class="iv-img" src="${esc(x.url)}?v=${x.size || 0}" alt="">${imgs.length > 1 ? '<button class="iv-nav prev" data-iv="prev">‹</button><button class="iv-nav next" data-iv="next">›</button>' : ''}`; };
+      <img class="iv-img" src="${esc(x.url)}?v=${x.size || 0}" alt="" loading="lazy" decoding="async">${imgs.length > 1 ? '<button class="iv-nav prev" data-iv="prev">‹</button><button class="iv-nav next" data-iv="next">›</button>' : ''}`; };
   const close = () => { v.remove(); removeEventListener('keydown', key); };
   const step = (k) => { i = (i + k + imgs.length) % imgs.length; draw(); };
   const key = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') step(document.dir === 'rtl' ? -1 : 1); if (e.key === 'ArrowLeft') step(document.dir === 'rtl' ? 1 : -1); };
@@ -825,7 +827,17 @@ async function openShare(c) {
       <div class="progress hidden" id="sh-prog"><div></div></div><div class="row"><div class="hint grow" id="sh-stage"></div><button class="btn sm hidden" id="sh-cancel">${t('cancel_upload')}</button></div>
     </div>
     <h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${icon('i-discord')} ${t('sh_discord')}</h3>
-    <button class="btn brass" id="sh-dopen" style="width:100%">${icon('i-discord')} ${t('discord_open')}</button>
+    ${c.type === 'video' ? `<div class="dcz">
+      <div class="dcz-h">${t('dz_size')}</div>
+      <div class="dcz-sizes">${[['orig', t('dz_orig')], ['10', '10 MB'], ['50', '50 MB'], ['100', '100 MB']].map(([k, l]) => `<button data-dz="${k}" class="${k === '10' ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="dcz-card" id="dcz-card" draggable="true">
+        <div class="dcz-th">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" alt="" draggable="false" loading="lazy" decoding="async">` : ''}<span class="num">${fmtTime(c.duration || 0)}</span></div>
+        <div class="dcz-tx"><b>${t('dz_drag')}</b><span id="dcz-st">${t('dz_drag_d')}</span><div class="progress hidden" id="dcz-pr"><div></div></div></div>
+        <span class="dcz-grip">${icon('i-discord')}</span>
+      </div>
+      <div class="row dcz-acts"><button class="btn sm" id="dcz-copy">${icon('i-copy')} ${t('dz_copy')}</button><button class="btn sm ghost" id="dcz-open">${icon('i-discord')} ${t('discord_open')}</button></div>
+    </div>` : ''}
+    <button class="btn brass" id="sh-dopen" style="width:100%;${c.type === 'video' ? 'display:none' : ''}">${icon('i-discord')} ${t('discord_open')}</button>
     <div class="hint" style="margin-top:6px">${t('discord_open_d')}</div>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn grow" id="sh-mydc">${icon('i-discord')} ${dcList().length ? t('x_dc_send') : t('x_dc_setup')}</button><button class="btn ghost" id="sh-dcm" title="${t('x_dc_manage')}">${icon('i-gear')}</button></div>
     <h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${t('sh_social')}</h3>
@@ -858,6 +870,26 @@ async function openShare(c) {
   bindLink(); paint();
   if ($('#sh-get', el)) $('#sh-get', el).onclick = () => ensureLink().catch(() => {});
   $('#sh-dopen', el).onclick = async () => { await call('share:openDiscord', c.file); flash(t('discord_paste'), 5000); };
+  // Discord: pick a size, the clip is made to fit, then drag it into any chat (or copy it and paste)
+  if ($('#dcz-card', el)) {
+    let mb = '10', ready = null, job = 0;
+    const card = $('#dcz-card', el), st = $('#dcz-st', el), pr = $('#dcz-pr', el);
+    const offP = window.smrh.on('sized:p', (d) => { if (d.file === c.file && String(d.mb) === mb && !ready) { pr.classList.remove('hidden'); pr.firstElementChild.style.width = Math.round(d.p * 100) + '%'; st.textContent = t('dz_making') + ' ' + Math.round(d.p * 100) + '%'; } });
+    const obs2 = new MutationObserver(() => { if (!document.body.contains(el)) { offP(); obs2.disconnect(); } }); obs2.observe($('#modal-root'), { childList: true });
+    const make = async () => {
+      const my = ++job; ready = null; card.classList.add('busy'); card.classList.remove('ok'); pr.classList.add('hidden'); st.textContent = t('dz_making');
+      try {
+        const r = await call('share:sized', c.file, mb); if (my !== job) return;
+        ready = r.file; card.classList.remove('busy'); card.classList.add('ok'); pr.classList.add('hidden');
+        st.textContent = `${fmtSize(r.size)} · ${t('dz_drag_d')}`;
+      } catch (e) { if (my !== job) return; card.classList.remove('busy'); st.textContent = /CANCELLED/.test(e.message) ? t('upload_cancelled') : t('error') + ': ' + e.message; }
+    };
+    $$('[data-dz]', el).forEach((b) => (b.onclick = () => { if (b.dataset.dz === mb && ready) return; mb = b.dataset.dz; $$('[data-dz]', el).forEach((x) => x.classList.toggle('on', x === b)); make(); }));
+    card.ondragstart = (e) => { e.preventDefault(); if (ready) window.smrh.drag(ready); else flash(t('dz_wait')); };
+    $('#dcz-copy', el).onclick = async () => { if (!ready) return flash(t('dz_wait')); await call('share:copyFile', ready); flash(t('dz_copied'), 4000); };
+    $('#dcz-open', el).onclick = async () => { if (!ready) return flash(t('dz_wait')); await call('share:openDiscord', ready); flash(t('discord_paste'), 5000); };
+    make();
+  }
   $('#sh-mydc', el).onclick = () => { m.close(); dcSend(c); };
   $('#sh-dcm', el).onclick = () => { m.close(); dcManage(); };
   if ($('#sh-hooksave', el)) $('#sh-hooksave', el).onclick = async () => {
@@ -1111,7 +1143,7 @@ async function renderSettings() {
     <div class="card"><h2>${t('s_overlay')}</h2>
       ${setting(t('s_vibrate'), t('s_vibrate_d'), sw('s-vib', s.vibrate !== false))}
       ${setting(t('s_corner'), t('s_corner_d'), `<select id="s-corner">${['tr', 'tl', 'br', 'bl'].map((c) => opt(c, s.overlayCorner || 'tr', t('c_' + c))).join('')}</select>`)}
-      ${['clip', 'shot', 'rec'].map((k) => setting(t('snd_' + k), '', `<div class="row"><select data-snd="${k}">${['chime', 'pop', 'shutter', 'beep', 'coin', 'off'].map((n) => opt(n, (s.sounds || {})[k], t('sn_' + n))).join('')}</select><button class="btn sm" data-sndt="${k}">▶ ${t('test')}</button></div>`)).join('')}
+      ${['clip', 'shot', 'rec'].map((k) => setting(t('snd_' + k), '', `<div class="row"><select data-snd="${k}">${[`qumrh${k === 'clip' ? '' : '_' + k}`, 'chime', 'pop', 'shutter', 'beep', 'coin', 'off'].map((n) => opt(n, (s.sounds || {})[k], t('sn_' + n))).join('')}</select><button class="btn sm" data-sndt="${k}">▶ ${t('test')}</button></div>`)).join('')}
     </div>
     <div class="card"><h2>${t('s_facecam')}</h2>
       ${setting(t('s_facecam_on'), t('s_facecam_d'), sw('fc-on', s.facecam && s.facecam.enabled))}
@@ -1270,35 +1302,77 @@ function showUpdate(u) {
   if (!u.mandatory) { $('#up-later', el).onclick = () => { off(); m.close(); }; $('#up-skip', el).onclick = () => { call('upd:skip', u.version); off(); m.close(); }; }
 }
 
-// ---------------- WELCOME ----------------
+// ---------------- WELCOME: the first setup (after signing up) ----------------
+// language → quality → where clips go → the shortcuts → ready. Everything can be changed later in Settings.
+const WZ = { step: 0 };
+const WZ_STEPS = ['lang', 'quality', 'folder', 'keys', 'ready'];
 function showWelcome() {
-  const w = document.createElement('div'); w.id = 'welcome';
-  w.innerHTML = `<div class="logo-big"><svg><use href="#reel"/></svg></div><h1>Qumrh</h1>
-    <div class="flourish"></div><div class="muted">اختر لغتك · Choose your language</div>
-    <div class="langs">
-      <button class="card lang" data-l="ar"><span class="glyph ar-g">ع</span><span class="big">العربية</span><span class="muted">Arabic</span></button>
-      <button class="card lang" data-l="en"><span class="glyph">En</span><span class="big">English</span><span class="muted">الإنجليزية</span></button>
-    </div>`;
-  document.body.appendChild(w);
-  $$('.lang', w).forEach((c) => (c.onclick = async () => {
-    await saveSettings({ language: c.dataset.l }, true); applyLang();
-    stepFolder(w);
-  }));
+  if ($('#welcome')) return;
+  const w = document.createElement('div'); w.id = 'welcome'; w.className = 'wz';
+  document.body.appendChild(w); WZ.step = 0; wzDraw(w);
 }
-function stepFolder(w) {
-  w.innerHTML = `<div class="logo-big"><svg><use href="#i-folder"/></svg></div><h1 class="w-h">${t('w_folder')}</h1>
-    <div class="muted">${t('w_folder_d')}</div>
-    <div class="card w-box"><div class="w-path mono" id="w-path">${esc(S.settings.clipsDir)}</div>
-      <div class="row" style="justify-content:center"><button class="btn" id="w-change">${icon('i-folder')} ${t('change')}</button><button class="btn brass" id="w-next">${t('w_next')}</button></div></div>`;
-  $('#w-change', w).onclick = async () => { const p = await call('sys:pickFolder', S.settings.clipsDir); if (p) { await saveSettings({ clipsDir: p }, true); $('#w-path', w).textContent = p; } };
-  $('#w-next', w).onclick = () => stepReady(w);
-}
-function stepReady(w) {
-  w.innerHTML = `<div class="logo-big"><svg><use href="#reel"/></svg></div><h1 class="w-h">${t('w_ready')}</h1>
-    <div class="muted" style="max-width:520px;text-align:center">${t('w_ready_d')}</div>
-    <div class="row wrap" style="justify-content:center">${S.settings.hotkeys.map((h) => `<span><kbd>${esc(h.accel)}</kbd> ${durTxt(h.seconds)}</span>`).join('')}</div>
-    <button class="btn brass" id="w-go" style="height:48px;padding:0 30px;-webkit-app-region:no-drag">${t('w_go')}</button>`;
-  $('#w-go', w).onclick = async () => {
+function wzDraw(w) {
+  const k = WZ_STEPS[WZ.step], n = WZ.step;
+  const names = [t('wz_s_lang'), t('wz_s_quality'), t('wz_s_folder'), t('wz_s_keys'), t('wz_s_ready')];
+  const head = `<div class="wz-top"><div class="wz-brand"><svg><use href="#reel"/></svg><b>Qumrh</b></div>
+    <ol class="wz-steps">${names.map((x, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"><i>${i < n ? '✓' : i + 1}</i><span>${x}</span></li>`).join('')}</ol></div>`;
+  const nav = (next = t('w_next'), back = n > 0) => `<div class="wz-nav">${back ? `<button class="btn ghost" id="wz-back">${t('wz_back')}</button>` : '<span></span>'}<button class="btn brass" id="wz-next">${next}</button></div>`;
+  let body = '';
+  if (k === 'lang') body = `<div class="wz-card"><h1>${t('wz_hello')}</h1><p class="muted">اختر لغتك · Choose your language</p>
+      <div class="langs"><button class="card lang ${S.settings.language === 'ar' ? 'on' : ''}" data-l="ar"><span class="glyph ar-g">ع</span><span class="big">العربية</span><span class="muted">Arabic</span></button>
+      <button class="card lang ${S.settings.language === 'en' ? 'on' : ''}" data-l="en"><span class="glyph">En</span><span class="big">English</span><span class="muted">الإنجليزية</span></button></div></div>`;
+  if (k === 'quality') {
+    const s = S.settings, weak = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4, rec = weak ? 'light' : 'bal';
+    body = `<div class="wz-card"><h1>${t('wz_q_h')}</h1><p class="muted">${t('wz_q_d')}</p>
+      <div class="wz-q">${QPRE.map((q) => `<button class="wz-qp ${q.match(s) ? 'on' : ''}" data-qp="${q.id}">${q.id === rec ? `<em>${t('wz_rec')}</em>` : ''}<b>${t('q_' + q.id)}</b><span>${t('q_' + q.id + '_d')}</span><i class="num">${q.label}</i></button>`).join('')}</div>
+      <p class="wz-note">${t('wz_q_note')}</p></div>`;
+  }
+  if (k === 'folder') body = `<div class="wz-card"><h1>${t('w_folder')}</h1><p class="muted">${t('w_folder_d')}</p>
+      <div class="wz-path"><svg><use href="#i-folder"/></svg><span class="mono" id="w-path" dir="ltr">${esc(S.settings.clipsDir)}</span><button class="btn sm" id="w-change">${t('change')}</button></div>
+      <p class="wz-note">${t('wz_f_note')}</p></div>`;
+  if (k === 'keys') {
+    const s = S.settings, h0 = (s.hotkeys || [])[0] || {};
+    const row = (id, label, desc, val) => `<div class="wz-key"><div><b>${label}</b><span>${desc}</span></div>${hkInput(val, `data-wk="${id}"`)}</div>`;
+    body = `<div class="wz-card"><h1>${t('wz_k_h')}</h1><p class="muted">${t('wz_k_d')}</p>
+      <div class="wz-keys">${row('clip', t('wz_k_clip'), durTxt(h0.seconds || 60), h0.accel)}${row('shot', t('wz_k_shot'), t('wz_k_shot_d'), s.screenshotHotkey)}${row('rec', t('wz_k_rec'), t('wz_k_rec_d'), s.recordHotkey)}</div>
+      <p class="wz-note" id="wz-kwarn">${t('wz_k_note')}</p></div>`;
+  }
+  if (k === 'ready') {
+    const s = S.settings, h0 = (s.hotkeys || [])[0] || {}, q = QPRE.find((x) => x.match(s));
+    body = `<div class="wz-card"><div class="logo-big"><svg><use href="#reel"/></svg></div><h1>${t('w_ready')}</h1><p class="muted">${t('w_ready_d')}</p>
+      <div class="wz-sum"><div><span>${t('wz_s_quality')}</span><b>${q ? t('q_' + q.id) : `${s.resolution} · ${s.fps}`}</b></div><div><span>${t('wz_s_folder')}</span><b class="mono" dir="ltr">${esc(s.clipsDir)}</b></div>
+        <div><span>${t('wz_k_clip')}</span><b><kbd>${esc(h0.accel || '—')}</kbd></b></div><div><span>${t('wz_k_shot')}</span><b><kbd>${esc(s.screenshotHotkey || '—')}</kbd></b></div></div></div>`;
+  }
+  w.innerHTML = head + `<div class="wz-body">${body}</div>` + nav(k === 'ready' ? t('w_go') : t('w_next'), n > 0);
+  const next = $('#wz-next', w), back = $('#wz-back', w);
+  if (back) back.onclick = () => { WZ.step--; wzDraw(w); };
+  if (k === 'lang') {
+    $$('.lang', w).forEach((c) => (c.onclick = async () => { await saveSettings({ language: c.dataset.l }, true); applyLang(); WZ.step = 1; wzDraw(w); }));
+    next.onclick = () => { WZ.step = 1; wzDraw(w); };
+  }
+  if (k === 'quality') {
+    $$('[data-qp]', w).forEach((b) => (b.onclick = async () => { const q = QPRE.find((x) => x.id === b.dataset.qp); await saveSettings(q.v, true); $$('[data-qp]', w).forEach((x) => x.classList.toggle('on', x === b)); }));
+    next.onclick = async () => { if (!QPRE.some((q) => q.match(S.settings))) { const weak = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4; await saveSettings(QPRE.find((x) => x.id === (weak ? 'light' : 'bal')).v, true); } WZ.step = 2; wzDraw(w); };
+  }
+  if (k === 'folder') {
+    $('#w-change', w).onclick = async () => { const p = await call('sys:pickFolder', S.settings.clipsDir); if (p) { await saveSettings({ clipsDir: p }, true); $('#w-path', w).textContent = p; } };
+    next.onclick = () => { WZ.step = 3; wzDraw(w); };
+  }
+  if (k === 'keys') {
+    const warn = $('#wz-kwarn', w);
+    const set = async (id, a) => {
+      const s = S.settings; let r;
+      if (id === 'clip') { const h = JSON.parse(JSON.stringify(s.hotkeys || [])); if (!h.length) h.push({ accel: a, seconds: 60 }); else h[0].accel = a; r = await saveSettings({ hotkeys: h }, true); }
+      if (id === 'shot') r = await saveSettings({ screenshotHotkey: a }, true);
+      if (id === 'rec') r = await saveSettings({ recordHotkey: a }, true);
+      const used = [((S.settings.hotkeys || [])[0] || {}).accel, S.settings.screenshotHotkey, S.settings.recordHotkey].filter(Boolean);
+      warn.textContent = new Set(used).size < used.length ? t('wz_k_dup') : (r && r.failedHotkeys && r.failedHotkeys.length ? t('wz_k_shared') : t('wz_k_note'));
+      warn.classList.toggle('bad', new Set(used).size < used.length);
+    };
+    $$('[data-wk]', w).forEach((inp) => bindHk(inp, (a) => set(inp.dataset.wk, a)));
+    next.onclick = () => { const used = [((S.settings.hotkeys || [])[0] || {}).accel, S.settings.screenshotHotkey, S.settings.recordHotkey].filter(Boolean); if (new Set(used).size < used.length) return flash(t('wz_k_dup'), 3000); WZ.step = 4; wzDraw(w); };
+  }
+  if (k === 'ready') next.onclick = async () => {
     await saveSettings({ firstRun: false }, true); w.classList.add('out'); setTimeout(() => w.remove(), 500);
     if (!(S.status && S.status.running)) { S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); }
     await refreshClips(); go('home'); setTimeout(showTour, 700);
@@ -1460,7 +1534,8 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   try { await refreshClips(); } catch (e) { call('sys:log', 'refreshClips: ' + (e.stack || e)).catch(() => {}); }
   go('home');
   requestAnimationFrame(moveInk); setTimeout(moveInk, 400);
-  if (S.settings.firstRun) showWelcome(); else if (!S.settings.tourDone) setTimeout(showTour, 2900); // after the opening animation
+  // the first setup comes right after signing in (the sign-in screen shows first when there is no account yet)
+  if (S.settings.firstRun) { if (S.settings.signedIn) showWelcome(); } else if (!S.settings.tourDone) setTimeout(showTour, 2900); // after the opening animation
   S.status = await call('rec:status'); renderStatus(); // latest, after everything loaded
   window.smrh.on('clip', async () => { await refreshClips(); const c = $('.view.active .clip'); if (c) { c.classList.add('new'); setTimeout(() => c.classList.remove('new'), 1200); } });
   window.smrh.on('whats-new', (w) => {

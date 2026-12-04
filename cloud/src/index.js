@@ -102,8 +102,30 @@ h1{font:600 24px/1.35 'Rw',sans-serif;margin:20px 0 6px;letter-spacing:-.01em;wo
 }
 
 // ---------------- router ----------------
+// every answer leaves with safety headers: HTTPS only, no sniffing, no framing (except a clip's own small player),
+// and on pages a content policy that only allows this site's own scripts and styles
+function secure(res, url) {
+  if (!res || res.status === 101) return res;
+  const r = new Response(res.body, res), h = r.headers, p = url.pathname;
+  const set = (k, v) => { if (!h.has(k)) h.set(k, v); };
+  set('strict-transport-security', 'max-age=31536000; includeSubDomains');
+  set('x-content-type-options', 'nosniff');
+  set('referrer-policy', 'strict-origin-when-cross-origin');
+  set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  set('cross-origin-opener-policy', p.startsWith('/e/') ? 'unsafe-none' : 'same-origin-allow-popups');
+  if (/text\/html/.test(h.get('content-type') || '')) {
+    const frame = p.startsWith('/e/') ? '*' : "'none'";
+    if (!p.startsWith('/e/')) set('x-frame-options', 'DENY');
+    set('content-security-policy', `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://discord.com https://accounts.google.com; frame-ancestors ${frame}`);
+  }
+  return r;
+}
 export default {
-  async fetch(req, env, ctx) {
+  async fetch(req, env, ctx) { return secure(await handle(req, env, ctx), new URL(req.url)); },
+  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); ctx.waitUntil(warmGames(env, 40).catch(() => {})); },
+};
+async function handle(req, env, ctx) {
+  {
     const url = new URL(req.url);
     const p = url.pathname;
     const origin = url.origin;
@@ -238,12 +260,11 @@ export default {
       // everything else = static website
       return env.ASSETS.fetch(req);
     } catch (e) {
-      return json({ error: String(e && e.message || e) }, 500);
+      console.error(e);
+      return json({ error: 'server error' }, 500); // the inside of an error never leaves the server
     }
-  },
-
-  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); ctx.waitUntil(warmGames(env, 40).catch(() => {})); }
-};
+  }
+}
 
 async function notFound(env, req) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><link rel="stylesheet" href="/site.css"></head>

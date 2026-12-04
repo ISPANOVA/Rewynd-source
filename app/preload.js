@@ -5,5 +5,6 @@ const on = (ch, fn) => { const f = (_e, d) => fn(d); ipcRenderer.on(ch, f); retu
 
 contextBridge.exposeInMainWorld('smrh', {
   call, on,
-  win: (act) => ipcRenderer.send('win', act)
+  win: (act) => ipcRenderer.send('win', act),
+  drag: (file) => ipcRenderer.send('drag:file', file)
 });

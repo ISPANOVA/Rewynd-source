@@ -29,12 +29,18 @@ const ICA = {
   community: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="M18 11v2M18 19v2M22.3 13.5l-1.7 1M15.4 17.5l-1.7 1M22.3 18.5l-1.7-1M15.4 14.5l-1.7-1"/></svg>',
   tickets: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1a2 2 0 0 1 0-4 2 2 0 0 1 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M14 5v14" stroke-dasharray="2 2.5"/></svg>',
   links: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  logs: '<svg viewBox="0 0 24 24"><path d="M8 4h11v16H8zM5 7v13M8 9h8M8 13h8M8 17h5"/></svg>',
+  key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l2 2M15 7l2 2"/></svg>',
 };
 const adOwner = () => !!(CM.me && CM.me.owner);
 const adStaff = () => !!(CM.me && (CM.me.owner || CM.me.staff === 'team'));
-const TEAM_TABS = ['overview', 'reports', 'clips', 'tickets'];
-const TABS = () => ALL_TABS().filter(([k]) => adOwner() || TEAM_TABS.includes(k));
-const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+// what this account may do (the owner gave it account by account; the server checks every request too)
+const adCan = (k) => !!(CM.me && (CM.me.owner || (CM.me.perms || []).includes(k)));
+const USER_PERMS = ['edit_users', 'change_handles', 'verify_users', 'ban_users', 'delete_users', 'signout_users'];
+const TAB_PERM = { overview: 'view_stats', tickets: 'manage_tickets', reports: 'manage_reports', clips: 'manage_posts', bans: 'ban_users', logs: 'view_logs', community: 'manage_settings' };
+const tabOk = (k) => adOwner() || (k === 'users' ? USER_PERMS.some(adCan) : TAB_PERM[k] ? adCan(TAB_PERM[k]) : false);
+const TABS = () => ALL_TABS().filter(([k]) => tabOk(k));
+const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
 // the rail item: the owner and the Qumrh Team
 function adRail() {
@@ -46,19 +52,19 @@ function adRail() {
 async function renderAdmin() {
   const root = $('#view-admin');
   if (!adStaff()) { root.innerHTML = ''; return go('home'); }
-  if (!TABS().some(([k]) => k === AD.tab)) AD.tab = 'overview';
+  if (!TABS().some(([k]) => k === AD.tab)) AD.tab = (TABS()[0] || ['overview'])[0];
   root.innerHTML = `
     <div class="ad">
       <aside class="ad-side">
-        <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${adOwner() ? A('لوحة التحكم', 'Control panel') : A('لوحة فريق Qumrh', 'Qumrh Team panel')}</span></div></div>
+        <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${adOwner() ? A('لوحة التحكم', 'Control panel') : A('لوحة الإدارة', 'Staff panel')}</span></div></div>
         <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : k === 'tickets' ? '<i id="ad-tn" hidden></i>' : ''}</button>`).join('')}</nav>
       </aside>
       <section class="ad-main" id="ad-main"><div class="cm-load"><div class="spin"></div></div></section>
     </div>`;
   $$('[data-adt]', root).forEach((b) => (b.onclick = () => { AD.tab = b.dataset.adt; $$('[data-adt]', root).forEach((x) => x.classList.toggle('on', x === b)); adShow(); }));
   adShow();
-  sapi('stats').then((s) => adBadge(s.totals.openReports)).catch(() => {});
-  sapi('tickets?status=open').then((r) => { const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; } }).catch(() => {});
+  if (adCan('view_stats')) sapi('stats').then((s) => adBadge(s.totals.openReports)).catch(() => {});
+  if (adCan('manage_tickets')) sapi('tickets?status=open').then((r) => { const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; } }).catch(() => {});
 }
 function adBadge(n) { const b = $('#ad-rn'); if (b) { b.hidden = !n; b.textContent = n; } }
 function adHead(title, sub, right = '') { return `<header class="ad-h"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`; }
@@ -71,7 +77,7 @@ async function adShow() {
   // the late answer lands in a box that is no longer shown (it never covers the page you picked)
   const el = document.createElement('div'); el.className = 'ad-box'; el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
   main.replaceChildren(el);
-  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks })[AD.tab](el); }
+  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog })[AD.tab](el); }
   catch (e) { if (!el.isConnected) return; el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   if (el.isConnected) pop(el);
 }
@@ -151,18 +157,20 @@ async function adUserList() {
     <div class="ad-u"><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${PROV_N[u.provider] || esc(u.provider)}${u.banned ? ` · <i class="ad-tag ban">${A('محظور', 'Banned')}</i>` : ''}</span></div>
     <div class="ad-u2"><span dir="ltr">${esc(u.email || '—')}</span><span>${A('انضم', 'Joined')} ${adDate(u.created)}</span></div>
     <div class="ad-nums"><span><b class="num">${u.posts}</b>${A('فيديو', 'clips')}</span><span><b class="num">${nfmt(u.followers)}</b>${A('متابع', 'followers')}</span><span><b class="num">${fmtSize(u.bytes)}</b></span></div>
-    <div class="ad-acts"><button class="btn sm" data-ue="${u.id}">${A('تعديل', 'Edit')}</button><button class="btn sm ghost ad-more" data-um="${u.id}" title="${A('المزيد', 'More')}">⋯</button></div>
+    <div class="ad-acts">${u.owner && !adOwner() ? `<span class="ad-tag own">${A('المالك', 'Owner')}</span>` : `${['edit_users', 'change_handles', 'verify_users'].some(adCan) || adOwner() ? `<button class="btn sm" data-ue="${u.id}">${A('تعديل', 'Edit')}</button>` : ''}${adOwner() && !u.owner ? `<button class="btn sm ghost" data-up="${u.id}" title="${A('الصلاحيات', 'Permissions')}">${ICA.key}${(u.perms || []).length ? `<i class="ad-pn">${u.perms.length}</i>` : ''}</button>` : ''}<button class="btn sm ghost ad-more" data-um="${u.id}" title="${A('المزيد', 'More')}">⋯</button>`}</div>
   </div>`).join('') || adEmpty(ICA.users, A('لا توجد حسابات', 'No accounts'));
   const by = (id) => AD.users.find((u) => u.id === id);
   $$('[data-adprof]', box).forEach((b) => (b.onclick = () => cmProfile(b.dataset.adprof)));
   $$('[data-ue]', box).forEach((b) => (b.onclick = () => adEdit(by(b.dataset.ue))));
+  $$('[data-up]', box).forEach((b) => (b.onclick = () => adPerms(by(b.dataset.up))));
   $$('[data-um]', box).forEach((b) => (b.onclick = (e) => adMenu(e.currentTarget, by(b.dataset.um))));
 }
 function adMenu(anchor, u) {
   $('#ad-menu')?.remove();
   const m = document.createElement('div'); m.id = 'ad-menu'; m.className = 'ad-menu';
-  m.innerHTML = `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button><button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button><button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>
-    <hr>${u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`}<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>`;
+  const own = u.owner && !adOwner();
+  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
+    ${own ? '' : `<hr>${adCan('ban_users') ? (u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`) : ''}${adCan('delete_users') ? `<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>` : ''}`}`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.bottom + 6) + 'px'; m.style.left = Math.max(10, Math.min(innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth)) + 'px';
   const close = (e) => { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', close, true); } };
@@ -182,31 +190,103 @@ function adEdit(u) {
   const m = modal(`<div class="ad-ed">
     <div class="ad-ed-h">${avatarHtml(u, 52)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${PROV_N[u.provider] || esc(u.provider)}</span></div></div>
     <div class="ad-form">
-      <label class="cm-fl"><span>${A('اسم المستخدم', 'Username')}</span><div class="cm-at"><b>@</b><input id="ae-h" maxlength="30" value="${esc(u.handle)}" dir="auto"></div><em class="cm-hint">${A('أي شيء تريده: عربي، إنجليزي، حرف واحد أو رقم.', 'Anything you like: Arabic, English, one letter or a number.')}</em></label>
-      <label class="cm-fl"><span>${A('الاسم الظاهر', 'Display name')}</span><input id="ae-n" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
-      <label class="cm-fl"><span>${A('البريد الإلكتروني', 'Email')}</span><input id="ae-e" maxlength="120" value="${esc(u.email)}" dir="ltr"></label>
-      <label class="cm-fl"><span>${A('تاريخ الانضمام', 'Joined on')}</span><input id="ae-d" type="date" value="${iso}" max="${new Date().toISOString().slice(0, 10)}"></label>
-      <label class="cm-fl wide"><span>${A('النبذة', 'Bio')}</span><input id="ae-b" maxlength="160" placeholder="${A('اتركها فارغة لعدم التغيير', 'Leave empty to keep it')}" dir="auto"></label>
+      <label class="cm-fl" ${adCan('change_handles') ? '' : 'hidden'}><span>${A('اسم المستخدم', 'Username')}</span><div class="cm-at"><b>@</b><input id="ae-h" maxlength="30" value="${esc(u.handle)}" dir="auto"></div><em class="cm-hint">${A('أي شيء تريده: عربي، إنجليزي، حرف واحد أو رقم.', 'Anything you like: Arabic, English, one letter or a number.')}</em></label>
+      <label class="cm-fl" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('الاسم الظاهر', 'Display name')}</span><input id="ae-n" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
+      <label class="cm-fl" ${adCan('edit_users') && adCan('view_emails') ? '' : 'hidden'}><span>${A('البريد الإلكتروني', 'Email')}</span><input id="ae-e" maxlength="120" value="${esc(u.email)}" dir="ltr"></label>
+      <label class="cm-fl" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('تاريخ الانضمام', 'Joined on')}</span><input id="ae-d" type="date" value="${iso}" max="${new Date().toISOString().slice(0, 10)}"></label>
+      <label class="cm-fl wide" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('النبذة', 'Bio')}</span><input id="ae-b" maxlength="160" placeholder="${A('اتركها فارغة لعدم التغيير', 'Leave empty to keep it')}" dir="auto"></label>
     </div>
     <div class="ad-sw">
-      <label class="ad-opt"><input type="checkbox" id="ae-v" ${u.verified ? 'checked' : ''}><span><svg class="vb"><use href="#vb"/></svg>${A('حساب موثّق', 'Verified')}</span></label>
-      <label class="ad-opt"><span>${A('الشارة', 'Badge')}</span><select id="ae-r"><option value="">${A('بدون', 'None')}</option><option value="dev" ${u.role === 'dev' ? 'selected' : ''}>${RN.dev}</option><option value="team" ${u.role === 'team' ? 'selected' : ''}>${RN.team}</option></select></label>
+      <label class="ad-opt" ${adCan('verify_users') ? '' : 'hidden'}><input type="checkbox" id="ae-v" ${u.verified ? 'checked' : ''}><span><svg class="vb"><use href="#vb"/></svg>${A('حساب موثّق', 'Verified')}</span></label>
+      <label class="ad-opt" ${adOwner() ? '' : 'hidden'}><span>${A('الشارة', 'Badge')}</span><select id="ae-r"><option value="">${A('بدون', 'None')}</option><option value="dev" ${u.role === 'dev' ? 'selected' : ''}>${RN.dev}</option><option value="team" ${u.role === 'team' ? 'selected' : ''}>${RN.team}</option></select></label>
     </div>
-    <div class="row ad-ed-f"><button class="btn sm ghost" id="ae-av">${A('حذف الصورة', 'Remove picture')}</button><button class="btn sm ghost" id="ae-bn">${A('حذف الغلاف', 'Remove cover')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ae-go">${A('حفظ', 'Save')}</button></div>
+    <div class="row ad-ed-f">${adCan('edit_users') ? `<button class="btn sm ghost" id="ae-av">${A('حذف الصورة', 'Remove picture')}</button><button class="btn sm ghost" id="ae-bn">${A('حذف الغلاف', 'Remove cover')}</button>` : ''}<span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ae-go">${A('حفظ', 'Save')}</button></div>
   </div>`);
   m.el.classList.add('ad-modal');
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   const clear = (k) => async () => { await sapi('users/' + u.id, 'PATCH', { [k]: '' }); flash(A('حُذف', 'Removed')); };
-  $('#ae-av', m.el).onclick = clear('avatar'); $('#ae-bn', m.el).onclick = clear('banner');
+  if ($('#ae-av', m.el)) { $('#ae-av', m.el).onclick = clear('avatar'); $('#ae-bn', m.el).onclick = clear('banner'); }
   $('#ae-go', m.el).onclick = async () => {
-    const b = { handle: $('#ae-h', m.el).value.trim(), name: $('#ae-n', m.el).value.trim(), email: $('#ae-e', m.el).value.trim(), verified: $('#ae-v', m.el).checked, role: $('#ae-r', m.el).value };
+    const b = {};
+    if (adCan('change_handles')) b.handle = $('#ae-h', m.el).value.trim();
+    if (adCan('edit_users')) b.name = $('#ae-n', m.el).value.trim();
+    if (adCan('edit_users') && adCan('view_emails')) b.email = $('#ae-e', m.el).value.trim();
+    if (adCan('verify_users')) b.verified = $('#ae-v', m.el).checked;
+    if (adOwner()) b.role = $('#ae-r', m.el).value;
+    if (!adCan('edit_users')) { $('#ae-d', m.el).value = iso; $('#ae-b', m.el).value = ''; }
     const dv = $('#ae-d', m.el).value; if (dv && dv !== iso) { const [y, mo, da] = dv.split('-').map(Number); b.created = new Date(y, mo - 1, da, 12).getTime(); }
     if ($('#ae-b', m.el).value.trim()) b.bio = $('#ae-b', m.el).value.trim();
-    if (!b.handle) return flash(A('اكتب اسم مستخدم', 'Type a username'));
+    if (adCan('change_handles') && !b.handle) return flash(A('اكتب اسم مستخدم', 'Type a username'));
     try { await sapi('users/' + u.id, 'PATCH', b); m.close(); flash(A('حُفظ', 'Saved')); if (u.id === CM.me.id) await cmLoadMe(); adUserList(); }
     catch (e) { flash(/taken/.test(e.message) ? cmT('handle_taken') : friendly(e.message), 3500); }
   };
 }
+// ---------- permissions (owner only): like a server's roles, but account by account, apart from the badge ----------
+const PERM_N = () => ({
+  view_stats: [A('مشاهدة الإحصائيات', 'See the numbers'), A('صفحة نظرة عامة', 'The Overview page')],
+  manage_reports: [A('إدارة البلاغات', 'Handle reports'), A('يحذف أو يتجاهل ما أُبلغ عنه', 'Remove or dismiss what was reported')],
+  manage_posts: [A('إدارة الفيديوهات', 'Manage clips'), A('يعدّل ويحذف فيديوهات الناس', 'Edit and remove people’s clips')],
+  manage_tickets: [A('الرد على التذاكر', 'Answer tickets'), A('التذاكر والردود الجاهزة', 'Tickets and saved replies')],
+  edit_users: [A('تعديل الحسابات', 'Edit accounts'), A('الاسم والنبذة والصورة والتاريخ', 'Name, bio, picture and date')],
+  change_handles: [A('تغيير يوزرات الناس', 'Change usernames'), A('يغيّر اسم المستخدم لأي حساب', 'Change any account’s username')],
+  verify_users: [A('التوثيق', 'Verify accounts'), A('يضع العلامة الزرقاء أو يشيلها', 'Give or remove the blue check')],
+  ban_users: [A('الحظر', 'Ban'), A('يحظر ويلغي الحظر', 'Ban and unban')],
+  delete_users: [A('حذف الحسابات', 'Delete accounts'), A('حذف نهائي مع كل محتواه', 'For good, with everything in it')],
+  signout_users: [A('إنهاء الجلسات', 'Sign people out'), A('يخرج حسابًا من كل الأجهزة', 'Sign an account out everywhere')],
+  view_emails: [A('رؤية الإيميلات', 'See e-mails'), A('بريد الحسابات وأصحاب التذاكر', 'E-mails of accounts and ticket owners')],
+  manage_settings: [A('الإعلانات والإشراف', 'Announcements & moderation'), A('فلتر الكلمات والإعلانات', 'The word filter and announcements')],
+  view_logs: [A('مشاهدة السجل', 'See the logs'), A('كل ما حدث: دخول، تسجيل، تعديلات', 'Everything that happened: sign-ins, sign-ups, changes')],
+  handle_anytime: [A('تغيير يوزره في أي وقت', 'Change own username any time'), A('من غير انتظار 14 يومًا', 'Without the 14-day wait')],
+  handle_any: [A('يوزر بأي حروف', 'Any username'), A('عربي، حرف واحد، أرقام…', 'Arabic, one letter, numbers…')],
+  no_daily_limit: [A('نشر بلا حد يومي', 'No daily post limit'), A('أكثر من 15 فيديو في اليوم', 'More than 15 clips a day')],
+  long_clips: [A('فيديوهات أطول', 'Longer clips'), A('ينشر لحد 3 دقائق', 'Post up to 3 minutes')],
+});
+async function adPerms(u) {
+  const [all, cur] = await Promise.all([sapi('perms'), sapi(`users/${u.id}/perms`)]);
+  const N = PERM_N(), on = new Set(cur.perms || []);
+  const row = (p) => `<label class="pm-row"><span><b>${N[p.key] ? N[p.key][0] : p.key}</b><em>${N[p.key] ? N[p.key][1] : ''}</em></span><span class="tt-check"><input type="checkbox" data-pk="${p.key}" ${on.has(p.key) ? 'checked' : ''}><i></i></span></label>`;
+  const m = modal(`<div class="pm">
+    <div class="ad-ed-h">${avatarHtml(u, 48)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${A('الصلاحيات', 'Permissions')}</span></div></div>
+    <p class="hint">${A('أنت وحدك تتحكم في الصلاحيات. منفصلة عن الشارة، ولا أحد يقدر يعدّل حسابك أبدًا.', 'Only you control permissions. They are apart from the badge, and nobody can ever change your account.')}</p>
+    <h4>${A('في لوحة الإدارة', 'In the staff panel')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'panel').map(row).join('')}</div>
+    <h4>${A('لحسابه هو', 'For their own account')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'self').map(row).join('')}</div>
+    <div class="row" style="margin-top:16px"><button class="btn sm ghost" id="pm-none">${A('شيل الكل', 'Remove all')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pm-go">${A('حفظ', 'Save')}</button></div></div>`);
+  m.el.classList.add('ad-modal');
+  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
+  $('#pm-none', m.el).onclick = () => $$('[data-pk]', m.el).forEach((x) => (x.checked = false));
+  $('#pm-go', m.el).onclick = async () => {
+    const perms = $$('[data-pk]', m.el).filter((x) => x.checked).map((x) => x.dataset.pk);
+    try { await sapi(`users/${u.id}/perms`, 'PUT', { perms }); m.close(); flash(A('حُفظت الصلاحيات', 'Permissions saved')); AD_KEEP.clear(); adUserList(); } catch (e) { flash(friendly(e.message), 3500); }
+  };
+}
+
+// ---------- the log ----------
+const LOG_N = () => ({ login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
+  'account.delete': A('حذف حسابه', 'Deleted own account'), 'admin.post': A('إجراء من اللوحة', 'Panel action'), 'admin.patch': A('تعديل من اللوحة', 'Panel edit'), 'admin.put': A('تعديل من اللوحة', 'Panel change'), 'admin.delete': A('حذف من اللوحة', 'Panel removal') });
+async function adAuditLog(el) {
+  AD.lq = AD.lq || ''; AD.la = AD.la || '';
+  const F = [['', A('الكل', 'All')], ['login', A('الدخول', 'Sign-ins')], ['signup', A('حسابات جديدة', 'New accounts')], ['admin', A('اللوحة', 'Panel')], ['post', A('النشر', 'Posts')]];
+  el.innerHTML = adHead(A('السجل', 'Logs'), A('كل ما حدث في Qumrh: الدخول والتسجيل والنشر وكل تعديل من اللوحة. يظهر لك ولمن أعطيته صلاحية «مشاهدة السجل».', 'Everything that happened: sign-ins, sign-ups, posts and every change made from the panel. Shown to you and to accounts allowed to see the logs.'),
+    `<div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="lg-q" placeholder="${A('يوزر، كلمة، IP…', 'Username, word, IP…')}" value="${esc(AD.lq)}"></div>`)
+    + `<div class="cm-tabs lg-f">${F.map(([k, l]) => `<button class="${AD.la === k ? 'on' : ''}" data-la="${k}">${l}</button>`).join('')}</div><div class="ad-card ad-table" id="lg-list"><div class="cm-load sm"><div class="spin"></div></div></div>`;
+  let tm; $('#lg-q', el).oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { AD.lq = e.target.value.trim(); draw(); }, 300); };
+  $$('[data-la]', el).forEach((b) => (b.onclick = () => { AD.la = b.dataset.la; $$('[data-la]', el).forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  const N = LOG_N();
+  const rowHtml = (x) => `<div class="ad-row lg-row ${/fail/.test(x.action) ? 'warn' : ''}">
+    ${x.actor ? avatarHtml(x.actor, 34) : `<span class="lg-sys">${ICA.logs}</span>`}
+    <div class="ad-u"><b>${x.actor ? `<bdi>@${esc(x.actor.handle || x.actor.id)}</bdi>` : A('زائر', 'Visitor')} <span class="lg-a">${esc(N[x.action] || x.action)}</span></b><span>${x.targetHandle && x.target !== (x.actor && x.actor.id) ? `→ <bdi>@${esc(x.targetHandle)}</bdi> · ` : ''}<bdi>${esc(x.detail ? (/^admin/.test(x.action) ? x.target + ' ' + x.detail : x.detail) : x.target || '')}</bdi></span></div>
+    <div class="ad-u2"><span>${adDate(x.at, true)}</span>${x.ip ? `<span dir="ltr" class="lg-ip">${esc(x.ip)}</span>` : ''}</div></div>`;
+  async function draw(more) {
+    const box = $('#lg-list'); if (!box) return;
+    const before = more && AD.logs && AD.logs.length ? AD.logs[AD.logs.length - 1].at : '';
+    const r = await sapi(`logs?q=${encodeURIComponent(AD.lq)}&action=${encodeURIComponent(AD.la)}${before ? '&before=' + before : ''}`);
+    AD.logs = more ? [...(AD.logs || []), ...r.logs] : r.logs;
+    box.innerHTML = AD.logs.length ? AD.logs.map(rowHtml).join('') + (r.logs.length >= 150 ? `<button class="btn ghost sm lg-more" id="lg-more">${A('أقدم', 'Older')}</button>` : '') : adEmpty(ICA.logs, A('لا شيء هنا بعد', 'Nothing here yet'));
+    const mb = $('#lg-more'); if (mb) mb.onclick = () => draw(true);
+  }
+  await draw();
+}
+
 function adBan(u, after) {
   const m = modal(`<h3>${A('حظر', 'Ban')} <bdi>@${esc(u.handle)}</bdi></h3><p class="hint">${A('لن يستطيع الدخول إلى المجتمع مرة أخرى، حتى لو أنشأ الحساب من جديد بنفس Google أو Discord أو بنفس البريد.', 'They can no longer sign in, even with a new account from the same Google, Discord or email.')}</p>
     <label class="cm-fl"><span>${A('السبب (يظهر له عند محاولة الدخول)', 'Reason (shown when they try to sign in)')}</span><input id="bn-r" maxlength="200" dir="auto"></label>

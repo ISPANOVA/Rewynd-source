@@ -19,12 +19,61 @@ const MAX_VIDEO = 40 * 1024 ** 2, MAX_IMG = 3 * 1024 ** 2, MAX_SEC = 65;
 // the owner of Qumrh: the only account that sees the control panel inside the app
 export const OWNER_ID = 'X6t3gn9eXyfw';
 export async function isOwnerReq(env, req) { await schema(env); return (await who(env, req)) === OWNER_ID; }
+// ---------------- permissions (given by the owner only, account by account, apart from the badge/role) ----------------
+// panel: what the account may do in the control panel. self: extras for the account itself.
+export const PERMS = {
+  view_stats: 'panel', manage_reports: 'panel', manage_posts: 'panel', manage_tickets: 'panel', edit_users: 'panel', change_handles: 'panel',
+  verify_users: 'panel', ban_users: 'panel', delete_users: 'panel', signout_users: 'panel', view_emails: 'panel', manage_settings: 'panel', view_logs: 'panel',
+  handle_anytime: 'self', handle_any: 'self', no_daily_limit: 'self', long_clips: 'self',
+};
+const PANEL_PERMS = Object.keys(PERMS).filter((k) => PERMS[k] === 'panel');
+const TEAM_PERMS = ['view_stats', 'manage_reports', 'manage_posts', 'manage_tickets']; // what the Qumrh Team badge always had
+const permList = (s) => String(s || '').split(',').filter((k) => k in PERMS);
+async function permsOf(env, uid) {
+  if (!uid) return new Set();
+  if (uid === OWNER_ID) return new Set(Object.keys(PERMS));
+  const r = await env.DB.prepare('SELECT role, perms, banned FROM users WHERE id = ?').bind(uid).first();
+  if (!r || r.banned) return new Set();
+  const s = new Set(permList(r.perms)); if (r.role === 'team') TEAM_PERMS.forEach((k) => s.add(k));
+  return s;
+}
+// the log: who did what (only the owner and the accounts allowed to read it see it)
+const clientIp = (req) => (req && (req.headers.get('cf-connecting-ip') || '')) || '';
+async function logIt(env, req, actor, action, target = '', detail = '') {
+  try {
+    await env.DB.prepare('INSERT INTO audit (id, at, actor, action, target, detail, ip) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(14), now(), actor || '', action, String(target || '').slice(0, 80), String(detail || '').slice(0, 400), clientIp(req)).run();
+    if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM audit WHERE at < ?').bind(now() - 180 * 864e5).run(); // kept 6 months
+  } catch {}
+}
+// trophies: earned by the number of clips an account has posted
+export const TROPHIES = [1, 5, 10, 25, 50, 100, 250, 500];
+async function trophyCheck(env, uid) {
+  try {
+    const c = await env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ?').bind(uid).first();
+    const total = Math.max(c ? c.n : 0, 0);
+    const have = await env.DB.prepare('SELECT level FROM trophies WHERE uid = ?').bind(uid).all();
+    const got = new Set((have.results || []).map((x) => x.level));
+    for (const lv of TROPHIES) if (total >= lv && !got.has(lv)) {
+      await env.DB.batch([
+        env.DB.prepare('INSERT OR IGNORE INTO trophies (uid, level, at) VALUES (?, ?, ?)').bind(uid, lv, now()),
+        env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), uid, uid, 'trophy', '', String(lv), now()),
+      ]);
+    }
+  } catch {}
+}
+async function trophiesOf(env, uid) {
+  const [c, t] = await Promise.all([env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ?').bind(uid).first(), env.DB.prepare('SELECT level, at FROM trophies WHERE uid = ?').bind(uid).all()]);
+  const at = new Map((t.results || []).map((x) => [x.level, x.at]));
+  const clips = c ? c.n : 0;
+  // a trophy stays once earned, even if clips are deleted later
+  return { clips, list: TROPHIES.map((lv) => ({ level: lv, got: at.has(lv) || clips >= lv, at: at.get(lv) || 0 })) };
+}
 // handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
 const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\/\\?#%&+@\s<>"'`]/g, '').slice(0, 30);
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.2.8-a';
+const SCHEMA_V = '1.2.9-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -72,6 +121,10 @@ async function schema(env) {
   await env.DB.prepare('ALTER TABLE comments ADD COLUMN reply_to TEXT').run().catch(() => {});
   await env.DB.prepare("ALTER TABLE ticket_msgs ADD COLUMN img TEXT DEFAULT ''").run().catch(() => {}); // a picture in a ticket (pictures only)
   await env.DB.prepare("ALTER TABLE posts ADD COLUMN vis TEXT DEFAULT 'public'").run().catch(() => {}); // who can see a clip: public / followers / private
+  await env.DB.prepare("ALTER TABLE users ADD COLUMN perms TEXT DEFAULT ''").run().catch(() => {}); // what the owner allowed this account (see PERMS)
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, at INTEGER, actor TEXT, action TEXT, target TEXT, detail TEXT, ip TEXT)').run().catch(() => {});
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS audit_at ON audit (at)').run().catch(() => {});
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS trophies (uid TEXT, level INTEGER, at INTEGER, PRIMARY KEY (uid, level))').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_st ON tickets (status, updated)').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_uid ON tickets (uid, updated)').run().catch(() => {});
   // every account's own sign-in becomes its first identity (Google or Discord); more can be linked later
@@ -161,11 +214,12 @@ async function authCallback(env, prov, url) {
       env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, prov, String(me.pid), handle, clean(me.name, 40) || handle, me.avatar, now(), clean(me.email, 120)),
       env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), id, clean(me.email, 120), now()),
     ]);
-    u = { id };
+    u = { id }; logIt(env, null, id, 'signup', id, prov);
   } else if (me.email) await env.DB.prepare("UPDATE users SET email = ? WHERE id = ? AND (email IS NULL OR email = '')").bind(clean(me.email, 120), u.id).run();
+  logIt(env, null, u.id, 'login', u.id, prov);
   const token = rnd(40);
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(token, u.id, now()),
+    env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(await tokHash(token), u.id, now()),
     env.DB.prepare('UPDATE auth_states SET token = ? WHERE state = ?').bind(token, state),
   ]);
   return donePage(true, 'You can go back to Qumrh now. يمكنك العودة إلى Qumrh الآن.');
@@ -178,14 +232,19 @@ async function authPoll(env, url) {
   if (!r.token) return J({ waiting: true });
   if (r.token === 'linked') { await env.DB.prepare('DELETE FROM auth_states WHERE state = ?').bind(state).run(); return J({ linked: true }); }
   await env.DB.prepare('DELETE FROM auth_states WHERE state = ?').bind(state).run();
-  return J({ token: r.token, me: await meOf(env, (await env.DB.prepare('SELECT uid FROM sessions WHERE token = ?').bind(r.token).first()).uid) });
+  const ss = await env.DB.prepare('SELECT uid FROM sessions WHERE token IN (?, ?)').bind(await tokHash(r.token), r.token).first();
+  return J({ token: r.token, me: ss ? await meOf(env, ss.uid) : null });
 }
 
+// sign-in tokens are stored only as a hash (a copy of the database can't be used to sign in); old plain ones are upgraded on use
+async function tokHash(t) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('qumrh-session:' + t)); return 'h' + [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 async function who(env, req) {
   const h = req.headers.get('authorization') || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
-  if (!t) return null;
-  const s = await env.DB.prepare('SELECT s.uid FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token = ? AND COALESCE(u.banned, 0) = 0').bind(t).first();
+  if (!t || t.length > 200) return null;
+  const th = await tokHash(t);
+  const s = await env.DB.prepare('SELECT s.uid, s.token FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token IN (?, ?) AND COALESCE(u.banned, 0) = 0').bind(th, t).first();
+  if (s && s.token === t) await env.DB.prepare('UPDATE sessions SET token = ? WHERE token = ?').bind(th, t).run().catch(() => {});
   if (s) seen(env, s.uid);
   return s ? s.uid : null;
 }
@@ -233,7 +292,8 @@ async function meOf(env, uid) {
 }
 async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
-  return { ...userOut(u, origin), owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : u && u.role === 'team' ? 'team' : '', identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
+  return { ...userOut(u, origin), owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), pinned: u.pinned || '' };
@@ -324,7 +384,7 @@ async function pwHash(pass, salt) {
 const pwOk = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 128;
 async function newSession(env, uid) {
   const token = rnd(40);
-  await env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(token, uid, now()).run();
+  await env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(await tokHash(token), uid, now()).run();
   return token;
 }
 // ---------------- confirming the e-mail of a new account (a 6-digit code, sent through Resend) ----------------
@@ -370,6 +430,7 @@ async function register(env, req, origin) {
   if (f && now() - f.t < 3600e3 && f.n >= 10) return J({ error: 'too many' }, 429);
   await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 3600000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 3600000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
   const id = rnd(12), salt = rnd(24), hash = await pwHash(pass, salt), verify = mailOn(env), mail = verify ? email : '';
+  logIt(env, req, id, 'signup', id, 'password @' + handle);
   await env.DB.batch([
     env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email, email_ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, 'local', id, handle, name || handle, '', now(), mail, verify ? 0 : 1),
     env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', id, id, mail, now()),
@@ -400,12 +461,16 @@ async function login(env, req, origin) {
   const k = 'in:' + handle, f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
   if (f && now() - f.t < 900e3 && f.n >= 8) return J({ error: 'too many' }, 429);
   const u = await env.DB.prepare('SELECT u.id, u.banned, u.ban_reason, u.email, u.email_ok, u.name, u.handle, p.hash, p.salt FROM users u JOIN passwords p ON p.uid = u.id WHERE lower(u.handle) = ?').bind(handle).first();
-  if (!u || (await pwHash(pass, u.salt)) !== u.hash) {
+  // a missing account takes as long as a wrong password (no telling which accounts exist)
+  const hh = await pwHash(pass, u ? u.salt : 'qumrh-none');
+  if (!u || !sameKey(hh, u.hash)) {
+    logIt(env, req, u ? u.id : '', 'login.fail', u ? u.id : '', '@' + handle);
     await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 900000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 900000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
     return J({ error: 'wrong' }, 401);
   }
   if (u.banned) return J({ error: 'banned', reason: u.ban_reason || '' }, 403);
   await env.DB.prepare('DELETE FROM login_fail WHERE k = ?').bind(k).run();
+  logIt(env, req, u.id, 'login', u.id, 'password');
   // e-mail not confirmed yet: no session; a fresh code is sent and the app asks for it
   if (!u.email_ok && u.email) { const r = mailOn(env) ? await sendCode(env, u) : {}; return J({ verify: true, handle: u.handle, email: maskMail(u.email), mailError: !!r.error }); }
   return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
@@ -450,22 +515,24 @@ export async function social(req, env, url, ctx) {
         sets.push('pinned = ?'); args.push(pid);
       }
       if (b.handle !== undefined) {
-        const own = uid === OWNER_ID;
+        const pm = await permsOf(env, uid);
+        const own = uid === OWNER_ID || pm.has('handle_any'), anytime = uid === OWNER_ID || pm.has('handle_anytime');
         const h = own ? ownerHandle(b.handle) : String(b.handle).toLowerCase();
         if (own ? !h : !/^[a-z0-9_.]{3,20}$/.test(h)) return J({ error: 'handle: 3-20 letters, numbers, . or _' }, 400);
         const cur = await env.DB.prepare('SELECT handle, handle_changed, created FROM users WHERE id = ?').bind(uid).first();
         if (cur.handle !== h) {
           const next = (cur.handle_changed || 0) + 14 * 864e5;
-          if (!own && cur.handle_changed && now() < next) return J({ error: 'handle wait', until: next }, 429);
+          if (!anytime && cur.handle_changed && now() < next) return J({ error: 'handle wait', until: next }, 429);
           const taken = await env.DB.prepare('SELECT id FROM users WHERE lower(handle) = lower(?) AND id != ?').bind(h, uid).first();
           if (taken) return J({ error: 'handle taken' }, 409);
-          sets.push('handle = ?', 'handle_changed = ?'); args.push(h, own ? 0 : now());
+          sets.push('handle = ?', 'handle_changed = ?'); args.push(h, anytime ? 0 : now());
+          logIt(env, req, uid, 'handle', uid, `${cur.handle} → ${h}`);
         }
       }
       if (sets.length) await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, uid).run();
       return J({ me: await meFull(env, uid, origin) });
     }
-    if (M === 'DELETE') { await deleteUser(env, uid); return J({ ok: true }); }
+    if (M === 'DELETE') { if (uid === OWNER_ID) return J({ error: 'forbidden' }, 403); await logIt(env, req, uid, 'account.delete', uid); await deleteUser(env, uid); return J({ ok: true }); }
   }
   // set or change the password, so the account can also sign in with its username
   if (p === '/api/s/password' && M === 'POST') {
@@ -561,7 +628,7 @@ export async function social(req, env, url, ctx) {
     if (old && old.k && old.k.startsWith('s/')) { await env.CLIPS.delete(old.k).catch(() => {}); await env.DB.prepare('DELETE FROM media WHERE key = ?').bind(old.k).run(); }
     return J({ me: await meFull(env, uid, origin) });
   }
-  if (p === '/api/s/signout' && M === 'POST') { const h = (req.headers.get('authorization') || '').slice(7); await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(h).run(); return J({ ok: true }); }
+  if (p === '/api/s/signout' && M === 'POST') { const h = (req.headers.get('authorization') || '').slice(7); await env.DB.prepare('DELETE FROM sessions WHERE token IN (?, ?)').bind(await tokHash(h), h).run(); return J({ ok: true }); }
 
   // new post: the video is the body; title/game/size come in the query; the thumbnail follows in a second request
   if (p === '/api/s/posts' && M === 'POST') {
@@ -569,9 +636,10 @@ export async function social(req, env, url, ctx) {
     if (!env.CLIPS) return J({ error: 'storage off' }, 503);
     const len = Number(req.headers.get('content-length') || 0);
     if (!len || len > MAX_VIDEO) return J({ error: 'video too big' }, 413);
-    const dur = Math.round(Number(url.searchParams.get('dur')) || 0); if (dur > MAX_SEC) return J({ error: 'video too long' }, 400);
+    const pm = await permsOf(env, uid);
+    const dur = Math.round(Number(url.searchParams.get('dur')) || 0); if (dur > (pm.has('long_clips') ? 185 : MAX_SEC)) return J({ error: 'video too long' }, 400);
     const recent = await env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ? AND created > ?').bind(uid, now() - 864e5).first();
-    if (recent.n >= 15) return J({ error: 'daily limit' }, 429);
+    if (recent.n >= 15 && !pm.has('no_daily_limit')) return J({ error: 'daily limit' }, 429);
     // the game: only a real one, by its proper name (checked against Steam / Wikipedia); a window title or "Desktop" is not a game
     let game = clean(url.searchParams.get('game'), 60);
     if (game) { const gm = await gameMeta(env, game).catch(() => null); game = gm && gm.ok === 1 ? gm.name : gm && gm.ok === -1 ? game : ''; }
@@ -581,6 +649,8 @@ export async function social(req, env, url, ctx) {
     await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)')
       .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now(), vis).run();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid)); else await trophyCheck(env, uid);
+    logIt(env, req, uid, 'post', id, url.searchParams.get('title') || '');
     return J({ id, vis, removedOld: removed });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/thumb$/.exec(p)) && M === 'PUT') {
@@ -662,7 +732,8 @@ export async function social(req, env, url, ctx) {
       env.DB.prepare(`SELECT COALESCE(SUM(p.likes),0) l, COALESCE(SUM(p.views),0) v, COUNT(*) n FROM posts p WHERE p.uid = ? AND ${visOk(uid)}`).bind(u.id).first(),
       uid ? env.DB.prepare('SELECT 1 x FROM follows WHERE a = ? AND b = ?').bind(uid, u.id).first() : null,
     ]);
-    return J({ user: { ...userOut(u, origin), followers: fo.n, following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me }, posts: (posts.results || []).map((x) => postOut(x, origin)) });
+    const tr = await trophiesOf(env, u.id);
+    return J({ user: { ...userOut(u, origin), followers: fo.n, following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, trophies: tr }, posts: (posts.results || []).map((x) => postOut(x, origin)) });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)$/.exec(p))) {
     const id = m[1];
@@ -957,17 +1028,70 @@ async function admin(req, env, url) {
   const keyOk = env.ADMIN_KEY && sameKey(req.headers.get('x-admin-key') || '', env.ADMIN_KEY);
   const me = keyOk ? OWNER_ID : await who(env, req);
   const p = url.pathname.slice('/api/s/admin/'.length), M = req.method, origin = url.origin; let m;
-  let staff = me === OWNER_ID ? 'owner' : '';
-  if (!staff && me) { const r = await env.DB.prepare('SELECT role, banned FROM users WHERE id = ?').bind(me).first(); if (r && r.role === 'team' && !r.banned) staff = 'team'; }
-  if (!staff) return J({ error: 'forbidden' }, 403);
-  // Qumrh Team: a limited panel — look at the numbers, review clips and reports, remove clips and comments, answer tickets.
-  // Never: accounts (edit, roles, verify, ban, delete, sign out), settings, announcements, updates.
-  if (staff === 'team') {
-    const allowed = (p === 'stats' && M === 'GET') || (p === 'reports' && M === 'GET') || (/^reports\/[A-Za-z0-9]+$/.test(p) && M === 'POST')
-      || (p === 'posts' && M === 'GET') || (/^posts\/[A-Za-z0-9]+$/.test(p) && (M === 'DELETE' || M === 'PATCH')) || (/^users\/[A-Za-z0-9]+\/posts$/.test(p) && M === 'GET')
-      || p === 'tickets' || p.startsWith('tickets/') || p === 'canned';
-    if (!allowed) return J({ error: 'forbidden' }, 403);
-    if (/^reports\/[A-Za-z0-9]+$/.test(p)) { const b = await req.clone().json().catch(() => ({})); if (b.action && !['remove', 'dismiss', 'done'].includes(b.action)) return J({ error: 'forbidden' }, 403); }
+  // what this account may do: the owner everything; others only what the owner gave them (the Team badge keeps its old set)
+  const pm = await permsOf(env, me), isOwner = me === OWNER_ID;
+  if (!PANEL_PERMS.some((k) => pm.has(k))) return J({ error: 'forbidden' }, 403);
+  const no = () => J({ error: 'forbidden' }, 403);
+  const can = (k) => pm.has(k);
+  const USER_PERMS = ['edit_users', 'change_handles', 'verify_users', 'ban_users', 'delete_users', 'signout_users'];
+  // the owner's account (and its clips) can never be touched by anyone else; staff can't act on each other either
+  const guard = async (id) => {
+    if (isOwner) return null;
+    if (id === OWNER_ID) return no();
+    const r = await env.DB.prepare('SELECT role, perms FROM users WHERE id = ?').bind(id).first();
+    if (r && (r.role === 'team' || r.role === 'dev' || permList(r.perms).some((k) => PERMS[k] === 'panel'))) return no();
+    return null;
+  };
+  const postOwner = async (pid) => { const r = await env.DB.prepare('SELECT uid FROM posts WHERE id = ?').bind(pid).first(); return r ? r.uid : ''; };
+  {
+    let need = null;
+    if (p === 'stats') need = can('view_stats');
+    else if (p === 'reports' || p.startsWith('reports/')) need = can('manage_reports');
+    else if (p === 'posts' || p.startsWith('posts/') || /^users\/[A-Za-z0-9]+\/posts$/.test(p)) need = can('manage_posts');
+    else if (p === 'tickets' || p.startsWith('tickets/') || p === 'canned') need = can('manage_tickets');
+    else if (p === 'users' && M === 'GET') need = USER_PERMS.some(can);
+    else if (/^users\/[A-Za-z0-9]+\/ban$/.test(p) || p === 'bans' || p.startsWith('bans/')) need = can('ban_users');
+    else if (/^users\/[A-Za-z0-9]+\/signout$/.test(p)) need = can('signout_users');
+    else if (/^users\/[A-Za-z0-9]+\/perms$/.test(p) || p === 'perms') need = isOwner;
+    else if (/^users\/[A-Za-z0-9]+$/.test(p)) need = M === 'DELETE' ? can('delete_users') : USER_PERMS.some(can);
+    else if (p === 'settings') need = can('manage_settings');
+    else if (p === 'logs') need = can('view_logs');
+    else need = isOwner; // anything else (updates, links...) stays with the owner
+    if (!need) return no();
+    const tm = /^users\/([A-Za-z0-9]+)(\/(ban|signout|perms))?$/.exec(p);
+    if (tm && M !== 'GET') { const g = await guard(tm[1]); if (g) return g; }
+    const pmm = /^posts\/([A-Za-z0-9]+)$/.exec(p);
+    if (pmm && M !== 'GET' && !isOwner && (await postOwner(pmm[1])) === OWNER_ID) return no();
+    if (/^reports\/[A-Za-z0-9]+$/.test(p) && M === 'POST') {
+      const b = await req.clone().json().catch(() => ({}));
+      if (b.action === 'remove' && !isOwner) {
+        const r = await env.DB.prepare('SELECT kind, target FROM reports WHERE id = ?').bind(p.split('/')[1]).first();
+        const ow = r && r.kind === 'post' ? await postOwner(r.target) : r && r.kind === 'comment' ? ((await env.DB.prepare('SELECT uid FROM comments WHERE id = ?').bind(r.target).first()) || {}).uid : r && r.kind === 'user' ? r.target : '';
+        if (ow === OWNER_ID) return no();
+      }
+    }
+    // every change made from the panel goes in the log
+    if (M !== 'GET' && p !== 'logs') { const body = await req.clone().text().catch(() => ''); logIt(env, req, me, 'admin.' + M.toLowerCase(), p, body.replace(/"(password|pass|token)"\s*:\s*"[^"]*"/g, '"$1":"***"').slice(0, 300)); }
+  }
+  // the permission list (owner): what each one means, in both languages, is in the app
+  if (p === 'perms' && M === 'GET') return J({ perms: Object.entries(PERMS).map(([k, kind]) => ({ key: k, kind })) });
+  if ((m = /^users\/([A-Za-z0-9]+)\/perms$/.exec(p))) {
+    if (m[1] === OWNER_ID) return no();
+    if (M === 'GET') { const r = await env.DB.prepare('SELECT perms FROM users WHERE id = ?').bind(m[1]).first(); return J({ perms: permList(r && r.perms) }); }
+    if (M === 'PUT') {
+      const b = await req.json().catch(() => ({})); const list = [...new Set((Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS))];
+      await env.DB.prepare('UPDATE users SET perms = ? WHERE id = ?').bind(list.join(','), m[1]).run();
+      return J({ perms: list });
+    }
+  }
+  // the log (owner, and accounts allowed to read it)
+  if (p === 'logs' && M === 'GET') {
+    const q = clean(url.searchParams.get('q'), 60).toLowerCase(), before = Number(url.searchParams.get('before')) || now() + 1, act = clean(url.searchParams.get('action'), 30);
+    const where = ['a.at < ?'], args = [before];
+    if (act) { where.push('a.action LIKE ?'); args.push(act + '%'); }
+    if (q) { where.push('(lower(u.handle) LIKE ? OR lower(t.handle) LIKE ? OR a.target LIKE ? OR lower(a.detail) LIKE ? OR a.ip = ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, q); }
+    const { results } = await env.DB.prepare(`SELECT a.*, u.handle ahandle, u.name aname, u.avatar aavatar, t.handle thandle FROM audit a LEFT JOIN users u ON u.id = a.actor LEFT JOIN users t ON t.id = a.target WHERE ${where.join(' AND ')} ORDER BY a.at DESC LIMIT 150`).bind(...args).all();
+    return J({ logs: (results || []).map((x) => ({ id: x.id, at: x.at, action: x.action, target: x.target, targetHandle: x.thandle || '', detail: x.detail || '', ip: isOwner ? x.ip || '' : '', actor: x.actor ? { id: x.actor, handle: x.ahandle || '', name: x.aname || '', avatar: media(origin, x.aavatar) } : null })) });
   }
   if (p === 'users' && M === 'GET') {
     const raw = clean(url.searchParams.get('q'), 60), q = raw.toLowerCase();
@@ -975,12 +1099,17 @@ async function admin(req, env, url) {
     const st = env.DB.prepare(`SELECT u.*, (SELECT COUNT(*) FROM posts p WHERE p.uid = u.id) posts, (SELECT COALESCE(SUM(size),0) FROM posts p WHERE p.uid = u.id) bytes, (SELECT COUNT(*) FROM follows f WHERE f.b = u.id) followers FROM users u ${where} ORDER BY u.created DESC LIMIT 300`);
     const { results } = await (q ? st.bind(`%${q}%`, raw) : st).all();
     const tot = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM users) users, (SELECT COUNT(*) FROM posts) posts, (SELECT COALESCE(SUM(size),0) FROM posts) bytes').first();
-    return J({ totals: { ...tot, capBytes: CAP }, users: (results || []).map((u) => ({ id: u.id, handle: u.handle, name: u.name, email: u.email || '', provider: u.provider, verified: !!u.verified, role: u.role || '', banned: !!u.banned, banReason: u.ban_reason || '', links: parseLinks(u.links), avatar: media(origin, u.avatar), created: u.created, posts: u.posts, bytes: u.bytes, followers: u.followers, handleChanged: u.handle_changed || 0 })) });
+    return J({ totals: { ...tot, capBytes: CAP }, users: (results || []).map((u) => ({ id: u.id, handle: u.handle, name: u.name, email: can('view_emails') ? u.email || '' : '', perms: permList(u.perms), owner: u.id === OWNER_ID, provider: u.provider, verified: !!u.verified, role: u.role || '', banned: !!u.banned, banReason: u.ban_reason || '', links: parseLinks(u.links), avatar: media(origin, u.avatar), created: u.created, posts: u.posts, bytes: u.bytes, followers: u.followers, handleChanged: u.handle_changed || 0 })) });
   }
   if ((m = /^users\/([A-Za-z0-9]+)$/.exec(p))) {
     const id = m[1];
     if (M === 'PATCH') {
       const b = await req.json().catch(() => ({})); const sets = [], args = [];
+      if (!can('edit_users')) for (const k of ['name', 'email', 'bio', 'created', 'avatar', 'banner']) delete b[k];
+      if (!can('change_handles')) delete b.handle;
+      if (!can('verify_users')) delete b.verified;
+      if (!isOwner) delete b.role;
+      if (!can('view_emails')) delete b.email;
       if (b.name !== undefined) { sets.push('name = ?'); args.push(clean(b.name, 40) || 'Player'); }
       if (b.email !== undefined) { sets.push('email = ?'); args.push(clean(b.email, 120)); }
       if (b.bio !== undefined) { sets.push('bio = ?'); args.push(clean(b.bio, 160)); }
@@ -1120,7 +1249,7 @@ async function admin(req, env, url) {
   }
   if ((m = /^tickets\/([A-Za-z0-9]+)(\/logs|\/reply|\/image)?$/.exec(p))) {
     const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(m[1]).first(); if (!t) return J({ error: 'not found' }, 404);
-    if (!m[2] && M === 'GET') return J(await ticketOut(env, t, origin, true));
+    if (!m[2] && M === 'GET') { const o = await ticketOut(env, t, origin, true); if (!can('view_emails') && o.ticket.user) o.ticket.user.email = ''; return J(o); }
     if (m[2] === '/logs' && M === 'GET') {
       if (!t.logs || !env.CLIPS) return J({ error: 'no logs' }, 404);
       const o = await env.CLIPS.get(t.logs); if (!o) return J({ error: 'no logs' }, 404);

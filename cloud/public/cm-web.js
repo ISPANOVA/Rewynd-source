@@ -189,12 +189,18 @@ async function pagePost() {
   }).catch(() => {});
 }
 
+// trophies: earned by the number of clips posted
+const TR = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'], 50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
+const trN = (lv) => (TR[lv] ? TR[lv][lang === 'ar' ? 0 : 1] : String(lv));
+const trIc = (lv, lk) => { const c = (TR[lv] || TR[1])[2], id = 'g' + lv; return `<svg class="tr ${lk ? 'lk' : ''}" viewBox="0 0 64 64" width="46" height="46"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient></defs><path d="M20 10h24v14a12 12 0 0 1-24 0z" fill="url(#${id})"/><path d="M20 14h-7a7 7 0 0 0 9 9M44 14h7a7 7 0 0 1-9 9" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/><path d="M29 36h6v8h-6z" fill="${c}"/><path d="M22 50h20l-2-6H24z" fill="url(#${id})"/><text x="32" y="25" text-anchor="middle" font-size="${lv >= 100 ? 10 : 12}" font-weight="800" fill="#17120a" font-family="Segoe UI,Arial">${lv}</text></svg>`; };
+const trophies = (t) => `<div class="trs"><b>${lang === 'ar' ? 'التروفيهات' : 'Trophies'} <span>${t.list.filter((x) => x.got).length}/${t.list.length}</span></b><div class="trs-row">${t.list.map((x) => `<span class="trc ${x.got ? 'got' : ''}" title="${e(trN(x.level))}">${trIc(x.level, !x.got)}<em>${e(trN(x.level))}</em></span>`).join('')}</div></div>`;
 async function pageUser() {
   let r; try { r = await api('GET', '/api/s/u/' + encodeURIComponent(id)); } catch (x) { $m.innerHTML = `<div class="empty"><h2>${L('nf_u')}</h2></div>${promo()}`; return; }
   const u = r.user, ban = u.banner ? `background-image:url('${e(u.banner)}')` : `background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c'},transparent 55%),#2b2d31`;
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); });
   $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span dir="ltr">@${e(u.handle)}</span>${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}</div>
     <div class="st"><div><b>${n(u.posts)}</b><span>${L('clips')}</span></div><div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div><div><b>${n(u.following)}</b><span>${L('following2')}</span></div><div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div></div>
+    ${u.trophies ? trophies(u.trophies) : ''}
     <div class="pgrid"><div class="grid">${r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`}</div></div>${promo()}`;
   fb.bind($m);
 }
