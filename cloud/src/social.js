@@ -27,14 +27,21 @@ export const PERMS = {
   handle_anytime: 'self', handle_any: 'self', no_daily_limit: 'self', long_clips: 'self',
 };
 const PANEL_PERMS = Object.keys(PERMS).filter((k) => PERMS[k] === 'panel');
-const TEAM_PERMS = ['view_stats', 'manage_reports', 'manage_posts', 'manage_tickets']; // what the Qumrh Team badge always had
+const TEAM_PERMS = ['view_stats', 'manage_reports', 'manage_posts', 'manage_tickets']; // the Qumrh Team rank's default, until the owner changes it
 const permList = (s) => String(s || '').split(',').filter((k) => k in PERMS);
+// what every Qumrh Team member gets from the rank itself (set by the owner); on top of it each account can have its own extras
+let teamCache = null;
+async function teamPerms(env) {
+  if (teamCache && Date.now() - teamCache.t < 15000) return teamCache.v;
+  const r = await env.DB.prepare("SELECT v FROM s_settings WHERE k = 'team_perms'").first().catch(() => null);
+  const v = r ? permList(r.v) : TEAM_PERMS.slice(); teamCache = { t: Date.now(), v }; return v;
+}
 async function permsOf(env, uid) {
   if (!uid) return new Set();
   if (uid === OWNER_ID) return new Set(Object.keys(PERMS));
   const r = await env.DB.prepare('SELECT role, perms, banned FROM users WHERE id = ?').bind(uid).first();
   if (!r || r.banned) return new Set();
-  const s = new Set(permList(r.perms)); if (r.role === 'team') TEAM_PERMS.forEach((k) => s.add(k));
+  const s = new Set(permList(r.perms)); if (r.role === 'team') (await teamPerms(env)).forEach((k) => s.add(k));
   return s;
 }
 // the log: who did what (only the owner and the accounts allowed to read it see it)
@@ -1052,7 +1059,7 @@ async function admin(req, env, url) {
     else if (p === 'users' && M === 'GET') need = USER_PERMS.some(can);
     else if (/^users\/[A-Za-z0-9]+\/ban$/.test(p) || p === 'bans' || p.startsWith('bans/')) need = can('ban_users');
     else if (/^users\/[A-Za-z0-9]+\/signout$/.test(p)) need = can('signout_users');
-    else if (/^users\/[A-Za-z0-9]+\/perms$/.test(p) || p === 'perms') need = isOwner;
+    else if (/^users\/[A-Za-z0-9]+\/perms$/.test(p) || p === 'perms' || p === 'role/team/perms') need = isOwner;
     else if (/^users\/[A-Za-z0-9]+$/.test(p)) need = M === 'DELETE' ? can('delete_users') : USER_PERMS.some(can);
     else if (p === 'settings') need = can('manage_settings');
     else if (p === 'logs') need = can('view_logs');
@@ -1075,9 +1082,18 @@ async function admin(req, env, url) {
   }
   // the permission list (owner): what each one means, in both languages, is in the app
   if (p === 'perms' && M === 'GET') return J({ perms: Object.entries(PERMS).map(([k, kind]) => ({ key: k, kind })) });
+  // the Qumrh Team rank: what all its members get (owner)
+  if (p === 'role/team/perms') {
+    if (M === 'GET') return J({ perms: await teamPerms(env) });
+    if (M === 'PUT') {
+      const b = await req.json().catch(() => ({})); const list = [...new Set((Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS))];
+      await env.DB.prepare("INSERT INTO s_settings (k, v) VALUES ('team_perms', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(list.join(',')).run();
+      teamCache = null; return J({ perms: list });
+    }
+  }
   if ((m = /^users\/([A-Za-z0-9]+)\/perms$/.exec(p))) {
     if (m[1] === OWNER_ID) return no();
-    if (M === 'GET') { const r = await env.DB.prepare('SELECT perms FROM users WHERE id = ?').bind(m[1]).first(); return J({ perms: permList(r && r.perms) }); }
+    if (M === 'GET') { const r = await env.DB.prepare('SELECT perms, role FROM users WHERE id = ?').bind(m[1]).first(); const team = !!(r && r.role === 'team'); return J({ perms: permList(r && r.perms), team, rolePerms: team ? await teamPerms(env) : [] }); }
     if (M === 'PUT') {
       const b = await req.json().catch(() => ({})); const list = [...new Set((Array.isArray(b.perms) ? b.perms : []).filter((k) => k in PERMS))];
       await env.DB.prepare('UPDATE users SET perms = ? WHERE id = ?').bind(list.join(','), m[1]).run();

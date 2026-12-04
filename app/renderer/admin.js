@@ -144,9 +144,10 @@ function adConfirm(q, yes) {
 // ---------- accounts ----------
 async function adUsers(el) {
   el.innerHTML = adHead(A('الحسابات', 'Accounts'), A('الدخول بحساب Google أو Discord فقط، فلا توجد كلمات مرور. «إنهاء الجلسات» يخرج الحساب من كل الأجهزة.', 'Sign-in is with Google or Discord only, so there are no passwords. “Sign out everywhere” ends all of an account’s sessions.'),
-    `<div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="ad-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}" value="${esc(AD.q)}"></div>`)
+    `<div class="ad-hr">${adOwner() ? `<button class="btn ghost sm" id="ad-teamperm">${ICA.key || ''}${A('صلاحيات رتبة Qumrh Team', 'Qumrh Team rank permissions')}</button>` : ''}<div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="ad-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}" value="${esc(AD.q)}"></div></div>`)
     + `<div class="ad-card ad-table" id="ad-users"><div class="cm-load sm"><div class="spin"></div></div></div>`;
   let tm; $('#ad-q', el).oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { AD.q = e.target.value.trim(); adUserList(); }, 250); };
+  const tp = $('#ad-teamperm', el); if (tp) tp.onclick = () => adPerms(null);
   await adUserList();
 }
 async function adUserList() {
@@ -241,22 +242,32 @@ const PERM_N = () => ({
   no_daily_limit: [A('نشر بلا حد يومي', 'No daily post limit'), A('أكثر من 15 فيديو في اليوم', 'More than 15 clips a day')],
   long_clips: [A('فيديوهات أطول', 'Longer clips'), A('ينشر لحد 3 دقائق', 'Post up to 3 minutes')],
 });
+// u = an account, or null for the Qumrh Team rank itself (what every team member gets)
 async function adPerms(u) {
-  const [all, cur] = await Promise.all([sapi('perms'), sapi(`users/${u.id}/perms`)]);
-  const N = PERM_N(), on = new Set(cur.perms || []);
-  const row = (p) => `<label class="pm-row"><span><b>${N[p.key] ? N[p.key][0] : p.key}</b><em>${N[p.key] ? N[p.key][1] : ''}</em></span><span class="tt-check"><input type="checkbox" data-pk="${p.key}" ${on.has(p.key) ? 'checked' : ''}><i></i></span></label>`;
-  const m = modal(`<div class="pm">
-    <div class="ad-ed-h">${avatarHtml(u, 48)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${A('الصلاحيات', 'Permissions')}</span></div></div>
-    <p class="hint">${A('أنت وحدك تتحكم في الصلاحيات. منفصلة عن الشارة، ولا أحد يقدر يعدّل حسابك أبدًا.', 'Only you control permissions. They are apart from the badge, and nobody can ever change your account.')}</p>
+  const [all, cur] = await Promise.all([sapi('perms'), sapi(u ? `users/${u.id}/perms` : 'role/team/perms')]);
+  const N = PERM_N(), on = new Set(cur.perms || []), fromRole = new Set(u ? cur.rolePerms || [] : []);
+  const row = (p) => {
+    const locked = fromRole.has(p.key);
+    return `<label class="pm-row ${locked ? 'role' : ''}"><span><b>${N[p.key] ? N[p.key][0] : p.key}</b><em>${locked ? `<i class="pm-from">${A('من رتبة Qumrh Team', 'From the Qumrh Team rank')}</i>` : N[p.key] ? N[p.key][1] : ''}</em></span><span class="tt-check"><input type="checkbox" data-pk="${p.key}" ${on.has(p.key) || locked ? 'checked' : ''} ${locked ? 'disabled' : ''}><i></i></span></label>`;
+  };
+  const head = u
+    ? `<div class="ad-ed-h">${avatarHtml(u, 48)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${A('الصلاحيات', 'Permissions')}</span></div></div>`
+    : `<div class="ad-ed-h"><span class="pm-rank">${ICA.key || ''}</span><div><b>${A('رتبة Qumrh Team', 'Qumrh Team rank')}</b><span>${A('صلاحيات الرتبة', 'Rank permissions')}</span></div></div>`;
+  const hint = u
+    ? (cur.team ? A('المعلَّم برتبة Qumrh Team يأخذه تلقائيًا من الرتبة. فعّل هنا ما تريد إضافته له وحده.', 'Ticked “From the Qumrh Team rank” comes with the rank on its own. Turn on here anything extra for this account only.')
+      : A('أنت وحدك تتحكم في الصلاحيات. منفصلة عن الشارة، ولا أحد يقدر يعدّل حسابك أبدًا.', 'Only you control permissions. They are apart from the badge, and nobody can ever change your account.'))
+    : A('كل من يحمل رتبة Qumrh Team يأخذ هذه الصلاحيات تلقائيًا. ويمكنك إضافة صلاحيات زيادة لكل شخص وحده من زر المفتاح بجانبه.', 'Everyone with the Qumrh Team rank gets these on its own. You can still add extras for one person from the key button next to them.');
+  const m = modal(`<div class="pm">${head}
+    <p class="hint">${hint}</p>
     <h4>${A('في لوحة الإدارة', 'In the staff panel')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'panel').map(row).join('')}</div>
-    <h4>${A('لحسابه هو', 'For their own account')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'self').map(row).join('')}</div>
+    <h4>${u ? A('لحسابه هو', 'For their own account') : A('لحساباتهم', 'For their own accounts')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'self').map(row).join('')}</div>
     <div class="row" style="margin-top:16px"><button class="btn sm ghost" id="pm-none">${A('شيل الكل', 'Remove all')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pm-go">${A('حفظ', 'Save')}</button></div></div>`);
   m.el.classList.add('ad-modal');
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
-  $('#pm-none', m.el).onclick = () => $$('[data-pk]', m.el).forEach((x) => (x.checked = false));
+  $('#pm-none', m.el).onclick = () => $$('[data-pk]', m.el).forEach((x) => { if (!x.disabled) x.checked = false; });
   $('#pm-go', m.el).onclick = async () => {
-    const perms = $$('[data-pk]', m.el).filter((x) => x.checked).map((x) => x.dataset.pk);
-    try { await sapi(`users/${u.id}/perms`, 'PUT', { perms }); m.close(); flash(A('حُفظت الصلاحيات', 'Permissions saved')); AD_KEEP.clear(); adUserList(); } catch (e) { flash(friendly(e.message), 3500); }
+    const perms = $$('[data-pk]', m.el).filter((x) => x.checked && !x.disabled).map((x) => x.dataset.pk);
+    try { await sapi(u ? `users/${u.id}/perms` : 'role/team/perms', 'PUT', { perms }); m.close(); flash(A('حُفظت الصلاحيات', 'Permissions saved')); AD_KEEP.clear(); adUserList(); } catch (e) { flash(friendly(e.message), 3500); }
   };
 }
 

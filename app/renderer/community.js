@@ -504,19 +504,42 @@ const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''}" 
 const TROPHY = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'],
   50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
 const trophyName = (lv) => (TROPHY[lv] ? TROPHY[lv][S.settings.language === 'en' ? 1 : 0] : String(lv));
+// a hexagon medal in the trophy's colour with a cup on it (small enough to sit next to the name, like a badge)
 function trophyIcon(lv, size = 44, locked) {
-  const c = (TROPHY[lv] || TROPHY[1])[2], id = 'tg' + lv + (locked ? 'l' : '');
-  return `<svg class="tr-ic ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient></defs>
-    <path d="M20 10h24v14a12 12 0 0 1-24 0z" fill="url(#${id})"/><path d="M20 14h-7a7 7 0 0 0 9 9M44 14h7a7 7 0 0 1-9 9" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M29 36h6v8h-6z" fill="${c}"/><path d="M22 50h20l-2-6H24z" fill="url(#${id})"/><text x="32" y="25" text-anchor="middle" font-size="${lv >= 100 ? 10 : 12}" font-weight="800" fill="#17120a" font-family="Segoe UI,Arial">${lv}</text></svg>`;
+  const c = (TROPHY[lv] || TROPHY[1])[2], id = 'tg' + lv;
+  return `<svg class="tr-ic ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".28" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".62"/></linearGradient></defs>
+    <path d="M32 4 56.2 18v28L32 60 7.8 46V18z" fill="url(#${id})" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M32 12 49.3 22v20L32 52 14.7 42V22z" fill="rgba(10,10,12,.28)" stroke-linejoin="round"/>
+    <path d="M25 22h14v6.5a7 7 0 0 1-14 0z" fill="#fff"/><path d="M25 24.5h-3.2a3.6 3.6 0 0 0 4.4 4.8M39 24.5h3.2a3.6 3.6 0 0 1-4.4 4.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M30.4 35h3.2v4.6h-3.2z" fill="#fff"/><rect x="26" y="39.6" width="12" height="3.6" rx="1.4" fill="#fff"/>${lv >= 100 ? '<path d="m32 6.6 1.3 2.6 2.8.4-2 2 .5 2.8L32 13l-2.6 1.4.5-2.8-2-2 2.8-.4z" fill="#fff"/>' : ''}</svg>`;
 }
 const trophyNote = (lv) => (S.settings.language === 'en' ? `You earned the <b>${trophyName(lv)}</b> trophy — ${lv} clip${lv > 1 ? 's' : ''} posted!` : `حصلت على تروفي <b>«${trophyName(lv)}»</b> — نشرت ${lv} ${lv === 1 ? 'لقطة' : lv <= 10 ? 'لقطات' : 'لقطة'}!`);
-function trophyShelf(u) {
-  const t = u.trophies, got = t.list.filter((x) => x.got), next = t.list.find((x) => !x.got), en = S.settings.language === 'en';
-  const prev = got.length ? got[got.length - 1].level : 0, pct = next ? Math.round(((t.clips - prev) / (next.level - prev)) * 100) : 100;
-  return `<div class="pf-tr"><div class="pf-tr-h"><b>${en ? 'Trophies' : 'التروفيهات'}</b><span class="num">${got.length}/${t.list.length}</span></div>
-    <div class="pf-tr-row">${t.list.map((x) => `<span class="pf-trc ${x.got ? 'got' : ''}" title="${esc(trophyName(x.level))} — ${x.level} ${en ? 'clips' : 'لقطة'}">${trophyIcon(x.level, 46, !x.got)}<em>${esc(trophyName(x.level))}</em></span>`).join('')}</div>
-    ${next ? `<div class="pf-tr-next"><div class="pf-tr-bar"><i style="width:${Math.max(3, pct)}%"></i></div><span>${en ? `${t.clips}/${next.level} clips to <b>${trophyName(next.level)}</b>` : `${t.clips}/${next.level} لقطة للتروفي الجاي <b>«${trophyName(next.level)}»</b>`}</span></div>` : `<div class="pf-tr-next"><span>${en ? 'Every trophy earned!' : 'جمعت كل التروفيهات!'}</span></div>`}</div>`;
+// the badge next to the name: the highest trophy earned (on your own profile, the first one still locked, so you can open the list)
+function trophyBadge(u) {
+  const t = u.trophies; if (!t || !t.list) return '';
+  const got = t.list.filter((x) => x.got), top = got[got.length - 1];
+  if (!top && !u.isMe) return '';
+  const lv = top ? top.level : t.list[0].level, en = S.settings.language === 'en';
+  return `<button class="pf-trb ${top ? '' : 'none'}" id="pf-trb" title="${esc(top ? trophyName(lv) : en ? 'Trophies' : 'التروفيهات')}">${trophyIcon(lv, 26, !top)}</button>`;
+}
+// every trophy, what is earned and how far the next ones are
+function trophyList(u) {
+  const t = u.trophies, en = S.settings.language === 'en', got = t.list.filter((x) => x.got), next = t.list.find((x) => !x.got);
+  const prev = got.length ? got[got.length - 1].level : 0, pct = next ? Math.max(3, Math.round(((t.clips - prev) / (next.level - prev)) * 100)) : 100;
+  const left = next ? next.level - t.clips : 0;
+  const clipsW = (n) => (en ? `${n} clip${n === 1 ? '' : 's'}` : `${n} ${n === 1 ? 'لقطة' : n === 2 ? 'لقطتين' : n <= 10 ? 'لقطات' : 'لقطة'}`);
+  const when = (at) => new Date(at).toLocaleDateString(en ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+  const top = got[got.length - 1];
+  const m = modal(`<div class="trm">
+    <div class="trm-hero">${trophyIcon(top ? top.level : t.list[0].level, 84, !top)}<div>
+      <b>${top ? esc(trophyName(top.level)) : en ? 'No trophy yet' : 'لا يوجد تروفي بعد'}</b>
+      <span>${u.isMe ? (en ? `You posted ${clipsW(t.clips)}` : `نشرت ${clipsW(t.clips)}`) : (en ? `${clipsW(t.clips)} posted` : `نشر ${clipsW(t.clips)}`)} · ${got.length}/${t.list.length}</span></div></div>
+    ${next ? `<div class="trm-next"><div class="trm-bar"><i style="width:${pct}%"></i></div><span>${en ? `${clipsW(left)} left for <b>${esc(trophyName(next.level))}</b>` : `باقي ${clipsW(left)} على <b>«${esc(trophyName(next.level))}»</b>`}</span></div>`
+      : `<div class="trm-next"><span>${en ? 'Every trophy earned!' : 'جمعت كل التروفيهات!'}</span></div>`}
+    <div class="trm-list">${t.list.map((x) => `<div class="trm-row ${x.got ? 'got' : ''}">${trophyIcon(x.level, 40, !x.got)}<div class="trm-tx"><b>${esc(trophyName(x.level))}</b><span>${en ? `Post ${clipsW(x.level)}` : `انشر ${clipsW(x.level)}`}</span></div>
+      <em>${x.got ? `<i class="trm-ok">✓</i>${x.at ? when(x.at) : ''}` : en ? `${clipsW(x.level - t.clips)} left` : `باقي ${clipsW(x.level - t.clips)}`}</em></div>`).join('')}</div>
+    </div>`);
+  m.el.classList.add('trm-modal');
 }
 async function cmProfile(handle) {
   CM.view = 'profile'; CM.profileHandle = handle;
@@ -539,13 +562,12 @@ async function cmProfile(handle) {
             : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ghost ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button>` : ''}`}</div>
         </div>
         <div class="pf-id">
-          <h1>${nameHtml(u)}</h1>
+          <h1>${nameHtml(u)}${trophyBadge(u)}</h1>
           <div class="pf-sub"><bdi dir="ltr" class="pf-h">@${esc(u.handle)}</bdi><span class="pf-dot"></span><span class="pf-since">${cmT('since')} ${since}</span></div>
           ${u.bio ? `<p class="pf-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf-bio muted">${cmT('bio_empty')}</p>` : ''}
           ${Object.keys(u.links || {}).length ? `<div class="pf-links">${Object.entries(u.links).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>` : ''}
         </div>
         <div class="pf-stats">${stat('posts', u.posts)}${stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
-        ${u.trophies ? trophyShelf(u) : ''}
       </section>
       <div class="pf-sec"><h2>${cmT('st_posts')}</h2><span class="num">${nfmt(u.posts)}</span></div>
       <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
@@ -557,6 +579,7 @@ async function cmProfile(handle) {
   $$('[data-link]', root).forEach((b) => (b.onclick = () => call('sys:open', b.dataset.link).catch(() => {})));
   if ($('#cm-repu')) $('#cm-repu').onclick = () => cmReport('user', u.id);
   $$('[data-flist]', root).forEach((b) => (b.onclick = () => cmFollowList(u, b.dataset.flist)));
+  if ($('#pf-trb')) $('#pf-trb').onclick = () => trophyList(u);
   cmBindFollow(root);
   if ($('#cm-new3')) $('#cm-new3').onclick = () => cmPickClip();
   if (u.isMe) {
