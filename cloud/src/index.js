@@ -116,7 +116,7 @@ function secure(res, url) {
   if (/text\/html/.test(h.get('content-type') || '')) {
     const frame = p.startsWith('/e/') ? '*' : "'none'";
     if (!p.startsWith('/e/')) set('x-frame-options', 'DENY');
-    set('content-security-policy', `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://discord.com https://accounts.google.com; frame-ancestors ${frame}`);
+    set('content-security-policy', `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://discord.com https://accounts.google.com; frame-ancestors ${frame}`);
   }
   return r;
 }
