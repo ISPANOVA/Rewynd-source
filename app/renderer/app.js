@@ -689,7 +689,7 @@ function renderLibrary() {
       <span class="grow"></span>
       <select id="lib-dur" title="${t('f_len')}">${['all', 'short', 'mid', 'long'].map((k) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${t('dur_' + k)}</option>`).join('')}</select>
       <select id="lib-sort" title="${t('f_sort')}">${['new', 'old', 'big', 'long'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t('sort_' + k)}</option>`).join('')}</select>
-      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
+      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'compact' ? 'on' : ''}" data-vm="compact" title="${t('vm_compact')}"><svg class="ic" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="4" width="4.5" height="4" rx="1"/><rect x="9.75" y="4" width="4.5" height="4" rx="1"/><rect x="16" y="4" width="4.5" height="4" rx="1"/><rect x="3.5" y="10" width="4.5" height="4" rx="1"/><rect x="9.75" y="10" width="4.5" height="4" rx="1"/><rect x="16" y="10" width="4.5" height="4" rx="1"/><rect x="3.5" y="16" width="4.5" height="4" rx="1"/><rect x="9.75" y="16" width="4.5" height="4" rx="1"/><rect x="16" y="16" width="4.5" height="4" rx="1"/></g></svg></button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
       <button class="btn sm ${S.delSel ? 'brass' : ''}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
       <button class="btn sm ${S.selecting ? 'brass' : ''}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
       <button class="btn sm" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button><button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
@@ -706,7 +706,7 @@ function renderLibrary() {
       <label class="muted">${t('montage_tr')}</label><select id="mt-tr">${['fade', 'slide', 'zoom', 'black', 'none'].map((x) => `<option value="${x}">${t('tr_' + x)}</option>`).join('')}</select>
       <button class="btn brass" id="mt-go" ${S.picked.length < 2 ? 'disabled' : ''}>${t('montage_make')}</button>
       <div class="progress hidden" id="mt-prog" style="flex-basis:100%"><div></div></div></div>` : ''}
-    ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
+    ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : S.libView === 'compact' ? 'as-compact' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
       : emptyHtml('library')}`;
   $$('.chip', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
   const si = $('#lib-search');
@@ -1142,6 +1142,7 @@ async function renderSettings() {
     </div>
     <div class="card"><h2>${t('s_overlay')}</h2>
       ${setting(t('s_vibrate'), t('s_vibrate_d'), sw('s-vib', s.vibrate !== false))}
+      ${setting(t('s_wm'), t('s_wm_d'), `<span class="s-pro">${t('s_wm_pro')}</span>`)}
       ${setting(t('s_corner'), t('s_corner_d'), `<select id="s-corner">${['tr', 'tl', 'br', 'bl'].map((c) => opt(c, s.overlayCorner || 'tr', t('c_' + c))).join('')}</select>`)}
       ${['clip', 'shot', 'rec'].map((k) => setting(t('snd_' + k), '', `<div class="row"><select data-snd="${k}">${[`qumrh${k === 'clip' ? '' : '_' + k}`, 'chime', 'pop', 'shutter', 'beep', 'coin', 'off'].map((n) => opt(n, (s.sounds || {})[k], t('sn_' + n))).join('')}</select><button class="btn sm" data-sndt="${k}">▶ ${t('test')}</button></div>`)).join('')}
     </div>

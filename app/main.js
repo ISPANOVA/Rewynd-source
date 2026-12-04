@@ -502,8 +502,17 @@ function ipc() {
   h('share:sized', async (file, mb) => {
     if (!library.isOwnFile(file) || !fs.existsSync(file)) throw new Error('NOT_FOUND');
     const size = fs.statSync(file).size;
-    if (mb === 'orig' || !(Number(mb) > 0) || size <= Number(mb) * 1048576 * 0.97) return { file, size, same: true };
     const dir = path.join(app.getPath('temp'), 'qumrh-discord'); fs.mkdirSync(dir, { recursive: true });
+    if (mb === 'orig' || !(Number(mb) > 0) || size <= Number(mb) * 1048576 * 0.97) { // same size: only Qumrh's mark is added (once, kept for next time)
+      if (library.isMarked(file)) return { file, size, same: true };
+      const keep = path.join(dir, path.basename(file).replace(/\.mp4$/i, '') + ' (Qumrh).mp4');
+      try { const st = fs.statSync(keep); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0) return { file: keep, size: st.size, same: true }; } catch {}
+      share.begin();
+      const made = await library.withMark(file, recorder.ffEncoder(), (x) => send('sized:p', { file, mb, p: x }));
+      if (share.isCancelled()) throw new Error('CANCELLED');
+      if (made !== file) { try { fs.renameSync(made, keep); } catch { fs.copyFileSync(made, keep); try { fs.unlinkSync(made); } catch {} } }
+      return { file: made === file ? file : keep, size: fs.statSync(made === file ? file : keep).size, same: true };
+    }
     const out = path.join(dir, path.basename(file).replace(/\.mp4$/i, '') + ` (${mb}MB).mp4`);
     try { const st = fs.statSync(out); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0 && st.size <= Number(mb) * 1048576) return { file: out, size: st.size }; } catch {}
     const p = await library.probe(file), dur = Math.max(1, p.duration || 1), kbps = (Number(mb) * 8192 * 0.92) / dur;
@@ -525,7 +534,18 @@ function ipc() {
   h('lib:importPick', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] }); if (r.canceled || !r.filePaths[0]) return null; return library.importScan(r.filePaths[0]); });
   h('lib:import', async (items) => { const n = await library.importClips(items, {}, (p) => send('progress', { kind: 'import', p })); send('clips-changed', true); return n; });
   h('share:social', (net, link, text) => share.social(net, link, text));
-  h('share:copyFile', (file) => share.copyFile(file));
+  // a video copied to share carries Qumrh's mark (made once, kept in the temp folder)
+  h('share:copyFile', async (file) => {
+    let f = file;
+    if (/\.mp4$/i.test(f) && library.isOwnFile(f) && !library.isMarked(f)) {
+      const dir = path.join(app.getPath('temp'), 'qumrh-discord'); fs.mkdirSync(dir, { recursive: true });
+      const keep = path.join(dir, path.basename(f).replace(/\.mp4$/i, '') + ' (Qumrh).mp4');
+      let ok = false; try { const st = fs.statSync(keep); ok = st.mtimeMs > fs.statSync(f).mtimeMs && st.size > 0; } catch {}
+      if (!ok) { const made = await library.withMark(f, recorder.ffEncoder()); if (made !== f) { try { fs.renameSync(made, keep); } catch { fs.copyFileSync(made, keep); try { fs.unlinkSync(made); } catch {} } } else return share.copyFile(f); }
+      f = keep;
+    }
+    return share.copyFile(f);
+  });
   ipcMain.on('drag:file', (e, file) => {
     if (!ownFrame(e)) return;
     try {
@@ -559,6 +579,7 @@ function ipc() {
   h('cm:putBytes', (p, type, bytes) => { if (!/^\/api\/s\/(admin\/)?tickets\/[A-Za-z0-9]+\/image$/.test(p) || !/^image\/(jpeg|png|webp)$/.test(type)) throw new Error('pictures only'); return community.putBytes(p, type, bytes); });
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
   h('cm:link', (prov) => community.link(prov));
+  h('cm:cover', (id, at) => community.cover(id, at));
   h('cm:image', async (kind) => {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] });
     if (r.canceled || !r.filePaths[0]) return null;

@@ -1,7 +1,9 @@
 // Qumrh on the web: a clip page and a profile page, with sign-in using the same account as the app
 'use strict';
 const T = {
-  en: { get: 'Get Qumrh — free', privacy: 'Privacy', terms: 'Terms', signin: 'Sign in', signout: 'Sign out', myprof: 'My profile',
+  en: { save: 'Save', saved: 'Saved', saved_ok: 'Saved', unsaved: 'Removed from Saved', t_clips: 'Clips', t_saved: 'Saved', no_saved: 'No saved clips yet', block: 'Block', unblock: 'Unblock', mute: 'Mute', unmute: 'Unmute', more: 'More',
+    block_q: 'Block this account? They won’t see your profile or clips, and can’t comment, react or follow you.', blocked_h: 'You blocked this account', muted: 'Muted', lv: 'Level', lv_left: '{n} points to level {l}',
+    get: 'Get Qumrh — free', privacy: 'Privacy', terms: 'Terms', signin: 'Sign in', signout: 'Sign out', myprof: 'My profile',
     si_h: 'Sign in to Qumrh', si_s: 'Use the same account you use in the Qumrh app.', with_dc: 'Continue with Discord', with_g: 'Continue with Google', or: 'or',
     user: 'Username', pass: 'Password', go: 'Sign in', code_h: 'Check your e-mail', code_s: 'Enter the 6-digit code we sent to', code: 'Code', confirm: 'Confirm', resend: 'Send a new code',
     no_acc: 'No account yet? Sign in with Discord or Google, or', get_app: 'get the free app', waiting: 'Finish signing in, in the window that opened…',
@@ -12,7 +14,9 @@ const T = {
     nf_h: 'This clip is not available', nf_u: 'This player was not found', nf_s: 'It may have been removed, or it is private.', nf_s2: 'If it is for followers only, sign in to see it.',
     promo_b: 'Clip your games with Qumrh', promo_p: 'Free for Windows. Save the last minutes with a shortcut or a word, then post them here.', dl: 'Download free',
     slow: 'Slow down a little.', dup: 'You already said that.', ago_s: 'now', ago_m: 'm', ago_h: 'h', ago_d: 'd' },
-  ar: { get: 'حمّل Qumrh مجانًا', privacy: 'الخصوصية', terms: 'الشروط', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', myprof: 'ملفي الشخصي',
+  ar: { save: 'حفظ', saved: 'محفوظ', saved_ok: 'اتحفظ', unsaved: 'اتشال من المحفوظات', t_clips: 'المقاطع', t_saved: 'المحفوظات', no_saved: 'لم تحفظ مقاطع بعد', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
+    block_q: 'تحظر هذا الحساب؟ لن يرى ملفك أو مقاطعك، ولن يقدر يعلّق أو يتفاعل أو يتابعك.', blocked_h: 'حظرت هذا الحساب', muted: 'مكتوم', lv: 'المستوى', lv_left: 'باقي {n} نقطة على المستوى {l}',
+    get: 'حمّل Qumrh مجانًا', privacy: 'الخصوصية', terms: 'الشروط', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', myprof: 'ملفي الشخصي',
     si_h: 'سجّل الدخول إلى Qumrh', si_s: 'استخدم الحساب نفسه الذي تستخدمه في برنامج Qumrh.', with_dc: 'المتابعة باستخدام Discord', with_g: 'المتابعة باستخدام Google', or: 'أو',
     user: 'اسم المستخدم', pass: 'كلمة المرور', go: 'دخول', code_h: 'افحص بريدك', code_s: 'اكتب الرمز المكوّن من 6 أرقام الذي أرسلناه إلى', code: 'الرمز', confirm: 'تأكيد', resend: 'إرسال رمز جديد',
     no_acc: 'ليس لديك حساب؟ ادخل بـ Discord أو Google، أو', get_app: 'حمّل البرنامج المجاني', waiting: 'أكمل تسجيل الدخول في النافذة التي فُتحت…',
@@ -34,6 +38,7 @@ const ago = (t) => { const s = (Date.now() - t) / 1000; if (s < 60) return L('ag
 const LOGO = '<svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>';
 const I = {
   heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8 3 4 6.9 4c2.1 0 3.6 1.1 5.1 3 1.5-1.9 3-3 5.1-3C21 4 23.1 8 21.6 11.6 19.5 16.4 12 21 12 21z"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v15.6a.6.6 0 0 1-1 .5L12 16.8l-5.5 3.8a.6.6 0 0 1-1-.5V4.5a1 1 0 0 1 1-1z"/></svg>',
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   pad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9h4M8 7v4M15 10h.01M18 8h.01"/><path d="M17.3 5H6.7A4 4 0 0 0 2.7 8.6L2 15a3 3 0 0 0 5.3 2l1.6-2h6.2l1.6 2A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5z"/></svg>',
@@ -45,7 +50,10 @@ const I = {
 const vb = (u) => u && u.verified ? '<svg class="vb" viewBox="0 0 24 24" width="17" height="17"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>' : '';
 const rb = (u) => u && u.role === 'dev' ? '<span class="rb dev" title="Qumrh developer"><svg viewBox="0 0 24 24" width="11" height="11"><path d="m9 8-4 4 4 4M15 8l4 4-4 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : u && u.role === 'team' ? '<span class="rb team">Qumrh team</span>' : '';
 const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}`;
-const av = (u) => `<div class="av">${u && u.avatar ? `<img src="${e(u.avatar)}" alt="" referrerpolicy="no-referrer">` : e(((u && u.name) || '?').trim()[0] || '?').toUpperCase()}</div>`;
+const FR = ['ember', 'gold', 'neon', 'rewind', 'aurora', 'royal', 'inferno', 'legend', 'staff', 'founder', 'og'];
+const av = (u) => (u && FR.includes(u.frame) ? `<span class="avf fr-${u.frame}">${av0(u)}</span>` : av0(u));
+const RX = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
+const av0 = (u) => `<div class="av">${u && u.avatar ? `<img src="${e(u.avatar)}" alt="" referrerpolicy="no-referrer">` : e(((u && u.name) || '?').trim()[0] || '?').toUpperCase()}</div>`;
 const LK = { youtube: 'YouTube', twitch: 'Twitch', tiktok: 'TikTok', x: 'X', instagram: 'Instagram', kick: 'Kick', discord: 'Discord' };
 
 // ---------- the account (the same one the app uses) ----------
@@ -133,6 +141,7 @@ function followBtn(uid, on, onChange) {
     }); } };
 }
 
+const rxBar = (p) => { const mine = new Set(p.myRx || []); return Object.entries(RX).map(([k, em]) => `<button type="button" class="rx ${mine.has(k) ? 'on' : ''}" data-rx="${k}"><i>${em}</i>${(p.rx || {})[k] ? `<span>${n(p.rx[k])}</span>` : ''}</button>`).join(''); };
 async function pagePost() {
   let r;
   try { r = await api('GET', '/api/s/posts/' + encodeURIComponent(id)); } catch (x) {
@@ -146,7 +155,7 @@ async function pagePost() {
       <div class="frame"><video src="${e(p.video)}" poster="${e(p.thumb)}" controls autoplay playsinline></video></div>
       <div class="ttl"><h1 dir="auto">${e(p.title || 'Clip')}</h1></div>
       <div class="meta">${p.game ? `<span class="chip">${I.pad}<bdi>${e(p.game)}</bdi></span>` : ''}<span class="chip">${I.eye}${n(p.views)} ${L('views')}</span><span>${ago(p.created)}</span>${visChip}</div>
-      <div class="acts"><button class="act like ${p.liked ? 'on' : ''}" id="lk" type="button">${I.heart}<span id="lk-n">${n(p.likes)}</span></button><button class="act" id="cp" type="button">${I.link}${L('share')}</button></div>
+      <div class="acts"><button class="act like ${p.liked ? 'on' : ''}" id="lk" type="button">${I.heart}<span id="lk-n">${n(p.likes)}</span></button><span class="rxb" id="rxb">${rxBar(p)}</span><button class="act sv ${p.saved ? 'on' : ''}" id="svb" type="button">${I.save}<span>${L(p.saved ? 'saved' : 'save')}</span></button><button class="act" id="cp" type="button">${I.link}${L('share')}</button></div>
     </section>
     <aside class="side">
       <div class="card who"><a href="/u/${encodeURIComponent(u.handle)}">${av(u)}</a><a class="grow" href="/u/${encodeURIComponent(u.handle)}"><b>${nm(u)}</b><span dir="ltr">@${e(u.handle)}</span></a>${mine ? '' : fb.html}</div>
@@ -162,6 +171,8 @@ async function pagePost() {
     const b = $('#lk'), on = !b.classList.contains('on'); b.classList.toggle('on', on); b.classList.remove('pop'); void b.offsetWidth; if (on) b.classList.add('pop');
     try { const x = await api(on ? 'POST' : 'DELETE', `/api/s/posts/${p.id}/like`); $('#lk-n').textContent = n(x.likes); } catch (x) { b.classList.toggle('on', !on); toast(L('e_net')); }
   });
+  $('#rxb').onclick = (ev) => { const b = ev.target.closest('[data-rx]'); if (!b) return; needMe(async () => { b.disabled = true; try { const x = await api('POST', `/api/s/posts/${p.id}/react`, { e: b.dataset.rx }); p.rx = x.rx; p.myRx = x.myRx; $('#rxb').innerHTML = rxBar(p); } catch (y) { toast(L('e_net')); b.disabled = false; } }); };
+  $('#svb').onclick = () => needMe(async () => { const b = $('#svb'), on = !b.classList.contains('on'); b.classList.toggle('on', on); $('span', b).textContent = L(on ? 'saved' : 'save'); try { await api(on ? 'POST' : 'DELETE', `/api/s/posts/${p.id}/save`); toast(L(on ? 'saved_ok' : 'unsaved')); } catch (y) { b.classList.toggle('on', !on); toast(L('e_net')); } });
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(location.origin + '/p/' + p.id); toast(L('copied')); } catch (x) { prompt('', location.origin + '/p/' + p.id); } };
   // comments (replies hang under the first comment of their thread)
   let comments = r.comments.slice(), replyTo = null;
@@ -210,12 +221,25 @@ function trList(u) {
 }
 async function pageUser() {
   let r; try { r = await api('GET', '/api/s/u/' + encodeURIComponent(id)); } catch (x) { $m.innerHTML = `<div class="empty"><h2>${L('nf_u')}</h2></div>${promo()}`; return; }
-  const u = r.user, ban = u.banner ? `background-image:url('${e(u.banner)}')` : `background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c'},transparent 55%),#2b2d31`;
+  const u = r.user;
+  if (u.blockedByMe) { $m.innerHTML = `<div class="ban"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span dir="ltr">@${e(u.handle)}</span></div></div><div class="blk"><b>${L('blocked_h')}</b><button class="cta" id="unb" type="button">${L('unblock')}</button></div>${promo()}`; $('#unb').onclick = async () => { await api('DELETE', `/api/s/users/${u.id}/block`).catch(() => {}); route(); }; return; }
+  const ban = u.banner ? `background-image:url('${e(u.banner)}')` : `background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c'},transparent 55%),#2b2d31`;
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); });
-  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}</h1><span dir="ltr">@${e(u.handle)}</span>${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}</div>
+  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<span class="lvc" title="${e(L('lv_left').replace('{n}', n(u.level.to - u.level.xp)).replace('{l}', u.level.level + 1))}">Lv ${u.level.level}</span>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
     <div class="st"><div><b>${n(u.posts)}</b><span>${L('clips')}</span></div><div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div><div><b>${n(u.following)}</b><span>${L('following2')}</span></div><div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div></div>
-    <div class="pgrid"><div class="grid">${r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`}</div></div>${promo()}`;
+    ${u.isMe ? `<div class="ptabs"><button type="button" class="on" data-pt="c">${L('t_clips')}</button><button type="button" data-pt="s">${L('t_saved')}</button></div>` : ''}
+    <div class="pgrid"><div class="grid" id="pgrid">${r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`}</div></div>${promo()}`;
   fb.bind($m);
+  $$('[data-pt]').forEach((b) => (b.onclick = async () => { $$('[data-pt]').forEach((x) => x.classList.toggle('on', x === b)); const g = $('#pgrid'); if (b.dataset.pt === 'c') { g.innerHTML = r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`; return; } try { const x = await api('GET', '/api/s/me/saved'); g.innerHTML = x.posts.map(tile).join('') || `<p class="empty">${L('no_saved')}</p>`; } catch (y) { toast(L('e_net')); } }));
+  if ($('#umb')) {
+    $('#umb').onclick = (ev) => { ev.stopPropagation(); $('#um').hidden = !$('#um').hidden; };
+    document.addEventListener('click', () => { const x = $('#um'); if (x) x.hidden = true; });
+    $$('[data-um]').forEach((b) => (b.onclick = async () => {
+      if (b.dataset.um === 'block' && !confirm(L('block_q'))) return;
+      const k = b.dataset.um, on = k === 'block' ? true : !u.mutedByMe;
+      try { await api(on ? 'POST' : 'DELETE', `/api/s/users/${u.id}/${k}`); route(); } catch (y) { toast(L('e_net')); }
+    }));
+  }
   const tb = $('#trb'); if (tb) tb.onclick = () => trList(u);
 }
 

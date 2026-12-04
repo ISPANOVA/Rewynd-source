@@ -112,7 +112,7 @@ function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }
 
 /** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
-async function publish(file, { title, game, vis, max, start = 0, end }, onProgress, onStage) {
+async function publish(file, { title, game, vis, max, start = 0, end, cover }, onProgress, onStage) {
   share.begin();
   const info = await library.probe(file);
   const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
@@ -134,7 +134,8 @@ async function publish(file, { title, game, vis, max, start = 0, end }, onProgre
     // the picture shown before the video plays
     const pic = path.join(os.tmpdir(), `rewynd-post-${j.id}.jpg`);
     const bin = require('./bin');
-    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(1, dur / 3)), '-i', tmp, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', pic], { timeout: 20000 });
+    const at = Number(cover) >= 0 && Number(cover) < dur ? Number(cover) : Math.min(1, dur / 3); // the frame the person picked as the cover
+    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(2), '-i', tmp, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', pic], { timeout: 20000 });
     if (fs.existsSync(pic)) {
       const buf = fs.readFileSync(pic);
       await share.request(`${cloud()}/api/s/posts/${j.id}/thumb`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/jpeg', 'content-length': buf.length }, body: buf }).catch(() => {});
@@ -151,6 +152,21 @@ async function publish(file, { title, game, vis, max, start = 0, end }, onProgre
     onProgress && onProgress(1);
     return j;
   } finally { try { fs.unlinkSync(tmp); } catch {} }
+}
+
+/** A new cover for a clip already posted: one frame of the posted video (at the time the person paused on). */
+async function cover(id, at) {
+  if (!/^[A-Za-z0-9]{4,20}$/.test(String(id))) throw new Error('POST');
+  const bin = require('./bin');
+  const v = await api('GET', `/api/s/posts/${id}`); const src = v && v.post && v.post.video;
+  if (!src || !/^https:\/\//.test(src)) throw new Error('POST');
+  const out = path.join(os.tmpdir(), `qumrh-cover-${Date.now()}.jpg`);
+  const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', Math.max(0, Number(at) || 0).toFixed(2), '-i', src, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', out], { timeout: 30000 });
+  if (!r.ok || !fs.existsSync(out)) throw new Error('IMAGE');
+  const buf = fs.readFileSync(out); try { fs.unlinkSync(out); } catch {}
+  const res = await share.request(`${cloud()}/api/s/posts/${id}/thumb`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/jpeg', 'content-length': buf.length }, body: buf });
+  const j = res.json() || {}; if (res.status >= 400) throw new Error(j.error || 'HTTP ' + res.status);
+  return j;
 }
 
 /** Profile picture or banner from a file the person picked (made smaller first). */
@@ -184,4 +200,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };
+module.exports = { cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };

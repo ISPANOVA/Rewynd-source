@@ -404,3 +404,36 @@ Object.assign(I18N.en, { ed_general: 'General', ed_exit: 'Exit', ed_render: 'Sav
   wz_f_note: 'Pick a place with enough space. Each game’s clips go in a folder of its own.',
   wz_k_h: 'Your shortcuts', wz_k_d: 'Click a box, then press the keys you want (keyboard, mouse or controller).', wz_k_clip: 'Save a clip', wz_k_shot: 'Screenshot', wz_k_shot_d: 'Saved and copied at once', wz_k_rec: 'Long recording', wz_k_rec_d: 'Start and stop recording',
   wz_k_note: 'These work while you’re in any game.', wz_k_dup: 'The same keys are set for two things — pick different ones.', wz_k_shared: 'Another app uses the same keys, but they still work in Qumrh.', });
+// 1.2.9: block / mute, saved clips, reactions, levels, avatar frames, clip cover, compact library, watermark
+Object.assign(I18N.ar, {
+  cm_nt_react: 'تفاعل مع مقطعك', cm_save: 'حفظ', cm_saved: 'محفوظ', cm_saved_ok: 'اتحفظ في «المحفوظات»', cm_unsaved: 'اتشال من المحفوظات', cm_tab_clips: 'المقاطع', cm_tab_saved: 'المحفوظات', cm_saved_only: 'لا يراها أحد غيرك',
+  cm_no_saved: 'لم تحفظ مقاطع بعد', cm_no_saved_d: 'اضغط زر الحفظ على أي مقطع يعجبك وستجده هنا.',
+  cm_more: 'المزيد', cm_block: 'حظر', cm_unblock: 'إلغاء الحظر', cm_mute: 'كتم', cm_unmute: 'إلغاء الكتم',
+  cm_block_q: 'حظر @{h}؟', cm_block_d: 'لن يرى مقاطعك أو حسابك، ولن يقدر يعلّق أو يتفاعل أو يتابعك، وستختفي مقاطعه وتعليقاته عندك. ستلغى المتابعة بينكما.',
+  cm_mute_d: 'تختفي مقاطعه وتعليقاته وإشعاراته عندك فقط، وهو لا يعرف.', cm_blocked_ok: 'تم الحظر', cm_muted_ok: 'تم الكتم', cm_unblocked_ok: 'تم إلغاء الحظر', cm_unmuted_ok: 'تم إلغاء الكتم',
+  cm_blocked_h: 'حظرت هذا الحساب', cm_blocked_s: 'لن تظهر لك مقاطعه وتعليقاته، ولن يقدر يرى حسابك.', cm_muted_tag: 'مكتوم',
+  cm_blocks_h: 'الحسابات المحظورة والمكتومة', cm_blocks_d: 'من حظرته أو كتمته، وتقدر تلغي ذلك من هنا.', cm_blocks_open: 'عرض', cm_blocks_none: 'لا يوجد أحد هنا', cm_k_block: 'محظور', cm_k_mute: 'مكتوم',
+  cm_lv: 'المستوى', cm_lv_h: 'المستوى {n}', cm_lv_left: 'باقي {n} نقطة على المستوى {l}', cm_lv_how: 'كيف تجمع النقاط', cm_xp_post: 'تنشر مقطعًا', cm_xp_like: 'إعجاب على مقطعك', cm_xp_comment: 'تعليق على مقطعك', cm_xp_react: 'تفاعل على مقطعك', cm_xp_out: 'تكتب تعليقًا',
+  cm_lv_frames: 'المستويات تفتح إطارات جديدة لصورتك.', cm_pts: 'نقطة',
+  cm_frame: 'إطار الصورة', cm_frame_none: 'بدون', cm_frame_lv: 'يفتح في المستوى {n}', cm_frame_tr: 'يفتح بتروفي «{n}»', cm_frame_team: 'لفريق Qumrh', cm_frame_gift: 'هدية من Qumrh', cm_frame_locked: 'مقفول',
+  cm_cover: 'الغلاف', cm_cover_d: 'حرّك لاختيار الصورة التي تظهر في الصفحة الرئيسية', cm_cover_set: 'اجعل اللقطة الحالية غلافًا', cm_cover_ok: 'تغيّر الغلاف',
+  fr_ember: 'جمرة', fr_gold: 'ذهبي', fr_neon: 'نيون', fr_rewind: 'ترجيع', fr_aurora: 'شفق', fr_royal: 'ملكي', fr_inferno: 'جحيم', fr_legend: 'أسطورة', fr_staff: 'فريق Qumrh', fr_founder: 'المؤسس', fr_og: 'من الأوائل',
+  ad_frames: 'إطارات هدية', ad_frames_d: 'إطارات يقدر يلبسها حتى لو لم يفتحها بالمستوى أو التروفي.',
+  vm_compact: 'مضغوط', s_wm: 'علامة Qumrh المائية', s_wm_d: 'تظهر على كل مقطع تشاركه أو تنشره خارج البرنامج. تقدر تشيلها مع اشتراك Qumrh Pro (قريبًا).', s_wm_pro: 'Pro قريبًا',
+});
+Object.assign(I18N.en, {
+  cm_nt_react: 'reacted to your clip', cm_save: 'Save', cm_saved: 'Saved', cm_saved_ok: 'Saved to “Saved”', cm_unsaved: 'Removed from Saved', cm_tab_clips: 'Clips', cm_tab_saved: 'Saved', cm_saved_only: 'Only you can see these',
+  cm_no_saved: 'No saved clips yet', cm_no_saved_d: 'Tap Save on any clip you like and you’ll find it here.',
+  cm_more: 'More', cm_block: 'Block', cm_unblock: 'Unblock', cm_mute: 'Mute', cm_unmute: 'Unmute',
+  cm_block_q: 'Block @{h}?', cm_block_d: 'They won’t see your clips or profile, and can’t comment, react or follow you. Their clips and comments disappear for you. Following between you ends.',
+  cm_mute_d: 'Their clips, comments and notifications disappear for you only. They won’t know.', cm_blocked_ok: 'Blocked', cm_muted_ok: 'Muted', cm_unblocked_ok: 'Unblocked', cm_unmuted_ok: 'Unmuted',
+  cm_blocked_h: 'You blocked this account', cm_blocked_s: 'Their clips and comments are hidden from you, and they can’t see your profile.', cm_muted_tag: 'Muted',
+  cm_blocks_h: 'Blocked & muted accounts', cm_blocks_d: 'The accounts you blocked or muted. You can undo it here.', cm_blocks_open: 'View', cm_blocks_none: 'Nobody here', cm_k_block: 'Blocked', cm_k_mute: 'Muted',
+  cm_lv: 'Level', cm_lv_h: 'Level {n}', cm_lv_left: '{n} points to level {l}', cm_lv_how: 'How to earn points', cm_xp_post: 'You post a clip', cm_xp_like: 'A like on your clip', cm_xp_comment: 'A comment on your clip', cm_xp_react: 'A reaction on your clip', cm_xp_out: 'You write a comment',
+  cm_lv_frames: 'Levels open new frames for your picture.', cm_pts: 'pts',
+  cm_frame: 'Picture frame', cm_frame_none: 'None', cm_frame_lv: 'Opens at level {n}', cm_frame_tr: 'Opens with the “{n}” trophy', cm_frame_team: 'For the Qumrh Team', cm_frame_gift: 'A gift from Qumrh', cm_frame_locked: 'Locked',
+  cm_cover: 'Cover', cm_cover_d: 'Slide to pick the picture shown on the home page', cm_cover_set: 'Use this moment as the cover', cm_cover_ok: 'Cover changed',
+  fr_ember: 'Ember', fr_gold: 'Gold', fr_neon: 'Neon', fr_rewind: 'Rewind', fr_aurora: 'Aurora', fr_royal: 'Royal', fr_inferno: 'Inferno', fr_legend: 'Legend', fr_staff: 'Qumrh Team', fr_founder: 'Founder', fr_og: 'Early one',
+  ad_frames: 'Gift frames', ad_frames_d: 'Frames they can wear even without the level or trophy.',
+  vm_compact: 'Compact', s_wm: 'Qumrh watermark', s_wm_d: 'Shown on every clip you share or post outside the app. It comes off with Qumrh Pro (soon).', s_wm_pro: 'Pro soon',
+});

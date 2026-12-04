@@ -201,10 +201,12 @@ function adEdit(u) {
       <label class="ad-opt" ${adCan('verify_users') ? '' : 'hidden'}><input type="checkbox" id="ae-v" ${u.verified ? 'checked' : ''}><span><svg class="vb"><use href="#vb"/></svg>${A('حساب موثّق', 'Verified')}</span></label>
       <label class="ad-opt" ${adOwner() ? '' : 'hidden'}><span>${A('الشارة', 'Badge')}</span><select id="ae-r"><option value="">${A('بدون', 'None')}</option><option value="dev" ${u.role === 'dev' ? 'selected' : ''}>${RN.dev}</option><option value="team" ${u.role === 'team' ? 'selected' : ''}>${RN.team}</option></select></label>
     </div>
+    ${adOwner() ? `<div class="cm-fl ad-frs"><span>${t('ad_frames')}</span><em class="cm-hint">${t('ad_frames_d')}</em><div class="ad-fr-l">${Object.keys(FRAMES).map((k) => `<label class="ad-fr ${(u.frames || []).includes(k) ? 'on' : ''}"><input type="checkbox" data-afr="${k}" ${(u.frames || []).includes(k) ? 'checked' : ''}>${avatarHtml({ ...u, frame: k }, 34)}<span>${t('fr_' + k)}</span></label>`).join('')}</div></div>` : ''}
     <div class="row ad-ed-f">${adCan('edit_users') ? `<button class="btn sm ghost" id="ae-av">${A('حذف الصورة', 'Remove picture')}</button><button class="btn sm ghost" id="ae-bn">${A('حذف الغلاف', 'Remove cover')}</button>` : ''}<span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="ae-go">${A('حفظ', 'Save')}</button></div>
   </div>`);
   m.el.classList.add('ad-modal');
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
+  $$('[data-afr]', m.el).forEach((x) => (x.onchange = () => x.closest('.ad-fr').classList.toggle('on', x.checked)));
   const clear = (k) => async () => { await sapi('users/' + u.id, 'PATCH', { [k]: '' }); flash(A('حُذف', 'Removed')); };
   if ($('#ae-av', m.el)) { $('#ae-av', m.el).onclick = clear('avatar'); $('#ae-bn', m.el).onclick = clear('banner'); }
   $('#ae-go', m.el).onclick = async () => {
@@ -213,7 +215,7 @@ function adEdit(u) {
     if (adCan('edit_users')) b.name = $('#ae-n', m.el).value.trim();
     if (adCan('edit_users') && adCan('view_emails')) b.email = $('#ae-e', m.el).value.trim();
     if (adCan('verify_users')) b.verified = $('#ae-v', m.el).checked;
-    if (adOwner()) b.role = $('#ae-r', m.el).value;
+    if (adOwner()) { b.role = $('#ae-r', m.el).value; b.frames = $$('[data-afr]', m.el).filter((x) => x.checked).map((x) => x.dataset.afr); }
     if (!adCan('edit_users')) { $('#ae-d', m.el).value = iso; $('#ae-b', m.el).value = ''; }
     const dv = $('#ae-d', m.el).value; if (dv && dv !== iso) { const [y, mo, da] = dv.split('-').map(Number); b.created = new Date(y, mo - 1, da, 12).getTime(); }
     if ($('#ae-b', m.el).value.trim()) b.bio = $('#ae-b', m.el).value.trim();
