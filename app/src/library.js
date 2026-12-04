@@ -570,15 +570,18 @@ async function exportClip(file, opts, onProgress) {
   if (opts.keepTracks && separate && !retimed && !moved) for (let i = 1; i < p.tracks.length; i++) args.push('-map', `0:a:${i}`);
 
   const enc = opts.encoder || 'libx264';
+  const budget = opts.targetMB ? (opts.targetMB * 8192 * 0.94) / outDur : 0;
+  const aKbps = !opts.targetMB ? 160 : budget < 450 ? 48 : budget < 900 ? 64 : opts.targetMB < 15 ? 96 : 160;
   if (needsEncode) {
     args.push(...encoderFor(enc));
     if (opts.targetMB) {
-      const kbps = Math.max(300, Math.floor((opts.targetMB * 8192 * 0.94) / outDur - 160));
+      // the whole budget (picture + sound) has to fit the size; long clips at small sizes get a lighter sound track
+      const kbps = Math.max(60, Math.floor((opts.targetMB * 8192 * 0.94) / outDur - (budget < 900 ? aKbps + 8 : 160)));
       args.push('-b:v', `${kbps}k`, '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`);
     } else args.push('-b:v', vertical ? '10M' : '12M');
     args.push('-pix_fmt', 'yuv420p');
   } else args.push('-c:v', 'copy');
-  args.push('-c:a', 'aac', '-b:a', opts.targetMB && opts.targetMB < 15 ? '96k' : '160k', '-movflags', '+faststart', '-f', 'mp4', out);
+  args.push('-c:a', 'aac', '-b:a', aKbps + 'k', '-movflags', '+faststart', '-f', 'mp4', out);
   let r = await bin.ffmpegProgress(args, outDur, onProgress, job);
   if (!r.ok && /nvenc|amf|qsv/.test(enc) && needsEncode) { // GPU encoder refused this size/format: same job on the CPU
     const i = args.indexOf(encoderFor(enc)[1]); args.splice(i - 1, encoderFor(enc).length, ...encoderFor('libx264'));
