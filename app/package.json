@@ -105,12 +105,7 @@
       "ar",
       "en-US"
     ],
-    "electronFuses": {
-      "runAsNode": false,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "onlyLoadAppFromAsar": true
-    }
+    "afterPack": "build/fuses.js"
   },
   "dependencies": {
     "onnxruntime-node": "1.20.1"
