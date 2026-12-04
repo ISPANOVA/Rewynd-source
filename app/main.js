@@ -505,12 +505,18 @@ function ipc() {
     if (mb === 'orig' || !(Number(mb) > 0) || size <= Number(mb) * 1048576 * 0.97) return { file, size, same: true };
     const dir = path.join(app.getPath('temp'), 'qumrh-discord'); fs.mkdirSync(dir, { recursive: true });
     const out = path.join(dir, path.basename(file).replace(/\.mp4$/i, '') + ` (${mb}MB).mp4`);
-    try { const st = fs.statSync(out); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0) return { file: out, size: st.size }; } catch {}
+    try { const st = fs.statSync(out); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0 && st.size <= Number(mb) * 1048576) return { file: out, size: st.size }; } catch {}
     const p = await library.probe(file), dur = Math.max(1, p.duration || 1), kbps = (Number(mb) * 8192 * 0.92) / dur;
     const height = kbps < 900 ? 480 : kbps < 2600 ? 720 : (p.height || 1080) > 1080 ? 1080 : undefined;
     share.begin();
-    await library.compress(file, { targetMB: Number(mb) * 0.92, height, out }, (x) => send('sized:p', { file, mb, p: x }));
-    if (share.isCancelled()) throw new Error('CANCELLED');
+    // the encoder can overshoot (long clips, many sound tracks): if the file is still too big, encode again aimed lower
+    const limit = Number(mb) * 1048576; let target = Number(mb) * 0.92;
+    for (let pass = 0; pass < 3; pass++) {
+      await library.compress(file, { targetMB: target, height, out }, (x) => send('sized:p', { file, mb, p: pass ? Math.min(0.99, 0.6 + x * 0.4) : x }));
+      if (share.isCancelled()) throw new Error('CANCELLED');
+      const got = fs.statSync(out).size; if (got <= limit) break;
+      target = Math.max(0.5, target * (limit / got) * 0.9);
+    }
     return { file: out, size: fs.statSync(out).size };
   });
   h('share:discord', (file, msg, hook) => share.discord(file, { message: msg, webhook: hook }));
