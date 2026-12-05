@@ -1,7 +1,7 @@
 # Qumrh - put the Windows installer inside Qumrh's own setup window (tools\installer\QumrhSetup.cs).
 # The result: <OutExe> = [setup window][the real installer][its length][QUMRHPK1].
 # Called by update.ps1 / publish.ps1 after electron-builder. If anything fails they keep the plain installer.
-param([string]$Root, [string]$Inner, [string]$OutExe, [string]$Unpacked = '')
+param([string]$Root = (Split-Path -Parent $PSScriptRoot), [string]$Inner, [string]$OutExe, [string]$Unpacked = '', [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 $ver = (Get-Content (Join-Path $Root 'app\package.json') -Raw | ConvertFrom-Json).version
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -21,6 +21,14 @@ if (Test-Path $loader) { Remove-Item $loader -Force }
   "/resource:$src\QumrhDisplay.ttf,QumrhDisplay.ttf" "/resource:$src\QumrhSemi.ttf,QumrhSemi.ttf" "/resource:$src\QumrhText.ttf,QumrhText.ttf" `
   "$src\QumrhSetup.cs" "$info" 2>&1 | Out-Host
 if (-not (Test-Path $loader)) { throw 'the setup window did not build' }
+if ($Preview) {
+  # pictures of every screen in tools\installer\preview (nothing is installed)
+  $pv = Join-Path $src 'preview'
+  if (Test-Path $pv) { Remove-Item $pv -Recurse -Force }
+  Start-Process -FilePath $loader -ArgumentList '--shots', "`"$pv`"" -Wait
+  Write-Host "    OK  preview pictures in $pv" -ForegroundColor Green
+  return
+}
 $out = [IO.File]::Create($OutExe)
 try {
   foreach ($f in @($loader, $Inner)) { $in = [IO.File]::OpenRead($f); try { $in.CopyTo($out) } finally { $in.Dispose() } }

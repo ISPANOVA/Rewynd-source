@@ -6,3 +6,5 @@ cloud/.wrangler/
 
 # local build logs (can contain secrets printed by tools)
 *-log.txt
+tools/installer/preview/
+tools/installer/preview-log.txt

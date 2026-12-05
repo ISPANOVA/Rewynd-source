@@ -31,6 +31,7 @@ static class Program
     static int Main(string[] args)
     {
         foreach (string a in args) if (string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)) return Core.RunSilent(args);
+        if (args.Length == 2 && args[0] == "--shots") { SetupWindow.Shots(args[1]); return 0; }
         var app = new Application();
         app.ShutdownMode = ShutdownMode.OnMainWindowClose;
         var w = new SetupWindow();
@@ -250,9 +251,38 @@ class SetupWindow : Window
     DispatcherTimer tick;
     Storyboard spinSb;
 
-    public SetupWindow()
+    static bool NoAnim;
+
+    // pictures of every screen (tools\installer-preview.bat), without installing anything
+    public static void Shots(string dir)
     {
-        ar = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+        Directory.CreateDirectory(dir);
+        NoAnim = true;
+        new Application();
+        foreach (string st in new[] { "welcome-en", "welcome-ar", "same-en", "progress-en", "progress-ar", "done-en", "doneu-ar", "error-en" })
+        {
+            try
+            {
+                var w = new SetupWindow(st);
+                var el = (FrameworkElement)w.Content;
+                w.Content = null;
+                var host = new Grid { Width = 860, Height = 540, Background = B(0xFF2B2D31) };
+                host.Children.Add(el);
+                for (int i = 0; i < 2; i++) { host.Measure(new Size(860, 540)); host.Arrange(new Rect(0, 0, 860, 540)); host.UpdateLayout(); w.root.Clip = new RectangleGeometry(new Rect(0, 0, w.root.ActualWidth, w.root.ActualHeight), 21, 21); w.Paint(); }
+                var rtb = new RenderTargetBitmap(1720, 1080, 192, 192, PixelFormats.Pbgra32);
+                rtb.Render(host);
+                var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
+                using (FileStream f = File.Create(IOPath.Combine(dir, st + ".png"))) enc.Save(f);
+            }
+            catch (Exception e) { File.WriteAllText(IOPath.Combine(dir, st + ".txt"), e.ToString()); }
+        }
+    }
+
+    public SetupWindow() : this(null) { }
+
+    SetupWindow(string preview)
+    {
+        ar = preview != null ? preview.EndsWith("-ar") : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
         FDisplay = LoadFont("QumrhDisplay.ttf", "Qumrh Display");
         FSemi = LoadFont("QumrhSemi.ttf", "Qumrh Semi");
         FText = LoadFont("QumrhText.ttf", "Qumrh Text");
@@ -269,10 +299,18 @@ class SetupWindow : Window
         catch { }
         TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
 
-        inst = Core.FindInstalled();
+        inst = preview == null ? Core.FindInstalled() : (preview.StartsWith("welcome") ? null : new Installed { Version = preview.StartsWith("same") ? BuildInfo.Version : "1.2.9" });
         update = inst != null && Core.Cmp(inst.Version, BuildInfo.Version) < 0;
         Content = BuildFrame();
         ApplyDirection();
+        if (preview != null)
+        {
+            if (preview.StartsWith("progress")) { shown = 0.47; ShowProgress(); }
+            else if (preview.StartsWith("done")) { update = preview.StartsWith("doneu"); ShowDone(); }
+            else if (preview.StartsWith("error")) { error = "installer exit code 2"; ShowError(); }
+            else ShowWelcome();
+            return;
+        }
         Closing += (s, e) => { if (busy) e.Cancel = true; };
 
         tick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
@@ -360,7 +398,21 @@ class SetupWindow : Window
         Grid.SetRow(foot, 2);
         layout.Children.Add(foot);
 
-        card.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } } };
+        // one place decides what a press does: a top-bar button acts at once, a big button waits for the release,
+        // anywhere else the window is dragged
+        PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            DependencyObject d = e.OriginalSource as DependencyObject;
+            while (d != null)
+            {
+                if (d is Hyperlink) return; // the Terms link opens on its own
+                var fe = d as FrameworkElement;
+                if (fe != null && fe.Tag is Action) { e.Handled = true; ((Action)fe.Tag)(); return; }
+                if (fe != null && "pill".Equals(fe.Tag)) return;
+                d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            }
+            if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
+        };
         return card;
     }
 
@@ -390,8 +442,7 @@ class SetupWindow : Window
         if (!icon) { b.BorderBrush = B(0x1FFFFFFF); b.BorderThickness = new Thickness(1.2); b.Margin = new Thickness(0, 0, 8, 0); }
         b.MouseEnter += (s, e) => { b.Background = B(0x14FFFFFF); tb.Foreground = TextBr; };
         b.MouseLeave += (s, e) => { b.Background = B(0x00FFFFFF); tb.Foreground = Text2; };
-        b.MouseLeftButtonDown += (s, e) => { e.Handled = true; };
-        b.MouseLeftButtonUp += (s, e) => { e.Handled = true; click(); };
+        b.Tag = click;
         return b;
     }
 
@@ -399,6 +450,7 @@ class SetupWindow : Window
     {
         var tb = new TextBlock { Text = text, FontFamily = primary ? FDisplay : FSemi, FontSize = 16, Foreground = primary ? B(0xFF17120A) : TextBr, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var b = new Border { Height = 54, MinWidth = primary ? 200 : 170, Padding = new Thickness(30, 0, 30, 0), CornerRadius = new CornerRadius(27), Child = tb, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 12, 0) };
+        b.Tag = "pill";
         var sc = new ScaleTransform(1, 1); b.RenderTransformOrigin = new Point(0.5, 0.5); b.RenderTransform = sc;
         if (primary) { b.Background = GoldButton(); b.Effect = new DropShadowEffect { Color = Yellow, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.3 }; }
         else { b.Background = B(0x00FFFFFF); b.BorderBrush = B(0x24FFFFFF); b.BorderThickness = new Thickness(1.5); }
@@ -436,6 +488,7 @@ class SetupWindow : Window
 
     void Show(UIElement el)
     {
+        if (NoAnim) { stage.Child = el; return; }
         el.Opacity = 0;
         var tr = new TranslateTransform(0, 16); el.RenderTransform = tr;
         stage.Child = el;
@@ -526,10 +579,11 @@ class SetupWindow : Window
             p.Children.Add(row);
         }
         Show(p);
+        if (NoAnim) return;
         var sc = new ScaleTransform(0.6, 0.6); badge.RenderTransformOrigin = new Point(0.5, 0.5); badge.RenderTransform = sc;
         var pop = new DoubleAnimation(0.6, 1, TimeSpan.FromMilliseconds(520)) { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 } };
         sc.BeginAnimation(ScaleTransform.ScaleXProperty, pop); sc.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-        if (update) Delay(1300, () => Launch(true));
+        if (update && !NoAnim) Delay(1300, () => Launch(true));
     }
 
     void ShowError()
