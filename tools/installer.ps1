@@ -1,7 +1,9 @@
 # Qumrh - put the Windows installer inside Qumrh's own setup window (tools\installer\QumrhSetup.cs).
-# The result: <OutExe> = [setup window][the real installer][its length][QUMRHPK1].
+# The result: <OutExe> = [setup window][the real installer][the small update zip][installer length][zip length][QUMRHPK2].
+# The website hands Qumrh the small update straight out of this one file (only the setup is uploaded to GitHub).
 # Called by update.ps1 / publish.ps1 after electron-builder. If anything fails they keep the plain installer.
-param([string]$Root = (Split-Path -Parent $PSScriptRoot), [string]$Inner, [string]$OutExe, [string]$Unpacked = '', [switch]$Preview)
+# -LoaderOut <file>: only build the window (Qumrh ships it as bin\qumrh-update.exe and shows its updates in it).
+param([string]$Root = (Split-Path -Parent $PSScriptRoot), [string]$Inner, [string]$OutExe, [string]$Unpacked = '', [string]$Patch = '', [string]$LoaderOut = '', [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 $ver = (Get-Content (Join-Path $Root 'app\package.json') -Raw | ConvertFrom-Json).version
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -21,6 +23,7 @@ if (Test-Path $loader) { Remove-Item $loader -Force }
   "/resource:$src\QumrhDisplay.ttf,QumrhDisplay.ttf" "/resource:$src\QumrhSemi.ttf,QumrhSemi.ttf" "/resource:$src\QumrhText.ttf,QumrhText.ttf" `
   "$src\QumrhSetup.cs" "$info" 2>&1 | Out-Host
 if (-not (Test-Path $loader)) { throw 'the setup window did not build' }
+if ($LoaderOut) { Copy-Item $loader $LoaderOut -Force; return }
 if ($Preview) {
   # pictures of every screen in tools\installer\preview (nothing is installed)
   $pv = Join-Path $src 'preview'
@@ -32,8 +35,11 @@ if ($Preview) {
 }
 $out = [IO.File]::Create($OutExe)
 try {
-  foreach ($f in @($loader, $Inner)) { $in = [IO.File]::OpenRead($f); try { $in.CopyTo($out) } finally { $in.Dispose() } }
+  $parts = @($loader, $Inner); [long]$plen = 0
+  if ($Patch -and (Test-Path $Patch)) { $parts += $Patch; $plen = (Get-Item -LiteralPath $Patch).Length }
+  foreach ($f in $parts) { $in = [IO.File]::OpenRead($f); try { $in.CopyTo($out) } finally { $in.Dispose() } }
   $len = (Get-Item -LiteralPath $Inner).Length
   $b = [BitConverter]::GetBytes([long]$len); $out.Write($b, 0, 8)
-  $mk = [Text.Encoding]::ASCII.GetBytes('QUMRHPK1'); $out.Write($mk, 0, 8)
+  $b = [BitConverter]::GetBytes([long]$plen); $out.Write($b, 0, 8)
+  $mk = [Text.Encoding]::ASCII.GetBytes('QUMRHPK2'); $out.Write($mk, 0, 8)
 } finally { $out.Dispose() }

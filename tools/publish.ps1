@@ -33,10 +33,11 @@ $plainIn = Join-Path $Out "Qumrh-Setup-$ver.exe"
 if (Test-Path $plainIn) {
   $plainKeep = Join-Path $Out "Qumrh-Setup-$ver-plain.exe"
   Move-Item -LiteralPath $plainIn -Destination $plainKeep -Force
-  try { & (Join-Path $PSScriptRoot 'installer.ps1') -Root $Root -Inner $plainKeep -OutExe $plainIn -Unpacked (Join-Path $Out 'win-unpacked'); Write-Host "    OK  setup window ready" -ForegroundColor Green }
+  try { & (Join-Path $PSScriptRoot 'installer.ps1') -Root $Root -Inner $plainKeep -OutExe $plainIn -Unpacked (Join-Path $Out 'win-unpacked') -Patch (Join-Path $Out "Qumrh-Patch-$ver.zip"); Write-Host "    OK  setup window ready" -ForegroundColor Green }
   catch { Write-Host "    !!  setup window not built ($($_.Exception.Message)) - the plain installer is used" -ForegroundColor DarkYellow; Copy-Item -LiteralPath $plainKeep -Destination $plainIn -Force }
 }
-foreach ($n in @("Qumrh-Setup-$ver.exe", "Qumrh-Setup-$ver.exe.blockmap", "Qumrh-Patch-$ver.zip", 'latest.yml')) { $f = Join-Path $Out $n; if (Test-Path $f) { Copy-Item $f $Dist -Force } }
+# only the setup goes to dist: the small update rides inside it
+foreach ($n in @("Qumrh-Setup-$ver.exe")) { $f = Join-Path $Out $n; if (Test-Path $f) { Copy-Item $f $Dist -Force } }
 $file = Join-Path $Dist "Qumrh-Setup-$ver.exe"
 $patchFile = Join-Path $Dist "Qumrh-Patch-$ver.zip"
 if (-not (Test-Path $file)) { Write-Host 'Build failed.' -ForegroundColor Red; exit 1 }
@@ -58,7 +59,6 @@ if (-not $url) {
   Start-Process "https://github.com/$repo/releases/new?tag=v$ver&title=Qumrh%20$ver"
   Start-Process explorer.exe "/select,`"$file`""
   $url = Read-Host 'Paste the download link of the uploaded .exe'
-  $patchUrl = Read-Host 'Paste the link of the uploaded Qumrh-Patch .zip (small update; Enter to skip)'
 }
 
 $body = @{ version = $ver; url = $url; patch = $patchUrl; mandatory = $mand; notes_en = ($notesEn -replace '\|', "`n"); notes_ar = ($notesAr -replace '\|', "`n") } | ConvertTo-Json

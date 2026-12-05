@@ -34,13 +34,40 @@ static class Program
         if (args.Length == 2 && args[0] == "--shots") { SetupWindow.Shots(args[1]); return 0; }
         var app = new Application();
         app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-        var w = new SetupWindow();
+        var w = new SetupWindow(Opts.Parse(args));
         app.Run(w);
         return 0;
     }
 }
 
 class Installed { public string Version = ""; public string Dir = ""; public string Exe = ""; }
+
+// what Qumrh itself asks for when it updates:
+//   --update                 a full update: go straight to "Updating Qumrh" and open the app at the end
+//   --apply <dir> --pid <n> --exe <Qumrh.exe> --from <v> --to <v>   a small update: copy <dir>\resources over the app
+//   --lang ar|en             the app's language;  --start 0.7   where the progress bar already is (the app downloaded first)
+class Opts
+{
+    public bool Update; public string Lang, ApplyDir, Exe, From, To; public int Pid; public double Start;
+    public static Opts Parse(string[] a)
+    {
+        var o = new Opts();
+        for (int i = 0; i < a.Length; i++)
+        {
+            string k = a[i], v = i + 1 < a.Length ? a[i + 1] : null;
+            if (k == "--update") o.Update = true;
+            else if (v == null) continue;
+            else if (k == "--lang") { o.Lang = v; i++; }
+            else if (k == "--apply") { o.ApplyDir = v; i++; }
+            else if (k == "--exe") { o.Exe = v; i++; }
+            else if (k == "--from") { o.From = v; i++; }
+            else if (k == "--to") { o.To = v; i++; }
+            else if (k == "--pid") { int.TryParse(v, out o.Pid); i++; }
+            else if (k == "--start") { double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out o.Start); o.Start = Math.Max(0, Math.Min(0.9, o.Start)); i++; }
+        }
+        return o;
+    }
+}
 
 static class Core
 {
@@ -53,13 +80,17 @@ static class Core
     {
         using (var fs = new FileStream(SelfPath(), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            if (fs.Length < 16) throw new Exception("no installer inside");
-            fs.Seek(-16, SeekOrigin.End);
-            var tail = new byte[16]; ReadAll(fs, tail, 16);
-            long len = BitConverter.ToInt64(tail, 0);
-            string magic = Encoding.ASCII.GetString(tail, 8, 8);
-            if (magic != "QUMRHPK1" || len <= 0 || len > fs.Length - 16) throw new Exception("no installer inside");
-            fs.Seek(-16 - len, SeekOrigin.End);
+            // the end of this file: [installer length][small update length]["QUMRHPK2"] (older: [installer length]["QUMRHPK1"])
+            if (fs.Length < 24) throw new Exception("no installer inside");
+            fs.Seek(-24, SeekOrigin.End);
+            var tail = new byte[24]; ReadAll(fs, tail, 24);
+            string magic = Encoding.ASCII.GetString(tail, 16, 8);
+            long len, start;
+            if (magic == "QUMRHPK2") { len = BitConverter.ToInt64(tail, 0); long plen = BitConverter.ToInt64(tail, 8); start = fs.Length - 24 - plen - len; }
+            else if (magic == "QUMRHPK1") { len = BitConverter.ToInt64(tail, 8); start = fs.Length - 16 - len; }
+            else throw new Exception("no installer inside");
+            if (len <= 0 || start < 0) throw new Exception("no installer inside");
+            fs.Seek(start, SeekOrigin.Begin);
             string dir = IOPath.Combine(IOPath.GetTempPath(), "qumrh-setup");
             Directory.CreateDirectory(dir);
             string outp = IOPath.Combine(dir, "Qumrh-" + BuildInfo.Version + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".exe");
@@ -144,6 +175,45 @@ static class Core
     }
     static string Digits(string s) { var sb = new StringBuilder(); foreach (char c in s) { if (char.IsDigit(c)) sb.Append(c); else break; } return sb.ToString(); }
 
+    public static void CopyRetry(string from, string to)
+    {
+        for (int k = 0; ; k++)
+        {
+            try { File.Copy(from, to, true); return; }
+            catch { if (k >= 12) throw; Thread.Sleep(500); }
+        }
+    }
+
+    // the version Windows shows for Qumrh in Installed apps (the small update does not run the installer)
+    public static void SetListedVersion(string ver)
+    {
+        try
+        {
+            using (RegistryKey root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall"))
+            {
+                if (root == null) return;
+                foreach (string name in root.GetSubKeyNames())
+                {
+                    using (RegistryKey k = root.OpenSubKey(name, true))
+                    {
+                        if (k == null) continue;
+                        string dn = k.GetValue("DisplayName") as string;
+                        if (dn != null && dn.StartsWith("Qumrh", StringComparison.OrdinalIgnoreCase)) k.SetValue("DisplayVersion", ver);
+                    }
+                }
+            }
+        }
+        catch { }
+    }
+
+    // gives Qumrh a few seconds to close by itself after it handed the update over
+    public static void WaitForApp(int pid, int ms)
+    {
+        DateTime end = DateTime.Now.AddMilliseconds(ms);
+        if (pid > 0) { try { Process p = Process.GetProcessById(pid); p.WaitForExit(ms); } catch { } }
+        while (DateTime.Now < end && (Process.GetProcessesByName("Qumrh").Length > 0)) Thread.Sleep(200);
+    }
+
     public static long DirSize(string d)
     {
         long t = 0;
@@ -219,8 +289,8 @@ class SetupWindow : Window
         { "note", new[] { "For your Windows account · about {0} MB · ", "لحساب ويندوز الخاص بك · حوالي {0} ميجابايت · " } },
         { "note0", new[] { "For your Windows account · ", "لحساب ويندوز الخاص بك · " } },
         { "terms", new[] { "Terms of use", "شروط الاستخدام" } },
-        { "installing", new[] { "Installing Qumrh", "جارٍ تثبيت Qumrh" } },
-        { "updating", new[] { "Updating Qumrh", "جارٍ تحديث Qumrh" } },
+        { "installing", new[] { "Installing Qumrh", "جاري تثبيت Qumrh" } },
+        { "updating", new[] { "Updating Qumrh", "جاري تحديث Qumrh" } },
         { "st_unpack", new[] { "Preparing the files…", "تجهيز الملفات…" } },
         { "st_close", new[] { "Closing Qumrh for the update…", "إغلاق Qumrh للتحديث…" } },
         { "st_copy", new[] { "Copying the files…", "نسخ الملفات…" } },
@@ -228,7 +298,7 @@ class SetupWindow : Window
         { "done_t", new[] { "You’re all set.", "كل شيء جاهز." } },
         { "done_u", new[] { "Qumrh is up to date.", "Qumrh مُحدَّث." } },
         { "done_s", new[] { "Press Alt+F10 in any game to save the last minute, or just say “Rewind”.", "اضغط Alt+F10 في أي لعبة لحفظ آخر دقيقة، أو قل «ريويند» فقط." } },
-        { "opening", new[] { "Opening Qumrh…", "جارٍ فتح Qumrh…" } },
+        { "opening", new[] { "Opening Qumrh…", "جاري فتح Qumrh…" } },
         { "err_t", new[] { "The installation didn’t finish", "لم يكتمل التثبيت" } },
         { "err_s", new[] { "Close Qumrh if it is open, then try again.", "أغلق Qumrh إن كان مفتوحًا، ثم حاول مرة أخرى." } },
         { "retry", new[] { "Try again", "حاول مرة أخرى" } },
@@ -280,11 +350,21 @@ class SetupWindow : Window
         }
     }
 
-    public SetupWindow() : this(null) { }
 
-    SetupWindow(string preview)
+    Opts opt = new Opts();
+    bool applyMode;
+    double startAt;
+    string Target { get { return opt.To ?? BuildInfo.Version; } }
+
+    SetupWindow(string preview) : this(preview, null) { }
+    public SetupWindow(Opts o) : this(null, o) { }
+
+    SetupWindow(string preview, Opts o)
     {
-        ar = preview != null ? preview.EndsWith("-ar") : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+        if (o != null) opt = o;
+        applyMode = opt.ApplyDir != null && opt.Exe != null;
+        startAt = opt.Start;
+        ar = preview != null ? preview.EndsWith("-ar") : (opt.Lang == "ar" || opt.Lang == "en" ? opt.Lang == "ar" : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar");
         FDisplay = LoadFont("QumrhDisplay.ttf", "Qumrh Display");
         FSemi = LoadFont("QumrhSemi.ttf", "Qumrh Semi");
         FText = LoadFont("QumrhText.ttf", "Qumrh Text");
@@ -303,6 +383,8 @@ class SetupWindow : Window
 
         inst = preview == null ? Core.FindInstalled() : (preview.StartsWith("welcome") ? null : new Installed { Version = preview.StartsWith("same") ? BuildInfo.Version : "1.2.9" });
         update = inst != null && Core.Cmp(inst.Version, BuildInfo.Version) < 0;
+        if (applyMode) { inst = new Installed { Version = opt.From ?? "", Exe = opt.Exe, Dir = IOPath.GetDirectoryName(opt.Exe) }; update = true; }
+        else if (opt.Update) { if (inst == null) inst = new Installed(); update = true; }
         Content = BuildFrame();
         ApplyDirection();
         if (preview != null)
@@ -397,7 +479,7 @@ class SetupWindow : Window
 
         var foot = new Grid { Margin = new Thickness(30, 0, 30, 22) };
         if (IOPath.GetFileName(Core.SelfPath()).Equals("QumrhSetup-debug.exe", StringComparison.OrdinalIgnoreCase)) { Debug = new TextBlock { FontFamily = FMono, FontSize = 10, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, FlowDirection = FlowDirection.LeftToRight }; foot.Children.Add(Debug); }
-        foot.Children.Add(new TextBlock { Text = "◀◀  QUMRH · v" + BuildInfo.Version, FontFamily = FMono, FontSize = 11, Foreground = Muted, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left });
+        foot.Children.Add(new TextBlock { Text = "◀◀  QUMRH · v" + Target, FontFamily = FMono, FontSize = 11, Foreground = Muted, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left });
         Grid.SetRow(foot, 2);
         layout.Children.Add(foot);
 
@@ -546,7 +628,7 @@ class SetupWindow : Window
     void ShowProgress()
     {
         var p = new StackPanel();
-        p.Children.Add(Chip(update ? "◀◀  " + inst.Version + "  →  " + BuildInfo.Version : "◀◀  v" + BuildInfo.Version));
+        p.Children.Add(Chip(update && inst.Version.Length > 0 ? "◀◀  " + inst.Version + "  →  " + Target : "◀◀  v" + Target));
         var head = new Grid { Margin = new Thickness(0, 0, 0, 0) };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -619,7 +701,8 @@ class SetupWindow : Window
         if (error.Length > 0) { var e = Para(error, 12, Muted, 8); e.FontFamily = FMono; e.FlowDirection = FlowDirection.LeftToRight; p.Children.Add(e); }
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 30, 0, 0) };
         row.Children.Add(Pill(T("retry"), true, StartInstall));
-        row.Children.Add(Pill(T("close"), false, Close));
+        if (applyMode || opt.Update) row.Children.Add(Pill(T("open"), false, () => Launch(true))); // Qumrh is never left closed
+        else row.Children.Add(Pill(T("close"), false, Close));
         p.Children.Add(row);
         Show(p);
     }
@@ -635,7 +718,7 @@ class SetupWindow : Window
         spinSb = null;
         var spin = new DoubleAnimation(0, -360, TimeSpan.FromSeconds(1.6)) { RepeatBehavior = RepeatBehavior.Forever };
         topSpin.BeginAnimation(RotateTransform.AngleProperty, spin);
-        var th = new Thread(Work) { IsBackground = true };
+        var th = new Thread(applyMode ? (ThreadStart)WorkApply : Work) { IsBackground = true };
         th.Start();
     }
 
@@ -651,6 +734,7 @@ class SetupWindow : Window
             target = Math.Max(target, 0.12);
             bool hadApp = Process.GetProcessesByName("Qumrh").Length + Process.GetProcessesByName("Rewynd").Length > 0;
             if (hadApp) SetStatus("st_close");
+            if (opt.Update) Core.WaitForApp(opt.Pid, 8000);
             Core.CloseRunning();
             SetStatus("st_copy");
             phase = 1;
@@ -691,6 +775,41 @@ class SetupWindow : Window
         finally { Core.TryDelete(f); }
     }
 
+    void WorkApply()
+    {
+        try
+        {
+            SetStatus("st_close");
+            Core.WaitForApp(opt.Pid, 15000);
+            Core.CloseRunning();
+            target = Math.Max(target, 0.1);
+            SetStatus("st_copy");
+            string src = IOPath.Combine(opt.ApplyDir, "resources");
+            string root = IOPath.GetDirectoryName(opt.Exe);
+            string dst = IOPath.Combine(root, "resources");
+            string[] files = Directory.GetFiles(src, "*", SearchOption.AllDirectories);
+            long total = 1, done = 0;
+            foreach (string f in files) total += new FileInfo(f).Length;
+            foreach (string f in files)
+            {
+                string rel = f.Substring(src.Length).TrimStart('\\');
+                string t = IOPath.Combine(dst, rel);
+                Directory.CreateDirectory(IOPath.GetDirectoryName(t));
+                Core.CopyRetry(f, t);
+                done += new FileInfo(f).Length;
+                target = Math.Max(target, 0.1 + 0.85 * done / total);
+            }
+            // the helpers' old names (before 1.2.4) must not be left next to the new ones
+            foreach (string o in new[] { @"bin\rewynd-audio.exe", @"bin\rewynd-voice.exe", @"obs\bin\64bit\rewynd-record.exe" }) { try { File.Delete(IOPath.Combine(dst, o)); } catch { } }
+            if (!string.IsNullOrEmpty(opt.To)) Core.SetListedVersion(opt.To);
+            SetStatus("st_final");
+            try { Directory.Delete(opt.ApplyDir, true); } catch { }
+            inst = new Installed { Version = opt.To ?? "", Exe = opt.Exe, Dir = root };
+            target = 1.0; finished = true;
+        }
+        catch (Exception e) { error = e.Message; failed = true; }
+    }
+
     void Tick()
     {
         if (stage == null) return;
@@ -727,13 +846,14 @@ class SetupWindow : Window
     void Paint()
     {
         if (pctText == null || barFill == null) return;
-        int pc = (int)Math.Round(shown * 100);
+        double v = startAt + (1 - startAt) * shown;
+        int pc = (int)Math.Round(v * 100);
         pctText.Inlines.Clear();
         pctText.Inlines.Add(new Run(pc.ToString(CultureInfo.InvariantCulture)));
         pctText.Inlines.Add(new Run("%") { Foreground = Gold, FontSize = 30 });
         double w = barTrack.ActualWidth;
-        if (w > 0) barFill.Width = Math.Max(10, w * shown);
-        TaskbarItemInfo.ProgressValue = shown;
+        if (w > 0) barFill.Width = Math.Max(10, w * v);
+        TaskbarItemInfo.ProgressValue = v;
     }
 
     void Launch(bool thenClose)

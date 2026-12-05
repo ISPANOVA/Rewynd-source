@@ -156,8 +156,8 @@ h2{font-weight:800;font-size:22px;letter-spacing:-.01em}
 <script>
 const K=__KEY__;let L='ar',S=null,last='',filter='all',query='',shown=24;
 const $=(id)=>document.getElementById(id);
-const T={ar:{save:'احفظ آخر',shot:'لقطة شاشة',rec:'ابدأ التسجيل',stop:'أوقف التسجيل',lib:'المكتبة',on:'يسجّل في الخلفية',off:'متوقف',recording:'يسجّل الآن',sent:'تم، جارٍ الحفظ…',err:'تعذّر الوصول إلى الحاسوب',
-  all:'الكل',fav:'المفضلة',videos:'فيديوهات',shots:'صور',search:'ابحث في اللقطات',dl:'تحميل',dling:'جارٍ التحميل…',none:'لا توجد لقطات هنا بعد',more:'عرض المزيد',items:(n)=>n===1?'لقطة واحدة':n===2?'لقطتان':n>=3&&n<=10?n+' لقطات':n+' لقطة'},
+const T={ar:{save:'احفظ آخر',shot:'لقطة شاشة',rec:'ابدأ التسجيل',stop:'أوقف التسجيل',lib:'المكتبة',on:'يسجّل في الخلفية',off:'متوقف',recording:'يسجّل الآن',sent:'تم، جاري الحفظ…',err:'تعذّر الوصول إلى الحاسوب',
+  all:'الكل',fav:'المفضلة',videos:'فيديوهات',shots:'صور',search:'ابحث في اللقطات',dl:'تحميل',dling:'جاري التحميل…',none:'لا توجد لقطات هنا بعد',more:'عرض المزيد',items:(n)=>n===1?'لقطة واحدة':n===2?'لقطتان':n>=3&&n<=10?n+' لقطات':n+' لقطة'},
  en:{save:'Save last',shot:'Screenshot',rec:'Start recording',stop:'Stop recording',lib:'Library',on:'Instant replay on',off:'Paused',recording:'Recording',sent:'Done, saving…',err:'PC not reachable',
   all:'All',fav:'Favorites',videos:'Videos',shots:'Pictures',search:'Search clips',dl:'Download',dling:'Downloading…',none:'Nothing here yet',more:'Show more',items:(n)=>n+(n===1?' item':' items')}};
 const t=(x)=>T[L][x];const q=(p)=>p+(p.includes('?')?'&':'?')+'k='+K;

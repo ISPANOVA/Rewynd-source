@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<!-- The update window: the same look as Qumrh's setup window. Qumrh downloads here, then the setup window
+     (bin\qumrh-update.exe or the downloaded setup) opens in the same place and carries the bar on to 100%. -->
+<style>
+  @font-face { font-family: 'Rw'; src: url('fonts/Alexandria.ttf'); font-weight: 100 900; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  body { font: 400 15px 'Rw', 'Segoe UI', sans-serif; color: #e8e9eb; -webkit-font-smoothing: antialiased; }
+  .card { position: absolute; inset: 24px; border-radius: 22px; background: #0a0a0c; border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 0 44px rgba(0,0,0,.65); overflow: hidden; -webkit-app-region: drag; animation: in .45s cubic-bezier(.22,1,.36,1); }
+  @keyframes in { from { opacity: 0; transform: translateY(10px) scale(.99); } }
+  .glow { position: absolute; inset: 0; background: radial-gradient(75% 90% at 22% -5%, rgba(255,201,60,.19), rgba(255,201,60,0) 100%); }
+  html[dir=rtl] .glow { background: radial-gradient(75% 90% at 78% -5%, rgba(255,201,60,.19), rgba(255,201,60,0) 100%); }
+  .grain { position: absolute; inset: 0; opacity: .5; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .vig { position: absolute; inset: 0; background: radial-gradient(75% 85% at 50% 50%, transparent 55%, rgba(0,0,0,.44) 100%); }
+  .big { position: absolute; width: 560px; height: 560px; top: 50%; margin-top: -260px; right: -170px; opacity: .05; animation: spin 90s linear infinite; direction: ltr; }
+  html[dir=rtl] .big { right: auto; left: -170px; }
+  @keyframes spin { to { transform: rotate(-360deg); } }
+  .top { position: absolute; top: 20px; inset-inline: 28px 16px; height: 34px; display: flex; align-items: center; gap: 10px; }
+  .top svg { width: 28px; height: 28px; animation: spin 1.6s linear infinite; direction: ltr; }
+  .top b { font: 800 20px 'Rw', sans-serif; direction: ltr; }
+  .stage { position: absolute; inset: 54px 60px 40px; display: flex; flex-direction: column; justify-content: center; }
+  .chip { align-self: flex-start; font: 400 12.5px 'Cascadia Mono', Consolas, monospace; color: #ffc93c; padding: 4px 10px 5px; border-radius: 7px;
+    background: rgba(255,201,60,.1); border: 1px solid rgba(255,201,60,.25); direction: ltr; }
+  .head { display: flex; align-items: flex-end; gap: 20px; }
+  .head > div { flex: 1; min-width: 0; }
+  h1 { margin: 18px 0 0; font: 800 46px/1.12 'Rw', sans-serif; letter-spacing: -.01em; }
+  html[dir=rtl] h1 { font-size: 40px; line-height: 1.42; letter-spacing: 0; }
+  #st { margin: 8px 0 0; color: #a9abb1; font-size: 15.5px; }
+  #pc { flex: none !important; font: 800 58px/1 'Rw', sans-serif; direction: ltr; margin-bottom: -6px; font-variant-numeric: tabular-nums; }
+  #pc small { font-size: 30px; color: #ffc93c; }
+  .bar { position: relative; height: 10px; margin-top: 26px; border-radius: 5px; background: #1c1d21; border: 1px solid rgba(255,255,255,.1); }
+  .fill { position: absolute; inset-block: -1px; inset-inline-start: -1px; width: 10px; border-radius: 5px; overflow: hidden;
+    background: linear-gradient(90deg, #e0a823, #ffd76a); box-shadow: 0 0 18px rgba(255,201,60,.55); transition: width .35s ease-out; }
+  html[dir=rtl] .fill { background: linear-gradient(270deg, #e0a823, #ffd76a); }
+  .fill::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 140px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); animation: shine 1.8s linear infinite; }
+  @keyframes shine { from { transform: translateX(-140px); } to { transform: translateX(760px); } }
+  .tip { display: flex; align-items: center; gap: 10px; margin-top: 26px; color: #a9abb1; font-size: 13.5px; }
+  .tip span { padding: 2px 8px 3px; border-radius: 6px; background: rgba(255,255,255,.08); font-size: 11px; font-weight: 600; }
+  #tip { transition: opacity .25s; }
+  .foot { position: absolute; bottom: 22px; inset-inline-start: 30px; font: 11px 'Cascadia Mono', Consolas, monospace; color: #7d7f86; direction: ltr; }
+  html[dir=rtl] .foot { inset-inline-start: auto; inset-inline-end: 30px; }
+  body.out .card { opacity: 0; transition: opacity .2s; }
+  @media (prefers-reduced-motion: reduce) { .big, .top svg, .fill::after { animation: none; } }
+</style></head>
+<body><div class="card">
+  <div class="glow"></div>
+  <svg class="big" viewBox="0 0 256 256" aria-hidden="true"><path fill-rule="evenodd" fill="#ffc93c" d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z"/></svg>
+  <div class="grain"></div><div class="vig"></div>
+  <div class="top"><svg viewBox="0 0 256 256" aria-hidden="true"><path fill-rule="evenodd" fill="#ffc93c" d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z"/></svg><b>Qumrh</b></div>
+  <div class="stage">
+    <div class="chip" id="chip"></div>
+    <div class="head"><div><h1 id="h"></h1><p id="st"></p></div><div id="pc">0<small>%</small></div></div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="tip"><span id="tl"></span><b id="tip" style="font-weight:400"></b></div>
+  </div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search), ar = q.get('lang') !== 'en';
+  if (!ar) { document.documentElement.dir = 'ltr'; document.documentElement.lang = 'en'; }
+  const T = ar
+    ? { h: 'جاري تحديث Qumrh', dl: 'تنزيل التحديث…', go: 'تجهيز التثبيت…', mb: 'ميجابايت', tl: 'نصيحة', tips: ['قل «ريويند» أثناء اللعب وتُحفظ آخر اللحظات.', 'أرسل اللقطة كرابط يعمل مباشرة داخل Discord.', 'حوّل أي لقطة إلى فيديو طولي لتيك توك وريلز وشورتس.', 'لكل صوت مسار خاص: اللعبة وأصحابك والمايك.'] }
+    : { h: 'Updating Qumrh', dl: 'Downloading the update…', go: 'Getting the install ready…', mb: 'MB', tl: 'TIP', tips: ['Say “Rewind” while you play and the last moments are saved.', 'Send a clip as a link that plays right inside Discord.', 'Turn any clip into a vertical video for TikTok, Reels and Shorts.', 'Every voice gets its own track: the game, your friends and your mic.'] };
+  const $ = (id) => document.getElementById(id);
+  const from = q.get('from') || '', to = q.get('to') || '';
+  $('chip').textContent = '◀◀  ' + (from && to ? from + '  →  ' + to : 'v' + to);
+  $('foot').textContent = '◀◀  QUMRH · v' + (to || from);
+  $('h').textContent = T.h; $('st').textContent = T.dl; $('tl').textContent = T.tl;
+  let ti = 0; $('tip').textContent = T.tips[0];
+  setInterval(() => { $('tip').style.opacity = 0; setTimeout(() => { ti = (ti + 1) % T.tips.length; $('tip').textContent = T.tips[ti]; $('tip').style.opacity = 1; }, 250); }, 4500);
+  let shown = 0;
+  // the bar never goes back (a small update that does not fit this PC falls back to the full one)
+  window.setP = (v, got, total) => {
+    shown = Math.max(shown, Math.min(1, v));
+    $('pc').firstChild.nodeValue = String(Math.round(shown * 100));
+    const w = $('fill').parentElement.clientWidth;
+    $('fill').style.width = Math.max(10, w * shown) + 'px';
+    if (total) $('st').textContent = T.dl + '  ' + (got / 1048576).toFixed(0) + ' / ' + (total / 1048576).toFixed(0) + ' ' + T.mb;
+  };
+  window.setMsg = (k) => { $('st').textContent = T[k] || k; };
+</script></body></html>

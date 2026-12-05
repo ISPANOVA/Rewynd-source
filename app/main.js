@@ -689,7 +689,15 @@ function ipc() {
   h('upd:check', async () => (STORE ? null : (pendingUpdate = await updater.check())));
   h('sys:store', () => STORE);
   h('upd:get', () => pendingUpdate);
-  h('upd:install', () => { const u = pendingUpdate; const L0 = settings.load().language === 'en' ? 'en' : 'ar'; const n = (u && u.notes && (u.notes[L0] || u.notes.ar || u.notes.en)) || ''; if (u) settings.save({ whatsNew: { version: u.version, notes: String(n).trim() } }); return updater.install(pendingUpdate, (p) => send('progress', { kind: 'update', p })); });
+  h('upd:install', async () => {
+    const u = pendingUpdate; const L0 = settings.load().language === 'en' ? 'en' : 'ar'; const n = (u && u.notes && (u.notes[L0] || u.notes.ar || u.notes.en)) || '';
+    if (u) settings.save({ whatsNew: { version: u.version, notes: String(n).trim() } });
+    // the update shows in its own window (the setup's look); Qumrh's window steps aside until it is done
+    const uw = updateWindow(L0, u);
+    if (win && !win.isDestroyed()) win.hide();
+    try { return await updater.install(pendingUpdate, (p, g, t, kind) => { send('progress', { kind: 'update', p }); uw.progress(p, g, t, kind); }, () => uw.say('go'), { lang: L0 }); }
+    catch (e) { uw.close(); if (win && !win.isDestroyed()) win.show(); throw e; }
+  });
   h('upd:skip', (v) => settings.save({ skipVersion: v }));
 
   ipcMain.on('win', (_e, act) => {
@@ -765,11 +773,24 @@ app.on('second-instance', (_e, argv) => { if (!runCommand(argv)) createWindow();
 app.on('window-all-closed', () => { /* stay in tray */ });
 app.on('will-quit', () => { phone.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
 
+// ---- the update window: the same look as Qumrh's setup; the setup window opens in its place to finish ----
+function updateWindow(lang, u) {
+  const w = new BrowserWindow({ width: 860, height: 540, frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, show: false, center: true, icon: icon(), title: 'Qumrh', backgroundColor: '#00000000', webPreferences: { contextIsolation: true, nodeIntegration: false } });
+  w.loadFile(path.join(__dirname, 'renderer', 'updating.html'), { query: { lang, from: app.getVersion(), to: (u && u.version) || '' } });
+  w.once('ready-to-show', () => w.show());
+  const js = (code) => { if (!w.isDestroyed()) w.webContents.executeJavaScript(code).catch(() => {}); };
+  return {
+    progress: (p, g, t, kind) => js(`setP(${(Number(p) || 0) * (updater.SHARE[kind] || 0.7)}, ${g || 0}, ${t || 0})`),
+    say: (k) => js(`setMsg(${JSON.stringify(k)})`),
+    close: () => { if (!w.isDestroyed()) w.destroy(); },
+  };
+}
+
 // ---- start: a small loading screen checks for an update; if there is one it downloads and installs by itself ----
 let startCheckFailed = false;
 async function startupUpdate(hidden) {
   const lang = settings.load().language === 'en' ? 'en' : 'ar';
-  const M = { check: lang === 'en' ? 'Checking for updates…' : 'جارٍ البحث عن تحديث…', dl: lang === 'en' ? 'Downloading update' : 'جارٍ تنزيل التحديث', go: lang === 'en' ? 'Installing…' : 'جارٍ التثبيت…' };
+  const M = { check: lang === 'en' ? 'Checking for updates…' : 'جاري البحث عن تحديث…', dl: lang === 'en' ? 'Downloading update' : 'جاري تنزيل التحديث', go: lang === 'en' ? 'Installing…' : 'جاري التثبيت…' };
   let sp = null;
   if (!hidden) {
     sp = new BrowserWindow({ width: 380, height: 150, frame: false, transparent: true, resizable: false, skipTaskbar: false, show: false, center: true, alwaysOnTop: false, icon: icon(), title: 'Qumrh', backgroundColor: '#00000000', webPreferences: { contextIsolation: true, nodeIntegration: false } });
@@ -779,13 +800,16 @@ async function startupUpdate(hidden) {
   const say = (js) => { if (sp && !sp.isDestroyed()) sp.webContents.executeJavaScript(js).catch(() => {}); };
   const u = STORE ? null : await Promise.race([updater.check().catch(() => { startCheckFailed = true; return null; }), new Promise((r) => setTimeout(() => { startCheckFailed = true; r(null); }, 6000))]);
   if (u) {
+    // the update gets the setup's look: the small loading screen gives way to the update window
+    if (sp && !sp.isDestroyed()) sp.destroy();
+    sp = null;
+    const uw = updateWindow(lang, u);
     try {
-      say(`setMsg(${JSON.stringify(M.dl + ' ' + u.version)})`);
       const notes = (u.notes && (u.notes[lang] || u.notes.ar || u.notes.en)) || '';
       settings.save({ whatsNew: { version: u.version, notes: String(notes).trim() } });
-      await updater.install(u, (p, g, t) => say(`setP(${p}, ${g || 0}, ${t || 0})`), () => say(`setMsg(${JSON.stringify(M.go)})`));
-      return true; // the installer closes and reopens Qumrh
-    } catch (e) { settings.save({ whatsNew: null }); }
+      await updater.install(u, (p, g, t, kind) => uw.progress(p, g, t, kind), () => uw.say('go'), { lang });
+      return true; // the setup window closes Qumrh and opens it again
+    } catch (e) { settings.save({ whatsNew: null }); uw.close(); }
   }
   if (sp && !sp.isDestroyed()) {
     // keep the logo on screen long enough to see its rewind animation, then fade out

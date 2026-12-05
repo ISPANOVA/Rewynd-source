@@ -102,7 +102,7 @@ async function helpNewTicket(kind) {
     const subject = $('#tk-s', m.el).value.trim(), body = $('#tk-b', m.el).value.trim(), err = $('#tk-e', m.el);
     if (!subject || !body) { err.textContent = HL('اكتب العنوان والتفاصيل', 'Write a title and the details'); return; }
     if (TT_LINK.test(subject + ' ' + body)) { err.textContent = ttErr('no links'); return; }
-    const b = $('#tk-go', m.el); b.disabled = true; b.textContent = HL('جارٍ الإرسال…', 'Sending…');
+    const b = $('#tk-go', m.el); b.disabled = true; b.textContent = HL('جاري الإرسال…', 'Sending…');
     try {
       const info = helpInfo(); info.version = await call('sys:version').catch(() => '');
       const r = await call('cm:api', 'POST', '/api/s/tickets', { kind: $('#tk-k', m.el).value, subject, body, info });
@@ -123,7 +123,7 @@ async function helpSendLogs() {
     <div class="row" style="margin-top:16px"><span class="err grow" id="lg-e"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="lg-go">${HL('أرسل', 'Send')}</button></div>`, { small: true });
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#lg-go', m.el).onclick = async () => {
-    const b = $('#lg-go', m.el); b.disabled = true; b.textContent = HL('جارٍ الإرسال…', 'Sending…');
+    const b = $('#lg-go', m.el); b.disabled = true; b.textContent = HL('جاري الإرسال…', 'Sending…');
     try {
       const info = helpInfo(); info.version = await call('sys:version').catch(() => '');
       const r = await call('cm:api', 'POST', '/api/s/tickets', { kind: 'logs', subject: HL('سجلات من البرنامج', 'Logs from the app'), body: $('#lg-b', m.el).value.trim(), info });
@@ -140,7 +140,7 @@ async function helpRepair() {
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="rp-go2">${HL('ابدأ', 'Start')}</button></div>`, { small: true });
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#rp-go2', m.el).onclick = async () => {
-    const b = $('#rp-go2', m.el); b.disabled = true; b.textContent = HL('جارٍ الإصلاح…', 'Repairing…');
+    const b = $('#rp-go2', m.el); b.disabled = true; b.textContent = HL('جاري الإصلاح…', 'Repairing…');
     try { S.status = await call('sys:repair'); m.close(); flash(HL('تم. التسجيل بدأ من جديد.', 'Done. Recording started fresh.'), 3500); if (typeof renderStatus === 'function') renderStatus(); }
     catch (e) { m.close(); flash(friendly(e.message), 3500, { kind: 'err' }); }
   };

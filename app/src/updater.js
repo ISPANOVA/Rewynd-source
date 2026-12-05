@@ -88,14 +88,39 @@ function unzip(zip, dest) {
     require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 120000 }, (e) => (e ? reject(e) : resolve()));
   });
 }
-async function installPatch(info, onProgress, onInstalling) {
-  const zip = await download(info.patch, onProgress, '.zip');
+// the update window (bin\qumrh-update.exe): the same look as the setup. It is copied out first so the update can replace it.
+function updateWindow() {
+  try {
+    const src = path.join(process.resourcesPath, 'bin', 'qumrh-update.exe');
+    if (!fs.existsSync(src)) return null;
+    const dst = path.join(app.getPath('temp'), `qumrh-update-${Date.now()}.exe`);
+    fs.copyFileSync(src, dst);
+    return dst;
+  } catch { return null; }
+}
+// a setup built with Qumrh's own window ends with QUMRHPK1/2 (older plain installers do not)
+function hasSetupWindow(file) {
+  try { const fd = fs.openSync(file, 'r'), b = Buffer.alloc(8); fs.readSync(fd, b, 0, 8, fs.statSync(file).size - 8); fs.closeSync(fd); return /^QUMRHPK[12]$/.test(b.toString('latin1')); } catch { return false; }
+}
+// how much of the bar the download takes; the setup window carries it on from there
+const SHARE = { patch: 0.55, full: 0.7 };
+
+async function installPatch(info, onProgress, onInstalling, ui) {
+  const zip = await download(info.patch, (p, g, t) => onProgress(p, g, t, 'patch'), '.zip');
   const dir = path.join(app.getPath('temp'), `Qumrh-Patch-${Date.now()}`);
   await unzip(zip, dir); try { fs.unlinkSync(zip); } catch {}
   const man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   if (!man.base || man.base !== fingerprint()) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} throw new Error('PATCH_MISMATCH'); }
   if (onInstalling) onInstalling();
-  // after Qumrh closes: copy the new files over the old ones, note the new version for Windows, and open Qumrh again
+  const toVer = String(man.version || info.version);
+  const win = updateWindow();
+  if (win) {
+    // the update window waits for Qumrh to close, copies the new files, notes the version and opens Qumrh again
+    spawn(win, ['--apply', dir, '--pid', String(process.pid), '--exe', process.execPath, '--from', app.getVersion(), '--to', toVer, '--lang', (ui && ui.lang) || 'ar', '--start', String(SHARE.patch)], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => { app.isQuitting = true; app.quit(); }, 600);
+    return;
+  }
+  // (no update window in this install): after Qumrh closes: copy the new files over the old ones, note the new version for Windows, and open Qumrh again
   const root = path.dirname(process.execPath), q = (x) => x.replace(/'/g, "''");
   const ps = `$ErrorActionPreference='SilentlyContinue'
 $p = ${process.pid}; for ($i = 0; $i -lt 100 -and (Get-Process -Id $p -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
@@ -113,17 +138,24 @@ Remove-Item -LiteralPath '${q(dir)}' -Recurse -Force`;
   setTimeout(() => { app.isQuitting = true; app.quit(); }, 400);
 }
 
-async function install(info, onProgress, onInstalling) {
+// onProgress(fraction, got, total, 'patch' | 'full'); ui = { lang }
+async function install(info, onProgress, onInstalling, ui) {
   // the small update when this PC can take it; the full installer otherwise (or if anything about the small one goes wrong)
   if (info.patch) {
-    try { return await installPatch(info, onProgress, onInstalling); }
+    try { return await installPatch(info, onProgress, onInstalling, ui); }
     catch (e) { try { require('fs').appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] small update not used: ${e.message}\n`); } catch {} }
   }
-  const file = await download(info.url, onProgress);
+  const file = await download(info.url, (p, g, t) => onProgress(p, g, t, 'full'));
   if (onInstalling) onInstalling();
-  // NSIS (electron-builder): /S silent, --force-run relaunches the app after installing.
+  if (hasSetupWindow(file)) {
+    // Qumrh's setup window: "Updating Qumrh" in the same look, then it opens Qumrh again
+    spawn(file, ['--update', '--pid', String(process.pid), '--lang', (ui && ui.lang) || 'ar', '--start', String(SHARE.full)], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => { app.isQuitting = true; app.quit(); }, 600);
+    return;
+  }
+  // a plain installer (NSIS, electron-builder): /S silent, --force-run relaunches the app after installing.
   spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   setTimeout(() => { app.isQuitting = true; app.quit(); }, 400);
 }
 
-module.exports = { check, install, cmp, fingerprint };
+module.exports = { check, install, cmp, fingerprint, SHARE };

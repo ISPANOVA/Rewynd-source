@@ -47,6 +47,8 @@ $speech = Get-ChildItem (Join-Path $env:WINDIR 'Microsoft.NET') -Recurse -Filter
 $ref = @(); if ($speech) { $ref = @("/r:$($speech.FullName)") }
 & $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" @ref "/out:$Bin\qumrh-voice.exe" "$native\Wasapi.cs" "$native\SmrhVoice.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'helpers rebuilt' }
+# the window Qumrh shows its updates in (the same one as the setup)
+try { & (Join-Path $PSScriptRoot 'installer.ps1') -Root $Root -LoaderOut (Join-Path $Bin 'qumrh-update.exe'); Ok 'update window built' } catch { Warn "update window not built ($($_.Exception.Message))" }
 
 Write-Host "[1e] OBS capture engine (libobs 32.2.2)" -ForegroundColor Yellow
 $Obs = Join-Path $App 'obs'
@@ -148,12 +150,13 @@ $plainIn = Join-Path $Out "Qumrh-Setup-$ver.exe"
 if (Test-Path $plainIn) {
   $plainKeep = Join-Path $Out "Qumrh-Setup-$ver-plain.exe"
   Move-Item -LiteralPath $plainIn -Destination $plainKeep -Force
-  try { & (Join-Path $PSScriptRoot 'installer.ps1') -Root $Root -Inner $plainKeep -OutExe $plainIn -Unpacked (Join-Path $Out 'win-unpacked'); Write-Host "    OK  setup window ready" -ForegroundColor Green }
+  try { & (Join-Path $PSScriptRoot 'installer.ps1') -Root $Root -Inner $plainKeep -OutExe $plainIn -Unpacked (Join-Path $Out 'win-unpacked') -Patch (Join-Path $Out "Qumrh-Patch-$ver.zip"); Write-Host "    OK  setup window ready" -ForegroundColor Green }
   catch { Write-Host "    !!  setup window not built ($($_.Exception.Message)) - the plain installer is used" -ForegroundColor DarkYellow; Copy-Item -LiteralPath $plainKeep -Destination $plainIn -Force }
 }
-foreach ($n in @("Qumrh-Setup-$ver.exe", "Qumrh-Setup-$ver.exe.blockmap", "Qumrh-Patch-$ver.zip", 'latest.yml')) { $f = Join-Path $Out $n; if (Test-Path $f) { Copy-Item $f $Dist -Force } }
+# only the setup goes to dist: the small update rides inside it
+foreach ($n in @("Qumrh-Setup-$ver.exe")) { $f = Join-Path $Out $n; if (Test-Path $f) { Copy-Item $f $Dist -Force } }
 $setup = Get-Item (Join-Path $Dist "Qumrh-Setup-$ver.exe")
-Ok "release files in dist: Qumrh-Setup-$ver.exe, Qumrh-Patch-$ver.zip"
+Ok "release file in dist: Qumrh-Setup-$ver.exe (the small update is inside it)"
 
 Write-Host "[4] Reinstalling on this PC" -ForegroundColor Yellow
 Get-Process -Name 'Rewynd', 'Qumrh' -ErrorAction SilentlyContinue | Stop-Process -Force

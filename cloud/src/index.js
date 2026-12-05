@@ -165,7 +165,35 @@ async function handle(req, env, ctx) {
 
       if (p === '/api/update') {
         const u = await getSetting(env, 'update', null);
-        return json(u || {}, 200, { 'cache-control': 'no-store' });
+        // only the setup is uploaded: the small update is read out of it by /api/patch (the app falls back to the full setup)
+        const out = u ? { ...u } : {};
+        if (out.url && !out.patch && out.version) out.patch = `${origin}/api/patch/${encodeURIComponent(out.version)}.zip`;
+        return json(out, 200, { 'cache-control': 'no-store' });
+      }
+
+      // the small update inside the published setup: [setup window][installer][zip][installer length][zip length][QUMRHPK2]
+      const pm = /^\/api\/patch\/([0-9.]{1,20})\.zip$/.exec(p);
+      if (pm && (req.method === 'GET' || req.method === 'HEAD')) {
+        const u = await getSetting(env, 'update', null);
+        if (!u || !u.url || u.version !== pm[1]) return json({ error: 'not found' }, 404);
+        const loc = await patchIn(u.url);
+        if (!loc) return json({ error: 'no small update in this setup' }, 404);
+        // one byte range of the zip at a time, like a normal file (the app downloads in parts)
+        let a = 0, b = loc.len - 1, part = false;
+        const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+        if (r && (r[1] || r[2])) {
+          if (r[1]) { a = Number(r[1]); if (r[2]) b = Math.min(b, Number(r[2])); } else { a = Math.max(0, loc.len - Number(r[2])); }
+          if (a > b || a >= loc.len) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${loc.len}` } });
+          part = true;
+        }
+        const h = { 'content-type': 'application/zip', 'accept-ranges': 'bytes', 'content-length': String(b - a + 1), 'cache-control': 'public, max-age=300' };
+        if (part) h['content-range'] = `bytes ${a}-${b}/${loc.len}`;
+        if (req.method === 'HEAD') return new Response(null, { status: part ? 206 : 200, headers: h });
+        const up = await fetch(loc.url, { headers: { range: `bytes=${loc.start + a}-${loc.start + b}`, 'user-agent': 'Qumrh' } });
+        if (up.status !== 206 || !up.body) return json({ error: 'setup not reachable' }, 502);
+        const fl = new FixedLengthStream(b - a + 1);
+        ctx.waitUntil(up.body.pipeTo(fl.writable).catch(() => {}));
+        return new Response(fl.readable, { status: part ? 206 : 200, headers: h });
       }
 
       if (p === '/api/latest') {
@@ -286,6 +314,26 @@ async function handle(req, env, ctx) {
       return json({ error: 'server error' }, 500); // the inside of an error never leaves the server
     }
   }
+}
+
+// where the small update sits inside a published setup (GitHub sends the file from another host: follow it once)
+const patchMemo = new Map();
+async function patchIn(setupUrl) {
+  const hit = patchMemo.get(setupUrl);
+  if (hit && Date.now() - hit.at < 10 * 60e3) return hit.loc;
+  let loc = null;
+  try {
+    const t = await fetch(setupUrl, { headers: { range: 'bytes=-24', 'user-agent': 'Qumrh' } });
+    const total = Number((/\/(\d+)$/.exec(t.headers.get('content-range') || '') || [])[1] || 0);
+    if (t.status === 206 && total > 24) {
+      const v = new DataView(await t.arrayBuffer());
+      const magic = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteLength - 8, 8));
+      const plen = Number(v.getBigInt64(v.byteLength - 16, true));
+      if (magic === 'QUMRHPK2' && plen > 0 && plen < total) loc = { url: t.url || setupUrl, start: total - 24 - plen, len: plen };
+    } else { try { await t.body?.cancel(); } catch {} }
+  } catch { loc = null; }
+  patchMemo.set(setupUrl, { at: Date.now(), loc });
+  return loc;
 }
 
 async function notFound(env, req) {

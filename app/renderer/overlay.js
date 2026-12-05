@@ -3,7 +3,7 @@ const call = (ch, ...a) => window.smrh.call(ch, ...a);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = null, ST = null, timer = null;
 const T = {
-  ar: { on: 'يسجّل في الخلفية', off: 'متوقف', rec: 'تسجيل طويل جارٍ', save: 'احفظ آخر', min: 'دقيقة', sec: 'ثانية', shot: 'لقطة شاشة', region: 'تحديد جزء من الشاشة', record: 'ابدأ التسجيل', stop: 'أوقف التسجيل',
+  ar: { on: 'يسجّل في الخلفية', off: 'متوقف', rec: 'تسجيل طويل جاري', save: 'احفظ آخر', min: 'دقيقة', sec: 'ثانية', shot: 'لقطة شاشة', region: 'تحديد جزء من الشاشة', record: 'ابدأ التسجيل', stop: 'أوقف التسجيل',
     quick: 'إعدادات سريعة', what: 'ما الذي يُسجَّل', what_screen: 'الشاشة كاملة', what_game: 'اللعبة فقط', what_window: 'نافذة واحدة', what_device: 'كارت التصوير', mic: 'تسجيل الميكروفون', voice: 'الأوامر الصوتية', sound: 'أصوات التنبيه', hint: 'تذكير الاختصارات عند فتح لعبة',
     keys: 'الاختصارات', k_clip: 'حفظ لقطة', k_shot: 'لقطة شاشة', k_region: 'تحديد جزء', k_rec: 'تسجيل طويل', k_menu: 'هذه القائمة', latest: 'آخر اللقطات', open: 'افتح Qumrh', close: 'إغلاق', replay_on: 'شغّل التسجيل في الخلفية', replay_off: 'أوقف التسجيل في الخلفية' },
   en: { on: 'Instant replay on', off: 'Paused', rec: 'Recording', save: 'Save last', min: 'min', sec: 's', shot: 'Screenshot', region: 'Pick an area', record: 'Start recording', stop: 'Stop recording',
