@@ -15,7 +15,7 @@ const sapi = (path, method = 'GET', body) => {
 };
 const sapiKept = (path, ms = 60e3) => { const k = AD_KEEP.get(path); return k && Date.now() - k.t < ms ? k.r : null; };
 const oapi = (path, method = 'GET', body) => adApi(method, '/api/admin/' + path, body);
-const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', new Date(ms).getFullYear() <= 0 ? { day: 'numeric', month: 'short', year: 'numeric', era: 'short' } : withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const PROV_N = { google: 'Google', discord: 'Discord' };
 const ROLE_N = () => ({ dev: A('المطوّر', 'Developer'), team: A('فريق Qumrh', 'Qumrh team') });
 const KIND_N = () => ({ post: A('فيديو', 'Clip'), comment: A('تعليق', 'Comment'), user: A('حساب', 'Account') });
@@ -194,7 +194,7 @@ function adEdit(u) {
       <label class="cm-fl" ${adCan('change_handles') ? '' : 'hidden'}><span>${A('اسم المستخدم', 'Username')}</span><div class="cm-at"><b>@</b><input id="ae-h" maxlength="30" value="${esc(u.handle)}" dir="auto"></div><em class="cm-hint">${A('أي شيء تريده: عربي، إنجليزي، حرف واحد أو رقم.', 'Anything you like: Arabic, English, one letter or a number.')}</em></label>
       <label class="cm-fl" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('الاسم الظاهر', 'Display name')}</span><input id="ae-n" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
       <label class="cm-fl" ${adCan('edit_users') && adCan('view_emails') ? '' : 'hidden'}><span>${A('البريد الإلكتروني', 'Email')}</span><input id="ae-e" maxlength="120" value="${esc(u.email)}" dir="ltr"></label>
-      <label class="cm-fl" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('تاريخ الانضمام', 'Joined on')}</span><input id="ae-d" type="date" value="${iso}" max="${new Date().toISOString().slice(0, 10)}"></label>
+      <label class="cm-fl" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('تاريخ الانضمام', 'Joined on')}</span>${dateFields(u.created, 'ae-dt')}</label>
       <label class="cm-fl wide" ${adCan('edit_users') ? '' : 'hidden'}><span>${A('النبذة', 'Bio')}</span><input id="ae-b" maxlength="160" placeholder="${A('اتركها فارغة لعدم التغيير', 'Leave empty to keep it')}" dir="auto"></label>
     </div>
     <div class="ad-sw">
@@ -216,8 +216,8 @@ function adEdit(u) {
     if (adCan('edit_users') && adCan('view_emails')) b.email = $('#ae-e', m.el).value.trim();
     if (adCan('verify_users')) b.verified = $('#ae-v', m.el).checked;
     if (adOwner()) { b.role = $('#ae-r', m.el).value; b.frames = $$('[data-afr]', m.el).filter((x) => x.checked).map((x) => x.dataset.afr); }
-    if (!adCan('edit_users')) { $('#ae-d', m.el).value = iso; $('#ae-b', m.el).value = ''; }
-    const dv = $('#ae-d', m.el).value; if (dv && dv !== iso) { const [y, mo, da] = dv.split('-').map(Number); b.created = new Date(y, mo - 1, da, 12).getTime(); }
+    if (!adCan('edit_users')) $('#ae-b', m.el).value = '';
+    if (adCan('edit_users')) { const dv = readDateFields(m.el, 'ae-dt'); if (dv === null) { flash(A('التاريخ غير صحيح', 'That date isn’t valid'), 3000); return; } const o = new Date(u.created); if (dv !== undefined && new Date(dv).toDateString() !== o.toDateString()) b.created = dv; }
     if ($('#ae-b', m.el).value.trim()) b.bio = $('#ae-b', m.el).value.trim();
     if (adCan('change_handles') && !b.handle) return flash(A('اكتب اسم مستخدم', 'Type a username'));
     try { await sapi('users/' + u.id, 'PATCH', b); m.close(); flash(A('حُفظ', 'Saved')); if (u.id === CM.me.id) await cmLoadMe(); adUserList(); }
@@ -243,6 +243,7 @@ const PERM_N = () => ({
   handle_any: [A('يوزر بأي حروف', 'Any username'), A('عربي، حرف واحد، أرقام…', 'Arabic, one letter, numbers…')],
   no_daily_limit: [A('نشر بلا حد يومي', 'No daily post limit'), A('أكثر من 15 فيديو في اليوم', 'More than 15 clips a day')],
   long_clips: [A('فيديوهات أطول', 'Longer clips'), A('ينشر لحد 3 دقائق', 'Post up to 3 minutes')],
+  delete_comments: [A('حذف التعليقات', 'Delete comments'), A('يحذف أي تعليق من صفحة المقطع نفسها', 'Remove any comment right from the clip page')],
 });
 // u = an account, or null for the Qumrh Team rank itself (what every team member gets)
 async function adPerms(u) {
@@ -262,6 +263,7 @@ async function adPerms(u) {
   const m = modal(`<div class="pm">${head}
     <p class="hint">${hint}</p>
     <h4>${A('في لوحة الإدارة', 'In the staff panel')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'panel').map(row).join('')}</div>
+    <h4>${A('في المجتمع', 'In the community')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'mod').map(row).join('')}</div>
     <h4>${u ? A('لحسابه هو', 'For their own account') : A('لحساباتهم', 'For their own accounts')}</h4><div class="pm-list">${all.perms.filter((p) => p.kind === 'self').map(row).join('')}</div>
     <div class="row" style="margin-top:16px"><button class="btn sm ghost" id="pm-none">${A('شيل الكل', 'Remove all')}</button><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pm-go">${A('حفظ', 'Save')}</button></div></div>`);
   m.el.classList.add('ad-modal');
@@ -274,7 +276,7 @@ async function adPerms(u) {
 }
 
 // ---------- the log ----------
-const LOG_N = () => ({ login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
+const LOG_N = () => ({ 'admin.comment.delete': A('حذف تعليق (إشراف)', 'Deleted a comment (moderation)'), login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
   'account.delete': A('حذف حسابه', 'Deleted own account'), 'admin.post': A('إجراء من اللوحة', 'Panel action'), 'admin.patch': A('تعديل من اللوحة', 'Panel edit'), 'admin.put': A('تعديل من اللوحة', 'Panel change'), 'admin.delete': A('حذف من اللوحة', 'Panel removal') });
 async function adAuditLog(el) {
   AD.lq = AD.lq || ''; AD.la = AD.la || '';

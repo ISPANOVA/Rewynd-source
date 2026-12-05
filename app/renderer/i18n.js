@@ -419,6 +419,9 @@ Object.assign(I18N.ar, {
   cm_cover: 'الغلاف', cm_cover_d: 'حرّك لاختيار الصورة التي تظهر في الصفحة الرئيسية', cm_cover_set: 'اجعل اللقطة الحالية غلافًا', cm_cover_ok: 'تغيّر الغلاف',
   fr_ember: 'جمرة', fr_gold: 'ذهبي', fr_neon: 'نيون', fr_rewind: 'ترجيع', fr_aurora: 'شفق', fr_royal: 'ملكي', fr_inferno: 'جحيم', fr_legend: 'أسطورة', fr_staff: 'فريق Qumrh', fr_founder: 'المؤسس', fr_og: 'من الأوائل',
   ad_frames: 'إطارات هدية', ad_frames_d: 'إطارات يقدر يلبسها حتى لو لم يفتحها بالمستوى أو التروفي.',
+  cm_c_pin: 'تثبيت', cm_c_unpin: 'إلغاء التثبيت', cm_c_pinned: 'مثبّت', cm_c_pinned_ok: 'تم تثبيت التعليق', cm_c_unpinned_ok: 'تم إلغاء التثبيت', cm_c_del_mod: 'حذف (إشراف)', cm_c_del_q: 'حذف هذا التعليق من مقطع شخص آخر؟ سيتسجّل في السجل.',
+  cm_tag_kick: 'هاشتاج', cm_tag_n: '{n} مقطع', cm_tag_none: 'لا توجد مقاطع بهذا الهاشتاج بعد', cm_tag_hint: 'اكتب #هاشتاج في العنوان ليظهر مقطعك في صفحته',
+  cm_fol_show: 'عدد المتابعين في ملفك', cm_fol_real: 'العدد الحقيقي', cm_fol_hide: 'مخفي تمامًا', cm_fol_label: 'رقم أو كلمة من اختيارك', cm_fol_d: 'الناس ترى اختيارك بدل العدد، وقائمة متابعيك لا تظهر لهم. أنت فقط ترى العدد الحقيقي.', cm_bad_date: 'التاريخ غير صحيح',
   cm_joined_on: 'تاريخ انضمامك', cm_hide_fol: 'إخفاء عدد المتابعين', cm_hide_fol_d: 'لا يظهر لأحد غيرك عدد متابعيك ولا قائمتهم.',
   vm_compact: 'مضغوط', s_wm: 'علامة Qumrh المائية', s_wm_d: 'تظهر على كل مقطع تشاركه أو تنشره خارج البرنامج. تقدر تشيلها مع اشتراك Qumrh Pro (قريبًا).', s_wm_pro: 'Pro قريبًا',
 });
@@ -436,6 +439,9 @@ Object.assign(I18N.en, {
   cm_cover: 'Cover', cm_cover_d: 'Slide to pick the picture shown on the home page', cm_cover_set: 'Use this moment as the cover', cm_cover_ok: 'Cover changed',
   fr_ember: 'Ember', fr_gold: 'Gold', fr_neon: 'Neon', fr_rewind: 'Rewind', fr_aurora: 'Aurora', fr_royal: 'Royal', fr_inferno: 'Inferno', fr_legend: 'Legend', fr_staff: 'Qumrh Team', fr_founder: 'Founder', fr_og: 'Early one',
   ad_frames: 'Gift frames', ad_frames_d: 'Frames they can wear even without the level or trophy.',
+  cm_c_pin: 'Pin', cm_c_unpin: 'Unpin', cm_c_pinned: 'Pinned', cm_c_pinned_ok: 'Comment pinned', cm_c_unpinned_ok: 'Comment unpinned', cm_c_del_mod: 'Delete (moderation)', cm_c_del_q: 'Delete this comment from someone else’s clip? It will be written in the log.',
+  cm_tag_kick: 'Hashtag', cm_tag_n: '{n} clips', cm_tag_none: 'No clips with this hashtag yet', cm_tag_hint: 'Write a #hashtag in the title to show your clip on its page',
+  cm_fol_show: 'Followers on your profile', cm_fol_real: 'The real number', cm_fol_hide: 'Fully hidden', cm_fol_label: 'A number or word you pick', cm_fol_d: 'People see your choice instead of the number, and not who follows you. Only you see the real count.', cm_bad_date: 'That date isn’t valid',
   cm_joined_on: 'Your join date', cm_hide_fol: 'Hide follower count', cm_hide_fol_d: 'Nobody but you sees how many follow you, or who.',
   vm_compact: 'Compact', s_wm: 'Qumrh watermark', s_wm_d: 'Shown on every clip you share or post outside the app. It comes off with Qumrh Pro (soon).', s_wm_pro: 'Pro soon',
 });

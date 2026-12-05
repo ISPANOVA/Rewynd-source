@@ -26,6 +26,7 @@ const ICO = {
   eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   link: '<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M9 3.5h6l-1 5.2 3.5 3.3v1.5H6.5V12L10 8.7 9 3.5zM12 13.5v7"/></svg>',
   save: '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v15.6a.6.6 0 0 1-1 .5L12 16.8l-5.5 3.8a.6.6 0 0 1-1-.5V4.5a1 1 0 0 1 1-1z"/></svg>',
   dots: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
   pic: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/></svg>',
@@ -200,6 +201,7 @@ async function renderCommunity() {
   if (!CM.ready) { root.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`; await cmLoadMe(); CM.ready = true; }
   if (CM.view === 'profile' && CM.profileHandle) return cmProfile(CM.profileHandle);
   if (CM.view === 'game' && CM.gamePage) return cmGamePage(CM.gamePage);
+  if (CM.view === 'tag' && CM.tagPage) return cmTagPage(CM.tagPage);
   CM.game = '';
   if (CM.tab === 'following') CM.tab = 'all';
   root.innerHTML = `
@@ -279,6 +281,24 @@ function cmDrawGames(el, r) {
 }
 
 // a game's own page: its art, numbers, follow button, the best clips of the week and the latest ones
+// every clip with one hashtag
+async function cmTagPage(tag) {
+  tag = String(tag || '').replace(/^#/, ''); if (!tag) return;
+  CM.view = 'tag'; CM.tagPage = tag;
+  if (S.view !== 'home' || !$('#view-community')) { go('home'); return setTimeout(() => cmTagPage(tag), 250); }
+  const root = $('#view-community'); $('#view-home').classList.add('prof'); $('#main').scrollTop = 0;
+  const back = () => { CM.view = 'feed'; CM.tagPage = ''; renderCommunity(); };
+  root.innerHTML = `<div class="gp tgp"><button class="gp-back" id="cm-back">${icon('i-arrow')}<span>${cmT('back')}</span></button>
+    <section class="tg-hero"><span class="tg-hash">#</span><div><span class="gp-kick">${cmT('tag_kick')}</span><h1 dir="auto"><bdi>#${esc(tag)}</bdi></h1><span class="tg-n" id="tg-n"></span></div></section>
+    <div class="hf-sec"><div class="hf-grid" id="tg-grid">${'<div class="hf-t sk"><div class="hf-th"></div><div class="hf-meta"><i></i><b></b></div></div>'.repeat(3)}</div></div></div>`;
+  $('#cm-back').onclick = back;
+  let r; try { r = await call('cm:api', 'GET', '/api/s/tags/' + encodeURIComponent(tag)); } catch (e) { if (CM.tagPage === tag) $('#tg-grid').innerHTML = `<div class="cm-empty wide"><h3>${esc(friendly(e.message))}</h3></div>`; return; }
+  if (CM.view !== 'tag' || CM.tagPage !== tag || !root.isConnected) return;
+  CM.tagList = r.posts;
+  $('#tg-n').textContent = r.total != null ? cmT('tag_n').replace('{n}', nfmt(r.total)) : '';
+  const g = $('#tg-grid'); g.innerHTML = r.posts.length ? r.posts.map(cmPostHtml).join('') : `<div class="cm-empty wide"><h3>${cmT('tag_none')}</h3></div>`;
+  cmBindPosts(g);
+}
 async function cmGamePage(name) {
   CM.view = 'game'; CM.gamePage = name; CM.game = name; CM.tab = 'all';
   if (S.view !== 'home' || !$('#view-community')) return go('home');
@@ -389,7 +409,7 @@ function cmPostHtml(p) {
       <span class="hf-pl">${ICO.play}</span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}${p.game ? `<span class="hf-gm" dir="auto">${esc(p.game)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="hf-vis" title="${esc(t('vis_' + p.vis))}">${VIS_ICO[p.vis] || ''}</span>` : ''}
       ${CM.me && p.user.id === CM.me.id ? `<button class="cm-x" data-del="${p.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}</div>
     <div class="hf-meta"><span data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 34)}</span>
-      <div class="hf-tx"><b dir="auto" data-open="${p.id}" title="${esc(p.title || '')}">${esc(p.title || p.game || '—')}</b>
+      <div class="hf-tx"><b dir="auto" data-open="${p.id}" title="${esc(p.title || '')}">${p.title ? cmTitle(p.title) : esc(p.game || '—')}</b>
         <span><i data-prof="${esc(p.user.handle)}">${nameHtml(p.user)}</i> · ${ago(p.created)}</span></div></div>
     <footer class="cm-act">
       <button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button>
@@ -431,9 +451,10 @@ function cmBindFollow(el) {
     b.disabled = false;
   }));
 }
-const cmFind = (id) => [CM.feed, CM.friends, CM.profile && CM.profile.posts, CM.gtop, CM.savedList].reduce((f, l) => f || (l && l.find((x) => x.id === id)), null);
+const cmFind = (id) => [CM.feed, CM.friends, CM.profile && CM.profile.posts, CM.gtop, CM.savedList, CM.tagList].reduce((f, l) => f || (l && l.find((x) => x.id === id)), null);
 function cmBindPosts(el) {
   cmBindProfLinks(el);
+  $$('[data-tag]', el).forEach((a) => (a.onclick = (e) => { e.stopPropagation(); cmTagPage(a.dataset.tag); }));
   $$('.hf-th', el).forEach((th) => {
     const p = cmFind(th.dataset.open); if (!p) return;
     let v = null, tm = null;
@@ -469,12 +490,12 @@ async function cmOpenPost(id) {
   const m = modal(`<div class="cm-pv"><div class="cm-load"><div class="spin"></div></div></div>`, { paper: false });
   m.el.classList.add('cm-modal');
   try {
-    const r = await call('cm:api', 'GET', `/api/s/posts/${id}`); const p = r.post;
+    const r = await call('cm:api', 'GET', `/api/s/posts/${id}`); const p = r.post; CM.canPin = !!r.canPin;
     m.el.querySelector('.cm-pv').innerHTML = `
       <div class="cm-pv-v"><video src="${esc(p.video)}" autoplay playsinline poster="${esc(p.thumb)}"></video></div>
       <div class="cm-pv-s">
         <header class="cm-ph" data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 40)}<div class="cm-who"><b>${nameHtml(p.user)}</b><span><bdi dir="ltr">@${esc(p.user.handle)}</bdi> · ${ago(p.created)}</span></div></header>
-        ${p.title ? `<p class="cm-title" dir="auto">${esc(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
+        ${p.title ? `<p class="cm-title" dir="auto">${cmTitle(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
         ${cmRxBar(p)}
         <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><button class="cm-a sv ${p.saved ? 'on' : ''}" data-save="${p.id}" title="${cmT(p.saved ? 'saved' : 'save')}">${ICO.save}</button>${CM.me && p.user.id === CM.me.id ? `<button class="cm-a" id="pv-cover" title="${cmT('cover_set')}">${ICO.pic}</button>` : ''}${CM.me && p.user.id === CM.me.id ? `<div class="pb2-vw up"><button type="button" class="cm-a pv-vis" id="pv-vis"></button><div class="pb2-vm hidden" id="pv-vm" role="menu"></div></div>` : ''}<span class="grow"></span><button class="cm-a dc" data-dshare="${p.id}" title="${cmT('share_dc')}">${ICO.discord}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
         <div class="cm-cs" id="cm-cs">${cmThread(r.comments) || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
@@ -506,7 +527,7 @@ async function cmOpenPost(id) {
     if ($('[data-rep]', el)) $('[data-rep]', el).onclick = () => cmReport('post', p.id);
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-crep]'); if (b) cmReport('comment', b.dataset.crep); });
     $$('[data-prof]', el).forEach((x) => (x.onclick = () => { m.close(); cmProfile(x.dataset.prof); }));
-    const bindDel = () => $$('[data-cdel]', el).forEach((b) => (b.onclick = async () => { try { await call('cm:api', 'DELETE', `/api/s/comments/${b.dataset.cdel}`); const c = b.closest('.cm-c'); const kids = c.nextElementSibling && c.nextElementSibling.classList.contains('cm-replies') ? c.nextElementSibling : null; if (kids && !c.classList.contains('rp')) kids.remove(); c.remove(); } catch (e) { flash(friendly(e.message)); } }));
+    const bindDel = () => $$('[data-cdel]', el).forEach((b) => (b.onclick = async () => { if (b.classList.contains('mod') && !(await confirmBox(cmT('c_del_q')))) return; try { await call('cm:api', 'DELETE', `/api/s/comments/${b.dataset.cdel}`); const c = b.closest('.cm-c'); const kids = c.nextElementSibling && c.nextElementSibling.classList.contains('cm-replies') ? c.nextElementSibling : null; if (kids && !c.classList.contains('rp')) kids.remove(); c.remove(); } catch (e) { flash(friendly(e.message)); } }));
     bindDel();
     let replyTo = null;
     const setReply = (cid, handle) => { replyTo = cid; const bx = $('#cm-rto', el); if (!bx) return; bx.hidden = !cid; $('span', bx).innerHTML = cid ? cmT('replying').replace('{h}', `<bdi>@${esc(handle)}</bdi>`) : ''; const inp = $('#cm-cf input', el); if (cid) { if (!inp.value.includes('@' + handle)) inp.value = `@${handle} ` + inp.value; inp.focus(); } };
@@ -514,6 +535,12 @@ async function cmOpenPost(id) {
     el.addEventListener('click', (e) => {
       const rb = e.target.closest('[data-creply]'); if (rb) { if (!CM.me) { m.close(); return cmSignInModal(); } setReply(rb.dataset.creply, rb.dataset.h); }
       const mb = e.target.closest('[data-mention]'); if (mb) { m.close(); cmProfile(mb.dataset.mention); }
+      const tg = e.target.closest('[data-tag]'); if (tg) { e.stopPropagation(); m.close(); cmTagPage(tg.dataset.tag); }
+      const pb = e.target.closest('[data-cpin]'); if (pb) (async () => {
+        const on = !(r.comments.find((c) => c.id === pb.dataset.cpin) || {}).pinned; pb.disabled = true;
+        try { await call('cm:api', on ? 'PUT' : 'DELETE', `/api/s/posts/${p.id}/pin`, on ? { cid: pb.dataset.cpin } : undefined); r.comments.forEach((c) => (c.pinned = on && c.id === pb.dataset.cpin)); $('#cm-cs', el).innerHTML = cmThread(r.comments); bindDel(); flash(cmT(on ? 'c_pinned_ok' : 'c_unpinned_ok'), 1800); }
+        catch (er) { flash(friendly(er.message)); pb.disabled = false; }
+      })();
     });
     $$('[data-dshare]', el).forEach((b) => (b.onclick = () => (VIS_LINK(p.vis) ? cmShareDiscord(p.id) : flash(t('pb_dc_pub'), 4000))));
     if ($('#cm-cf-in', el)) $('#cm-cf-in', el).onclick = () => { m.close(); cmSignInModal(); };
@@ -532,13 +559,16 @@ async function cmOpenPost(id) {
   } catch (e) { m.el.querySelector('.cm-pv').innerHTML = `<div class="cm-empty"><h3>${cmT('gone')}</h3></div>`; }
 }
 // @someone becomes a link to their profile
-const cmBody = (t0) => esc(t0).replace(/@([\p{L}\p{N}_.]{1,30})/gu, (all, h) => `<a class="cm-men" data-mention="${h}">@${h}</a>`);
+const TAG_RE = /(^|[^\p{L}\p{N}_&])#([\p{L}\p{N}_]{2,30})/gu;
+const tagLinks = (html) => html.replace(TAG_RE, (all, pre, tg) => `${pre}<a class="cm-tagl" data-tag="${tg}"><bdi>#${tg}</bdi></a>`);
+const cmTitle = (t0) => tagLinks(esc(t0));
+const cmBody = (t0) => tagLinks(esc(t0).replace(/@([\p{L}\p{N}_.]{1,30})/gu, (all, h) => `<a class="cm-men" data-mention="${h}">@${h}</a>`));
 function cmThread(list) {
   const kids = {}; for (const c of list) if (c.replyTo) (kids[c.replyTo] = kids[c.replyTo] || []).push(c);
-  const tops = list.filter((c) => !c.replyTo || !list.some((x) => x.id === c.replyTo));
+  const tops = list.filter((c) => !c.replyTo || !list.some((x) => x.id === c.replyTo)).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)); // the pinned comment first
   return tops.map((c) => cmCommentHtml(c) + (kids[c.id] ? `<div class="cm-replies">${kids[c.id].map((r) => cmCommentHtml(r, true)).join('')}</div>` : '')).join('');
 }
-const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''}" data-cid="${c.id}">${avatarHtml(c.user, isReply ? 26 : 32)}<div class="cm-cb"><div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${cmBody(c.body)}</p><button class="cm-rb" data-creply="${isReply ? c.replyTo || c.id : c.id}" data-h="${esc(c.user.handle)}">${cmT('reply')}</button></div>${c.canDelete || c.mine ? `<button class="cm-x" data-cdel="${c.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}${CM.me && !c.mine ? `<button class="cm-x" data-crep="${c.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>`;
+const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''} ${c.pinned ? 'pin' : ''}" data-cid="${c.id}">${avatarHtml(c.user, isReply ? 26 : 32)}<div class="cm-cb">${c.pinned ? `<em class="cm-pinl">${ICO.pin}${cmT('c_pinned')}</em>` : ''}<div><b>${nameHtml(c.user)}</b> <span><bdi dir="ltr">@${esc(c.user.handle)}</bdi> · ${ago(c.created)}</span></div><p dir="auto">${cmBody(c.body)}</p><button class="cm-rb" data-creply="${isReply ? c.replyTo || c.id : c.id}" data-h="${esc(c.user.handle)}">${cmT('reply')}</button>${!isReply && CM.canPin ? `<button class="cm-rb" data-cpin="${c.id}">${cmT(c.pinned ? 'c_unpin' : 'c_pin')}</button>` : ''}</div>${c.canDelete || c.mine ? `<button class="cm-x ${c.byStaff ? 'mod' : ''}" data-cdel="${c.id}" title="${cmT(c.byStaff ? 'c_del_mod' : 'delete')}">${icon('i-trash')}</button>` : ''}${CM.me && !c.mine ? `<button class="cm-x" data-crep="${c.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>`;
 
 // ---------- profile ----------
 // ---------- trophies: earned by the number of clips posted (kept once earned) ----------
@@ -635,7 +665,7 @@ async function cmProfile(handle) {
   CM.profile = r; const u = r.user;
   if (u.blockedByMe) return cmBlockedProfile(root, u);
   const acc = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
-  const since = new Date(u.created).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { month: 'long', year: 'numeric' });
+  const since = fmtSince(u.created, S.settings.language === 'en');
   const posts = u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts;
   const stat = (k, v, list) => `<div class="pf-stat ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : ''}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></div>`;
   root.innerHTML = `
@@ -653,7 +683,7 @@ async function cmProfile(handle) {
           ${u.bio ? `<p class="pf-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf-bio muted">${cmT('bio_empty')}</p>` : ''}
           ${Object.keys(u.links || {}).length ? `<div class="pf-links">${Object.entries(u.links).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>` : ''}
         </div>
-        <div class="pf-stats">${stat('posts', u.posts)}${u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
+        <div class="pf-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf-stat fl-lab"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
       </section>
       ${u.isMe ? `<div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n">${cmT('saved_only')}</span></div>` : `<div class="pf-sec"><h2>${cmT('st_posts')}</h2><span class="num">${nfmt(u.posts)}</span></div>`}
       <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
@@ -687,6 +717,21 @@ function cmFrameChoices(u) {
   return `<button type="button" data-fr="" class="pe-fr ${!cur ? 'on' : ''}" title="${cmT('frame_none')}">${avatarHtml(who, 40)}<em>${cmT('frame_none')}</em></button>`
     + Object.keys(FRAMES).filter((k) => open.has(k) || !FRAMES[k].gift).map((k) => { const ok = open.has(k); return `<button type="button" data-fr="${k}" class="pe-fr ${ok ? '' : 'lk'} ${cur === k ? 'on' : ''}" title="${esc(ok ? t('fr_' + k) : why(k))}">${avatarHtml({ ...who, frame: k }, 40)}<em>${t('fr_' + k)}</em>${ok ? '' : `<i class="pe-lk">${why(k)}</i>`}</button>`; }).join('');
 }
+// any date at all, also before year 1 (day · month · year · AD/BC)
+function dateFields(ms, id) {
+  const d = new Date(Number(ms) || Date.now()), y = d.getFullYear(), en = S.settings.language === 'en';
+  const months = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(en ? 'en-GB' : 'ar-EG', { month: 'long' }));
+  return `<div class="dtf" id="${id}"><input type="number" class="num" data-d="d" min="1" max="31" value="${d.getDate()}"><select data-d="m">${months.map((n, i) => `<option value="${i}" ${i === d.getMonth() ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <input type="number" class="num" data-d="y" min="1" value="${y > 0 ? y : 1 - y}"><select data-d="e"><option value="ad">${en ? 'AD' : 'م'}</option><option value="bc" ${y <= 0 ? 'selected' : ''}>${en ? 'BC' : 'ق.م'}</option></select></div>`;
+}
+function readDateFields(root, id) {
+  const b = root.querySelector('#' + id); if (!b) return undefined;
+  const v = (k) => b.querySelector(`[data-d="${k}"]`).value, yy = Math.floor(Number(v('y'))), dd = Math.floor(Number(v('d')));
+  if (!(yy >= 1) || !(dd >= 1 && dd <= 31)) return null;
+  const d = new Date(Date.UTC(2000, Number(v('m')), dd, 12)); d.setUTCFullYear(v('e') === 'bc' ? 1 - yy : yy);
+  return Number.isFinite(d.getTime()) ? d.getTime() : null;
+}
+const fmtSince = (ms, en) => { const d = new Date(ms); return d.toLocaleDateString(en ? 'en-GB' : 'ar-EG', d.getFullYear() <= 0 ? { month: 'long', year: 'numeric', era: 'short' } : { month: 'long', year: 'numeric' }); };
 function cmEditProfile(u) {
   const colors = ['#ffc93c', '#ff5b3a', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
   let accent = u.accent || '', cur = { ...u }, frame = (CM.me && CM.me.frame) || '';
@@ -697,8 +742,8 @@ function cmEditProfile(u) {
         <button class="pe-av" id="pe-av" title="${cmT('avatar')}">${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i></button>
       </div>
       <label class="cm-fl"><span>${cmT('f_name')}</span><input id="pe-name" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
-      ${CM.me && CM.me.owner ? `<div class="pe-own"><label class="cm-fl"><span>${cmT('joined_on')}</span><input type="date" id="pe-joined" value="${new Date(u.created || Date.now()).toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}"></label>
-        <label class="pe-hf"><span><b>${cmT('hide_fol')}</b><em>${cmT('hide_fol_d')}</em></span><span class="tt-check"><input type="checkbox" id="pe-hidefol" ${CM.me.hideFollowers ? 'checked' : ''}><i></i></span></label></div>` : ''}
+      ${CM.me && CM.me.owner ? `<div class="pe-own"><div class="cm-fl"><span>${cmT('joined_on')}</span>${dateFields(u.created, 'pe-jd')}</div>
+        <div class="cm-fl"><span>${cmT('fol_show')}</span><div class="pe-fol"><select id="pe-folm"><option value="real">${cmT('fol_real')}</option><option value="hide" ${CM.me.hideFollowers ? 'selected' : ''}>${cmT('fol_hide')}</option><option value="label" ${!CM.me.hideFollowers && CM.me.followersLabel ? 'selected' : ''}>${cmT('fol_label')}</option></select><input id="pe-foll" maxlength="16" dir="auto" placeholder="∞" value="${esc(CM.me.followersLabel || '')}"></div><em class="cm-hint">${cmT('fol_d')}</em></div></div>` : ''}
       <label class="cm-fl"><span>${cmT('f_bio')}<em class="pe-cnt num" id="pe-cnt">${(u.bio || '').length}/160</em></span><textarea id="pe-bio" maxlength="160" rows="3" dir="auto" placeholder="${cmT('bio_empty')}">${esc(u.bio)}</textarea></label>
       <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${u.accent === c ? 'on' : ''}"></button>`).join('')}</div></div>
       <div class="cm-fl"><span>${cmT('frame')}</span><div class="pe-frames">${cmFrameChoices(cur)}</div></div>
@@ -714,8 +759,9 @@ function cmEditProfile(u) {
   $('#pe-acct', m.el).onclick = () => { m.close(); openAccountSettings(); };
   const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
   $('#pe-av', m.el).onclick = () => img('avatar'); ban.onclick = () => img('banner');
+  const fm = $('#pe-folm', m.el); if (fm) { const sync = () => { $('#pe-foll', m.el).hidden = fm.value !== 'label'; }; fm.onchange = sync; sync(); }
   $('#pe-save', m.el).onclick = async () => {
-    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, bio: $('#pe-bio', m.el).value, accent, frame, ...(CM.me && CM.me.owner && $('#pe-joined', m.el) ? { created: Date.parse($('#pe-joined', m.el).value + 'T12:00:00') || undefined, hideFollowers: $('#pe-hidefol', m.el).checked } : {}) }); CM.me = r.me; cmTb(); m.close(); flash(t('saved'), 1800); cmProfile(r.me.handle); }
+    try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, bio: $('#pe-bio', m.el).value, accent, frame, ...(CM.me && CM.me.owner && $('#pe-folm', m.el) ? (() => { const fm = $('#pe-folm', m.el).value, d = readDateFields(m.el, 'pe-jd'); if (d === null) throw new Error(cmT('bad_date')); return { created: d, hideFollowers: fm === 'hide', followersLabel: fm === 'label' ? $('#pe-foll', m.el).value.trim() : '' }; })() : {}) }); CM.me = r.me; cmTb(); m.close(); flash(t('saved'), 1800); cmProfile(r.me.handle); }
     catch (e) { flash(friendly(e.message), 4000, { kind: 'err' }); }
   };
 }
