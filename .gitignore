@@ -8,3 +8,4 @@ cloud/.wrangler/
 *-log.txt
 tools/installer/preview/
 tools/installer/preview-log.txt
+tools/test-update-window-log.txt
