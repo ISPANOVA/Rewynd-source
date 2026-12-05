@@ -60,3 +60,16 @@ function rwSpin() {
   if (!document.documentElement.classList.contains('rm')) sfxRewind(0.38, 0.22);
 }
 window.sfxRewind = sfxRewind; window.sfxGrab = sfxGrab; window.rwSpin = rwSpin;
+
+/** A new notification: two soft, calm notes (same family as the capture sounds), quiet. */
+function sfxNote() {
+  if (!sfxOn()) return; const c = sfxCtx(); if (!c) return;
+  const t = c.currentTime + 0.01, out = c.createGain(), lp = c.createBiquadFilter();
+  out.gain.value = 0.7; lp.type = 'lowpass'; lp.frequency.value = 4000; out.connect(lp); lp.connect(c.destination);
+  const note = (f, at, len, vol) => [[1, 1, 0], [1, 0.3, 5], [2, 0.08, 0]].forEach(([m, k, cents]) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f * m; o.detune.value = cents;
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol * k, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(g); g.connect(out); o.start(at); o.stop(at + len + 0.05);
+  });
+  note(880, t, 0.4, 0.1); note(1318.5, t + 0.1, 0.55, 0.085); // A5 → E6
+}

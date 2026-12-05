@@ -1,3 +1,5 @@
+// a microphone or headset plugged in / removed: the wake word reopens the chosen mic, and the device lists refresh
+try { let dt; navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(dt); dt = setTimeout(() => { try { S.dm = null; } catch {} window.smrh.call('sys:devchange').catch(() => {}); }, 1500); }); } catch {}
 // weak PCs (little memory or few cores): skip the costly see-through blur and the looping decorations
 try { if ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 2) document.documentElement.classList.add('lite'); } catch {}
 /* Qumrh — renderer */

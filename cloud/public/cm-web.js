@@ -1,7 +1,7 @@
 // Qumrh on the web: a clip page and a profile page, with sign-in using the same account as the app
 'use strict';
 const T = {
-  en: { pinned_c: 'Pinned', hashtag: 'Hashtag', tag_n: '{n} clips', tag_none: 'No clips with this hashtag yet', save: 'Save', saved: 'Saved', saved_ok: 'Saved', unsaved: 'Removed from Saved', t_clips: 'Clips', t_saved: 'Saved', no_saved: 'No saved clips yet', block: 'Block', unblock: 'Unblock', mute: 'Mute', unmute: 'Unmute', more: 'More',
+  en: { gid_copied: 'Copied:', explore: 'Explore', ex_h: 'The best clips this week', ex_sub: 'The most watched and liked Qumrh clips, and what players tag them with.', ex_tags: 'Popular hashtags', ex_games: 'Games', pinned_c: 'Pinned', hashtag: 'Hashtag', tag_n: '{n} clips', tag_none: 'No clips with this hashtag yet', save: 'Save', saved: 'Saved', saved_ok: 'Saved', unsaved: 'Removed from Saved', t_clips: 'Clips', t_saved: 'Saved', no_saved: 'No saved clips yet', block: 'Block', unblock: 'Unblock', mute: 'Mute', unmute: 'Unmute', more: 'More',
     block_q: 'Block this account? They won’t see your profile or clips, and can’t comment, react or follow you.', blocked_h: 'You blocked this account', muted: 'Muted', lv: 'Level', lv_left: '{n} points to level {l}',
     get: 'Get Qumrh — free', privacy: 'Privacy', terms: 'Terms', signin: 'Sign in', signout: 'Sign out', myprof: 'My profile',
     si_h: 'Sign in to Qumrh', si_s: 'Use the same account you use in the Qumrh app.', with_dc: 'Continue with Discord', with_g: 'Continue with Google', or: 'or',
@@ -14,7 +14,7 @@ const T = {
     nf_h: 'This clip is not available', nf_u: 'This player was not found', nf_s: 'It may have been removed, or it is private.', nf_s2: 'If it is for followers only, sign in to see it.',
     promo_b: 'Clip your games with Qumrh', promo_p: 'Free for Windows. Save the last minutes with a shortcut or a word, then post them here.', dl: 'Download free',
     slow: 'Slow down a little.', dup: 'You already said that.', ago_s: 'now', ago_m: 'm', ago_h: 'h', ago_d: 'd' },
-  ar: { pinned_c: 'مثبّت', hashtag: 'هاشتاج', tag_n: '{n} مقطع', tag_none: 'لا توجد مقاطع بهذا الهاشتاج بعد', save: 'حفظ', saved: 'محفوظ', saved_ok: 'اتحفظ', unsaved: 'اتشال من المحفوظات', t_clips: 'المقاطع', t_saved: 'المحفوظات', no_saved: 'لم تحفظ مقاطع بعد', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
+  ar: { gid_copied: 'اتنسخ:', explore: 'استكشف', ex_h: 'أفضل مقاطع الأسبوع', ex_sub: 'أكثر مقاطع Qumrh مشاهدة وإعجابًا، والهاشتاجات التي يستخدمها اللاعبون.', ex_tags: 'هاشتاجات رائجة', ex_games: 'الألعاب', pinned_c: 'مثبّت', hashtag: 'هاشتاج', tag_n: '{n} مقطع', tag_none: 'لا توجد مقاطع بهذا الهاشتاج بعد', save: 'حفظ', saved: 'محفوظ', saved_ok: 'اتحفظ', unsaved: 'اتشال من المحفوظات', t_clips: 'المقاطع', t_saved: 'المحفوظات', no_saved: 'لم تحفظ مقاطع بعد', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
     block_q: 'تحظر هذا الحساب؟ لن يرى ملفك أو مقاطعك، ولن يقدر يعلّق أو يتفاعل أو يتابعك.', blocked_h: 'حظرت هذا الحساب', muted: 'مكتوم', lv: 'المستوى', lv_left: 'باقي {n} نقطة على المستوى {l}',
     get: 'حمّل Qumrh مجانًا', privacy: 'الخصوصية', terms: 'الشروط', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', myprof: 'ملفي الشخصي',
     si_h: 'سجّل الدخول إلى Qumrh', si_s: 'استخدم الحساب نفسه الذي تستخدمه في برنامج Qumrh.', with_dc: 'المتابعة باستخدام Discord', with_g: 'المتابعة باستخدام Google', or: 'أو',
@@ -129,6 +129,9 @@ function signIn(then) {
 // ---------- pages ----------
 const $m = $('#m');
 const promo = () => `<div class="promo"><span class="lg" style="width:40px;height:40px;color:var(--a);flex:none">${LOGO}</span><div><b>${L('promo_b')}</b><p>${L('promo_p')}</p></div><a class="cta" href="/#download">${L('dl')}</a></div>`;
+// "0:12" in a comment jumps the clip there
+const tsL = (h) => h.replace(/(^|[^\d:])((?:(\d{1,2}):)?(\d{1,2}):([0-5]\d))(?![\d:])/g, (a, pre, txt, hh, mi, se) => `${pre}<a class="ts" data-ts="${(Number(hh) || 0) * 3600 + Number(mi) * 60 + Number(se)}" dir="ltr">${txt}</a>`);
+const GID = { riot: 'Riot ID', steam: 'Steam', epic: 'Epic Games', psn: 'PlayStation', xbox: 'Xbox' };
 // #hashtags in titles and comments open the hashtag's page
 const tagL = (h) => h.replace(/(^|[^\p{L}\p{N}_&])#([\p{L}\p{N}_]{2,30})/gu, (a, pre, t) => `${pre}<a class="tagl" href="/t/${encodeURIComponent(t)}"><bdi>#${t}</bdi></a>`);
 const tile = (p) => `<a class="tile" href="/p/${e(p.id)}"><div class="th">${p.thumb ? `<img src="${e(p.thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${p.dur ? `<span class="d">${dur(p.dur)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="lk">${p.vis === 'unlisted' ? I.link : p.vis === 'followers' ? I.users : I.lock}</span>` : ''}</div><b dir="auto">${e(p.title || p.game || '—')}</b><span>${n(p.views)} ${L('views')} · ${ago(p.created)}</span></a>`;
@@ -178,7 +181,7 @@ async function pagePost() {
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(location.origin + '/p/' + p.id); toast(L('copied')); } catch (x) { prompt('', location.origin + '/p/' + p.id); } };
   // comments (replies hang under the first comment of their thread)
   let comments = r.comments.slice(), replyTo = null;
-  const cHtml = (c, rp) => `<div class="c ${rp ? 'rp' : ''} ${c.pinned ? 'pin' : ''}" data-cid="${e(c.id)}">${av(c.user)}<div class="cb">${c.pinned ? `<em class="pinl">📌 ${L('pinned_c')}</em>` : ''}<div><b>${nm(c.user)}</b> <span>· ${ago(c.created)}</span></div><p dir="auto">${tagL(e(c.body))}</p><div class="cl">${me ? `<button type="button" data-rp="${e(rp ? c.replyTo || c.id : c.id)}" data-h="${e(c.user.handle)}">${L('reply')}</button>` : ''}${c.canDelete || c.mine ? `<button type="button" data-del="${e(c.id)}">${L('del')}</button>` : ''}</div></div></div>`;
+  const cHtml = (c, rp) => `<div class="c ${rp ? 'rp' : ''} ${c.pinned ? 'pin' : ''}" data-cid="${e(c.id)}">${av(c.user)}<div class="cb">${c.pinned ? `<em class="pinl">📌 ${L('pinned_c')}</em>` : ''}<div><b>${nm(c.user)}</b> <span>· ${ago(c.created)}</span></div><p dir="auto">${tsL(tagL(e(c.body)))}</p><div class="cl">${me ? `<button type="button" data-rp="${e(rp ? c.replyTo || c.id : c.id)}" data-h="${e(c.user.handle)}">${L('reply')}</button>` : ''}${c.canDelete || c.mine ? `<button type="button" data-del="${e(c.id)}">${L('del')}</button>` : ''}</div></div></div>`;
   const drawC = () => {
     const tops = comments.filter((c) => !c.replyTo).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     $('#cs').innerHTML = tops.length ? tops.map((c) => cHtml(c) + comments.filter((x) => x.replyTo === c.id).map((x) => cHtml(x, true)).join('')).join('') : `<p class="nocs">${L('no_c')}</p>`;
@@ -227,11 +230,12 @@ async function pageUser() {
   if (u.blockedByMe) { $m.innerHTML = `<div class="ban"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span dir="ltr">@${e(u.handle)}</span></div></div><div class="blk"><b>${L('blocked_h')}</b><button class="cta" id="unb" type="button">${L('unblock')}</button></div>${promo()}`; $('#unb').onclick = async () => { await api('DELETE', `/api/s/users/${u.id}/block`).catch(() => {}); route(); }; return; }
   const ban = u.banner ? `background-image:url('${e(u.banner)}')` : `background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c'},transparent 55%),#2b2d31`;
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); });
-  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<span class="lvc" title="${e(L('lv_left').replace('{n}', n(u.level.to - u.level.xp)).replace('{l}', u.level.level + 1))}">Lv ${u.level.level}</span>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
+  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<span class="lvc" title="${e(L('lv_left').replace('{n}', n(u.level.to - u.level.xp)).replace('{l}', u.level.level + 1))}">Lv ${u.level.level}</span>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
     <div class="st"><div><b>${n(u.posts)}</b><span>${L('clips')}</span></div>${u.followersLabel && !u.isMe ? `<div><b class="fl-lab" dir="auto">${e(u.followersLabel)}</b><span>${L('followers')}</span></div>` : u.followers === null ? '' : `<div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div>`}<div><b>${n(u.following)}</b><span>${L('following2')}</span></div><div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div></div>
     ${u.isMe ? `<div class="ptabs"><button type="button" class="on" data-pt="c">${L('t_clips')}</button><button type="button" data-pt="s">${L('t_saved')}</button></div>` : ''}
     <div class="pgrid"><div class="grid" id="pgrid">${r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`}</div></div>${promo()}`;
   fb.bind($m);
+  $$('[data-gid]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.gid); toast(L('gid_copied') + ' ' + b.dataset.gid); } catch (x) {} }));
   $$('[data-pt]').forEach((b) => (b.onclick = async () => { $$('[data-pt]').forEach((x) => x.classList.toggle('on', x === b)); const g = $('#pgrid'); if (b.dataset.pt === 'c') { g.innerHTML = r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`; return; } try { const x = await api('GET', '/api/s/me/saved'); g.innerHTML = x.posts.map(tile).join('') || `<p class="empty">${L('no_saved')}</p>`; } catch (y) { toast(L('e_net')); } }));
   if ($('#umb')) {
     $('#umb').onclick = (ev) => { ev.stopPropagation(); $('#um').hidden = !$('#um').hidden; };
@@ -251,7 +255,17 @@ function paintChrome() {
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
   drawAcct();
 }
-async function route() { if (kind === 'u') await pageUser(); else if (kind === 'p') await pagePost(); else if (kind === 't') await pageTag(); }
+document.addEventListener('click', (ev) => { const a = ev.target.closest('.ts[data-ts]'); if (!a) return; const v = document.querySelector('.frame video'); if (v) { v.currentTime = Number(a.dataset.ts); v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+async function route() { if (kind === 'u') await pageUser(); else if (kind === 'p') await pagePost(); else if (kind === 't') await pageTag(); else if (kind === 'explore') await pageExplore(); }
+async function pageExplore() {
+  document.title = `${L('explore')} — Qumrh`;
+  $m.innerHTML = `<div class="exh"><em>${L('explore')}</em><h1>${L('ex_h')}</h1><p>${L('ex_sub')}</p><div class="ext" id="ext"></div></div><div class="pgrid"><div class="grid" id="exg"><p class="empty">…</p></div></div>${promo()}`;
+  try {
+    const r = await api('GET', '/api/s/explore');
+    $('#ext').innerHTML = (r.tags.length ? `<span>${L('ex_tags')}</span>${r.tags.map((x) => `<a class="tagl chip" href="/t/${encodeURIComponent(x.tag)}"><bdi>#${e(x.tag)}</bdi><small>${n(x.n)}</small></a>`).join('')}` : '') + (r.games.length ? `<span>${L('ex_games')}</span>${r.games.map((x) => `<span class="chip g">${e(x.game)}<small>${n(x.n)}</small></span>`).join('')}` : '');
+    $('#exg').innerHTML = r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`;
+  } catch (x) { $('#exg').innerHTML = `<p class="empty">${L('e_net')}</p>`; }
+}
 async function pageTag() {
   let tag = ''; try { tag = decodeURIComponent(rawId || '').replace(/^#/, ''); } catch (x) {}
   document.title = `#${tag} — Qumrh`;

@@ -152,14 +152,19 @@ async function pump() {
   working = false;
 }
 
+let micRetry = null;
 function startMic() {
-  stopMic();
+  stopMic(); clearTimeout(micRetry);
   const p = spawn(cfg.audioHelper, ['capture', 'mic', '-', cfg.micId || 'default'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   mic = p;
   const resampler = new E.Resampler(), vad = models.newVad();
   let pending = new Float32Array(0), rest = Buffer.alloc(0), busy = Promise.resolve();
   let recent = [], speech = null, quiet = 0, peak = -150, n = 0, agcPeak = 0.05, agcGain = 1;
-  p.stderr.on('data', (d) => { const t = d.toString(); if (/ERROR|FALLBACK/.test(t)) send({ type: 'log', text: 'mic: ' + t.trim() }); });
+  p.stderr.on('data', (d) => {
+    const t = d.toString(); if (/ERROR|FALLBACK/.test(t)) send({ type: 'log', text: 'mic: ' + t.trim() });
+    // the chosen mic wasn't ready (plugged in late, still waking up after start-up...): listen on another one for now and try the chosen one again soon
+    if (/FALLBACK/.test(t) && cfg && cfg.micId && cfg.micId !== 'default') { clearTimeout(micRetry); micRetry = setTimeout(() => { if (mic === p && cfg) { send({ type: 'log', text: 'mic: trying the chosen microphone again' }); startMic(); } }, 6000); }
+  });
   p.stdout.on('data', (buf) => {
     buf = rest.length ? Buffer.concat([rest, buf]) : buf;
     const frames = Math.floor(buf.length / 4); rest = buf.subarray(frames * 4);
@@ -215,6 +220,7 @@ port.on('message', async (e) => {
         startServer();
       }
       send({ type: 'ready' });
+    } else if (m.type === 'remic') { if (mic && cfg) startMic(); // a microphone was plugged in or removed: open the chosen one again
     } else if (m.type === 'stop') { stopMic(); stopLoop(); stopServer(); process.exit(0); }
   } catch (err) { send({ type: 'log', text: 'voice error: ' + (err && err.message) }); }
 });

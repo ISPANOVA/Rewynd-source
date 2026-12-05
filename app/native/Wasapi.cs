@@ -207,15 +207,23 @@ namespace Smrh
                 }
                 // microphone: the chosen one, else the default, else the "communications" default, else ANY working mic (laptop built-in mics too)
                 var tries = new System.Collections.Generic.List<IMMDevice>();
-                if (!string.IsNullOrEmpty(arg) && arg != "default" && en.GetDevice(arg, out dev) == 0) tries.Add(dev);
+                bool wanted = !string.IsNullOrEmpty(arg) && arg != "default", found = false;
+                if (wanted && en.GetDevice(arg, out dev) == 0) { tries.Add(dev); found = true; }
                 if (en.GetDefaultAudioEndpoint(1, 0, out dev) == 0) tries.Add(dev);
                 if (en.GetDefaultAudioEndpoint(1, 2, out dev) == 0) tries.Add(dev);
                 IMMDeviceCollection col;
                 if (en.EnumAudioEndpoints(1, 1, out col) == 0) { uint n; col.GetCount(out n); for (uint i = 0; i < n; i++) { IMMDevice d; if (col.Item(i, out d) == 0) tries.Add(d); } }
                 Exception last = new Exception("no microphone found");
-                foreach (var d in tries)
+                for (int i = 0; i < tries.Count; i++)
                 {
-                    try { return Init(d, false); } catch (Exception e) { last = e; }
+                    try
+                    {
+                        var c = Init(tries[i], false);
+                        // the chosen mic isn't there (yet) or wouldn't open: say so, so the app can try it again later
+                        if (wanted && !(found && i == 0)) Console.Error.WriteLine("MICFALLBACK " + (found ? "busy" : "missing"));
+                        return c;
+                    }
+                    catch (Exception e) { last = e; }
                 }
                 throw last;
             }

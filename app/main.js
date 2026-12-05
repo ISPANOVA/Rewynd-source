@@ -598,6 +598,7 @@ function ipc() {
   h('voice:debug', (on) => voice.setDebug(!!on));
 
   h('sys:mics', () => recorder.listMics());
+  h('sys:devchange', () => { voice.remic(); return true; });
   h('sys:displays', () => recorder.displays());
   const winList = async () => { const r = await bin.run(bin.audioHelper(), ['windows'], { timeout: 8000 }); try { return JSON.parse(r.stdout.trim() || '[]'); } catch { return []; } };
   const jpg = (img, q) => (img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(q).toString('base64') : '');

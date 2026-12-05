@@ -120,7 +120,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.2.9-e';
+const SCHEMA_V = '1.3.0-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -179,6 +179,11 @@ async function schema(env) {
     await env.DB.prepare(q).run().catch(() => {});
   for (const c of ["users ADD COLUMN xp INTEGER DEFAULT 0", "users ADD COLUMN frame TEXT DEFAULT ''", "users ADD COLUMN frames TEXT DEFAULT ''", "posts ADD COLUMN rx TEXT DEFAULT ''", 'users ADD COLUMN hide_fol INTEGER DEFAULT 0', "posts ADD COLUMN pin_cid TEXT DEFAULT ''", "users ADD COLUMN fol_label TEXT DEFAULT ''"])
     await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  // 1.3.0: reposts, verification requests, game IDs on profiles
+  for (const q of ['CREATE TABLE IF NOT EXISTS reposts (uid TEXT, pid TEXT, body TEXT, created INTEGER, PRIMARY KEY (uid, pid))', 'CREATE INDEX IF NOT EXISTS reposts_p ON reposts (pid)', 'CREATE INDEX IF NOT EXISTS reposts_u ON reposts (uid, created)',
+    'CREATE TABLE IF NOT EXISTS verify_req (uid TEXT PRIMARY KEY, note TEXT, created INTEGER, status TEXT DEFAULT \'wait\', done INTEGER)'])
+    await env.DB.prepare(q).run().catch(() => {});
+  await env.DB.prepare("ALTER TABLE users ADD COLUMN gids TEXT DEFAULT ''").run().catch(() => {});
   // hashtags: one row per clip and tag (from the clip's title)
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS post_tags (pid TEXT, tag TEXT, created INTEGER, PRIMARY KEY (pid, tag))').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS post_tags_t ON post_tags (tag, created)').run().catch(() => {});
@@ -360,7 +365,7 @@ async function canned(env) {
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, pinned, xp, frame, hide_fol, fol_label FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 async function meFull(env, uid, origin) {
@@ -369,10 +374,14 @@ async function meFull(env, uid, origin) {
   return { ...userOut(u, origin), level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
-  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level };
+  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level };
 }
 const LINK_KINDS = { youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i, twitch: /^https:\/\/(www\.)?twitch\.tv\//i, tiktok: /^https:\/\/(www\.)?tiktok\.com\//i, x: /^https:\/\/(www\.)?(x|twitter)\.com\//i, instagram: /^https:\/\/(www\.)?instagram\.com\//i, kick: /^https:\/\/(www\.)?kick\.com\//i, discord: /^https:\/\/(www\.)?(discord\.gg|discord\.com\/invite)\//i };
 function parseLinks(s) { try { const o = JSON.parse(s || '{}'); const r = {}; for (const k in LINK_KINDS) if (typeof o[k] === 'string' && LINK_KINDS[k].test(o[k])) r[k] = o[k]; return r; } catch { return {}; } }
+// game accounts shown on a profile (as text with a copy button): Riot ID, Steam, Epic, PlayStation, Xbox
+export const GAME_IDS = ['riot', 'steam', 'epic', 'psn', 'xbox'];
+const gidsParse = (s) => { let o = {}; try { o = JSON.parse(s || '{}') || {}; } catch {} const r = {}; for (const k of GAME_IDS) if (typeof o[k] === 'string' && o[k]) r[k] = o[k].slice(0, 40); return r; };
+const gidsClean = (b) => { const r = {}; if (!b || typeof b !== 'object') return r; for (const k of GAME_IDS) { const v = clean(String(b[k] || ''), 40); if (v) r[k] = v; } return r; };
 function cleanLinks(b) {
   const r = {}; if (!b || typeof b !== 'object') return r;
   for (const k in LINK_KINDS) { let v = String(b[k] || '').trim().slice(0, 200); if (!v) continue; if (!/^https?:\/\//i.test(v)) v = 'https://' + v.replace(/^\/+/, ''); v = v.replace(/^http:/i, 'https:'); if (LINK_KINDS[k].test(v)) r[k] = v; else throw new Error('bad link: ' + k); }
@@ -388,7 +397,9 @@ const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame,
 const VIS = ['public', 'unlisted', 'followers', 'private'];
 const PUB = "COALESCE(p.vis, 'public') = 'public'";
 const LINKED = "COALESCE(p.vis, 'public') IN ('public', 'unlisted')"; // what a link opens for anyone
-const visOk = (uid, byLink) => { const v = String(uid || '').replace(/[^A-Za-z0-9]/g, ''); const base = byLink ? LINKED : PUB; return v ? `(${base} OR p.uid = '${v}' OR (p.vis = 'followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.a = '${v}' AND f.b = p.uid)))` : base; };
+// who may see a clip; a scheduled clip (its time is still ahead) is seen only by its owner
+const visOk = (uid, byLink) => { const v = String(uid || '').replace(/[^A-Za-z0-9]/g, ''); const base = byLink ? LINKED : PUB, t = Date.now();
+  return v ? `((${base} OR (p.vis = 'followers' AND EXISTS(SELECT 1 FROM follows f WHERE f.a = '${v}' AND f.b = p.uid))) AND p.created <= ${t} OR p.uid = '${v}')` : `(${base} AND p.created <= ${t})`; };
 const seePost = (env, id, uid) => env.DB.prepare(`SELECT p.uid, p.vis FROM posts p WHERE p.id = ? AND ${visOk(uid, true)}`).bind(id).first();
 const OK_USER = 'COALESCE(u.banned, 0) = 0';
 const VIEW_MARKS = [100, 500, 1000, 5000, 10000, 50000, 100000, 1000000];
@@ -431,6 +442,7 @@ async function deletePost(env, p) {
     env.DB.prepare('DELETE FROM saves WHERE pid = ?').bind(p.id),
     env.DB.prepare('DELETE FROM reactions WHERE pid = ?').bind(p.id),
     env.DB.prepare('DELETE FROM post_tags WHERE pid = ?').bind(p.id),
+    env.DB.prepare('DELETE FROM reposts WHERE pid = ?').bind(p.id),
   ]);
 }
 
@@ -588,6 +600,7 @@ export async function social(req, env, url, ctx) {
       // the owner only: his own join date and hiding how many people follow him
       if (uid === OWNER_ID && b.created !== undefined) { const c = Number(b.created); if (!Number.isFinite(c) || Math.abs(c) > 8.64e15) return J({ error: 'bad date' }, 400); sets.push('created = ?'); args.push(Math.round(c)); }
       if (uid === OWNER_ID && b.hideFollowers !== undefined) { sets.push('hide_fol = ?'); args.push(b.hideFollowers ? 1 : 0); }
+      if (b.gids !== undefined) { sets.push('gids = ?'); args.push(JSON.stringify(gidsClean(b.gids))); }
       if (uid === OWNER_ID && b.followersLabel !== undefined) { sets.push('fol_label = ?'); args.push(clean(String(b.followersLabel || ''), 16)); } // shown instead of the number
       if (b.frame !== undefined) { const f = String(b.frame || ''); if (f && !(await framesOf(env, uid)).includes(f)) return J({ error: 'frame locked' }, 403); sets.push('frame = ?'); args.push(f); }
       if (b.links !== undefined) { let l; try { l = cleanLinks(b.links); } catch (e) { return J({ error: e.message }, 400); } sets.push('links = ?'); args.push(JSON.stringify(l)); }
@@ -773,16 +786,17 @@ export async function social(req, env, url, ctx) {
     let game = clean(url.searchParams.get('game'), 60);
     if (game) { const gm = await gameMeta(env, game).catch(() => null); game = gm && gm.ok === 1 ? gm.name : gm && gm.ok === -1 ? game : ''; }
     const vis = VIS.includes(url.searchParams.get('vis')) ? url.searchParams.get('vis') : 'public';
+    const at = Number(url.searchParams.get('at')) || 0, when = at > now() + 60000 && at < now() + 30 * 864e5 ? Math.round(at) : now(); // scheduled: shows up by itself at that time
     const removed = await makeRoom(env, len);
     const id = rnd(10), vkey = `s/v/${id}.mp4`;
     await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)')
-      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, now(), vis).run();
+      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis).run();
     if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid)); else await trophyCheck(env, uid);
     await addXp(env, uid, XP.post);
-    await setTags(env, id, url.searchParams.get('title') || '', now());
+    await setTags(env, id, url.searchParams.get('title') || '', when);
     logIt(env, req, uid, 'post', id, url.searchParams.get('title') || '');
-    return J({ id, vis, removedOld: removed });
+    return J({ id, vis, removedOld: removed, at: when > now() ? when : undefined });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/thumb$/.exec(p)) && M === 'PUT') {
     if (!uid) return need();
@@ -856,7 +870,7 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, pinned, banned, xp, frame, hide_fol, fol_label FROM users WHERE handle = ?').bind(hd).first();
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, banned, xp, frame, hide_fol, fol_label FROM users WHERE handle = ?').bind(hd).first();
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     // blocks: someone who blocked you is "not found" for you; someone you blocked shows only the way to unblock
     let rel = { blocked: false, muted: false };
@@ -900,7 +914,8 @@ export async function social(req, env, url, ctx) {
     const { results } = await env.DB.prepare(`SELECT c.id, c.body, c.created, c.reply_to, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.id uid FROM comments c JOIN users u ON u.id = c.uid WHERE c.pid = ? AND ${OK_USER}${hideU(uid, 'c.uid')} ORDER BY c.created ASC LIMIT 200`).bind(id).all();
     const modDel = uid ? (await permsOf(env, uid)).has('delete_comments') : false;
     const pin = post.pin_cid && (results || []).some((c) => c.id === post.pin_cid && !c.reply_to) ? post.pin_cid : null;
-    return J({ post: (await withRx(env, uid, [postOut(post, origin)]))[0], following: fol, mine: !!uid && uid === post.uid, pinned: pin, canPin: !!uid && uid === post.uid, comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, replyTo: c.reply_to || null, mine: c.uid === uid, pinned: c.id === pin, canDelete: !!uid && (c.uid === uid || post.uid === uid || (modDel && (c.uid !== OWNER_ID || uid === OWNER_ID))), byStaff: modDel && c.uid !== uid && post.uid !== uid, user: { id: c.uid, handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '', frame: FRAMES[c.frame] ? c.frame : '', lv: levelOf(c.xp).level } })) });
+    const rp = await env.DB.prepare('SELECT COUNT(*) n, MAX(uid = ?) me FROM reposts WHERE pid = ?').bind(uid || '', id).first();
+    return J({ post: { ...(await withRx(env, uid, [postOut(post, origin)]))[0], reposts: rp ? rp.n : 0, reposted: !!(rp && rp.me) }, following: fol, mine: !!uid && uid === post.uid, pinned: pin, canPin: !!uid && uid === post.uid, comments: (results || []).map((c) => ({ id: c.id, body: c.body, created: c.created, replyTo: c.reply_to || null, mine: c.uid === uid, pinned: c.id === pin, canDelete: !!uid && (c.uid === uid || post.uid === uid || (modDel && (c.uid !== OWNER_ID || uid === OWNER_ID))), byStaff: modDel && c.uid !== uid && post.uid !== uid, user: { id: c.uid, handle: c.handle, name: c.name, avatar: media(origin, c.avatar), verified: !!c.verified, role: c.role || '', frame: FRAMES[c.frame] ? c.frame : '', lv: levelOf(c.xp).level } })) });
   }
   // one view per person (signed in: the account; otherwise the network address, hashed), never the clip's own owner
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/view$/.exec(p)) && M === 'POST') {
@@ -953,6 +968,52 @@ export async function social(req, env, url, ctx) {
     if (!told.has(o.uid)) await notify(env, o.uid, uid, 'comment', m[1], body);
     if (o.uid !== uid) await addXp(env, o.uid, XP.comment); await addXp(env, uid, XP.comment_out);
     return J({ comment: { id, body, created: now(), replyTo, mine: true, canDelete: true, user: { id: uid, handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level } } });
+  }
+  // repost someone's public clip on your profile, with a line of your own (it stays theirs)
+  if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/repost$/.exec(p)) && (M === 'POST' || M === 'DELETE')) {
+    if (!uid) return need();
+    if (M === 'DELETE') { await env.DB.prepare('DELETE FROM reposts WHERE uid = ? AND pid = ?').bind(uid, m[1]).run(); return J({ ok: true, reposted: false }); }
+    const po = await env.DB.prepare(`SELECT p.uid FROM posts p WHERE p.id = ? AND ${visOk(null)}`).bind(m[1]).first();
+    if (!po) return J({ error: 'not found' }, 404);
+    if (po.uid === uid) return J({ error: 'own clip' }, 400);
+    if (await blockedBetween(env, uid, po.uid)) return J({ error: 'not found' }, 404);
+    const b = await req.json().catch(() => ({})); let body = clean(String(b.body || ''), 200); if ((await sget(env)).filter) body = filterText(body).text;
+    const r = await env.DB.prepare('INSERT OR REPLACE INTO reposts (uid, pid, body, created) VALUES (?, ?, ?, ?)').bind(uid, m[1], body, now()).run();
+    if (r.meta.changes) await notify(env, po.uid, uid, 'repost', m[1], body);
+    return J({ ok: true, reposted: true });
+  }
+  if ((m = /^\/api\/s\/u\/([^/]{1,120})\/reposts$/.exec(p)) && M === 'GET') {
+    let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
+    const u = await env.DB.prepare('SELECT id FROM users WHERE handle = ? AND COALESCE(banned, 0) = 0').bind(hd).first(); if (!u) return J({ error: 'not found' }, 404);
+    const { results } = await env.DB.prepare(`SELECT ${POST_COLS}${mineCols(uid)}, r.body rbody, r.created rat FROM reposts r JOIN posts p ON p.id = r.pid JOIN users u ON u.id = p.uid WHERE r.uid = ? AND ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} ORDER BY r.created DESC LIMIT 60`).bind(u.id).all();
+    return J({ posts: await withRx(env, uid, (results || []).map((x) => ({ ...postOut(x, origin), repost: { body: x.rbody || '', at: x.rat } }))) });
+  }
+  // asking for the blue check (one request at a time; the team answers it in the panel)
+  if (p === '/api/s/me/verify') {
+    if (!uid) return need();
+    if (M === 'GET') { const r = await env.DB.prepare('SELECT status, created, done FROM verify_req WHERE uid = ?').bind(uid).first(); return J({ req: r || null }); }
+    if (M === 'POST') {
+      const me = await env.DB.prepare('SELECT verified FROM users WHERE id = ?').bind(uid).first(); if (me && me.verified) return J({ error: 'already verified' }, 400);
+      const old = await env.DB.prepare('SELECT status, done FROM verify_req WHERE uid = ?').bind(uid).first();
+      if (old && old.status === 'wait') return J({ error: 'already asked' }, 429);
+      if (old && old.status === 'no' && now() - (old.done || 0) < 7 * 864e5) return J({ error: 'wait a week' }, 429);
+      const b = await req.json().catch(() => ({}));
+      await env.DB.prepare("INSERT OR REPLACE INTO verify_req (uid, note, created, status, done) VALUES (?, ?, ?, 'wait', NULL)").bind(uid, clean(String(b.note || ''), 500), now()).run();
+      logIt(env, req, uid, 'verify.ask', uid, '');
+      return J({ ok: true });
+    }
+  }
+  // the public explore page: the week's best clips and the hashtags people use most
+  if (p === '/api/s/explore' && M === 'GET') {
+    const week = now() - 7 * 864e5;
+    const [top, tags, games] = await Promise.all([
+      env.DB.prepare(`SELECT ${POST_COLS}${mineCols(uid)} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(null)}${hideU(uid, 'p.uid')} AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 24`).bind(week).all(),
+      env.DB.prepare(`SELECT t.tag, COUNT(*) n FROM post_tags t JOIN posts p ON p.id = t.pid WHERE ${visOk(null)} AND t.created > ? GROUP BY t.tag ORDER BY n DESC LIMIT 16`).bind(now() - 30 * 864e5).all(),
+      env.DB.prepare(`SELECT p.game, COUNT(*) n FROM posts p WHERE ${visOk(null)} AND p.game != '' AND p.created > ? GROUP BY p.game ORDER BY n DESC LIMIT 10`).bind(now() - 30 * 864e5).all(),
+    ]);
+    let list = top.results || [];
+    if (list.length < 8) list = (await env.DB.prepare(`SELECT ${POST_COLS}${mineCols(uid)} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(null)}${hideU(uid, 'p.uid')} ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 24`).all()).results || [];
+    return J({ posts: await withRx(env, uid, list.map((x) => postOut(x, origin))), tags: tags.results || [], games: games.results || [] });
   }
   // the clip's owner pins one comment to the top (PUT {cid}) or unpins it (DELETE)
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/pin$/.exec(p)) && (M === 'PUT' || M === 'DELETE')) {
@@ -1103,11 +1164,13 @@ export async function socialPage(req, env, url) {
       thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-5.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
-  if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
+  if (p === '/explore') m = ['', 'x', 'explore'];
+  else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
   let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-5.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
-  if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
+  if (m[1] === 'x') { title = 'Explore the best game clips — Qumrh'; desc = 'The most watched and liked game clips this week on Qumrh, and the hashtags players use most.'; }
+  else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
   else if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
@@ -1149,6 +1212,7 @@ async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
     env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM blocks WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM saves WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }
@@ -1229,6 +1293,7 @@ async function admin(req, env, url) {
     else if (/^users\/[A-Za-z0-9]+$/.test(p)) need = M === 'DELETE' ? can('delete_users') : USER_PERMS.some(can);
     else if (p === 'settings') need = can('manage_settings');
     else if (p === 'logs') need = can('view_logs');
+    else if (p === 'verify' || p.startsWith('verify/')) need = can('verify_users');
     else need = isOwner; // anything else (updates, links...) stays with the owner
     if (!need) return no();
     const tm = /^users\/([A-Za-z0-9]+)(\/(ban|signout|perms))?$/.exec(p);
@@ -1394,7 +1459,8 @@ async function admin(req, env, url) {
     ]);
     const daily = Array(14).fill(0); for (const r of dau.results || []) { const i = r.d - (today - 13); if (i >= 0 && i < 14) daily[i] = r.n; }
     const mm = await metaMap(env);
-    const extra = { activeToday: tday ? tday.active : 0, active7: a7 ? a7.n : 0, active30: a30 ? a30.n : 0, postsToday: tday ? tday.posts : 0, usersToday: tday ? tday.users : 0, openTickets: tk ? tk.n : 0,
+    const vw = await env.DB.prepare("SELECT COUNT(*) n FROM verify_req WHERE status = 'wait'").first().catch(() => ({ n: 0 }));
+    const extra = { verifyWait: vw ? vw.n : 0, activeToday: tday ? tday.active : 0, active7: a7 ? a7.n : 0, active30: a30 ? a30.n : 0, postsToday: tday ? tday.posts : 0, usersToday: tday ? tday.users : 0, openTickets: tk ? tk.n : 0,
       dailyActive: daily, dailyStart: (today - 13) * day,
       games2: (gx.results || []).map((g) => { const meta = mm.get(gkey(g.game)); return { ...g, art: meta ? gameOut(origin, meta, g.n) : null }; }) };
     const [tot, nu, np, games, top, rep, act] = await Promise.all([
@@ -1417,6 +1483,19 @@ async function admin(req, env, url) {
   if (p === 'posts' && M === 'GET') {
     const { results } = await env.DB.prepare(`SELECT ${POST_COLS} FROM posts p JOIN users u ON u.id = p.uid ORDER BY p.created DESC LIMIT 200`).all();
     return J({ posts: (results || []).map((x) => ({ ...postOut(x, origin), size: x.size })) });
+  }
+  // verification requests: list the waiting ones, accept (blue check) or refuse
+  if (p === 'verify' && M === 'GET') {
+    const { results } = await env.DB.prepare("SELECT v.uid, v.note, v.created, u.handle, u.name, u.avatar, u.verified, u.role, u.created ucreated, (SELECT COUNT(*) FROM posts WHERE uid = u.id) posts, (SELECT COUNT(*) FROM follows WHERE b = u.id) followers FROM verify_req v JOIN users u ON u.id = v.uid WHERE v.status = 'wait' ORDER BY v.created ASC LIMIT 100").all();
+    return J({ list: (results || []).map((x) => ({ uid: x.uid, note: x.note, created: x.created, posts: x.posts, followers: x.followers, user: { id: x.uid, handle: x.handle, name: x.name, avatar: media(url.origin, x.avatar), verified: !!x.verified, role: x.role || '', created: x.ucreated } })) });
+  }
+  if ((m = /^verify\/([A-Za-z0-9]+)$/.exec(p)) && M === 'POST') {
+    const b = await req.json().catch(() => ({})), ok = !!b.ok;
+    const r = await env.DB.prepare("SELECT uid FROM verify_req WHERE uid = ? AND status = 'wait'").bind(m[1]).first(); if (!r) return J({ error: 'not found' }, 404);
+    await env.DB.prepare('UPDATE verify_req SET status = ?, done = ? WHERE uid = ?').bind(ok ? 'yes' : 'no', now(), m[1]).run();
+    if (ok) await env.DB.prepare('UPDATE users SET verified = 1 WHERE id = ?').bind(m[1]).run();
+    await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), m[1], m[1], ok ? 'verify_ok' : 'verify_no', '', '', now()).run();
+    return J({ ok: true });
   }
   if ((m = /^posts\/([A-Za-z0-9]+)$/.exec(p))) {
     if (M === 'DELETE') { const post = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(m[1]).first(); if (post) await deletePost(env, post); return J({ ok: true }); }

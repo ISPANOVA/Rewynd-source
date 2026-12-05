@@ -112,7 +112,7 @@ function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }
 
 /** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
-async function publish(file, { title, game, vis, max, start = 0, end, cover }, onProgress, onStage) {
+async function publish(file, { title, game, vis, max, start = 0, end, cover, at }, onProgress, onStage) {
   share.begin();
   const info = await library.probe(file);
   const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
@@ -126,6 +126,7 @@ async function publish(file, { title, game, vis, max, start = 0, end, cover }, o
   const size = fs.statSync(tmp).size;
   if (/^(desktop|screenshots|imported)$/i.test(String(game || '').trim())) game = ''; // not a game: the server also checks every name
   const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'unlisted', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: '1280', h: '720' });
+  if (Number(at) > Date.now()) q.set('at', String(Math.round(Number(at)))); // scheduled: it shows up by itself at that time
   onStage && onStage('upload');
   try {
     const r = await share.request(`${cloud()}/api/s/posts?${q}`, { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'video/mp4' }, stream: [tmp], size, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.58) });

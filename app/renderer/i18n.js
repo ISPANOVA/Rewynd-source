@@ -445,3 +445,22 @@ Object.assign(I18N.en, {
   cm_joined_on: 'Your join date', cm_hide_fol: 'Hide follower count', cm_hide_fol_d: 'Nobody but you sees how many follow you, or who.',
   vm_compact: 'Compact', s_wm: 'Qumrh watermark', s_wm_d: 'Shown on every clip you share or post outside the app. It comes off with Qumrh Pro (soon).', s_wm_pro: 'Pro soon',
 });
+// 1.3.0: game accounts, verification requests, reposts, grouped notifications, drafts and scheduled posts
+Object.assign(I18N.ar, {
+  cm_gid_copied: 'اتنسخ: {n}', cm_gids_h: 'حسابات الألعاب', cm_gids_d: 'تظهر في ملفك بزر نسخ، ليضيفك الناس ويلعبوا معك.',
+  cm_vr_h: 'طلب التوثيق', cm_vr_d: 'اطلب العلامة الزرقاء لحسابك.', cm_vr_done: 'حسابك موثّق.', cm_vr_have: 'موثّق ✓', cm_vr_ask: 'اطلب التوثيق', cm_vr_wait: 'طلبك قيد المراجعة.', cm_vr_no: 'لم يُقبل طلبك السابق، تقدر تطلب مرة أخرى بعد أسبوع.',
+  cm_vr_why: 'اكتب من أنت ولماذا يستحق حسابك التوثيق: صانع محتوى، لاعب معروف، فريق… وضع روابطك.', cm_vr_ph: 'مثلًا: صانع محتوى فالورانت، قناتي…', cm_vr_send: 'إرسال الطلب', cm_vr_sent: 'وصل طلبك، وستصلك إشعار بالرد', cm_vr_week: 'تقدر تطلب مرة أخرى بعد أسبوع من الرفض',
+  cm_rp: 'إعادة نشر', cm_rp_undo: 'إلغاء إعادة النشر', cm_rp_n: 'إعادات النشر', cm_rp_d: 'يظهر المقطع في ملفك باسم صاحبه، ومعه سطر منك إن أردت.', cm_rp_ph: 'اكتب شيئًا (اختياري)', cm_rp_ok: 'أعدت نشره في ملفك', cm_rp_undone: 'ألغيت إعادة النشر', cm_rp_none: 'لا توجد إعادات نشر بعد', cm_tab_reposts: 'إعادات النشر',
+  cm_nt_and: 'و{n} آخرين', cm_nt_repost: 'أعاد نشر مقطعك', cm_nt_verify_ok: 'تم توثيق حسابك! ظهرت العلامة الزرقاء بجانب اسمك', cm_nt_verify_no: 'لم يُقبل طلب التوثيق هذه المرة',
+  cm_when: 'متى', cm_when_now: 'الآن', cm_when_later: 'في وقت أحدده', cm_when_bad: 'اختر وقتًا بعد دقائق على الأقل', cm_schedule: 'جدولة', cm_scheduled_ok: 'تمت الجدولة: سينزل {t} من نفسه',
+  cm_draft_save: 'حفظ كمسودة', cm_draft_d: 'احفظ العنوان واللعبة والإعدادات وانشره لاحقًا', cm_draft_ok: 'اتحفظت المسودة', cm_drafts: 'المسودات', cm_drafts_none: 'لا توجد مسودات', cm_draft_open: 'فتح', cm_draft_at: 'مجدول {t}', cm_draft_gone: 'المقطع لم يعد في مكتبتك',
+});
+Object.assign(I18N.en, {
+  cm_gid_copied: 'Copied: {n}', cm_gids_h: 'Game accounts', cm_gids_d: 'Shown on your profile with a copy button, so people can add you and play.',
+  cm_vr_h: 'Verification request', cm_vr_d: 'Ask for the blue check on your account.', cm_vr_done: 'Your account is verified.', cm_vr_have: 'Verified ✓', cm_vr_ask: 'Ask to be verified', cm_vr_wait: 'Your request is being reviewed.', cm_vr_no: 'Your last request wasn’t accepted; you can ask again a week later.',
+  cm_vr_why: 'Say who you are and why your account should be verified: creator, known player, team… and add your links.', cm_vr_ph: 'e.g. VALORANT creator, my channel…', cm_vr_send: 'Send request', cm_vr_sent: 'Request sent — you’ll get a notification with the answer', cm_vr_week: 'You can ask again a week after a refusal',
+  cm_rp: 'Repost', cm_rp_undo: 'Undo repost', cm_rp_n: 'Reposts', cm_rp_d: 'The clip shows on your profile under its owner’s name, with a line from you if you like.', cm_rp_ph: 'Say something (optional)', cm_rp_ok: 'Reposted to your profile', cm_rp_undone: 'Repost removed', cm_rp_none: 'No reposts yet', cm_tab_reposts: 'Reposts',
+  cm_nt_and: 'and {n} others', cm_nt_repost: 'reposted your clip', cm_nt_verify_ok: 'Your account is verified! The blue check is next to your name', cm_nt_verify_no: 'Your verification request wasn’t accepted this time',
+  cm_when: 'When', cm_when_now: 'Now', cm_when_later: 'At a time I pick', cm_when_bad: 'Pick a time at least a few minutes ahead', cm_schedule: 'Schedule', cm_scheduled_ok: 'Scheduled: it goes up by itself {t}',
+  cm_draft_save: 'Save as draft', cm_draft_d: 'Keep the title, game and settings and post it later', cm_draft_ok: 'Draft saved', cm_drafts: 'Drafts', cm_drafts_none: 'No drafts', cm_draft_open: 'Open', cm_draft_at: 'Scheduled {t}', cm_draft_gone: 'The clip is no longer in your library',
+});

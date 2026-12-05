@@ -30,6 +30,7 @@ const ICA = {
   tickets: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1a2 2 0 0 1 0-4 2 2 0 0 1 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M14 5v14" stroke-dasharray="2 2.5"/></svg>',
   links: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   logs: '<svg viewBox="0 0 24 24"><path d="M8 4h11v16H8zM5 7v13M8 9h8M8 13h8M8 17h5"/></svg>',
+  verify: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.4 1.8-1 2.8 1 2.8-2.4 1.8-.9 2.9-3-.2L12 21.5l-2.4-1.8-3 .2-.9-2.9-2.4-1.8 1-2.8-1-2.8 2.4-1.8.9-2.9 3 .2z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>',
   key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l2 2M15 7l2 2"/></svg>',
 };
 const adOwner = () => !!(CM.me && CM.me.owner);
@@ -37,10 +38,10 @@ const adStaff = () => !!(CM.me && (CM.me.owner || CM.me.staff === 'team'));
 // what this account may do (the owner gave it account by account; the server checks every request too)
 const adCan = (k) => !!(CM.me && (CM.me.owner || (CM.me.perms || []).includes(k)));
 const USER_PERMS = ['edit_users', 'change_handles', 'verify_users', 'ban_users', 'delete_users', 'signout_users'];
-const TAB_PERM = { overview: 'view_stats', tickets: 'manage_tickets', reports: 'manage_reports', clips: 'manage_posts', bans: 'ban_users', logs: 'view_logs', community: 'manage_settings' };
+const TAB_PERM = { verify: 'verify_users', overview: 'view_stats', tickets: 'manage_tickets', reports: 'manage_reports', clips: 'manage_posts', bans: 'ban_users', logs: 'view_logs', community: 'manage_settings' };
 const tabOk = (k) => adOwner() || (k === 'users' ? USER_PERMS.some(adCan) : TAB_PERM[k] ? adCan(TAB_PERM[k]) : false);
 const TABS = () => ALL_TABS().filter(([k]) => tabOk(k));
-const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
 // the rail item: the owner and the Qumrh Team
 function adRail() {
@@ -57,13 +58,14 @@ async function renderAdmin() {
     <div class="ad">
       <aside class="ad-side">
         <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${adOwner() ? A('لوحة التحكم', 'Control panel') : A('لوحة الإدارة', 'Staff panel')}</span></div></div>
-        <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : k === 'tickets' ? '<i id="ad-tn" hidden></i>' : ''}</button>`).join('')}</nav>
+        <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : k === 'tickets' ? '<i id="ad-tn" hidden></i>' : k === 'verify' ? '<i id="ad-vn" hidden></i>' : ''}</button>`).join('')}</nav>
       </aside>
       <section class="ad-main" id="ad-main"><div class="cm-load"><div class="spin"></div></div></section>
     </div>`;
   $$('[data-adt]', root).forEach((b) => (b.onclick = () => { AD.tab = b.dataset.adt; $$('[data-adt]', root).forEach((x) => x.classList.toggle('on', x === b)); adShow(); }));
   adShow();
   if (adCan('view_stats')) sapi('stats').then((s) => adBadge(s.totals.openReports)).catch(() => {});
+  if (adCan('verify_users')) sapi('verify').then((r) => { const b = $('#ad-vn'); if (b) { b.hidden = !r.list.length; b.textContent = r.list.length; } }).catch(() => {});
   if (adCan('manage_tickets')) sapi('tickets?status=open').then((r) => { const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; } }).catch(() => {});
 }
 function adBadge(n) { const b = $('#ad-rn'); if (b) { b.hidden = !n; b.textContent = n; } }
@@ -77,7 +79,7 @@ async function adShow() {
   // the late answer lands in a box that is no longer shown (it never covers the page you picked)
   const el = document.createElement('div'); el.className = 'ad-box'; el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
   main.replaceChildren(el);
-  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog })[AD.tab](el); }
+  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, verify: adVerify })[AD.tab](el); }
   catch (e) { if (!el.isConnected) return; el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   if (el.isConnected) pop(el);
 }
@@ -275,8 +277,24 @@ async function adPerms(u) {
   };
 }
 
+// ---------- verification requests: accept (blue check) or refuse; the person gets a notification either way ----------
+async function adVerify(el) {
+  const r = await sapi('verify');
+  const b = $('#ad-vn'); if (b) { b.hidden = !r.list.length; b.textContent = r.list.length; }
+  el.innerHTML = adHead(A('طلبات التوثيق', 'Verification requests'), A('من طلب العلامة الزرقاء. القبول يوثّق الحساب فورًا ويصله إشعار، والرفض يسمح له بالطلب مرة أخرى بعد أسبوع.', 'People asking for the blue check. Accepting verifies the account right away and notifies them; refusing lets them ask again a week later.'))
+    + (r.list.length ? `<div class="vq">${r.list.map((x) => `<div class="vq-r" data-vu="${x.uid}">${avatarHtml(x.user, 44)}<div class="vq-t"><b>${nameHtml(x.user)}</b><span><bdi dir="ltr">@${esc(x.user.handle)}</bdi> · ${A('مقاطع', 'clips')} ${nfmt(x.posts)} · ${A('متابعون', 'followers')} ${nfmt(x.followers)} · ${adDate(x.created)}</span>${x.note ? `<q dir="auto">${esc(x.note)}</q>` : ''}</div>
+        <button class="btn sm ghost" data-vp="${esc(x.user.handle)}">${A('الملف', 'Profile')}</button><button class="btn sm red" data-vno>${A('رفض', 'Refuse')}</button><button class="btn sm brass" data-vok>${A('توثيق', 'Verify')}</button></div>`).join('')}</div>`
+      : `<div class="ad-empty">${ICA.verify}<p>${A('لا توجد طلبات الآن', 'No requests right now')}</p></div>`);
+  $$('[data-vp]', el).forEach((x) => (x.onclick = () => { go('home'); setTimeout(() => cmProfile(x.dataset.vp), 200); }));
+  $$('[data-vu]', el).forEach((row) => ['vok', 'vno'].forEach((k) => { const btn = $(`[data-${k}]`, row); btn.onclick = async () => {
+    $$('button', row).forEach((x) => (x.disabled = true));
+    try { await sapi(`verify/${row.dataset.vu}`, 'POST', { ok: k === 'vok' }); flash(k === 'vok' ? A('تم التوثيق', 'Verified') : A('تم الرفض', 'Refused'), 2000); row.remove(); const bn = $('#ad-vn'); if (bn) { const n = Math.max(0, Number(bn.textContent) - 1); bn.textContent = n; bn.hidden = !n; } if (!$('.vq-r', el)) adVerify(el); }
+    catch (e) { flash(friendly(e.message), 3000); $$('button', row).forEach((x) => (x.disabled = false)); }
+  }; }));
+}
+
 // ---------- the log ----------
-const LOG_N = () => ({ 'admin.comment.delete': A('حذف تعليق (إشراف)', 'Deleted a comment (moderation)'), login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
+const LOG_N = () => ({ 'verify.ask': A('طلب توثيق', 'Asked for verification'), 'admin.comment.delete': A('حذف تعليق (إشراف)', 'Deleted a comment (moderation)'), login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
   'account.delete': A('حذف حسابه', 'Deleted own account'), 'admin.post': A('إجراء من اللوحة', 'Panel action'), 'admin.patch': A('تعديل من اللوحة', 'Panel edit'), 'admin.put': A('تعديل من اللوحة', 'Panel change'), 'admin.delete': A('حذف من اللوحة', 'Panel removal') });
 async function adAuditLog(el) {
   AD.lq = AD.lq || ''; AD.la = AD.la || '';

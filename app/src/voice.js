@@ -72,6 +72,9 @@ class Voice extends EventEmitter {
     else if (m.type === 'ready') this.restarts = 0;
   }
 
+  /** sound devices changed (a mic was plugged in or removed): reopen the chosen mic */
+  remic() { if (this.proc) try { this.proc.postMessage({ type: 'remic' }); } catch {} }
+
   async start() {
     const s = settings.load();
     if (!(this.debug || s.voice.enabled)) { this.stop(); return; }
