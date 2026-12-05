@@ -249,6 +249,7 @@ class SetupWindow : Window
     Border stage; Grid root; Viewbox topLogo; RotateTransform topSpin; Border langBtn, closeBtn;
     Border barFill; Grid barTrack; TextBlock pctText, statusText, tipText; int tipIdx; DateTime tipAt;
     DispatcherTimer tick;
+    readonly List<Border> topButtons = new List<Border>();
     Storyboard spinSb;
 
     static bool NoAnim;
@@ -402,6 +403,12 @@ class SetupWindow : Window
         // anywhere else the window is dragged
         PreviewMouseLeftButtonDown += (s, e) =>
         {
+            // the top-bar buttons by where they are (something drawn above them must not swallow the press)
+            foreach (Border tb in topButtons)
+            {
+                Point pt = e.GetPosition(tb);
+                if (tb.IsVisible && pt.X >= 0 && pt.Y >= 0 && pt.X < tb.ActualWidth && pt.Y < tb.ActualHeight) { e.Handled = true; ((Action)tb.Tag)(); return; }
+            }
             DependencyObject d = e.OriginalSource as DependencyObject;
             while (d != null)
             {
@@ -412,6 +419,19 @@ class SetupWindow : Window
                 d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
             }
             if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
+        };
+        PreviewMouseMove += (s, e) =>
+        {
+            bool over = false;
+            foreach (Border tb in topButtons)
+            {
+                Point pt = e.GetPosition(tb);
+                bool inside = tb.IsVisible && pt.X >= 0 && pt.Y >= 0 && pt.X < tb.ActualWidth && pt.Y < tb.ActualHeight;
+                tb.Background = inside ? B(0x14FFFFFF) : B(0x00FFFFFF);
+                var t = tb.Child as TextBlock; if (t != null) t.Foreground = inside ? TextBr : Text2;
+                over |= inside;
+            }
+            Cursor = over ? Cursors.Hand : null;
         };
         return card;
     }
@@ -443,6 +463,7 @@ class SetupWindow : Window
         b.MouseEnter += (s, e) => { b.Background = B(0x14FFFFFF); tb.Foreground = TextBr; };
         b.MouseLeave += (s, e) => { b.Background = B(0x00FFFFFF); tb.Foreground = Text2; };
         b.Tag = click;
+        topButtons.Add(b);
         return b;
     }
 
