@@ -27,6 +27,7 @@ if ($Preview) {
   if (Test-Path $pv) { Remove-Item $pv -Recurse -Force }
   Start-Process -FilePath $loader -ArgumentList '--shots', "`"$pv`"" -Wait
   Write-Host "    OK  preview pictures in $pv" -ForegroundColor Green
+  Copy-Item $loader (Join-Path $pv 'QumrhSetup-debug.exe') -Force # the window alone (no installer inside), to try it by hand
   return
 }
 $out = [IO.File]::Create($OutExe)

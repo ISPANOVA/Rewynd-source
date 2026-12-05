@@ -250,6 +250,7 @@ class SetupWindow : Window
     Border barFill; Grid barTrack; TextBlock pctText, statusText, tipText; int tipIdx; DateTime tipAt;
     DispatcherTimer tick;
     readonly List<Border> topButtons = new List<Border>();
+    TextBlock Debug;
     Storyboard spinSb;
 
     static bool NoAnim;
@@ -395,6 +396,7 @@ class SetupWindow : Window
         layout.Children.Add(stage);
 
         var foot = new Grid { Margin = new Thickness(30, 0, 30, 22) };
+        if (IOPath.GetFileName(Core.SelfPath()).Equals("QumrhSetup-debug.exe", StringComparison.OrdinalIgnoreCase)) { Debug = new TextBlock { FontFamily = FMono, FontSize = 10, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, FlowDirection = FlowDirection.LeftToRight }; foot.Children.Add(Debug); }
         foot.Children.Add(new TextBlock { Text = "◀◀  QUMRH · v" + BuildInfo.Version, FontFamily = FMono, FontSize = 11, Foreground = Muted, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left });
         Grid.SetRow(foot, 2);
         layout.Children.Add(foot);
@@ -404,6 +406,7 @@ class SetupWindow : Window
         PreviewMouseLeftButtonDown += (s, e) =>
         {
             // the top-bar buttons by where they are (something drawn above them must not swallow the press)
+            if (Debug != null) { var sb = new StringBuilder("src=" + (e.OriginalSource == null ? "null" : e.OriginalSource.GetType().Name)); foreach (Border tb in topButtons) { Point q = e.GetPosition(tb); sb.Append(string.Format(CultureInfo.InvariantCulture, " | {0:0},{1:0} {2:0}x{3:0} v={4}", q.X, q.Y, tb.ActualWidth, tb.ActualHeight, tb.IsVisible)); } Debug.Text = sb.ToString(); }
             foreach (Border tb in topButtons)
             {
                 Point pt = e.GetPosition(tb);
@@ -440,7 +443,7 @@ class SetupWindow : Window
     {
         var cv = new Canvas { Width = 256, Height = 256 };
         cv.Children.Add(new Shp.Path { Data = Geometry.Parse(LogoPath), Fill = B(argb) });
-        return new Viewbox { Width = size, Height = size, Child = cv };
+        return new Viewbox { Width = size, Height = size, Child = cv, FlowDirection = FlowDirection.LeftToRight }; // the rewind arrows never flip
     }
 
     static ImageBrush Grain()
