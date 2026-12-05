@@ -74,32 +74,54 @@ function sharePage(c, origin) {
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
 <meta property="og:image" content="${origin}/og-5.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
-<meta name="theme-color" content="#232428"><link rel="icon" href="/icon.png?v=6">
-<style>
-@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
-*{box-sizing:border-box}html,body{margin:0;background:#232428;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-.top{display:flex;align-items:center;gap:12px;max-width:1120px;margin:0 auto;padding:18px 22px}
-.brand{display:flex;align-items:center;gap:10px;font:600 18px 'Rw',sans-serif}.brand svg{width:28px;height:28px;color:#ffc93c}
-.cta{margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;background:#ffc93c;color:#140805;font:600 14px 'Rw',sans-serif;transition:background .15s}
-.cta:hover{background:#ffd86b}
-main{max-width:1120px;margin:0 auto;padding:4px 22px 60px}
-.frame{border-radius:16px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.08)}
-video{display:block;width:100%;max-height:78vh;background:#000}
-h1{font:600 24px/1.35 'Rw',sans-serif;margin:20px 0 6px;letter-spacing:-.01em;word-break:break-word}
-.meta{display:flex;flex-wrap:wrap;gap:8px;color:#8d94a3;font-size:13.5px}
-.meta span{padding:4px 10px;border-radius:99px;background:#313338;border:1px solid rgba(255,255,255,.07)}
-.promo{display:flex;align-items:center;gap:16px;margin-top:28px;padding:18px 20px;border-radius:14px;background:#313338;border:1px solid rgba(255,255,255,.07)}
-.promo svg{width:40px;height:40px;color:#ffc93c;flex:none}.promo b{display:block;font:600 15px 'Rw',sans-serif}.promo p{margin:2px 0 0;color:#8d94a3;font-size:13.5px}
-.promo .cta{flex:none}
-@media(max-width:600px){h1{font-size:19px}.promo{flex-wrap:wrap}.promo .cta{width:100%;justify-content:center}.top .cta{display:none}}
+<meta name="theme-color" content="#09090b"><link rel="icon" href="/icon.png?v=6">
+<style>${PAGE_CSS}
+.frame{border-radius:20px;overflow:hidden;background:#000;border:1px solid var(--ln2);box-shadow:0 40px 90px -40px rgba(0,0,0,.9)}
+video{display:block;width:100%;max-height:76vh;background:#000}
+h1{font:800 clamp(22px,2.6vw,32px)/1.25 'Rw',sans-serif;margin:22px 0 10px;letter-spacing:-.015em;word-break:break-word}
+html[lang=ar] h1{letter-spacing:0}
+.meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--t2);font-size:13px}
+.meta span{padding:4px 12px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--ln2)}
+.meta .tcx{box-shadow:none}
 </style></head><body>
-<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><a class="cta" href="/#download">Get Qumrh — free</a></header>
+<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="ghost" id="lang" type="button">العربية</button><a class="cta hd" href="/#download" data-t="get">Get Qumrh — free</a></header>
 <main><div class="frame"><video src="${esc(src)}" controls autoplay playsinline preload="metadata"></video></div>
-<h1>${esc(title)}</h1><div class="meta">${mm ? `<span>${mm}</span>` : ''}<span>${c.views || 0} views</span><span>Link expires ${exp}</span></div>
-<div class="promo">${logo}<div><b>Recorded with Qumrh</b><p>Free game clipping for Windows. Save the last minutes with a shortcut or a word. No account, no ads.</p></div><a class="cta" href="/#download">Download free</a></div>
-</main></body></html>`;
+<h1 dir="auto">${esc(title)}</h1><div class="meta">${mm ? `<span class="tcx">${mm}</span>` : ''}<span><b>${c.views || 0}</b> <i data-t="views">views</i></span><span><i data-t="exp">Link expires</i> <bdi>${exp}</bdi></span></div>
+${promoHtml(logo)}
+</main>${LANG_JS}</body></html>`;
 }
+
+const PAGE_CSS = `@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
+:root{--bg:#09090b;--s1:#15161a;--tx:#e8e9eb;--t2:#a9abb1;--ln:rgba(255,255,255,.06);--ln2:rgba(255,255,255,.1);--gold:linear-gradient(180deg,#ffd76a 0%,#e0a823 55%,#a8780f 100%);--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.65 'Rw','Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit}i{font-style:normal}.grow{flex:1}
+body::before{content:'';position:fixed;inset:-50%;z-index:60;pointer-events:none;opacity:.06;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(4) infinite}
+@keyframes grain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(70% 50% at 50% -10%,rgba(255,201,60,.08),transparent 70%),radial-gradient(130% 100% at 50% 40%,transparent 55%,rgba(0,0,0,.5) 100%)}
+.top,main{position:relative;z-index:1}
+.top{display:flex;align-items:center;gap:10px;height:70px;padding:0 max(22px,calc((100vw - 1120px)/2));background:rgba(9,9,11,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
+.brand{display:flex;align-items:center;gap:10px;font:800 20px 'Rw',sans-serif}.brand svg{width:30px;height:30px;color:#ffc93c}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;background:linear-gradient(180deg,#ffd257,#e9b02a);color:#17120a;font:700 14px 'Rw',sans-serif;white-space:nowrap;border:0;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s}
+.cta:hover{transform:translateY(-1px);box-shadow:0 12px 30px -14px rgba(255,201,60,.45)}
+.ghost{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:999px;border:0;background:transparent;box-shadow:inset 0 0 0 1.5px var(--ln2);color:var(--t2);font:600 13.5px 'Rw',sans-serif;cursor:pointer;white-space:nowrap}
+.ghost:hover{color:var(--tx);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28)}.ghost.ex{color:#ffc93c;box-shadow:inset 0 0 0 1.5px rgba(255,201,60,.3)}
+main{max-width:1120px;margin:0 auto;padding:26px 22px 70px}
+.tcx{font:600 12px ui-monospace,'Cascadia Mono',Consolas,monospace;color:#ffc93c;padding:4px 9px;border-radius:7px;background:rgba(255,201,60,.1);border:1px solid rgba(255,201,60,.25);direction:ltr}
+.promo{position:relative;overflow:hidden;display:flex;align-items:center;gap:22px;margin-top:48px;padding:28px 30px;border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--s1);border:1px solid var(--ln2)}
+.promo::after{content:'';position:absolute;inset:auto -10% -80% auto;width:60%;height:200%;background:radial-gradient(closest-side,rgba(255,201,60,.14),transparent);pointer-events:none}
+.promo>svg{width:44px;height:44px;color:#ffc93c;flex:none}.promo b{display:block;font:800 clamp(19px,2vw,24px)/1.25 'Rw',sans-serif}.promo p{margin:4px 0 0;color:var(--t2);font-size:14.5px}
+.promo .cta{flex:none;height:48px;padding:0 26px;font-size:15px;margin-inline-start:auto;position:relative;z-index:1}
+@media(max-width:700px){.top{height:62px;padding:0 16px}.top .hd,.top #lang{display:none}main{padding:16px 16px 50px}.promo{flex-wrap:wrap;padding:24px 20px}.promo .cta{width:100%}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}`;
+
+const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recorded with Qumrh</b><p data-t="pp">Free game clipping for Windows. Save the last minutes with a shortcut or a word.</p></div><a class="cta" href="/#download" data-t="dl">Download free</a></div>`;
+
+// the page speaks the visitor's language (the same choice the rest of the site remembers)
+const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'ينتهي الرابط',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة.',dl:'حمّل مجانًا',gone:'انتهت صلاحية هذا الرابط',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. المقطع ما زال على جهاز صاحبه.',home:'الصفحة الرئيسية'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home page'}};
+var l;try{l=localStorage.getItem('lang')}catch(e){}if(l!=='ar'&&l!=='en')l=/^ar/i.test(navigator.language||'')?'ar':'en';
+function paint(){var d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});var b=document.getElementById('lang');if(b)b.textContent=l==='ar'?'English':'العربية'}
+var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script>`;
+
 
 // ---------------- router ----------------
 // every answer leaves with safety headers: HTTPS only, no sniffing, no framing (except a clip's own small player),
@@ -267,7 +289,16 @@ async function handle(req, env, ctx) {
 }
 
 async function notFound(env, req) {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><link rel="stylesheet" href="/site.css"></head>
-<body class="watch"><main class="theater" style="text-align:center;padding-top:15vh"><img src="/icon.png" alt="" style="width:72px;margin:0 auto 20px;border-radius:18px"><h1>This clip has expired</h1>
-<p class="muted">Links are temporary — the clip still lives on its owner's PC.<br>انتهت صلاحية هذا الرابط — المقطع ما زال على جهاز صاحبه.</p><p><a class="btn brass" href="/">Qumrh</a></p></main></body></html>`;
+  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#09090b"><link rel="icon" href="/icon.png?v=6">
+<style>${PAGE_CSS}
+.gone{display:grid;justify-items:center;text-align:center;gap:6px;padding:12vh 0 0}
+.gone .tcx{font-size:14px;padding:6px 12px;margin-bottom:14px}
+.gone h1{margin:0;font:800 clamp(30px,4.6vw,56px)/1.15 'Rw',sans-serif;letter-spacing:-.02em}html[lang=ar] .gone h1{letter-spacing:0}
+.gone p{margin:8px 0 22px;color:var(--t2);max-width:460px}
+</style></head><body>
+<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="ghost" id="lang" type="button">العربية</button></header>
+<main><div class="gone"><span class="tcx">◀◀ 00:00</span><h1 data-t="gone">This clip link has expired</h1><p data-t="gone_p">Share links are temporary and expire after a few days. The clip still lives on its owner’s PC.</p><a class="cta" href="/" data-t="home">Home page</a></div>
+${promoHtml(logo)}</main>${LANG_JS}</body></html>`;
 }
+
