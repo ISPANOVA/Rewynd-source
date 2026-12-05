@@ -318,3 +318,6 @@ kbd.down{transform:translateY(3px);border-bottom-width:1px;background:var(--y);c
   .q summary{font-size:15px;padding:16px}
   .foot-c{margin-inline-start:0;width:100%}
 }
+
+.links .nex{display:inline-flex;align-items:center;gap:6px;color:#ffc93c}.links .nex .exi{width:16px;height:16px}.links .nex:hover{color:#ffd76a}
+.sheet .sex b{color:#ffc93c}.sheet .sex .tcx{min-width:54px;display:inline-flex;align-items:center;justify-content:center}.sheet .sex .exi{width:18px;height:18px}

@@ -1011,8 +1011,8 @@ export async function social(req, env, url, ctx) {
       env.DB.prepare(`SELECT t.tag, COUNT(*) n FROM post_tags t JOIN posts p ON p.id = t.pid WHERE ${visOk(null)} AND t.created > ? GROUP BY t.tag ORDER BY n DESC LIMIT 16`).bind(now() - 30 * 864e5).all(),
       env.DB.prepare(`SELECT p.game, COUNT(*) n FROM posts p WHERE ${visOk(null)} AND p.game != '' AND p.created > ? GROUP BY p.game ORDER BY n DESC LIMIT 10`).bind(now() - 30 * 864e5).all(),
     ]);
-    let list = top.results || [];
-    if (list.length < 8) list = (await env.DB.prepare(`SELECT ${POST_COLS}${mineCols(uid)} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(null)}${hideU(uid, 'p.uid')} ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 24`).all()).results || [];
+    // only clips posted in the last 7 days; an empty week shows an empty state, never older clips
+    const list = top.results || [];
     return J({ posts: await withRx(env, uid, list.map((x) => postOut(x, origin))), tags: tags.results || [], games: games.results || [] });
   }
   // the clip's owner pins one comment to the top (PUT {cid}) or unpins it (DELETE)

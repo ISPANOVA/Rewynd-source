@@ -2,7 +2,7 @@
 'use strict';
 const T = {
   ar: {
-    skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_dl: 'تحميل',
+    skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_dl: 'تحميل',
     pill: 'مجاني للويندوز 10 و11', h1a: 'الدقيقة اللي فاتت؟', h1b: 'لسه معاك.',
     lead: 'Qumrh بيسجّل في الخلفية طول ما انت بتلعب. حصل حاجة تستاهل؟ اضغط Alt+F10 أو قول «ريويند»، وآخر دقيقة تتحفظ فورًا.',
     dl: 'تحميل للويندوز', how: 'شوف إزاي', hf1: 'بلا إعلانات ولا علامة مائية', hf2: 'بالعربي بالكامل', hf3: 'خفيف على الجهاز', jog: 'لفّ العجلة لورا', soon: 'الرابط قريبًا',
@@ -32,7 +32,7 @@ const T = {
     ],
   },
   en: {
-    skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_dl: 'Download',
+    skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_dl: 'Download',
     pill: 'Free for Windows 10 & 11', h1a: 'Missed that minute?', h1b: 'You still have it.',
     lead: 'Qumrh records in the background while you play. Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
     dl: 'Download for Windows', how: 'See how', hf1: 'No ads, no watermark', hf2: 'Fully in Arabic too', hf3: 'Light on your PC', jog: 'Turn the wheel back', soon: 'Link coming soon',
