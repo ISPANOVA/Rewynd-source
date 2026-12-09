@@ -54,19 +54,23 @@ function palClips() {
   return (S.clips || []).slice(0, 400).map((c) => ({ k: 'clip', ic: c.type === 'image' ? 'i-cam' : 'i-film', t: c.name.replace(/\.(mp4|png)$/i, ''), sub: `${c.game || ''} · ${dayLabel(c.created)}${c.duration ? ' · ' + fmtTime(c.duration) : ''}`, thumb: c.thumbUrl, run: () => (c.type === 'image' ? viewImage(c) : Editor.open(c)) }));
 }
 
+function palGames() {
+  const seen = new Map(); for (const c of S.clips || []) if (c.game && c.game !== 'Desktop') seen.set(c.game, (seen.get(c.game) || 0) + 1);
+  return [...seen].map(([g, n]) => ({ k: 'game', ic: 'i-pad', t: g, sub: `${n} ${PT('ملف', 'files')}`, run: () => { S.filter = g; go('library'); } }));
+}
 function palFind(q) {
   const n = palNorm(q.trim());
   const pages = palPages(), acts = palActions();
   if (!n) return [...acts.slice(0, 6), ...pages.slice(0, 7), ...palClips().slice(0, 5)];
   const words = n.split(/\s+/).filter(Boolean);
-  const score = (it) => { const h = palNorm(it.t), all = h + ' ' + palNorm(it.sub || ''); if (!words.every((w) => all.includes(w))) return -1; return (h.startsWith(n) ? 6 : 0) + (h.includes(n) ? 3 : 0) + ({ act: 2, page: 2, set: 1, clip: 0 }[it.k] || 0); };
-  const hits = [...acts, ...pages, ...palSettings(), ...palClips()].map((it) => [score(it), it]).filter(([sc]) => sc >= 0).sort((a, b) => b[0] - a[0]).slice(0, 40).map(([, it]) => it);
+  const score = (it) => { const h = palNorm(it.t), all = h + ' ' + palNorm(it.sub || ''); if (!words.every((w) => all.includes(w))) return -1; return (h.startsWith(n) ? 6 : 0) + (h.includes(n) ? 3 : 0) + ({ act: 2, page: 2, game: 2, set: 1, clip: 0 }[it.k] || 0); };
+  const hits = [...acts, ...pages, ...palGames(), ...palSettings(), ...palClips()].map((it) => [score(it), it]).filter(([sc]) => sc >= 0).sort((a, b) => b[0] - a[0]).slice(0, 40).map(([, it]) => it);
   // nothing found among what is on screen: look through every setting by its words
   hits.push({ k: 'more', ic: 'i-search', t: PT(`ابحث في الإعدادات عن «${q.trim()}»`, `Search settings for “${q.trim()}”`), run: () => { S.setQ = q.trim(); go('settings'); setTimeout(() => { const i = $('#set-q'); if (i) { i.value = S.setQ; setSearch(); } }, 150); } });
   return hits;
 }
 
-const PAL_GROUP = { act: ['أوامر', 'Actions'], page: ['صفحات', 'Pages'], set: ['إعدادات', 'Settings'], clip: ['لقطات', 'Clips'], more: ['', ''] };
+const PAL_GROUP = { game: ['ألعاب', 'Games'], act: ['أوامر', 'Actions'], page: ['صفحات', 'Pages'], set: ['إعدادات', 'Settings'], clip: ['لقطات', 'Clips'], more: ['', ''] };
 function palDraw() {
   const box = $('#pal'); if (!box) return;
   const list = $('.pal-l', box);
@@ -90,7 +94,7 @@ async function palOpen() {
   if (PAL.open) return palClose();
   if (!S.settings || document.getElementById('gate')) return;
   PAL.open = true; PAL.sel = 0;
-  if (!S.clips) S.clips = await call('lib:list').catch(() => []);
+  if (!S.clips || !S.clips.length) S.clips = await call('lib:list').catch(() => S.clips || []);
   const b = document.createElement('div'); b.id = 'pal';
   b.innerHTML = `<div class="pal-box" role="dialog"><div class="pal-q">${icon('i-search')}<input type="text" dir="auto" autocomplete="off" spellcheck="false" placeholder="${esc(PT('اكتب أي شيء: لقطة، إعداد، أمر…', 'Type anything: a clip, a setting, an action…'))}"><kbd>Esc</kbd></div><div class="pal-l"></div>
     <div class="pal-f"><span><kbd>↑</kbd><kbd>↓</kbd> ${PT('تنقّل', 'move')}</span><span><kbd>Enter</kbd> ${PT('افتح', 'open')}</span><span class="grow"></span><span dir="ltr"><kbd>Ctrl</kbd><kbd>K</kbd></span></div></div>`;

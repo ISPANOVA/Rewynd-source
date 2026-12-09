@@ -12,7 +12,7 @@ const load = () => { if (!db) { try { db = JSON.parse(fs.readFileSync(file(), 'u
 const save = () => { try { fs.writeFileSync(file(), JSON.stringify(db, null, 1)); } catch {} };
 
 // names that say nothing about the game itself
-const GENERIC = /^(unreal|unity|java|javaw|electron|chromium|launcher|game|client|application|win64|shipping|cryengine|godot|\s*)$|engine|platform se|bootstrap/i;
+const GENERIC = /^(unreal|unity|java|javaw|electron|chromium|launcher|game|client|application|win64|shipping|cryengine|godot|\s*)$|engine|platform se|bootstrap|operating system|^microsoft\s*r? windows/i;
 const SPECIAL = { javaw: 'Minecraft', 'minecraft.windows': 'Minecraft', 'r5apex': 'Apex Legends', 'cs2': 'Counter-Strike 2', 'gta5': 'Grand Theft Auto V', 'gta5_enhanced': 'Grand Theft Auto V', 'fortniteclient-win64-shipping': 'Fortnite', 'valorant-win64-shipping': 'VALORANT', 'rocketleague': 'Rocket League', 'eldenring': 'ELDEN RING', 'robloxplayerbeta': 'Roblox', 'leagueoflegends': 'League of Legends', 'league of legends': 'League of Legends', 'overwatch': 'Overwatch 2', 'cod': 'Call of Duty', 'fc25': 'EA SPORTS FC 25', 'fc26': 'EA SPORTS FC 26' };
 // multiplayer mods and games whose .exe names say little (FiveM_b3095_GTAProcess, RedM_b1491_GameProcess…)
 const BY_PATTERN = [[/^fivem/i, 'FiveM'], [/^redm/i, 'RedM'], [/^altv/i, 'alt:V'], [/^ragemp|^gta5_rage/i, 'RAGE Multiplayer'], [/^gta5(_enhanced)?$|^playgtav$/i, 'Grand Theft Auto V'], [/^rdr2$/i, 'Red Dead Redemption 2'], [/^rdr$/i, 'Red Dead Redemption'], [/^gtaiv$/i, 'Grand Theft Auto IV'],
@@ -112,11 +112,11 @@ function byName(name) { const n = String(name || '').toLowerCase(); return Objec
 async function local() {
   await libraryReady();
   const out = [], seen = new Set(), push = (name, appid) => { const k = String(name).toLowerCase(); if (!name || seen.has(k)) return; seen.add(k); out.push({ name, cover: appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/library_600x900.jpg` : '', local: true }); };
-  for (const g of Object.values(load())) if (g.name && g.game !== false) push(g.name, g.appid);
+  for (const g of Object.values(load())) if (g.name && g.game !== false && !GENERIC.test(g.name)) push(g.name, g.appid);
   for (const g of LIB) push(g.name, g.appid);
   return out;
 }
 
 /** Names of the games played on this PC (for the games row: yours first). */
-const names = () => [...new Set(Object.values(load()).filter((g) => g.name && g.game !== false).map((g) => g.name))].slice(0, 30);
+const names = () => [...new Set(Object.values(load()).filter((g) => g.name && g.game !== false && !GENERIC.test(g.name)).map((g) => g.name))].slice(0, 30);
 module.exports = { learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local };
