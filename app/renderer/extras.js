@@ -7,12 +7,33 @@ function dcList() {
   if (!l.length && s.discordWebhook) { l = [{ id: 'c' + Date.now().toString(36), name: 'Discord', url: s.discordWebhook }]; saveSettings({ discordChannels: l }, true); }
   return l;
 }
+// your channels follow your account: added on the PC, they appear on the laptop (and a channel removed on one PC
+// is removed everywhere). The server keeps the list; each PC remembers what it saw there last time to tell
+// "removed here" from "added elsewhere".
+let dcBusy = null;
+function dcSync() {
+  if (dcBusy) return dcBusy;
+  dcBusy = (async () => {
+    if (!(await call('cm:signedIn').catch(() => false))) return;
+    const r = await call('cm:api', 'GET', '/api/s/me/hooks');
+    const loc = dcList(), srv = (r && r.hooks) || [], prev = new Set(S.settings.discordSynced || []);
+    const L = new Set(loc.map((x) => x.url));
+    const out = srv.filter((h) => !(prev.has(h.url) && !L.has(h.url)));            // removed on this PC: gone from the account
+    for (const h of loc) if (!out.some((x) => x.url === h.url) && !(prev.has(h.url) && !srv.some((x) => x.url === h.url))) out.push(h); // added here; not if another PC removed it
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x.url === b[i].url && x.name === b[i].name);
+    if (!same(out, srv)) await call('cm:api', 'PUT', '/api/s/me/hooks', { hooks: out });
+    await saveSettings({ discordChannels: out, discordWebhook: out[0] ? out[0].url : '', discordSynced: out.map((x) => x.url) }, true);
+  })().catch(() => {}).finally(() => { dcBusy = null; });
+  return dcBusy;
+}
+setTimeout(() => dcSync(), 9000); // a little after start, once the account is there
+
 function dcManage(after) {
   const draw = () => {
     const l = dcList();
     m.el.querySelector('.dc-l').innerHTML = l.map((c) => `<div class="dc-row"><span class="dc-ic">${icon('i-discord')}</span><div><b>#${esc(c.name)}</b><span>${esc(c.server || X('dc_channel'))}</span></div>
       <button class="btn sm ghost" data-dtest="${c.id}">${X('dc_test')}</button><button class="btn sm ghost danger-t" data-ddel="${c.id}">${icon('i-trash')}</button></div>`).join('') || `<p class="nt-empty">${X('dc_none')}</p>`;
-    $$('[data-ddel]', m.el).forEach((b) => (b.onclick = async () => { await saveSettings({ discordChannels: dcList().filter((x) => x.id !== b.dataset.ddel) }, true); draw(); }));
+    $$('[data-ddel]', m.el).forEach((b) => (b.onclick = async () => { await saveSettings({ discordChannels: dcList().filter((x) => x.id !== b.dataset.ddel) }, true); draw(); dcSync(); }));
     $$('[data-dtest]', m.el).forEach((b) => (b.onclick = async () => { const c = dcList().find((x) => x.id === b.dataset.dtest); b.disabled = true; try { await call('share:hookInfo', c.url); flash(X('dc_ok')); } catch { flash(X('dc_bad'), 3500); } b.disabled = false; }));
   };
   const m = modal(`<div class="dc-m"><div class="dc-hero">${icon('i-discord')}<div><h3>${X('dc_h')}</h3><p class="hint">${X('dc_d')}</p></div></div>
@@ -20,7 +41,7 @@ function dcManage(after) {
     <div class="dc-add"><input type="url" id="dc-url" dir="ltr" placeholder="https://discord.com/api/webhooks/..."><button class="btn brass" id="dc-go">${X('dc_add')}</button></div>
     <details class="dc-how"><summary>${X('dc_how_t')}</summary><ol><li>${X('dc_how1')}</li><li>${X('dc_how2')}</li><li>${X('dc_how3')}</li></ol></details></div>`);
   m.el.classList.add('dc-modal');
-  draw();
+  draw(); dcSync().then(() => { if (m.el.isConnected) draw(); });
   $('#dc-go', m.el).onclick = async () => {
     const url = $('#dc-url', m.el).value.trim(), b = $('#dc-go', m.el); if (!url) return;
     b.disabled = true;
@@ -29,13 +50,14 @@ function dcManage(after) {
       const l = dcList().filter((x) => x.url !== url);
       l.push({ id: 'c' + Date.now().toString(36), name: info.name, url, server: '' });
       await saveSettings({ discordChannels: l, discordWebhook: l[0].url }, true);
-      $('#dc-url', m.el).value = ''; draw(); flash(X('dc_added').replace('{n}', info.name));
+      $('#dc-url', m.el).value = ''; draw(); dcSync(); flash(X('dc_added').replace('{n}', info.name));
       if (after) { m.close(); after(); }
     } catch { flash(X('dc_bad'), 4000); }
     b.disabled = false;
   };
 }
 async function dcSend(c, chosen) {
+  if (!dcList().length) await dcSync(); // a new PC: the channels from your account first
   const l = dcList();
   if (!l.length) return dcManage(() => dcSend(c));
   if (!chosen && l.length > 1) {

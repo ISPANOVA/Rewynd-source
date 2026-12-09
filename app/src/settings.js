@@ -71,6 +71,7 @@ function defaults() {
     startMinimized: true,
     soundCue: true,
     uiSounds: true,            // interface sounds (the tape rewind of the sign-in, the logo turn)
+    closeSave: 300,              // when a game closes (or crashes): keep its last N seconds (0 = off)
     pauseOnBattery: false,       // laptops: instant replay stops while unplugged and comes back when plugged in
     noOverlap: true,             // a new clip never repeats footage already in the previous one
     cooldownSeconds: 6,          // same trigger fired again within this time = one clip

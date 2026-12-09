@@ -619,7 +619,7 @@ class SetupWindow : Window
         long mb = BuildInfo.UnpackedBytes / (1024 * 1024);
         note.Inlines.Add(new Run(mb > 0 ? string.Format(T("note"), mb) : T("note0")));
         var link = new Hyperlink(new Run(T("terms"))) { Foreground = Gold, TextDecorations = null, Cursor = Cursors.Hand };
-        link.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("https://rewynd.z7fxgamer.workers.dev/terms" + (ar ? "?lang=ar" : "?lang=en")) { UseShellExecute = true }); } catch { } };
+        link.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("https://qumrh.com/terms" + (ar ? "?lang=ar" : "?lang=en")) { UseShellExecute = true }); } catch { } };
         note.Inlines.Add(link);
         p.Children.Add(note);
         Show(p);

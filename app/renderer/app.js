@@ -438,25 +438,36 @@ function renderHome(full) {
   const home = $('#view-home');
   let fresh = false;
   if (!$('#h-rec', home)) { home.innerHTML = '<div id="h-rec"></div><div id="view-community" class="hf-root"></div>'; fresh = true; }
+  const waitGame = !st.running && (S.settings.captureMode || 'game') === 'game';
+  const hxK = st.recording ? 'rec' : st.running ? 'run' : waitGame ? 'wait' : 'off';
+  const longest = Math.max(Number(s.bufferSeconds) || 0, ...s.hotkeys.map((h) => Number(h.seconds) || 0));
   $('#h-rec', home).innerHTML = `
-    <div class="card hrec">
+    <div class="card hrec hx hx-${hxK}">
+      <div class="hx-glow" aria-hidden="true"></div>
       <div class="hr-prev" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
         <div class="pic" id="h-pic">${mode === 'game' || mode === 'device' ? `<div class="g">${icon(mode === 'device' ? 'i-card' : 'i-pad')}</div>` : '<div class="ph"></div>'}</div>
-        <span class="hr-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b></span>
+        ${st.running ? `<span class="hx-live ${st.recording ? 'rec' : ''}"><i></i>${st.recording ? 'REC' : 'LIVE'}</span>` : ''}
+        <span class="hr-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b><em>${esc(t('hm_change'))}</em></span>
+        <span class="hx-tape" aria-hidden="true"><i></i></span>
       </div>
       <div class="hr-mid">
-        <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : (S.settings.captureMode || 'game') === 'game' ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
+        <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : waitGame ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
+        <h1 class="hx-t">${esc(t('hx_' + hxK).replace('{d}', durTxt(longest)))}</h1>
+        <p class="hx-d">${esc(t('hx_' + hxK + '_d').replace('{d}', durTxt(longest)))}</p>
         <div class="hr-spec">${spec.map(([k, l, v, tip]) => `<button class="hr-sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}<i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
       </div>
-      <div class="save-buttons hr-save" style="--n:${Math.max(1, s.hotkeys.length)}">
-        ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}>
-            <span class="t">${durTxt(h.seconds)}</span>${h.monitor !== undefined && h.monitor !== 'all' ? `<span class="scr-tag">${t('screen_n')} ${Number(h.monitor) + 1}</span>` : ''}${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}
-      </div>
-      <div class="hr-acts">
-        <button class="btn" id="btn-buffer" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
-        <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" ${st.running ? '' : 'disabled'} title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon('i-rec')}</button>
-        ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
-        <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
+      <div class="hx-bar">
+        <span class="hx-lab">${esc(t('hx_save'))}</span>
+        <div class="save-buttons hr-save" style="--n:${Math.max(1, s.hotkeys.length)}">
+          ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}>
+              <span class="t">${durTxt(h.seconds)}</span>${h.monitor !== undefined && h.monitor !== 'all' ? `<span class="scr-tag">${t('screen_n')} ${Number(h.monitor) + 1}</span>` : ''}${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}
+        </div>
+        <div class="hr-acts">
+          <button class="btn ${st.running ? '' : 'brass'}" id="btn-buffer" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
+          <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" ${st.running ? '' : 'disabled'} title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon('i-rec')}</button>
+          ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
+          <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
+        </div>
       </div>
     </div>`;
   $$('[data-save]', home).forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
@@ -1128,6 +1139,21 @@ const QPRE = [
 ].map((q) => ({ ...q, match: (s) => s.resolution === q.v.resolution && Number(s.fps) === q.v.fps && Number(s.bitrate) === q.v.bitrate }));
 const setting = (title, desc, ctrl) => `<div class="setting"><div class="txt"><b>${title}</b>${desc ? `<span>${desc}</span>` : ''}</div>${ctrl}</div>`;
 
+// a new theme arrives like a rewind: Qumrh's logo turns back in the middle while the new colours spread out
+// from where you clicked, cover the app, and fade to reveal it in its new look
+function themeSwap(k, e) {
+  const t = THEMES[k] || THEMES.rewynd;
+  if (document.documentElement.classList.contains('rm')) return applyTheme(k);
+  document.querySelector('.th-swap')?.remove();
+  const x = e && e.clientX != null ? e.clientX : innerWidth / 2, y = e && e.clientY != null ? e.clientY : innerHeight / 2;
+  const o = document.createElement('div'); o.className = 'th-swap';
+  o.style.cssText = `--x:${x}px;--y:${y}px;--nb:${t.c[0]};--na:${t.c[8]};--nt:${t.c[5]}`;
+  o.innerHTML = `<div class="th-logo"><svg><use href="#reel"/></svg><b>${esc(S.settings && S.settings.language === 'en' ? t.name : (t.ar || t.name))}</b></div>`;
+  document.body.appendChild(o);
+  requestAnimationFrame(() => o.classList.add('go'));
+  setTimeout(() => { applyTheme(k); o.classList.add('out'); }, 620);
+  setTimeout(() => o.remove(), 1250);
+}
 async function renderSettings() {
   const s = S.settings, a = s.audio;
   const fetchDM = () => Promise.all([call('sys:displays').catch(() => []), call('sys:mics').catch(() => [])]).then((r) => (S.dm = r));
@@ -1205,6 +1231,7 @@ async function renderSettings() {
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
       ${setting(t('s_uisound'), t('s_uisound_d'), sw('g-uisound', s.uiSounds !== false))}
       ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
+      ${setting(t('s_closesave'), t('s_closesave_d'), `<select id="g-closesave">${[0, 60, 120, 300, 600].map((v) => `<option value="${v}" ${Number(s.closeSave ?? 300) === v ? 'selected' : ''}>${v ? durTxt(v) : t('off')}</option>`).join('')}</select>`)}
       ${setting(t('s_battery'), t('s_battery_d'), sw('g-battery', !!s.pauseOnBattery))}
     </div>
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
@@ -1282,7 +1309,7 @@ async function renderSettings() {
   if ($('#s-hook')) $('#s-hook').onchange = (e) => saveSettings({ discordWebhook: e.target.value.trim() });
   $('#g-lang').onchange = async (e) => { await saveSettings({ language: e.target.value }, true); applyLang(); renderStatus(); go(S.view); };
   $$('.themes3 .tc[data-pc]').forEach((b) => { const v = b.dataset.pc.split(','); ['--pbg', '--psf', '--ps3', '--ptx', '--pmu', '--a'].forEach((n, i) => b.style.setProperty(n, v[i])); const st = b.closest('.setting'); if (st) st.classList.add('setting-col'); });
-  $$('[data-theme]').forEach((b) => (b.onclick = () => { const k = b.dataset.theme; applyTheme(k); $$('[data-theme]').forEach((x) => x.classList.toggle('on', x === b)); saveSettings({ theme: k }, true); }));
+  $$('[data-theme]').forEach((b) => (b.onclick = (e) => { const k = b.dataset.theme; if (document.documentElement.dataset.theme === k) return; themeSwap(k, e); $$('[data-theme]').forEach((x) => x.classList.toggle('on', x === b)); saveSettings({ theme: k }, true); }));
   $('#g-hint').onchange = (e) => saveSettings({ gameHint: e.target.checked });
   $('#g-start').onchange = (e) => saveSettings({ startWithWindows: e.target.checked });
   $('#g-min').onchange = (e) => saveSettings({ startMinimized: e.target.checked });
@@ -1295,6 +1322,7 @@ async function renderSettings() {
   $('#g-uisound').onchange = (e) => { saveSettings({ uiSounds: e.target.checked }); if (e.target.checked && window.sfxRewind) sfxRewind(0.42, 0.4); };
   $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
   $('#g-battery').onchange = (e) => saveSettings({ pauseOnBattery: e.target.checked });
+  $('#g-closesave').onchange = (e) => saveSettings({ closeSave: Number(e.target.value) });
 }
 
 // ---------------- ABOUT / UPDATES ----------------

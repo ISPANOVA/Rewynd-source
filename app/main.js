@@ -359,9 +359,33 @@ async function onGameSeen(exe) {
     if (!gameRun) { clearInterval(gameCheck); return; }
     if (await exeAlive(gameRun)) { missing = 0; return; }
     if (++missing < 2 || recorder.rec || recorder.saving) return; // a moment of grace, and never cut a long recording or a save
-    recorder.emit('log', 'game ' + gameRun + ' closed -> stop'); if (recorder.lastGame === gameRun) recorder.lastGame = null; gameRun = null; clearInterval(gameCheck);
+    const closed = gameRun;
+    recorder.emit('log', 'game ' + closed + ' closed -> stop'); gameRun = null; clearInterval(gameCheck);
+    // the game closed — by you, by itself or in a crash: its last minutes are kept before the replay stops
+    const keep = Number(settings.load().closeSave ?? 300);
+    if (keep > 0 && recorder.running && !recorder.saving) {
+      try { const f = await saveClip(keep, 'gameclose', L('أُغلقت اللعبة', 'Game closed')); if (f && f.length) session.clips += f.length; } catch {}
+    }
+    if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
     sessionRecap();
     if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
+  }, 5000);
+}
+
+// replay turned on by hand (not "game only"): still keep the last minutes when the game closes or crashes
+let closeWatch = null, closeExe = null;
+function watchClose(exe) {
+  if (gameRun || !recorder.running || closeExe === exe) return; // game-only mode has its own watcher
+  closeExe = exe; clearInterval(closeWatch); let missing = 0;
+  closeWatch = setInterval(async () => {
+    if (!closeExe || gameRun || !recorder.running) { clearInterval(closeWatch); closeExe = null; return; }
+    if (await exeAlive(closeExe)) { missing = 0; return; }
+    if (++missing < 2 || recorder.rec || recorder.saving) return;
+    const closed = closeExe; closeExe = null; clearInterval(closeWatch);
+    const keep = Number(settings.load().closeSave ?? 300);
+    recorder.emit('log', 'game ' + closed + ' closed (manual replay) -> keep ' + keep + 's');
+    if (keep > 0) { try { await saveClip(keep, 'gameclose', L('أُغلقت اللعبة', 'Game closed')); } catch {} }
+    if (recorder.lastGame === closed) recorder.lastGame = null;
   }, 5000);
 }
 
@@ -389,6 +413,7 @@ function startFgWatch() {
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
         recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe, { path: exePath, product, game: true }).catch(() => {});
         onGameSeen(exe);
+        watchClose(exe);
       }
       if (!isGame || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
       hinted.add(exe.toLowerCase());

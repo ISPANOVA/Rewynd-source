@@ -2,7 +2,11 @@ name = "rewynd"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
-keep_vars = true
+# Qumrh's own address (the workers.dev one keeps working for older apps and sign-in)
+routes = [
+  { pattern = "qumrh.com", custom_domain = true },
+  { pattern = "www.qumrh.com", custom_domain = true }
+]
 
 [assets]
 directory = "./public"
@@ -10,9 +14,10 @@ binding = "ASSETS"
 
 [vars]
 TTL_DAYS = "7"
+SITE_URL = "https://qumrh.com"
+OAUTH_ORIGIN = "https://rewynd.z7fxgamer.workers.dev"
 MAX_MB = "95"
-STORAGE_CAP_GB = "2"
-DISCORD_CLIENT_ID = "1574306714394689597"
+STORAGE_CAP_GB = "9"
 
 [triggers]
 crons = ["17 */6 * * *"]

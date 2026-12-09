@@ -120,7 +120,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.0-a';
+const SCHEMA_V = '1.3.2-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -184,6 +184,8 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS verify_req (uid TEXT PRIMARY KEY, note TEXT, created INTEGER, status TEXT DEFAULT \'wait\', done INTEGER)'])
     await env.DB.prepare(q).run().catch(() => {});
   await env.DB.prepare("ALTER TABLE users ADD COLUMN gids TEXT DEFAULT ''").run().catch(() => {});
+  // 1.3.2: your Discord channels (webhooks) follow your account to every PC you sign in on
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_hooks (uid TEXT PRIMARY KEY, data TEXT, updated INTEGER)').run().catch(() => {});
   // hashtags: one row per clip and tag (from the clip's title)
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS post_tags (pid TEXT, tag TEXT, created INTEGER, PRIMARY KEY (pid, tag))').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS post_tags_t ON post_tags (tag, created)').run().catch(() => {});
@@ -251,13 +253,14 @@ h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#8d94a3}</style></head><body><
 ${ok ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
+// Google and Discord know one return address (OAUTH_ORIGIN): sign-in starts on any of our addresses and comes back there
 async function authStart(env, prov, url) {
   const P = PROVIDERS[prov]; if (!P || !P.id(env)) return J({ error: 'provider not set up' }, 400);
   const state = clean(url.searchParams.get('s'), 64);
   if (!/^[A-Za-z0-9]{24,64}$/.test(state)) return J({ error: 'bad state' }, 400);
   const had = await env.DB.prepare('SELECT link_uid FROM auth_states WHERE state = ?').bind(state).first();
   if (!had || !had.link_uid) await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token) VALUES (?, ?, NULL)').bind(state, now()).run();
-  const q = new URLSearchParams({ client_id: P.id(env), redirect_uri: `${url.origin}/auth/${prov}/callback`, response_type: 'code', scope: P.scope, state, prompt: prov === 'google' ? 'select_account' : 'consent' });
+  const q = new URLSearchParams({ client_id: P.id(env), redirect_uri: `${env.OAUTH_ORIGIN || url.origin}/auth/${prov}/callback`, response_type: 'code', scope: P.scope, state, prompt: prov === 'google' ? 'select_account' : 'consent' });
   return Response.redirect(`${P.auth}?${q}`, 302);
 }
 
@@ -267,7 +270,7 @@ async function authCallback(env, prov, url) {
   const st = await env.DB.prepare('SELECT created, link_uid FROM auth_states WHERE state = ?').bind(state).first();
   if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This sign-in link expired. Try again from Qumrh.');
   const tr = await fetch(P.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: `${url.origin}/auth/${prov}/callback` }) });
+    body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: `${env.OAUTH_ORIGIN || url.origin}/auth/${prov}/callback` }) });
   const tj = await tr.json().catch(() => ({}));
   if (!tj.access_token) return donePage(false, 'The provider did not accept the sign-in.');
   const me = await P.me(tj.access_token);
@@ -989,6 +992,19 @@ export async function social(req, env, url, ctx) {
     return J({ posts: await withRx(env, uid, (results || []).map((x) => ({ ...postOut(x, origin), repost: { body: x.rbody || '', at: x.rat } }))) });
   }
   // asking for the blue check (one request at a time; the team answers it in the panel)
+  // your Discord channels: only you can read them (a webhook address lets anyone post to that channel)
+  if (p === '/api/s/me/hooks') {
+    if (!uid) return need();
+    if (M === 'GET') { const r = await env.DB.prepare('SELECT data, updated FROM user_hooks WHERE uid = ?').bind(uid).first(); let l = []; try { l = JSON.parse((r && r.data) || '[]'); } catch {} return J({ hooks: l, updated: (r && r.updated) || 0 }); }
+    if (M === 'PUT') {
+      const b = await req.json().catch(() => ({}));
+      const l = (Array.isArray(b.hooks) ? b.hooks : []).slice(0, 25).map((h) => ({ id: clean(h.id, 24) || rnd(8), name: clean(h.name, 80) || 'Discord', server: clean(h.server, 80), url: String(h.url || '').trim() }))
+        .filter((h) => /^https:\/\/(canary\.|ptb\.)?(discord|discordapp)\.com\/api\/webhooks\/\d{5,30}\/[\w-]{20,120}$/.test(h.url));
+      await env.DB.prepare('INSERT OR REPLACE INTO user_hooks (uid, data, updated) VALUES (?, ?, ?)').bind(uid, JSON.stringify(l), now()).run();
+      return J({ ok: true, hooks: l });
+    }
+    return J({ error: 'method' }, 405);
+  }
   if (p === '/api/s/me/verify') {
     if (!uid) return need();
     if (M === 'GET') { const r = await env.DB.prepare('SELECT status, created, done FROM verify_req WHERE uid = ?').bind(uid).first(); return J({ req: r || null }); }
@@ -1161,14 +1177,14 @@ export async function socialPage(req, env, url) {
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
-      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-5.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
+      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-6.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
   if (p === '/explore') m = ['', 'x', 'explore'];
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-5.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-6.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
   if (m[1] === 'x') { title = 'Explore the best game clips — Qumrh'; desc = 'The most watched and liked game clips this week on Qumrh, and the hashtags players use most.'; }
   else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
   else if (m[1] === 'u') {
@@ -1212,7 +1228,7 @@ async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
     env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM blocks WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM saves WHERE uid = ?').bind(id),
-    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }

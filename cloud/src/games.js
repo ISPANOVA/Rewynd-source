@@ -8,7 +8,7 @@ const T = 'game_meta2';
 const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|windows|qumrh|rewynd|youtube|twitch|spotify|obs|obs64|steam|steamwebhelper|epicgameslauncher|battlenet|eadesktop|eaapp|ubisoftconnect|upc|rockstargameslauncher|launcher|medal)$/;
 // not on PC (a clip from a PC can't be from these)
 const NOT_PC = new Set(['grandtheftautovi', 'gtavi', 'gta6', 'grandtheftauto6']);
-const UA = { 'user-agent': 'Qumrh/1.2 (https://rewynd.z7fxgamer.workers.dev; game covers)' };
+const UA = { 'user-agent': 'Qumrh/1.2 (https://qumrh.com; game covers)' };
 const TTL_BAD = 3 * 864e5;
 const ART_FIX = Date.UTC(2026, 10, 28, 17, 50); // games looked up before Steam's coded picture folders were handled: one more look // a failed look-up (network) is tried again after a few days
 

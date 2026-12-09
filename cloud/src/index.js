@@ -72,7 +72,7 @@ function sharePage(c, origin) {
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
 <meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
-<meta property="og:image" content="${origin}/og-5.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta property="og:image" content="${origin}/og-6.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#09090b"><link rel="icon" href="/icon.png?v=6">
 <style>${PAGE_CSS}
@@ -151,6 +151,14 @@ async function handle(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
     const origin = url.origin;
+    // qumrh.com is the home now: www and the old workers.dev address send people there (pages only — older apps
+    // keep talking to the old address, and Google/Discord sign-in keeps coming back to it, so /api and /auth stay)
+    const SITE = env.SITE_URL || '';
+    if (SITE && req.method === 'GET' && url.host !== new URL(SITE).host) {
+      const www = url.host === 'www.' + new URL(SITE).host;
+      const page = !/^\/(api|auth|e|m|media|clip|thumb|r2|f)\//.test(p) && /text\/html/.test(req.headers.get('accept') || '');
+      if (www || page) return Response.redirect(SITE + p + url.search, 301);
+    }
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': '*' } });
 
     try {
