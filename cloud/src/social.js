@@ -1281,12 +1281,75 @@ async function tkPicSave(env, req, t, uid, staff) {
 // answer links to. When outgoing mail is switched on (the SUPPORT_MAIL send_email binding — Cloudflare's Workers Paid
 // plan), every answer from the team is also e-mailed to them.
 const SUPPORT_FROM = 'support@qumrh.com';
-const MAIL_ACK = {
-  ar: 'شكرًا لتواصلك مع دعم Qumrh! وصلتنا رسالتك وفُتحت لك تذكرة رقم #{id}. فريق الدعم سيرد عليك في أقرب وقت (عادةً خلال 24 ساعة).\n\nتابع المحادثة وردودنا هنا:\n{link}',
-  en: 'Thanks for contacting Qumrh Support! We got your message and opened ticket #{id}. The support team will answer as soon as we can (usually within 24 hours).\n\nFollow the conversation and our answers here:\n{link}',
-};
 const siteOf = (env) => env.SITE_URL || 'https://qumrh.com';
 const mailLink = (env, t) => `${siteOf(env)}/t/${t.id}?k=${t.ekey}`;
+const tLang = (t) => { try { return JSON.parse(t.info || '{}').lang === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } };
+const hEsc = (x) => String(x || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// the words of each support mail, in the sender's language
+const MAILS = {
+  ack: {
+    ar: { subj: 'استلمنا رسالتك — دعم Qumrh', title: 'وصلتنا رسالتك', lead: 'شكرًا لتواصلك مع دعم Qumrh. فتحنا لك تذكرة دعم برقم <b dir="ltr" style="unicode-bidi:isolate">#{id}</b>، وسيراجعها فريق الدعم ويرد عليك في أقرب وقت، عادةً خلال 24 ساعة.', quote: 'رسالتك', btn: 'متابعة التذكرة', after: 'سنرسل لك بريدًا فور رد الفريق. للإضافة على رسالتك، رُد على هذا البريد مباشرة أو اكتب من صفحة التذكرة.' },
+    en: { subj: 'We received your message — Qumrh Support', title: 'We got your message', lead: 'Thank you for contacting Qumrh Support. We opened support ticket <b dir="ltr" style="unicode-bidi:isolate">#{id}</b> for you; our support team will review it and get back to you as soon as possible, usually within 24 hours.', quote: 'Your message', btn: 'View your ticket', after: 'We’ll e-mail you as soon as the team replies. To add anything, simply reply to this e-mail or write on your ticket page.' },
+  },
+  reply: {
+    ar: { subj: 'رد جديد من فريق دعم Qumrh', title: 'رد فريق الدعم على تذكرتك', lead: 'أضاف فريق دعم Qumrh ردًا جديدًا على تذكرتك <b dir="ltr" style="unicode-bidi:isolate">#{id}</b>:', quote: 'رد فريق الدعم', btn: 'عرض المحادثة والرد', after: 'للرد، رُد على هذا البريد مباشرة أو اكتب من صفحة التذكرة.' },
+    en: { subj: 'New reply from Qumrh Support', title: 'Support replied to your ticket', lead: 'The Qumrh Support team added a new reply to your ticket <b dir="ltr" style="unicode-bidi:isolate">#{id}</b>:', quote: 'Reply from Qumrh Support', btn: 'View conversation & reply', after: 'To answer, simply reply to this e-mail or write on your ticket page.' },
+  },
+  closed: {
+    ar: { subj: 'أُغلقت تذكرة الدعم', title: 'أُغلقت تذكرة الدعم', lead: 'أغلق فريق دعم Qumrh تذكرتك <b dir="ltr" style="unicode-bidi:isolate">#{id}</b>. نتمنى أن تكون مشكلتك قد حُلّت.', quote: 'رد فريق الدعم', btn: 'عرض التذكرة', after: 'لو احتجت أي شيء آخر بخصوص هذا الموضوع، رُد على هذا البريد وستُفتح التذكرة من جديد تلقائيًا.' },
+    en: { subj: 'Your support ticket was closed', title: 'Your support ticket is closed', lead: 'The Qumrh Support team closed your ticket <b dir="ltr" style="unicode-bidi:isolate">#{id}</b>. We hope your issue is resolved.', quote: 'Reply from Qumrh Support', btn: 'View ticket', after: 'If you need anything else about this, reply to this e-mail and the ticket will reopen automatically.' },
+  },
+  reopened: {
+    ar: { subj: 'أُعيد فتح تذكرة الدعم', title: 'أعدنا فتح تذكرتك', lead: 'أعاد فريق دعم Qumrh فتح تذكرتك <b dir="ltr" style="unicode-bidi:isolate">#{id}</b> وسيتابعها معك.', quote: '', btn: 'عرض التذكرة', after: 'يمكنك الرد على هذا البريد أو الكتابة من صفحة التذكرة.' },
+    en: { subj: 'Your support ticket was reopened', title: 'We reopened your ticket', lead: 'The Qumrh Support team reopened your ticket <b dir="ltr" style="unicode-bidi:isolate">#{id}</b> and will follow up with you.', quote: '', btn: 'View ticket', after: 'You can reply to this e-mail or write on your ticket page.' },
+  },
+};
+// one designed, light e-mail (works in Gmail, Outlook and phones: tables and inline styles only)
+function mailDesign(env, t, kind, lang, body) {
+  const W = MAILS[kind][lang], rtl = lang === 'ar', dir = rtl ? 'rtl' : 'ltr', al = rtl ? 'right' : 'left', id = hEsc(t.id), link = mailLink(env, t);
+  const font = rtl ? "Tahoma,'Segoe UI',Arial,sans-serif" : "'Segoe UI',Helvetica,Arial,sans-serif";
+  const name = hEsc(t.ename || '');
+  const hi = rtl ? (name ? `مرحبًا ${name}،` : 'مرحبًا،') : (name ? `Hi ${name},` : 'Hi,');
+  const quote = body && W.quote ? `<tr><td style="padding:6px 32px 4px"><div style="font:600 12px ${font};color:#8a8d93;margin-bottom:8px">${W.quote}</div>
+    <div style="background:#f6f7f9;border-${rtl ? 'right' : 'left'}:3px solid #ffc93c;border-radius:10px;padding:16px 18px;font:15px/1.75 ${font};color:#23252a;white-space:pre-wrap" dir="auto">${hEsc(body)}</div></td></tr>` : '';
+  const html = `<!DOCTYPE html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${hEsc(W.subj)}</title></head>
+<body style="margin:0;padding:0;background:#eef0f3" dir="${dir}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f3"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:16px;overflow:hidden;text-align:${al}" dir="${dir}">
+<tr><td style="background:#1e1f23;padding:22px 32px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-${rtl ? 'left' : 'right'}:12px"><img src="${siteOf(env)}/icon.png" width="36" height="36" alt="Qumrh" style="display:block;border-radius:9px"></td>
+<td style="font:700 18px ${font};color:#ffffff">Qumrh <span style="font-weight:400;color:#ffc93c">${rtl ? 'الدعم' : 'Support'}</span></td></tr></table></td></tr>
+<tr><td style="height:4px;background:#ffc93c;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:30px 32px 6px;font:700 22px/1.4 ${font};color:#15161a">${W.title}</td></tr>
+<tr><td style="padding:6px 32px 0;font:15px/1.75 ${font};color:#3a3d44">${hi}</td></tr>
+<tr><td style="padding:6px 32px 18px;font:15px/1.75 ${font};color:#3a3d44">${W.lead.replace('{id}', id)}</td></tr>
+${quote}
+<tr><td style="padding:22px 32px 8px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#ffc93c;border-radius:10px"><a href="${hEsc(link)}" style="display:inline-block;padding:13px 26px;font:700 15px ${font};color:#1e1f23;text-decoration:none">${W.btn}</a></td></tr></table></td></tr>
+<tr><td style="padding:12px 32px 28px;font:13px/1.7 ${font};color:#6b6f77">${W.after}</td></tr>
+<tr><td style="padding:18px 32px;background:#f6f7f9;border-top:1px solid #e6e8ec;font:12px/1.7 ${font};color:#8a8d93">${rtl ? `تذكرة رقم <span dir="ltr" style="unicode-bidi:isolate">#${id}</span> · الموضوع: ` : `Ticket #${id} · Subject: `}<span dir="auto">${hEsc(t.subject)}</span><br>
+${rtl ? 'فريق دعم Qumrh' : 'Qumrh Support Team'} · <a href="mailto:${SUPPORT_FROM}" style="color:#8a8d93">${SUPPORT_FROM}</a> · <a href="${siteOf(env)}" style="color:#8a8d93">qumrh.com</a></td></tr>
+</table></td></tr></table></body></html>`;
+  const strip = (x) => String(x).replace(/<[^>]+>/g, '');
+  const text = [W.title, '', hi, strip(W.lead.replace('{id}', t.id)), ...(body && W.quote ? ['', `${W.quote}:`, body] : []), '', `${W.btn}: ${link}`, '', W.after, '', rtl ? '— فريق دعم Qumrh' : '— Qumrh Support Team', SUPPORT_FROM].join('\n');
+  return { subject: W.subj, html, text };
+}
+// sends one support mail to the sender: Cloudflare's own sending (SUPPORT_MAIL binding, Workers Paid) or Resend
+// (RESEND_KEY secret, free up to 100 a day). Without either, the sender still sees everything on their ticket page.
+const mailOutReady = (env) => !!(env.SUPPORT_MAIL || env.RESEND_KEY);
+async function mailOut(env, t, kind, body) {
+  if (!t.email || !mailOutReady(env)) return false;
+  const lang = tLang(t), m = mailDesign(env, t, kind, lang, body);
+  const subject = `${m.subject} [#${t.id}]`;
+  if (env.SUPPORT_MAIL) {
+    const out = buildMail({ from: SUPPORT_FROM, to: t.email, subject, text: m.text, html: m.html, inReplyTo: t.emsg || '' });
+    const { EmailMessage } = await import('cloudflare:email');
+    await env.SUPPORT_MAIL.send(new EmailMessage(SUPPORT_FROM, t.email, out.raw));
+    return true;
+  }
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: `Qumrh Support <${SUPPORT_FROM}>`, to: [t.email], reply_to: SUPPORT_FROM, subject, html: m.html, text: m.text, ...(t.emsg ? { headers: { 'In-Reply-To': t.emsg, References: t.emsg } } : {}) }) });
+  if (!r.ok) { console.log('resend', r.status, (await r.text()).slice(0, 200)); return false; }
+  return true;
+}
 export async function inboundEmail(message, env) {
   await schema(env);
   const buf = new Uint8Array(await new Response(message.raw).arrayBuffer());
@@ -1317,7 +1380,9 @@ export async function inboundEmail(message, env) {
   const acc = await env.DB.prepare('SELECT id FROM users WHERE lower(email) = ? LIMIT 1').bind(addr).first().catch(() => null);
   const lang = /[؀-ۿ]/.test(subject + body) ? 'ar' : 'en';
   t = { id: rnd(8), ekey: rnd(24) };
-  const ack = MAIL_ACK[lang].replace('{id}', t.id).replace('{link}', mailLink(env, t));
+  t.subject = subject; t.ename = name; t.email = addr; t.info = JSON.stringify({ lang });
+  const ackMail = mailDesign(env, t, 'ack', lang, body);
+  const ack = lang === 'ar' ? `شكرًا لتواصلك مع دعم Qumrh! وصلتنا رسالتك وفُتحت لك تذكرة رقم #${t.id}. سيرد عليك فريق الدعم في أقرب وقت (عادةً خلال 24 ساعة).` : `Thanks for contacting Qumrh Support! We got your message and opened ticket #${t.id}. The support team will answer as soon as possible (usually within 24 hours).`;
   await env.DB.batch([
     env.DB.prepare('INSERT INTO tickets (id, uid, kind, subject, status, info, created, updated, email, ename, ekey, emsg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(t.id, acc ? acc.id : '', 'email', subject, 'open', JSON.stringify({ lang, via: 'email' }), n, n, addr, name, t.ekey, mm.msgid.slice(0, 300)),
@@ -1327,19 +1392,9 @@ export async function inboundEmail(message, env) {
   // the automatic answer goes back as a reply to their mail (free with e-mail routing)
   try {
     const { EmailMessage } = await import('cloudflare:email');
-    const out = buildMail({ from: SUPPORT_FROM, to: addr, subject: `${lang === 'ar' ? 'تذكرة' : 'Ticket'} [#${t.id}] ${subject}`, text: ack, inReplyTo: mm.msgid, refs: mm.refs, auto: true });
+    const out = buildMail({ from: SUPPORT_FROM, to: addr, subject: `${ackMail.subject} [#${t.id}]`, text: ackMail.text, html: ackMail.html, inReplyTo: mm.msgid, refs: mm.refs, auto: true });
     await message.reply(new EmailMessage(SUPPORT_FROM, addr, out.raw));
   } catch {}
-}
-// an answer from the team, e-mailed to the sender (only when outgoing mail is switched on)
-async function mailReply(env, t, body) {
-  if (!env.SUPPORT_MAIL) return false;
-  let lang = 'en'; try { lang = JSON.parse(t.info || '{}').lang === 'ar' ? 'ar' : 'en'; } catch {}
-  const foot = lang === 'ar' ? `\n\n—\nفريق دعم Qumrh\nللرد: رُد على هذه الرسالة أو تابع هنا ${mailLink(env, t)}` : `\n\n—\nQumrh Support\nTo answer, reply to this e-mail or continue here: ${mailLink(env, t)}`;
-  const out = buildMail({ from: SUPPORT_FROM, to: t.email, subject: `Re: [#${t.id}] ${t.subject}`, text: body + foot, inReplyTo: t.emsg || '', refs: '' });
-  const { EmailMessage } = await import('cloudflare:email');
-  await env.SUPPORT_MAIL.send(new EmailMessage(SUPPORT_FROM, t.email, out.raw));
-  return true;
 }
 // the sender's own page: read the conversation and write back (no account needed; the key in the link is the pass)
 async function mailTicket(env, id, k) {
@@ -1397,7 +1452,7 @@ async function ticketOut(env, t, origin, forStaff) {
   const u = forStaff && t.uid ? await env.DB.prepare('SELECT id, handle, name, avatar, verified, role, email, created FROM users WHERE id = ?').bind(t.uid).first() : null;
   let info = {}; try { info = JSON.parse(t.info || '{}'); } catch {}
   return { ticket: { id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, logs: !!t.logs, info: forStaff ? info : undefined,
-    mail: t.email ? { email: forStaff ? t.email : '', name: t.ename || '', sent: !!env.SUPPORT_MAIL } : undefined,
+    mail: t.email ? { email: forStaff ? t.email : '', name: t.ename || '', sent: mailOutReady(env) } : undefined,
     user: u ? { id: u.id, handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '', email: u.email || '', created: u.created }
       : forStaff && t.email ? { id: '', handle: '', name: t.ename || t.email, avatar: '', verified: false, role: '', email: t.email, created: 0 } : undefined },
     messages: (results || []).map((x) => ({ id: x.id, body: x.body, img: x.img ? media(origin, x.img) : '', created: x.created, staff: !!x.staff,
@@ -1674,8 +1729,13 @@ async function admin(req, env, url) {
       if (body) ops.push(env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 1, ?, ?)').bind(rnd(12), t.id, me, body, now()));
       await env.DB.batch(ops);
       if (body && t.uid) await notify(env, t.uid, me, 'ticket', t.id, body.slice(0, 140));
+      // the sender hears about it by e-mail: a reply (with the answer), a closed ticket, a reopened one
       let mailed = false;
-      if (body && t.email) mailed = await mailReply(env, t, body).catch(() => false);
+      if (t.email) {
+        const nowSt = body ? (b.status === 'closed' ? 'closed' : 'answered') : status;
+        const kind = body ? (nowSt === 'closed' ? 'closed' : 'reply') : nowSt === 'closed' && t.status !== 'closed' ? 'closed' : nowSt === 'open' && t.status === 'closed' ? 'reopened' : '';
+        if (kind) mailed = await mailOut(env, t, kind, body).catch((e) => { console.log('mail out', e && e.message); return false; });
+      }
       return J({ ok: true, mailed });
     }
   }

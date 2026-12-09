@@ -16,7 +16,9 @@ function qp(s, header) {
 }
 // =?charset?B|Q?text?= words inside a header
 export function words(v) {
-  return String(v || '').replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_, cs, enc, t) => decodeAs(enc.toUpperCase() === 'B' ? b64(t) : qp(t, true), cs));
+  v = String(v || '');
+  if (/[\x80-\xff]/.test(v)) { try { v = new TextDecoder('utf-8', { fatal: true }).decode(bytes(v)); } catch {} } // raw UTF-8 headers (allowed by newer mail apps)
+  return v.replace(/\?=\s+=\?/g, '?==?').replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_, cs, enc, t) => decodeAs(enc.toUpperCase() === 'B' ? b64(t) : qp(t, true), cs));
 }
 function headers(block) {
   const h = {};
@@ -84,13 +86,19 @@ export function parseMail(u8) {
     text: text.replace(/ /g, ' '),
   };
 }
-// a plain-text mail written by Qumrh support (UTF-8, base64 body, encoded subject)
-export function buildMail({ from, to, subject, text, inReplyTo, refs, auto }) {
+// a mail written by Qumrh support: plain text, plus the designed HTML when given (UTF-8, base64 bodies, encoded subject)
+const b64u = (s) => btoa(latin1(new TextEncoder().encode(s))).replace(/.{76}/g, '$&\r\n');
+export function buildMail({ from, to, subject, text, html, inReplyTo, refs, auto }) {
   const enc = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${btoa(latin1(new TextEncoder().encode(s)))}?=`);
-  const body = btoa(latin1(new TextEncoder().encode(text))).replace(/.{76}/g, '$&\r\n');
   const id = `<${crypto.randomUUID()}@qumrh.com>`;
-  const lines = [`From: ${enc('Qumrh Support')} <${from}>`, `To: ${to}`, `Subject: ${enc(subject)}`, `Message-ID: ${id}`, `Date: ${new Date().toUTCString()}`,
+  const head = [`From: ${enc('Qumrh Support')} <${from}>`, `To: ${to}`, `Reply-To: ${from}`, `Subject: ${enc(subject)}`, `Message-ID: ${id}`, `Date: ${new Date().toUTCString()}`,
     ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`, `References: ${[refs, inReplyTo].filter(Boolean).join(' ')}`] : []),
-    ...(auto ? ['Auto-Submitted: auto-replied'] : []), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', body, ''];
-  return { raw: lines.join('\r\n'), id };
+    ...(auto ? ['Auto-Submitted: auto-replied'] : []), 'MIME-Version: 1.0'];
+  let body;
+  if (html) {
+    const bd = 'qumrh-' + crypto.randomUUID().replace(/-/g, '');
+    body = [`Content-Type: multipart/alternative; boundary="${bd}"`, '', `--${bd}`, 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64u(text),
+      `--${bd}`, 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64u(html), `--${bd}--`, ''];
+  } else body = ['Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', b64u(text), ''];
+  return { raw: [...head, ...body].join('\r\n'), id };
 }
