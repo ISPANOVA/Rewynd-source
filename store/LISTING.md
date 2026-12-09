@@ -79,7 +79,7 @@ game recorder · instant replay · clip · screen recorder · gameplay · Rewynd
 - **Category:** Photo & video
 - **Privacy policy URL:** https://qumrh.com/privacy.html
 - **Website:** https://qumrh.com
-- **Support contact:** hegazi.creator@gmail.com
+- **Support contact:** support@qumrh.com
 - **Screenshots:** the `screenshots` folder next to this file (Arabic and English, 1920×1080)
 - **Logos:** `store-logo-300.png` (1:1 store logo) and `store-boxart-1080.png` (box art)
 - **Price:** Free

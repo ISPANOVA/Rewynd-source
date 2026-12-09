@@ -190,6 +190,7 @@ function registerHotkeys() {
   };
   s.hotkeys.forEach((h, i) => add('h' + i, h.accel, () => saveClip(h.seconds, 'hotkey', null, h.monitor ?? 'all')));
   add('rec', s.recordHotkey, toggleRecording);
+  add('screen', s.screenHotkey, () => { const n = recorder.displays().length; if (recorder.liveScreen != null && n > 1) switchScreen((recorder.liveScreen + 1) % n); });
   add('shot', s.screenshotHotkey, takeShot);
   add('region', s.regionHotkey, regionShot);
   add('overlay', s.overlayHotkey, toggleOverlay);
@@ -449,6 +450,14 @@ async function toggleRecording(want) {
 }
 
 // ---- tray ----
+// screen recording: follow another screen live; it is also remembered for the next start
+function switchScreen(i) {
+  if (!recorder.switchScreen(i)) return false;
+  settings.save({ monitors: [Number(i)] }); // saved directly: no restart, the picture already moved
+  buildTray(); send('status', recorder.status());
+  toast(L(`يسجّل الآن الشاشة ${Number(i) + 1}`, `Now recording screen ${Number(i) + 1}`), '', 'ok', false);
+  return true;
+}
 function buildTray() {
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(icon()).resize({ width: 16, height: 16 }));
@@ -461,6 +470,7 @@ function buildTray() {
     { type: 'separator' },
     ...s.hotkeys.map((h) => ({ label: `${L('احفظ آخر', 'Save last')} ${fmtDur(h.seconds)}  (${h.accel})`, click: () => saveClip(h.seconds, 'tray') })),
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
+    ...(recorder.liveScreen != null && recorder.displays().length > 1 ? [{ label: L('الشاشة المسجّلة', 'Recorded screen'), submenu: recorder.displays().map((d) => ({ label: `${L('شاشة', 'Screen')} ${d.index + 1}${d.primary ? L(' (الرئيسية)', ' (main)') : ''}`, type: 'radio', checked: recorder.liveScreen === d.index, click: () => switchScreen(d.index) })) }] : []),
     { label: recorder.running ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
       click: async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
     { type: 'separator' },
@@ -487,7 +497,7 @@ function ipc() {
       const mons = [...new Set([...s.monitors, ...wanted])].sort();
       if (mons.length !== s.monitors.length || s.monitorMode !== 'separate') s = settings.save({ monitors: mons, monitorMode: 'separate' });
     }
-    const hkChanged = ['hotkeys', 'recordHotkey', 'screenshotHotkey', 'regionHotkey', 'overlayHotkey', 'markHotkey', 'replayHotkey'].some((k) => k in patch);
+    const hkChanged = ['hotkeys', 'recordHotkey', 'screenHotkey', 'screenshotHotkey', 'regionHotkey', 'overlayHotkey', 'markHotkey', 'replayHotkey'].some((k) => k in patch);
     const failed = hkChanged ? registerHotkeys() : [];
     if ('clipsDir' in patch) watchClips();
     if ('phone' in patch) phone.start();
@@ -509,6 +519,7 @@ function ipc() {
   h('rec:status', () => recorder.status());
   h('rec:save', (sec, mon) => saveClip(sec, 'button', null, mon ?? 'all'));
   h('rec:toggleRecord', () => toggleRecording());
+  h('rec:screen', (i) => switchScreen(Number(i)));
   h('rec:pause', () => recorder.recordPause());
   h('rec:screenshot', async () => { const out = await recorder.screenshot(); try { const im = nativeImage.createFromPath(out); if (!im.isEmpty()) clipboard.writeImage(im); } catch {} return out; });
   h('rec:toggleBuffer', async () => { if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); } if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); return recorder.status(); });

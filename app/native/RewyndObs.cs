@@ -151,12 +151,22 @@ namespace Smrh
         // keep delegates alive: libobs holds the function pointers
         static GetNameFn getName; static CreateFn create; static DestroyFn destroy; static IntPtr srcId, srcName;
 
-        static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null; static IntPtr devSrc = IntPtr.Zero;
+        static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null; static IntPtr devSrc = IntPtr.Zero; static IntPtr screenSrc = IntPtr.Zero;
         static IntPtr GameData(string win)
         {
             bool any = string.IsNullOrEmpty(win);
             return Data("capture_mode", any ? "any_fullscreen" : "window", "window", any ? "" : win, "priority", 2L /*same exe*/, "capture_cursor", GetI("cursor", 1) == 1,
                         "anti_cheat_hook", true, "capture_overlays", false, "hook_rate", 2L /*fast*/, "allow_transparency", false);
+        }
+        // screen recording: move the one-screen picture to another screen while it keeps recording ("screen <x>|<y>|<index>")
+        static void SetScreen(string arg)
+        {
+            if (screenSrc == IntPtr.Zero) { Out("LOG screen switch: no single screen"); return; }
+            var q = arg.Split('|'); if (q.Length < 2) return;
+            string id = FindMonitor(q[0], q[1], q.Length > 2 ? int.Parse(q[2]) : -1);
+            IntPtr d = Data("monitor_id", id, "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true);
+            O.obs_source_update(screenSrc, d); O.obs_data_release(d);
+            Out("LOG screen now " + arg);
         }
         static void SetGame(string win)
         {
@@ -216,7 +226,7 @@ namespace Smrh
             {
                 Smrh.OutFix.Utf8();
                 foreach (var raw in File.ReadAllLines(args[0], Encoding.UTF8)) { int eq = raw.IndexOf('='); if (eq > 0) cfg[raw.Substring(0, eq).Trim()] = raw.Substring(eq + 1).Trim(); }
-                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
+                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
                 return Run();
             }
             catch (Exception e) { Out("ERROR " + e.Message.Replace('\n', ' ')); return 1; }
@@ -306,7 +316,11 @@ namespace Smrh
                     }
                 }
                 else
-                    place(O.obs_source_create_private(O.U("monitor_capture"), O.U("Screen"), Data("monitor_id", FindMonitor(pp[2], pp[3], pp.Length > 9 ? int.Parse(pp[9]) : -1), "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true)), 0, 0, bw, bh);
+                {
+                    IntPtr scr = O.obs_source_create_private(O.U("monitor_capture"), O.U("Screen"), Data("monitor_id", FindMonitor(pp[2], pp[3], pp.Length > 9 ? int.Parse(pp[9]) : -1), "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true));
+                    if (pics.Count == 1) screenSrc = scr; // only one screen recorded: it can be moved to another screen live
+                    place(scr, 0, 0, bw, bh);
+                }
                 // facecam: the camera in a corner of the main picture ("cam=<device name>|<corner tl/tr/bl/br>|<size % of width>")
                 string cam = Get("cam", "");
                 if (i == 0 && cam.Length > 0)

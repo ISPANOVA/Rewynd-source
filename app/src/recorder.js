@@ -314,6 +314,7 @@ class Recorder extends EventEmitter {
     this.tracks = ['mix', ...audioInputs.filter((a) => a.mode !== 'silence').map((a) => a.kind)];
     if (this.tracks.length === 1) this.tracks = [];
     this.running = true; this.engine = 'obs'; this.tags = pics.map((p) => p.tag); this.audioTag = ''; this.t0 = {};
+    this.liveScreen = mode === 'screen' && pics.length === 1 && pics[0].tag !== 'mc' ? Number(monitors[0]) : null; // the screen being recorded (can be switched live)
     if (!bin.has(bin.obsHost())) { this.emit('log', 'capture engine missing'); this.running = false; this.emit('status', this.status()); return; }
     const p = bin.start(bin.obsHost(), [cfgFile], { priority: -5, cwd: path.dirname(bin.obsHost()) });
     this.procs.push(p); p._tag = 'obs'; this.engineProc = p;
@@ -399,13 +400,23 @@ class Recorder extends EventEmitter {
 
   status() {
     return { running: this.running, engine: this.engine || 'ffmpeg', encoder: this.encoder, capture: this.capture, tracks: this.tracks.map((t) => this.trackName(t)), voiceName: this.voiceName || '',
-      recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid };
+      recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid,
+      screen: this.running && this.liveScreen != null ? this.liveScreen : null, screens: this.displays().length };
   }
 
   /** capture card: let it go for the app's live preview (on = hold off), or take it back. */
   devHold(on) {
     const p = this.engineProc; if (!p || p.killed || (settings.load().captureMode || 'screen') !== 'device') return false;
     try { p.stdin.write(on ? 'dev off\n' : 'dev on\n'); return true; } catch { return false; }
+  }
+
+  /** screen recording: move the picture to another screen without stopping (the clip and the long recording carry on). */
+  switchScreen(index) {
+    const p = this.engineProc, all = this.displays(), d = all[Number(index)];
+    if (!p || p.killed || this.liveScreen == null || !d) return false;
+    try { p.stdin.write(`screen ${d.x}|${d.y}|${d.index}\n`); } catch { return false; }
+    this.liveScreen = d.index; this.emit('log', 'screen -> ' + (d.index + 1)); this.emit('status', this.status());
+    return true;
   }
 
   /** game only: point the game capture at this window ("title:class:exe" in the engine's format). */

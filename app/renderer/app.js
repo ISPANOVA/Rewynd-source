@@ -357,7 +357,8 @@ function renderStatus() {
   if (st.recording) { const tick = () => (txt.textContent = mm((Date.now() - st.recording.since) / 1000)); tick(); recTimer = setInterval(tick, 1000); }
   else txt.textContent = st.running ? mm(S.settings.bufferSeconds) : 'OFF';
   renderChips();
-  const hk = JSON.stringify([st.running, !!st.recording, st.recording && st.recording.paused, st.encoder, (st.tracks || []).join(), S.settings.bufferSeconds]);
+  if (st.screen != null && S.settings.monitors && S.settings.monitors[0] !== st.screen) S.settings.monitors = [st.screen]; // switched live (hotkey or tray)
+  const hk = JSON.stringify([st.running, !!st.recording, st.recording && st.recording.paused, st.encoder, (st.tracks || []).join(), S.settings.bufferSeconds, st.screen, st.screens]);
   if (S.view === 'home' && hk !== S._homeKey) { S._homeKey = hk; renderHome(); }
 }
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -454,6 +455,7 @@ function renderHome(full) {
         <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : waitGame ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
         <h1 class="hx-t">${esc(t('hx_' + hxK).replace('{d}', durTxt(longest)))}</h1>
         <p class="hx-d">${esc(t('hx_' + hxK + '_d').replace('{d}', durTxt(longest)))}</p>
+        ${st.screen != null && st.screens > 1 ? `<div class="hx-scr"><span>${esc(t('hx_screen'))}</span><div class="seg">${Array.from({ length: st.screens }, (_, i) => `<button class="${st.screen === i ? 'on' : ''}" data-scr="${i}">${i + 1}</button>`).join('')}</div><kbd>${esc(s.screenHotkey || '')}</kbd></div>` : ''}
         <div class="hr-spec">${spec.map(([k, l, v, tip]) => `<button class="hr-sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}<i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
       </div>
       <div class="hx-bar">
@@ -473,6 +475,7 @@ function renderHome(full) {
   $$('[data-save]', home).forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
   $('#btn-buffer').onclick = async () => { const b = $('#btn-buffer'); b.disabled = true; S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); };
   $('#btn-rec').onclick = () => call('rec:toggleRecord');
+  $$('[data-scr]', home).forEach((b) => (b.onclick = () => call('rec:screen', Number(b.dataset.scr))));
   if ($('#btn-recpause')) $('#btn-recpause').onclick = () => call('rec:pause');
   $('#btn-shot').onclick = () => call('rec:screenshot').then(() => flash(t('saved'))).catch((e) => flash(e.message));
   $('#h-src').onclick = openSource;
@@ -715,25 +718,27 @@ function renderLibrary() {
   const groups = {};
   for (const c of list) (groups[flat ? t('sort_' + sort) : dayLabel(c.created)] ||= []).push(c);
   $('#view-library').innerHTML = `
-    <div class="page-head"><div><h1>${t('lib_title')}</h1><div class="sub">${t('lib_sub')}</div></div></div>
-    <div class="rule"></div>
+    <div class="page-head lib-head"><div><h1>${t('lib_title')}</h1><div class="sub">${t('lib_sub')}</div></div>
+      <div class="ph-acts">
+        <button class="btn sm ${S.delSel ? 'brass' : 'ghost'}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
+        <button class="btn sm ${S.selecting ? 'brass' : 'ghost'}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
+        <button class="btn sm ghost" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button>
+        <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
+      </div></div>
     ${S.clips.length ? statsHtml() : ''}
-    <div class="toolbar">
-      <input type="text" id="lib-search" placeholder="${t('search')}" value="${esc(S.search)}" style="width:220px">
-      <div class="chips">
-        <span class="chip ${S.filter === 'all' ? 'active' : ''}" data-f="all">${t('all_games')}</span>
-        <span class="chip ${S.filter === 'fav' ? 'active' : ''}" data-f="fav">★ ${t('favorites')}</span>
-        <span class="chip ${S.filter === 'videos' ? 'active' : ''}" data-f="videos">${t('only_videos')}</span>
-        <span class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
-        ${games.map((g) => `<span class="chip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${esc(g)}</span>`).join('')}
-      </div>
+    <div class="toolbar lib-bar">
+      <label class="lib-q">${icon('i-search')}<input type="text" id="lib-search" placeholder="${t('search')}" value="${esc(S.search)}"></label>
       <span class="grow"></span>
       <select id="lib-dur" title="${t('f_len')}">${['all', 'short', 'mid', 'long'].map((k) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${t('dur_' + k)}</option>`).join('')}</select>
       <select id="lib-sort" title="${t('f_sort')}">${['new', 'old', 'big', 'long'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t('sort_' + k)}</option>`).join('')}</select>
       <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'compact' ? 'on' : ''}" data-vm="compact" title="${t('vm_compact')}"><svg class="ic" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="4" width="4.5" height="4" rx="1"/><rect x="9.75" y="4" width="4.5" height="4" rx="1"/><rect x="16" y="4" width="4.5" height="4" rx="1"/><rect x="3.5" y="10" width="4.5" height="4" rx="1"/><rect x="9.75" y="10" width="4.5" height="4" rx="1"/><rect x="16" y="10" width="4.5" height="4" rx="1"/><rect x="3.5" y="16" width="4.5" height="4" rx="1"/><rect x="9.75" y="16" width="4.5" height="4" rx="1"/><rect x="16" y="16" width="4.5" height="4" rx="1"/></g></svg></button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
-      <button class="btn sm ${S.delSel ? 'brass' : ''}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
-      <button class="btn sm ${S.selecting ? 'brass' : ''}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
-      <button class="btn sm" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button><button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
+    </div>
+    <div class="chips lib-chips">
+      <span class="chip ${S.filter === 'all' ? 'active' : ''}" data-f="all">${t('all_games')}</span>
+      <span class="chip ${S.filter === 'fav' ? 'active' : ''}" data-f="fav">★ ${t('favorites')}</span>
+      <span class="chip ${S.filter === 'videos' ? 'active' : ''}" data-f="videos">${t('only_videos')}</span>
+      <span class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
+      ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span class="chip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${esc(g)}</span>`).join('')}
     </div>
     ${S.delSel ? `<div class="selbar"><b>${t('sel_n')}: ${S.delSel.size}</b><span class="grow"></span>
       <button class="btn sm" id="sel-all">${t('sel_all')}</button>
@@ -1108,6 +1113,7 @@ async function renderHotkeys() {
       <button class="btn" id="hk-add">+ ${t('hk_add')}</button><div class="hint" style="margin-top:10px">${t('hk_more')}</div></div>
     <div class="card"><h2>${t('hk_other')}</h2>
       <div class="setting"><div class="txt"><b>${t('hk_record')}</b></div><div style="width:220px">${hkInput(s.recordHotkey, 'id="hk-rec"')}</div></div>
+      <div class="setting"><div class="txt"><b>${t('hk_screen')}</b><span>${t('hk_screen_d')}</span></div><div style="width:220px">${hkInput(s.screenHotkey, 'id="hk-screen"')}</div></div>
       <div class="setting"><div class="txt"><b>${t('hk_shot')}</b><span>${t('hk_shot_d')}</span></div><div style="width:220px">${hkInput(s.screenshotHotkey, 'id="hk-shot"')}</div></div>
       <div class="setting"><div class="txt"><b>${t('hk_region')}</b><span>${t('hk_region_d')}</span></div><div style="width:220px">${hkInput(s.regionHotkey, 'id="hk-region"')}</div></div>
       <div class="setting"><div class="txt"><b>${t('hk_menu')}</b><span>${t('hk_menu_d')}</span></div><div style="width:220px">${hkInput(s.overlayHotkey, 'id="hk-menu"')}</div></div>
@@ -1122,6 +1128,7 @@ async function renderHotkeys() {
   $$('[data-rm]').forEach((b) => (b.onclick = () => { const h = hks(); h.splice(Number(b.dataset.rm), 1); saveSettings({ hotkeys: h }, true).then(renderHotkeys); }));
   $('#hk-add').onclick = () => { const h = hks(); h.push({ accel: '', seconds: 120 }); S.settings.hotkeys = h; renderHotkeys(); };
   bindHk($('#hk-rec'), (a) => saveSettings({ recordHotkey: a }));
+  bindHk($('#hk-screen'), (a) => saveSettings({ screenHotkey: a }));
   bindHk($('#hk-shot'), (a) => saveSettings({ screenshotHotkey: a }));
   bindHk($('#hk-region'), (a) => saveSettings({ regionHotkey: a }));
   bindHk($('#hk-menu'), (a) => saveSettings({ overlayHotkey: a }));

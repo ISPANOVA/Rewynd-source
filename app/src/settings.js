@@ -42,6 +42,7 @@ function defaults() {
       { accel: 'Alt+F8', seconds: 600 }
     ],
     recordHotkey: 'Alt+F11',
+    screenHotkey: 'Alt+F5',      // screen recording: move to the next screen
     markHotkey: 'Alt+F7',        // drop a marker on the timeline while playing (shown in the editor)
     replayHotkey: 'Alt+F6',      // play the last clip in a small window over the game
     tourDone: false,             // the short first-run tour was seen

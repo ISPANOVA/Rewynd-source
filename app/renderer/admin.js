@@ -155,12 +155,12 @@ async function adUsers(el) {
 async function adUserList() {
   const box = $('#ad-users'); if (!box) return;
   const r = await sapi('users' + (AD.q ? '?q=' + encodeURIComponent(AD.q) : '')); AD.users = r.users; const RN = ROLE_N();
-  box.innerHTML = r.users.map((u) => `<div class="ad-row ${u.banned ? 'banned' : ''}">
+  box.innerHTML = (r.users.length ? `<div class="ad-th ad-uth"><span></span><span>${A('الحساب', 'Account')}</span><span>${A('البريد والانضمام', 'E-mail & joined')}</span><span>${A('النشاط', 'Activity')}</span><span></span></div>` : '') + r.users.map((u) => `<div class="ad-row ${u.banned ? 'banned' : ''}">
     <span data-adprof="${esc(u.handle)}">${avatarHtml(u, 40)}</span>
     <div class="ad-u"><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi> · ${PROV_N[u.provider] || esc(u.provider)}${u.banned ? ` · <i class="ad-tag ban">${A('محظور', 'Banned')}</i>` : ''}</span></div>
     <div class="ad-u2"><span dir="ltr">${esc(u.email || '—')}</span><span>${A('انضم', 'Joined')} ${adDate(u.created)}</span></div>
     <div class="ad-nums"><span><b class="num">${u.posts}</b>${A('فيديو', 'clips')}</span><span><b class="num">${nfmt(u.followers)}</b>${A('متابع', 'followers')}</span><span><b class="num">${fmtSize(u.bytes)}</b></span></div>
-    <div class="ad-acts">${u.owner && !adOwner() ? `<span class="ad-tag own">${A('المالك', 'Owner')}</span>` : `${['edit_users', 'change_handles', 'verify_users'].some(adCan) || adOwner() ? `<button class="btn sm" data-ue="${u.id}">${A('تعديل', 'Edit')}</button>` : ''}${adOwner() && !u.owner ? `<button class="btn sm ghost" data-up="${u.id}" title="${A('الصلاحيات', 'Permissions')}">${ICA.key}${(u.perms || []).length ? `<i class="ad-pn">${u.perms.length}</i>` : ''}</button>` : ''}<button class="btn sm ghost ad-more" data-um="${u.id}" title="${A('المزيد', 'More')}">⋯</button>`}</div>
+    <div class="ad-acts">${u.owner && !adOwner() ? `<span class="ad-tag own">${A('المالك', 'Owner')}</span>` : `${['edit_users', 'change_handles', 'verify_users'].some(adCan) || adOwner() ? `<button class="btn sm" data-ue="${u.id}">${A('تعديل', 'Edit')}</button>` : ''}${adOwner() && !u.owner ? `<button class="btn sm ghost" data-up="${u.id}" title="${A('الصلاحيات', 'Permissions')}">${ICA.key}${(u.perms || []).length ? `<i class="ad-pn">${u.perms.length}</i>` : ''}</button>` : adOwner() && u.owner ? '<span class="ad-kph" aria-hidden="true"></span>' : ''}<button class="btn sm ghost ad-more" data-um="${u.id}" title="${A('المزيد', 'More')}">⋯</button>`}</div>
   </div>`).join('') || adEmpty(ICA.users, A('لا توجد حسابات', 'No accounts'));
   const by = (id) => AD.users.find((u) => u.id === id);
   $$('[data-adprof]', box).forEach((b) => (b.onclick = () => cmProfile(b.dataset.adprof)));
