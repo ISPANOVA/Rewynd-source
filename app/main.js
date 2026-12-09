@@ -1,5 +1,5 @@
 // Qumrh — main process
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, dialog, shell, clipboard, screen, nativeImage, desktopCapturer, Notification } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, dialog, shell, clipboard, screen, nativeImage, desktopCapturer, Notification, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -43,8 +43,10 @@ let win = null, tray = null, pendingUpdate = null;
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 const icon = () => path.join(__dirname, 'assets', 'icon.png');
 
+// while the start screen is up, the main window loads hidden behind it and appears the moment the start screen goes
+let showHeld = null;
 function createWindow() {
-  if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
+  if (win && !win.isDestroyed()) { if (!showHeld) { win.show(); win.focus(); } return; }
   const wa = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
     width: Math.min(1600, wa.width), height: Math.min(960, wa.height), minWidth: 1100, minHeight: 680,
@@ -52,7 +54,8 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: true }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => { win.maximize(); win.show(); }); // opens big
+  const reveal = () => { if (win && !win.isDestroyed()) { win.maximize(); win.show(); } }; // opens big
+  win.once('ready-to-show', () => { if (showHeld) showHeld.then(reveal); else reveal(); });
   win.on('closed', () => { win = null; }); // window is destroyed when closed -> its RAM is released; app stays in tray
   win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
   win.on('enter-full-screen', () => send('fullscreen', true));
@@ -131,6 +134,7 @@ async function saveClip(seconds, source, phrase, monitor = 'all') {
   toast(L('تم التقاط اللقطة', 'Clip captured'), `${fmtDur(seconds)}${phrase ? ` · «${phrase}»` : ''}`, 'ok', 'clip');
   try {
     const files = await recorder.saveClip(seconds, source, monitor);
+    if (files.length && gameRun) session.clips += files.length; // counted for the recap when the game closes
     if (files.length && win && !win.isDestroyed() && !win.isFocused()) { win.flashFrame(true); setTimeout(() => { try { win.flashFrame(false); } catch {} }, 1800); } // the taskbar icon lights up for a moment
     if (!files.length) toast(L('لا جديد منذ آخر لقطة', 'Nothing new since the last clip'), '', 'ok', false);
     return files;
@@ -328,9 +332,25 @@ const signedIn = () => !!settings.load().socialToken;
 function exeAlive(exe) {
   return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
 }
+let pausedForBattery = false; // instant replay rests because the laptop is unplugged (setting "pause on battery")
+const onBattery = () => { try { return !!settings.load().pauseOnBattery && powerMonitor.isOnBatteryPower(); } catch { return false; } };
+// one play session: from the game opening to it closing (for the recap)
+const session = { exe: '', clips: 0, since: 0 };
+// the game closed: "3 clips from ROB RUN" — a click opens them in the library
+function sessionRecap() {
+  const n = session.clips, exe = session.exe, mins = Math.round((Date.now() - session.since) / 60000);
+  session.clips = 0; session.exe = '';
+  if (!n || !Notification.isSupported() || settings.load().desktopNotes === false) return;
+  const g = games.byExe(exe), name = (g && g.name) || exe;
+  const nt = new Notification({ title: L(`${n} ${n === 1 ? 'لقطة' : n === 2 ? 'لقطتان' : n <= 10 ? 'لقطات' : 'لقطة'} من ${name}`, `${n} clip${n === 1 ? '' : 's'} from ${name}`), body: L(`في جلسة مدتها ${mins} دقيقة — اضغط لمشاهدتها`, `From a ${mins}-minute session — click to watch them`), icon: icon(), silent: true });
+  nt.on('click', () => { createWindow(); const go = () => send('open-library', { game: name }); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); });
+  nt.show();
+}
 async function onGameSeen(exe) {
   if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
   gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
+  session.exe = exe; session.clips = 0; session.since = Date.now();
+  if (onBattery()) { pausedForBattery = true; recorder.emit('log', 'on battery -> replay waits for the charger'); return; }
   ovUsed = Date.now(); setTimeout(() => { try { warmOverlay(); } catch {} }, 3000); // the menu is ready while the game runs
   try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
   clearInterval(gameCheck);
@@ -340,6 +360,7 @@ async function onGameSeen(exe) {
     if (await exeAlive(gameRun)) { missing = 0; return; }
     if (++missing < 2 || recorder.rec || recorder.saving) return; // a moment of grace, and never cut a long recording or a save
     recorder.emit('log', 'game ' + gameRun + ' closed -> stop'); if (recorder.lastGame === gameRun) recorder.lastGame = null; gameRun = null; clearInterval(gameCheck);
+    sessionRecap();
     if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
   }, 5000);
 }
@@ -356,16 +377,20 @@ function startFgWatch() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line.startsWith('FG ')) continue;
-      const [exe, full, title = '', cls = ''] = line.slice(3).split('|');
+      const [exe, full, title = '', cls = '', exePath = '', pct = '', product = ''] = line.slice(3).split('|');
       const s = settings.load();
+      // a game: full screen, or a big window from a game folder (Steam, Epic…) or a game seen before. Launchers and helpers never count.
+      const big = Number(pct) >= 55;
+      const isGame = !NOT_GAMES.test(exe) && !!title && !games.NOT_GAME_EXE.test(exe)
+        && (full === '1' || (big && (!!games.inLibrary(exePath) || games.inGameFolder(exePath) || games.knownGame(exe))));
       // game only: aim the capture at the game's own window (like hooking a game by name), works when Qumrh starts after the game too
-      if (!NOT_GAMES.test(exe) && full === '1' && title) {
+      if (isGame) {
         const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
-        recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe).catch(() => {});
+        recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe, { path: exePath, product, game: true }).catch(() => {});
         onGameSeen(exe);
       }
-      if (full !== '1' || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
+      if (!isGame || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
       hinted.add(exe.toLowerCase());
       const first = s.hotkeys[0];
       // one row per shortcut: the keys, then what they do
@@ -575,6 +600,7 @@ function ipc() {
   });
   h('cm:api', (method, p, body) => community.api(method, p, body));
   h('games:mine', () => require('./src/games').names());
+  h('games:local', () => games.local().catch(() => [])); // installed + played games for the game picker
   h('cm:apiText', (method, p, text) => community.apiText(method, p, text));
   h('cm:putBytes', (p, type, bytes) => { if (!/^\/api\/s\/(admin\/)?tickets\/[A-Za-z0-9]+\/image$/.test(p) || !/^image\/(jpeg|png|webp)$/.test(type)) throw new Error('pictures only'); return community.putBytes(p, type, bytes); });
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));
@@ -813,7 +839,7 @@ async function startupUpdate(hidden) {
   }
   if (sp && !sp.isDestroyed()) {
     // keep the logo on screen long enough to see its rewind animation, then fade out
-    const left = 2600 - (Date.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
+    const left = 1500 - (Date.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
     say(`document.body.classList.add('out')`); await new Promise((r) => setTimeout(r, 260));
     if (!sp.isDestroyed()) sp.destroy();
   }
@@ -879,7 +905,10 @@ app.whenReady().then(async () => {
   ipc();
   const s0 = settings.load();
   const hidden0 = (process.argv.includes('--hidden') || (STORE && require('os').uptime() < 240)) && s0.startMinimized && !s0.firstRun;
-  if (await startupUpdate(hidden0)) return;
+  let release = null;
+  if (!hidden0) { showHeld = new Promise((r) => { release = r; }); createWindow(); }
+  if (await startupUpdate(hidden0)) { if (win && !win.isDestroyed()) win.destroy(); return; }
+  showHeld = null; if (release) release();
   // 1.2.4: Qumrh's helper programs are called qumrh-*; copies with the old rewynd-* names (left by a small update) go
   if (app.isPackaged) for (const o of [['bin', 'rewynd-audio.exe'], ['bin', 'rewynd-voice.exe'], ['obs', 'bin', '64bit', 'rewynd-record.exe']]) { try { require('fs').unlinkSync(path.join(process.resourcesPath, ...o)); } catch {} }
   // 1.2.2: everyone signs in once more, so every player sees the new way in (pull the logo's arrows)
@@ -897,6 +926,20 @@ app.whenReady().then(async () => {
   registerHotkeys();
   watchClips();
   phone.start();
+  games.library(); // read the Steam/Epic games once in the background (game detection and the game picker use it)
+  // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
+  powerMonitor.on('on-battery', async () => {
+    if (!settings.load().pauseOnBattery || !recorder.running || recorder.rec || recorder.saving) return;
+    pausedForBattery = true; await recorder.stop().catch(() => {}); buildTray(); send('status', recorder.status());
+    toast(L('توقف التسجيل في الخلفية', 'Instant replay paused'), L('الجهاز يعمل على البطارية', 'Running on battery'), 'ok', false);
+  });
+  powerMonitor.on('on-ac', async () => {
+    if (!pausedForBattery) return; pausedForBattery = false;
+    if (recorder.running || !signedIn()) return;
+    // "Game only": the game still open starts it again (with its close watch); otherwise the next game will
+    if (gamesOnly()) { if (gameRun) { const g = gameRun; gameRun = null; onGameSeen(g); } return; }
+    await recorder.start().catch(() => {}); buildTray(); send('status', recorder.status());
+  });
   startFgWatch();
   setTimeout(noteWatch, 20000);
   // which small updates fit this install (written to the log once, to check against the published one)

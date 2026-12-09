@@ -141,7 +141,7 @@ async function cmNotes() {
   const pop = document.createElement('div'); pop.id = 'nt-pop'; pop.className = 'nt-pop';
   pop.innerHTML = `<div class="nt-h"><b>${cmT('notes')}</b></div><div class="nt-list"><div class="cm-load sm"><div class="spin"></div></div></div>`;
   document.body.appendChild(pop);
-  const br = $('#tb-bell').getBoundingClientRect(); pop.style.top = br.bottom + 8 + 'px'; pop.style.left = Math.max(10, Math.min(innerWidth - 390, br.left + br.width / 2 - 190)) + 'px'; pop.style.insetInlineEnd = 'auto';
+  const br = $('#tb-bell').getBoundingClientRect(); pop.style.insetInlineEnd = 'auto'; pop.style.insetInlineStart = 'auto'; pop.style.top = br.bottom + 8 + 'px'; pop.style.left = Math.max(10, Math.min(innerWidth - 390, br.left + br.width / 2 - 190)) + 'px';
   const close = (e) => { if (!pop.contains(e.target) && !e.target.closest('#tb-bell')) { pop.remove(); document.removeEventListener('pointerdown', close, true); } };
   setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
   let r; try { r = await call('cm:api', 'GET', '/api/s/notes'); } catch (e) { $('.nt-list', pop).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
@@ -950,12 +950,23 @@ async function cmSetVis(p, v, after) {
 
 // ---------- the game picker: every game Qumrh knows, the one being played first ----------
 let GP_ALL = null;
+// the server's list plus this PC's games (played here, installed through Steam/Epic): no typing a game's full name
+function gpMerge(server, local) {
+  const k = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
+  const have = new Map((server || []).map((g) => [k(g.name), g]));
+  const mine = (local || []).map((g) => { const s = have.get(k(g.name)); return s ? { ...s, mine: true, cover: s.cover || g.cover } : { ...g, mine: true }; });
+  const mk = new Set(mine.map((g) => k(g.name)));
+  return [...mine, ...(server || []).filter((g) => !mk.has(k(g.name)))];
+}
+let GP_LOCAL = null;
+const gpLocal = () => GP_LOCAL || (GP_LOCAL = call('games:local').catch(() => []));
 async function gpGames() {
   if (GP_ALL) return GP_ALL;
+  const loc = await gpLocal();
   const kept = await call('cm:kept', '/api/s/games/all').catch(() => null);
-  if (kept && kept.games && kept.games.length) { GP_ALL = kept.games; call('cm:api', 'GET', '/api/s/games/all').then((r) => { if (r && r.games && r.games.length) GP_ALL = r.games; }).catch(() => {}); return GP_ALL; }
+  if (kept && kept.games && kept.games.length) { GP_ALL = gpMerge(kept.games, loc); call('cm:api', 'GET', '/api/s/games/all').then((r) => { if (r && r.games && r.games.length) GP_ALL = gpMerge(r.games, loc); }).catch(() => {}); return GP_ALL; }
   const r = await call('cm:api', 'GET', '/api/s/games/all').catch(() => null);
-  GP_ALL = (r && r.games) || []; return GP_ALL;
+  GP_ALL = gpMerge((r && r.games) || [], loc); return GP_ALL;
 }
 function gamePicker(host, { value = '', detected = '' } = {}) {
   let val = value, all = [], open = false;
@@ -974,10 +985,14 @@ function gamePicker(host, { value = '', detected = '' } = {}) {
     const q = gkey(inp.value), out = [];
     if (!q) {
       if (detected) out.push(`<div class="gk-h">${t('gp_detected')}</div>` + row(find(detected) || { name: detected }, ''));
-      out.push(`<div class="gk-h">${t('gp_all')} <span class="num">${all.length}</span></div>`);
-      out.push(all.map((g) => row(g)).join(''));
+      const mine = all.filter((g) => g.mine), rest = all.filter((g) => !g.mine);
+      if (mine.length) out.push(`<div class="gk-h">${t('gp_mine')} <span class="num">${mine.length}</span></div>` + mine.map((g) => row(g)).join(''));
+      out.push(`<div class="gk-h">${t('gp_all')} <span class="num">${rest.length}</span></div>`);
+      out.push(rest.map((g) => row(g)).join(''));
     } else {
-      const hits = all.filter((g) => gkey(g.name).includes(q)).sort((a, b) => (gkey(b.name).startsWith(q) ? 1 : 0) - (gkey(a.name).startsWith(q) ? 1 : 0));
+      const words = inp.value.toLowerCase().split(/\s+/).map(gkey).filter(Boolean);
+      const score = (g) => { const n = gkey(g.name); return (n.startsWith(q) ? 4 : 0) + (g.mine ? 2 : 0) + (n.includes(q) ? 1 : 0); };
+      const hits = all.filter((g) => { const n = gkey(g.name); return n.includes(q) || words.every((w) => n.includes(w)); }).sort((a, b) => score(b) - score(a));
       out.push(hits.slice(0, 80).map((g) => row(g)).join(''));
       if (!all.some((g) => gkey(g.name) === q)) out.push(`<button type="button" class="gk-o gk-use" data-n="${esc(inp.value.trim())}"><span class="gk-ph">+</span><span dir="auto">${t('gp_use')} «${esc(inp.value.trim())}»</span></button>`);
     }

@@ -19,7 +19,8 @@ const arDur = (s)=>{if(s%60===0){const m=s/60;return m===1?'دقيقة':m===2?'�
 const enDur = (s)=>s%60===0?(s/60)+' min':s<60?s+' s':(s/60).toFixed(1)+' min';
 const durTxt = (sec) => (S.settings && S.settings.language === 'en' ? enDur : arDur)(Number(sec) || 0);
 const fmtTime = (x) => { x = Math.max(0, x || 0); const m = Math.floor(x / 60), s = Math.floor(x % 60); return `${m}:${String(s).padStart(2, '0')}`; };
-const fmtSize = (b) => b > 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB';
+// sizes stay "46.7 MB" inside Arabic text too (isolated left-to-right, so the unit never jumps in front)
+const fmtSize = (b) => '\u2066' + (b > 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB') + '\u2069';
 const DURATIONS = [15, 30, 60, 120, 180, 300, 600, 900, 1200];
 
 function friendly(msg) {
@@ -525,8 +526,35 @@ function bindClipCards(root) {
       if (c.type === 'image') return viewImage(c);
       viewClip(c);
     };
+    el.tabIndex = 0;
   });
 }
+
+// the library by keyboard: arrows move between clips, Enter opens, F star, F2 rename, Delete deletes, E edits
+window.addEventListener('keydown', (e) => {
+  if (S.view !== 'library' || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal-bg, #pal, .iv, #gate')) return;
+  if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+  const cards = $$('#view-library .clip').filter((x) => x.offsetParent);
+  if (!cards.length) return;
+  const cur = document.activeElement && document.activeElement.classList.contains('clip') ? document.activeElement : null;
+  const at = cur ? cards.indexOf(cur) : -1;
+  const focus = (i) => { const el = cards[Math.max(0, Math.min(cards.length - 1, i))]; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+  // how many cards sit on one row (to go up and down)
+  const perRow = () => { const y = cards[0].getBoundingClientRect().top; let n = 0; for (const c of cards) { if (Math.abs(c.getBoundingClientRect().top - y) < 4) n++; else break; } return Math.max(1, n); };
+  const rtl = document.dir === 'rtl';
+  const k = e.key;
+  if (k === 'ArrowRight' || k === 'ArrowLeft') { e.preventDefault(); focus(at < 0 ? 0 : at + ((k === 'ArrowRight') !== rtl ? 1 : -1)); return; }
+  if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); focus(at < 0 ? 0 : at + (k === 'ArrowDown' ? 1 : -1) * perRow()); return; }
+  if (k === 'Home') { e.preventDefault(); return focus(0); }
+  if (k === 'End') { e.preventDefault(); return focus(cards.length - 1); }
+  if (!cur) return;
+  const c = S.clips.find((x) => x.file === cur.dataset.file); if (!c) return;
+  if (k === 'Enter' || k === ' ') { e.preventDefault(); cur.click(); }
+  else if (k === 'f' || k === 'F' || k === 'ب') { e.preventDefault(); const was = c.favorite; call('lib:favorite', c.name, !was).then(refreshClips).then(() => { flash(was ? t('fav_off') : t('fav_on'), 1800); const again = $$('#view-library .clip').find((x) => x.dataset.file === c.file); if (again) again.focus({ preventScroll: true }); }); }
+  else if (k === 'F2') { e.preventDefault(); renameClip(c); }
+  else if (k === 'Delete') { e.preventDefault(); askDelete(c, cur); }
+  else if ((k === 'e' || k === 'E' || k === 'ث') && c.type === 'video') { e.preventDefault(); Editor.open(c); }
+});
 
 // pictures open inside Qumrh (← → go to the next/previous picture)
 function viewImage(c) {
@@ -1177,6 +1205,7 @@ async function renderSettings() {
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
       ${setting(t('s_uisound'), t('s_uisound_d'), sw('g-uisound', s.uiSounds !== false))}
       ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
+      ${setting(t('s_battery'), t('s_battery_d'), sw('g-battery', !!s.pauseOnBattery))}
     </div>
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
   if (typeof renderAccount === 'function') renderAccount();
@@ -1265,6 +1294,7 @@ async function renderSettings() {
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
   $('#g-uisound').onchange = (e) => { saveSettings({ uiSounds: e.target.checked }); if (e.target.checked && window.sfxRewind) sfxRewind(0.42, 0.4); };
   $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
+  $('#g-battery').onchange = (e) => saveSettings({ pauseOnBattery: e.target.checked });
 }
 
 // ---------------- ABOUT / UPDATES ----------------
@@ -1552,6 +1582,8 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   window.smrh.on('voice-heard', (s) => { const m = $('#v-last'); if (m) { m.textContent = (s.hit ? '✓ ' : '') + s.text + (s.fromPc ? ' — ' + t('v_frompc') : ''); m.style.color = s.hit && !s.fromPc ? 'var(--ok)' : ''; } });
   window.smrh.on('voice-model', (s) => { const b = $('#v-model'); if (b && s.p != null) b.style.width = Math.round(s.p * 100) + '%'; if (s.done && S.view === 'voice') renderVoice(); });
   window.smrh.on('clips-changed', () => refreshClips());
+  // the recap after a game: its clips in the library
+  window.smrh.on('open-library', async (d) => { await refreshClips().catch(() => {}); S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
   window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); if (S.view === 'library') renderLibrary(); });
   window.smrh.on('update', (u) => { if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u); });
   window.smrh.on('log', (m) => console.log('[engine]', m));

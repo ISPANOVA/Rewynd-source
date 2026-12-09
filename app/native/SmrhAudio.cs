@@ -264,6 +264,16 @@ namespace Smrh
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out FgRect r);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref FgMon mi);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder buf, ref int size);
+        // the program's full path, also for games that run as administrator or behind an anti-cheat (limited query rights are enough)
+        static string ExePath(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, pid);
+            if (h == IntPtr.Zero) return "";
+            try { var b = new StringBuilder(1024); int n = b.Capacity; return QueryFullProcessImageName(h, 0, b, ref n) ? b.ToString() : ""; }
+            finally { CloseHandle(h); }
+        }
         static int FgWatch()
         {
             new Thread(() => { try { Console.In.ReadToEnd(); } catch { } Environment.Exit(0); }) { IsBackground = true }.Start();
@@ -278,17 +288,31 @@ namespace Smrh
                     {
                         int pid; GetWindowThreadProcessId(h, out pid);
                         string name = ""; try { name = Process.GetProcessById(pid).ProcessName; } catch { }
-                        bool full = false; FgRect r;
+                        bool full = false; FgRect r; int pct = 0;
                         if (GetWindowRect(h, out r))
                         {
                             var mi = new FgMon(); mi.cb = Marshal.SizeOf(typeof(FgMon));
                             if (GetMonitorInfo(MonitorFromWindow(h, 2), ref mi))
+                            {
                                 full = r.L <= mi.Mon.L && r.T <= mi.Mon.T && r.R >= mi.Mon.R && r.B >= mi.Mon.B;
+                                // how much of its screen the window covers (a game played in a window still counts)
+                                long w = Math.Max(0, Math.Min(r.R, mi.Mon.R) - Math.Max(r.L, mi.Mon.L)), hh = Math.Max(0, Math.Min(r.B, mi.Mon.B) - Math.Max(r.T, mi.Mon.T));
+                                long area = (long)(mi.Mon.R - mi.Mon.L) * (mi.Mon.B - mi.Mon.T);
+                                if (area > 0) pct = (int)(w * hh * 100 / area);
+                            }
                         }
                         // window title and class too: the engine aims its game capture at exactly this window
                         var tt = new StringBuilder(512); GetWindowText(h, tt, 512); var cc = new StringBuilder(256); GetClassName(h, cc, 256);
-                        string key = name + "|" + (full ? "1" : "0") + "|" + tt.ToString().Replace("|", " ") + "|" + cc.ToString().Replace("|", " ");
-                        if (key != last && name.Length > 0) { last = key; Console.Out.WriteLine("FG " + key); Console.Out.Flush(); }
+                        string key = name + "|" + (full ? "1" : "0") + "|" + tt.ToString().Replace("|", " ") + "|" + cc.ToString().Replace("|", " ") + "|" + (pct / 10);
+                        if (key != last && name.Length > 0)
+                        {
+                            last = key;
+                            // only when something changed: where the program lives and what it calls itself (Steam folders, product names)
+                            string exe = ExePath(pid), product = "";
+                            try { if (exe.Length > 0) { var vi = FileVersionInfo.GetVersionInfo(exe); product = (vi.ProductName ?? "").Trim(); if (product.Length == 0) product = (vi.FileDescription ?? "").Trim(); } } catch { }
+                            Console.Out.WriteLine("FG " + name + "|" + (full ? "1" : "0") + "|" + tt.ToString().Replace("|", " ") + "|" + cc.ToString().Replace("|", " ") + "|" + exe.Replace("|", " ") + "|" + pct + "|" + product.Replace("|", " "));
+                            Console.Out.Flush();
+                        }
                     }
                 }
                 catch { }

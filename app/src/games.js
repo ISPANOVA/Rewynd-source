@@ -24,16 +24,78 @@ function ps(cmd) {
   return new Promise((res) => execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, timeout: 8000 }, (e, out) => res(e ? '' : String(out || '').trim())));
 }
 
-async function learn(exe) {
+// ---- the games installed on this PC through Steam and Epic: their real names and folders ----
+// (a game is known by where it lives, so it is caught even when it plays in a window, and it shows in the game picker)
+let LIB = [], libAt = 0, libBusy = null;
+const SKIP_LIB = /redistributable|steamworks|proton|steam linux runtime|steamvr|soundtrack|dedicated server|\bsdk\b|benchmark|wallpaper engine|demo$|playtest$/i;
+function regValue(key, name) {
+  return new Promise((res) => execFile('reg', ['query', key, '/v', name], { windowsHide: true, timeout: 4000 }, (e, out) => {
+    const m = !e && new RegExp(name + '\\s+REG_\\w+\\s+(.+)', 'i').exec(String(out || ''));
+    res(m ? m[1].trim() : '');
+  }));
+}
+const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+async function scanLibrary() {
+  const out = [], seen = new Set();
+  const add = (g) => { const k = g.dir.toLowerCase(); if (!g.name || SKIP_LIB.test(g.name) || seen.has(k)) return; seen.add(k); out.push(g); };
+  // Steam: every library folder (libraryfolders.vdf), every installed game (appmanifest_*.acf)
+  const steam = (await regValue('HKCU\\Software\\Valve\\Steam', 'SteamPath')).replace(/\//g, '\\') || 'C:\\Program Files (x86)\\Steam';
+  const libs = new Set([path.join(steam, 'steamapps')]);
+  for (const m of readText(path.join(steam, 'steamapps', 'libraryfolders.vdf')).matchAll(/"path"\s+"([^"]+)"/g)) libs.add(path.join(m[1].replace(/\\\\/g, '\\'), 'steamapps'));
+  for (const lib of libs) {
+    let files = []; try { files = fs.readdirSync(lib).filter((f) => /^appmanifest_\d+\.acf$/i.test(f)); } catch { continue; }
+    for (const f of files) {
+      const t = readText(path.join(lib, f)), v = (k) => ((new RegExp('"' + k + '"\\s+"([^"]*)"', 'i').exec(t) || [])[1] || '');
+      if (v('installdir')) add({ name: tidy(v('name')), appid: v('appid'), dir: path.join(lib, 'common', v('installdir')), from: 'steam' });
+    }
+  }
+  // Epic Games: its install manifests
+  const epic = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+  let items = []; try { items = fs.readdirSync(epic).filter((f) => /\.item$/i.test(f)); } catch {}
+  for (const f of items) { try { const j = JSON.parse(readText(path.join(epic, f))); if (j.InstallLocation && j.bIsApplication !== false) add({ name: tidy(j.DisplayName), dir: j.InstallLocation, from: 'epic' }); } catch {} }
+  return out;
+}
+/** Installed games (cached; refreshed in the background every 10 minutes). */
+function library() {
+  if (Date.now() - libAt > 10 * 60e3 && !libBusy) { libAt = Date.now(); libBusy = scanLibrary().then((l) => { LIB = l; }).catch(() => {}).finally(() => { libBusy = null; }); }
+  return LIB;
+}
+const libraryReady = async () => { library(); if (libBusy) await libBusy; return LIB; };
+/** The installed game a program belongs to (by its folder), or null. */
+function inLibrary(exePath) {
+  if (!exePath) return null; const p = exePath.toLowerCase();
+  let best = null; for (const g of library()) { const d = g.dir.toLowerCase().replace(/\\+$/, '') + '\\'; if (p.startsWith(d) && (!best || d.length > best.dir.length)) best = g; }
+  return best;
+}
+// folders where launchers put their games (a program there, filling most of the screen, is a game)
+const GAME_DIR = /\\(steamapps\\common|epic games|gog games|gog galaxy\\games|riot games|rockstar games|ubisoft game launcher\\games|ubisoft\\ubisoft game launcher\\games|ea games|origin games|electronic arts|xboxgames|battle\.net|blizzard|games)\\/i;
+// helpers that live next to games but are not the game
+const NOT_GAME_EXE = /crash|report|unins|setup|redist|dxsetup|easyanticheat|^eac|battleye|^be(service|launcher)|anticheat|updater|webhelper|cefprocess|subprocess|bootstrap|prereq|launcher$/i;
+const inGameFolder = (exePath) => !!exePath && GAME_DIR.test(exePath);
+/** Seen as a game before (full screen once): it counts in a window too. */
+const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game); };
+
+async function learn(exe, info = {}) {
   if (!exe) return null;
   const key = exe.toLowerCase(), d = load();
-  if (d[key] && (d[key].icon || d[key].tried > Date.now() - 864e5)) return d[key];
-  const safe = exe.replace(/'/g, "''");
-  const out = await ps(`$p=(Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1).Path; if ($p) { $v=(Get-Item -LiteralPath $p).VersionInfo; Write-Output ($p + '|' + $v.ProductName + '|' + $v.FileDescription) }`);
-  const [exePath = '', product = '', desc = ''] = out.split('|');
-  let name = SPECIAL[key] || byPattern(key);
+  const lib = info.path ? inLibrary(info.path) : null;
+  const known = d[key];
+  if (known && (known.icon || known.tried > Date.now() - 864e5)) {
+    // the launcher's own name wins over what the .exe says (Steam: "ROB RUN", not "Shipping")
+    if ((lib && lib.name && known.name !== lib.name && !SPECIAL[key] && !byPattern(key)) || (info.game && !known.game)) { known.name = (lib && lib.name && !SPECIAL[key] && !byPattern(key)) ? lib.name : known.name; if (info.game) known.game = true; if (lib && lib.appid) known.appid = lib.appid; save(); }
+    return known;
+  }
+  // the helper already told us where the program is and what it calls itself; PowerShell only for older helpers
+  let exePath = info.path || '', product = info.product || '', desc = '';
+  if (!exePath) {
+    const safe = exe.replace(/'/g, "''");
+    const out = await ps(`$p=(Get-Process -Name '${safe}' -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1).Path; if ($p) { $v=(Get-Item -LiteralPath $p).VersionInfo; Write-Output ($p + '|' + $v.ProductName + '|' + $v.FileDescription) }`);
+    [exePath = '', product = '', desc = ''] = out.split('|');
+  }
+  const lib2 = lib || inLibrary(exePath);
+  let name = SPECIAL[key] || byPattern(key) || (lib2 && lib2.name) || '';
   if (!name) for (const c of [product, desc]) { const t = tidy(c); if (t && !GENERIC.test(t) && t.length > 1) { name = t; break; } }
-  const g = { name: name || '', path: exePath, icon: '', tried: Date.now() };
+  const g = { name: name || '', path: exePath, icon: '', tried: Date.now(), ...(info.game ? { game: true } : {}), ...(lib2 && lib2.appid ? { appid: lib2.appid } : {}) };
   if (exePath) {
     try {
       const img = await app.getFileIcon(exePath, { size: 'large' });
@@ -46,6 +108,15 @@ async function learn(exe) {
 const byExe = (exe) => { if (!exe) return null; const k = exe.toLowerCase(), g = load()[k], pn = byPattern(k); return g ? (pn ? { ...g, name: pn } : g) : pn ? { name: pn } : null; };
 function byName(name) { const n = String(name || '').toLowerCase(); return Object.values(load()).find((g) => g.name && g.name.toLowerCase() === n) || null; }
 
+/** Every game this PC knows for the game picker: played here first, then installed (Steam/Epic), with Steam art. */
+async function local() {
+  await libraryReady();
+  const out = [], seen = new Set(), push = (name, appid) => { const k = String(name).toLowerCase(); if (!name || seen.has(k)) return; seen.add(k); out.push({ name, cover: appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/library_600x900.jpg` : '', local: true }); };
+  for (const g of Object.values(load())) if (g.name && g.game !== false) push(g.name, g.appid);
+  for (const g of LIB) push(g.name, g.appid);
+  return out;
+}
+
 /** Names of the games played on this PC (for the games row: yours first). */
 const names = () => [...new Set(Object.values(load()).filter((g) => g.name && g.game !== false).map((g) => g.name))].slice(0, 30);
-module.exports = { learn, byExe, byName, names };
+module.exports = { learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local };
