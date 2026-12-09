@@ -12,6 +12,7 @@ const HELP_IC = {
 };
 // what changed, newest first
 const HELP_NEWS = () => [
+  ['1.3.4', HL('رسائل بريد الدعم support@qumrh.com تصل الآن كتذاكر في لوحة التحكم، ويرد عليها فريق الدعم من البرنامج', 'Mail to support@qumrh.com now arrives as tickets in the control panel, and the support team answers from the app')],
   ['1.3.3', HL('تسجيل شاشة مثل برامج البث: اختر الشاشة وانقل التسجيل لشاشة أخرى أثناء التصوير بدون إيقاف (من الرئيسية أو Alt+F5 أو أيقونة البرنامج بجانب الساعة) · تصميم أهدأ وأكثر ترتيبًا للرئيسية والمكتبة ولوحة التحكم · بريد الدعم الجديد support@qumrh.com', 'Screen recording like streaming apps: pick a screen and move the recording to another screen mid-recording without stopping (from Home, Alt+F5 or the tray icon) · A calmer, tidier Home, Library and control panel · New support e-mail support@qumrh.com')],
   ['1.3.2', HL('الموقع الآن على qumrh.com · لو أُغلقت اللعبة أو انهارت تُحفظ آخر 5 دقائق تلقائيًا (من الإعدادات العامة تغيّر المدة أو توقفها) · الثيم المختار عليه علامة واضحة، وتغيير الثيم بحركة الشعار · قنوات Discord تُحفظ في حسابك وتظهر على كل أجهزتك · زر Discord ينشر المقطع بنفسه في القناة عبر Webhook · واجهة رئيسية جديدة', 'The website now lives at qumrh.com · If your game closes or crashes, the last 5 minutes are saved by themselves (change the length or turn it off in General settings) · Your chosen theme is clearly marked, and switching themes plays a logo animation · Discord channels are kept in your account and show on all your PCs · The Discord button posts the clip to the channel by itself through a webhook · A new home screen')],
   ['1.3.1', HL('ألعاب Steam وEpic تُكتشف تلقائيًا حتى لو كانت في نافذة، بأسمائها الحقيقية · ألعاب جهازك تظهر أولًا عند اختيار لعبة للنشر، والبحث بأي جزء من الاسم · Ctrl+K: ابحث عن أي صفحة أو أمر أو لقطة أو إعداد من مكان واحد · ملخّص بعد كل جلسة لعب: كم لقطة حفظت، واضغط لمشاهدتها · تحكّم بالمكتبة من لوحة المفاتيح: الأسهم للتنقّل، Enter للفتح، F للمفضلة، F2 لإعادة التسمية، Delete للحذف · البرنامج يفتح أسرع · شاشة التحديث بنفس شكل برنامج التثبيت · الإشعارات تفتح تحت الجرس، ودوائر الألعاب في صف واحد', 'Steam and Epic games are detected automatically, even in a window, by their real names · your PC’s games come first when picking a game to post, and any part of the name finds them · Ctrl+K: reach any page, action, clip or setting from one box · a recap after each play session: how many clips you saved, click to watch them · the library by keyboard: arrows to move, Enter to open, F to star, F2 to rename, Delete to delete · Qumrh opens faster · the update window has the setup’s look · notifications open under the bell, game circles sit on one line')],
@@ -186,7 +187,7 @@ async function helpMineList(paintOnly) {
     try { MT.list = (await call('cm:api', 'GET', '/api/s/tickets')).tickets; } catch (e) { if (!MT.list.length) host.innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; return; }
     if (!host.isConnected) return;
   }
-  const ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS());
+  const ST = HELP_ST(), K = { ...Object.fromEntries(HELP_KINDS()), email: HL('بريد', 'E-mail') };
   const html = MT.list.map((x) => `<button class="tk-item mt-item ${MT.sel === x.id ? 'on' : ''}" data-mt="${x.id}" data-q="${esc((x.subject + ' ' + x.id).toLowerCase())}">
       <i class="mt-dot st-${x.status}"></i><div class="tk-ib"><div class="tk-it"><b dir="auto">${esc(x.subject)}</b><em>${helpDate(x.updated)}</em></div>
       <p dir="auto">${x.last ? (x.answered ? `<span class="mt-who">${HL('الفريق:', 'Team:')}</span> ` : '') + esc(String(x.last).slice(0, 110)) : '&nbsp;'}</p>
@@ -210,7 +211,7 @@ async function helpMinePane() {
   if (MT.sel === id && host.isConnected) mtDraw(host, r);
 }
 function mtDraw(host, r) {
-  const tk = r.ticket, ST = HELP_ST(), K = Object.fromEntries(HELP_KINDS()), open = tk.status !== 'closed', id = tk.id;
+  const tk = r.ticket, ST = HELP_ST(), K = { ...Object.fromEntries(HELP_KINDS()), email: HL('بريد', 'E-mail') }, open = tk.status !== 'closed', id = tk.id;
   const tt = $('.tt', host);
   // the same ticket is already on screen: only the conversation and the status change (what you are typing stays)
   if (tt && tt.dataset.id === id && tt.dataset.open === String(open)) {

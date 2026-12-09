@@ -4,6 +4,7 @@
 // (the person who uploads is told this before posting).
 
 import { clean as filterText } from './filter.js';
+import { parseMail, stripQuoted, buildMail } from './mime.js';
 import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey, CATALOG } from './games.js';
 export { warmGames };
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
@@ -120,7 +121,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.2-a';
+const SCHEMA_V = '1.3.4-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -167,6 +168,10 @@ async function schema(env) {
   await env.DB.prepare('ALTER TABLE auth_states ADD COLUMN link_uid TEXT').run().catch(() => {});
   await env.DB.prepare('ALTER TABLE comments ADD COLUMN reply_to TEXT').run().catch(() => {});
   await env.DB.prepare("ALTER TABLE ticket_msgs ADD COLUMN img TEXT DEFAULT ''").run().catch(() => {}); // a picture in a ticket (pictures only)
+  // 1.3.4: tickets that came by e-mail to support@qumrh.com (the sender, their private follow-up key, the last mail id)
+  for (const c of ["email TEXT DEFAULT ''", "ename TEXT DEFAULT ''", "ekey TEXT DEFAULT ''", "emsg TEXT DEFAULT ''"])
+    await env.DB.prepare(`ALTER TABLE tickets ADD COLUMN ${c}`).run().catch(() => {});
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS tickets_email ON tickets (email, updated)').run().catch(() => {});
   await env.DB.prepare("ALTER TABLE posts ADD COLUMN vis TEXT DEFAULT 'public'").run().catch(() => {}); // who can see a clip: public / followers / private
   await env.DB.prepare("ALTER TABLE users ADD COLUMN perms TEXT DEFAULT ''").run().catch(() => {}); // what the owner allowed this account (see PERMS)
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, at INTEGER, actor TEXT, action TEXT, target TEXT, detail TEXT, ip TEXT)').run().catch(() => {});
@@ -571,6 +576,7 @@ async function login(env, req, origin) {
 // ---------------- API ----------------
 export async function social(req, env, url, ctx) {
   const p = url.pathname, origin = url.origin, M = req.method;
+  { const t = /^\/api\/t\/([A-Za-z0-9]{4,16})$/.exec(p); if (t) return mailApi(req, env, url, t[1]); } // a support e-mail's own page
   if (!p.startsWith('/auth/') && !p.startsWith('/api/s/') && !p.startsWith('/m/') && !p.startsWith('/g/cover/')) return null;
   await schema(env);
   if (p.startsWith('/g/cover/')) return serveCover(env, decodeURIComponent(p.slice(9)));
@@ -1157,6 +1163,7 @@ export async function social(req, env, url, ctx) {
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
 export async function socialPage(req, env, url) {
   const p = url.pathname; let m;
+  if ((m = /^\/t\/([A-Za-z0-9]{4,16})$/.exec(p)) && req.method === 'GET') return mailPage(env, m[1], url.searchParams.get('k') || '');
   // a link's own little player (X / Twitter cards, sites that embed through oEmbed): just the clip, playing
   if ((m = /^\/e\/([A-Za-z0-9_-]{1,40})$/.exec(p))) {
     await schema(env);
@@ -1268,13 +1275,133 @@ async function tkPicSave(env, req, t, uid, staff) {
   ]);
   return J({ ok: true });
 }
+// ---------------- support@qumrh.com: e-mails become tickets in the control panel ----------------
+// A mail to support@ opens a ticket (or joins the sender's open one), the team answers it from the panel like any
+// ticket, and the sender follows the conversation on a private page (qumrh.com/t/<id>?k=…) that the first automatic
+// answer links to. When outgoing mail is switched on (the SUPPORT_MAIL send_email binding — Cloudflare's Workers Paid
+// plan), every answer from the team is also e-mailed to them.
+const SUPPORT_FROM = 'support@qumrh.com';
+const MAIL_ACK = {
+  ar: 'شكرًا لتواصلك مع دعم Qumrh! وصلتنا رسالتك وفُتحت لك تذكرة رقم #{id}. فريق الدعم سيرد عليك في أقرب وقت (عادةً خلال 24 ساعة).\n\nتابع المحادثة وردودنا هنا:\n{link}',
+  en: 'Thanks for contacting Qumrh Support! We got your message and opened ticket #{id}. The support team will answer as soon as we can (usually within 24 hours).\n\nFollow the conversation and our answers here:\n{link}',
+};
+const siteOf = (env) => env.SITE_URL || 'https://qumrh.com';
+const mailLink = (env, t) => `${siteOf(env)}/t/${t.id}?k=${t.ekey}`;
+export async function inboundEmail(message, env) {
+  await schema(env);
+  const buf = new Uint8Array(await new Response(message.raw).arrayBuffer());
+  const mm = parseMail(buf.byteLength > 3e6 ? buf.subarray(0, 3e6) : buf);
+  const addr = (mm.from.addr || String(message.from || '')).toLowerCase().trim().slice(0, 200);
+  // no loops with robots: bounces, no-reply senders and other automatic answers are dropped
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr) || /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounce)/i.test(addr) || mm.auto || addr === SUPPORT_FROM) return;
+  const body = (stripQuoted(mm.text) || mm.text || '').trim().slice(0, 4000) || '—';
+  const subject = clean(mm.subject.replace(/^((re|fwd?|aw|رد)\s*:\s*)+/i, '').replace(/\s*\[#[A-Za-z0-9]+\]\s*/g, ' ').trim(), 100) || (/[؀-ۿ]/.test(body) ? 'رسالة بالبريد' : 'E-mail message');
+  const name = clean(mm.from.name, 60);
+  const n = now();
+  // which conversation: the number in the subject, else this sender's ticket that is still open
+  let t = null; const tag = /\[#([A-Za-z0-9]{4,16})\]/.exec(mm.subject);
+  if (tag) t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ? AND email = ?').bind(tag[1], addr).first();
+  if (!t) t = await env.DB.prepare("SELECT * FROM tickets WHERE email = ? AND status != 'closed' ORDER BY updated DESC LIMIT 1").bind(addr).first();
+  if (t) {
+    const flood = await env.DB.prepare("SELECT COUNT(*) n FROM ticket_msgs WHERE tid = ? AND uid = 'mail' AND created > ?").bind(t.id, n - 3600e3).first();
+    if (flood.n >= 20) return;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, 'mail', 0, ?, ?)").bind(rnd(12), t.id, body, n),
+      env.DB.prepare("UPDATE tickets SET status = 'open', updated = ?, emsg = ? WHERE id = ?").bind(n, mm.msgid.slice(0, 300), t.id),
+    ]);
+    return;
+  }
+  const recent = await env.DB.prepare('SELECT COUNT(*) n FROM tickets WHERE email = ? AND created > ?').bind(addr, n - 864e5).first();
+  if (recent.n >= 5) return;
+  // a Qumrh account with the same e-mail also sees the ticket in the app
+  const acc = await env.DB.prepare('SELECT id FROM users WHERE lower(email) = ? LIMIT 1').bind(addr).first().catch(() => null);
+  const lang = /[؀-ۿ]/.test(subject + body) ? 'ar' : 'en';
+  t = { id: rnd(8), ekey: rnd(24) };
+  const ack = MAIL_ACK[lang].replace('{id}', t.id).replace('{link}', mailLink(env, t));
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO tickets (id, uid, kind, subject, status, info, created, updated, email, ename, ekey, emsg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(t.id, acc ? acc.id : '', 'email', subject, 'open', JSON.stringify({ lang, via: 'email' }), n, n, addr, name, t.ekey, mm.msgid.slice(0, 300)),
+    env.DB.prepare("INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, 'mail', 0, ?, ?)").bind(rnd(12), t.id, body, n),
+    env.DB.prepare("INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, '', 1, ?, ?)").bind(rnd(12), t.id, ack, n + 1),
+  ]);
+  // the automatic answer goes back as a reply to their mail (free with e-mail routing)
+  try {
+    const { EmailMessage } = await import('cloudflare:email');
+    const out = buildMail({ from: SUPPORT_FROM, to: addr, subject: `${lang === 'ar' ? 'تذكرة' : 'Ticket'} [#${t.id}] ${subject}`, text: ack, inReplyTo: mm.msgid, refs: mm.refs, auto: true });
+    await message.reply(new EmailMessage(SUPPORT_FROM, addr, out.raw));
+  } catch {}
+}
+// an answer from the team, e-mailed to the sender (only when outgoing mail is switched on)
+async function mailReply(env, t, body) {
+  if (!env.SUPPORT_MAIL) return false;
+  let lang = 'en'; try { lang = JSON.parse(t.info || '{}').lang === 'ar' ? 'ar' : 'en'; } catch {}
+  const foot = lang === 'ar' ? `\n\n—\nفريق دعم Qumrh\nللرد: رُد على هذه الرسالة أو تابع هنا ${mailLink(env, t)}` : `\n\n—\nQumrh Support\nTo answer, reply to this e-mail or continue here: ${mailLink(env, t)}`;
+  const out = buildMail({ from: SUPPORT_FROM, to: t.email, subject: `Re: [#${t.id}] ${t.subject}`, text: body + foot, inReplyTo: t.emsg || '', refs: '' });
+  const { EmailMessage } = await import('cloudflare:email');
+  await env.SUPPORT_MAIL.send(new EmailMessage(SUPPORT_FROM, t.email, out.raw));
+  return true;
+}
+// the sender's own page: read the conversation and write back (no account needed; the key in the link is the pass)
+async function mailTicket(env, id, k) {
+  if (!/^[A-Za-z0-9]{4,16}$/.test(id || '') || !/^[A-Za-z0-9]{16,40}$/.test(k || '')) return null;
+  const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(id).first();
+  return t && t.ekey && sameKey(k, t.ekey) ? t : null;
+}
+async function mailApi(req, env, url, id) {
+  await schema(env);
+  const k = url.searchParams.get('k') || '';
+  const t = await mailTicket(env, id, k); if (!t) return J({ error: 'not found' }, 404);
+  if (req.method === 'GET') return J(await ticketOut(env, t, url.origin, false));
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 4000);
+    if (!body) return J({ error: 'empty' }, 400);
+    const f = await tkFlood(env, t, 'mail', body); if (f) return J({ error: f }, 429);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, 'mail', 0, ?, ?)").bind(rnd(12), t.id, body, now()),
+      env.DB.prepare("UPDATE tickets SET status = 'open', updated = ? WHERE id = ?").bind(now(), t.id),
+    ]);
+    return J({ ok: true });
+  }
+  return J({ error: 'method' }, 405);
+}
+function mailPage(env, id, k) {
+  return new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Qumrh Support</title><link rel="icon" href="/icon.png"><style>
+@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#1e1f23;color:#f2f3f5;font:15px/1.6 'Segoe UI',system-ui,Tahoma,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;align-items:center;gap:10px;margin-bottom:22px}.top img{width:34px;height:34px;border-radius:9px}.top b{font:700 18px 'Rw',sans-serif}.top span{margin-inline-start:auto;font-size:12px;color:#9a9ca3}
+.card{background:#2b2d31;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:20px}h1{font:700 21px/1.4 'Rw',sans-serif;margin:0 0 4px}.sub{color:#9a9ca3;font-size:13px;margin:0 0 18px}
+.st{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 10px;border-radius:99px;background:rgba(255,201,60,.14);color:#ffc93c;margin-inline-start:6px}.st.closed{background:rgba(255,255,255,.08);color:#9a9ca3}
+.th{display:flex;flex-direction:column;gap:12px}.m{max-width:88%;padding:12px 14px;border-radius:14px;background:#383a40;white-space:pre-wrap;word-wrap:break-word}.m.me{align-self:flex-start;background:#313338;border:1px solid rgba(255,255,255,.08)}
+.m.s{align-self:flex-end;background:rgba(255,201,60,.10);border:1px solid rgba(255,201,60,.25)}.m h4{margin:0 0 4px;font-size:12px;color:#9a9ca3;font-weight:600}.m.s h4{color:#ffc93c}.m img{max-width:100%;border-radius:10px;display:block}
+form{margin-top:18px;display:flex;flex-direction:column;gap:10px}textarea{width:100%;min-height:110px;resize:vertical;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#1e1f23;color:inherit;font:inherit;padding:12px}
+textarea:focus{outline:0;border-color:rgba(255,201,60,.6)}button{align-self:flex-start;border:0;border-radius:11px;background:#ffc93c;color:#2b2d31;font:700 14px 'Rw',sans-serif;padding:11px 22px;cursor:pointer}button:disabled{opacity:.5}
+.err{color:#ff7b7b;font-size:13px}.gone{text-align:center;padding:50px 10px;color:#9a9ca3}a{color:#ffc93c}
+</style></head><body><div class="w"><div class="top"><img src="/icon.png" alt=""><b>Qumrh</b><span id="lbl"></span></div><div class="card" id="c"><p class="sub">…</p></div></div>
+<script>(function(){var en=!/^ar/i.test(navigator.language||'');var T=en?{lbl:'Support',sent:'You',team:'Qumrh Support',ph:'Write your reply…',send:'Send',open:'Open',answered:'Answered',closed:'Closed',gone:'This conversation was not found. Check the link in your e-mail.',err:'Could not send. Try again in a moment.',closed_p:'This ticket is closed. Writing here opens it again.'}:{lbl:'الدعم',sent:'أنت',team:'فريق دعم Qumrh',ph:'اكتب ردك…',send:'إرسال',open:'مفتوحة',answered:'تم الرد',closed:'مغلقة',gone:'لم نجد هذه المحادثة. تأكد من الرابط في بريدك.',err:'تعذر الإرسال. حاول بعد قليل.',closed_p:'هذه التذكرة مغلقة. الكتابة هنا تعيد فتحها.'};
+if(en){document.documentElement.lang='en';document.documentElement.dir='ltr';}document.getElementById('lbl').textContent=T.lbl;
+var id=${JSON.stringify(id)},k=${JSON.stringify(k)},api='/api/t/'+id+'?k='+encodeURIComponent(k),c=document.getElementById('c');
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(x){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]})}
+function when(t){try{return new Date(t).toLocaleString(en?'en':'ar',{dateStyle:'medium',timeStyle:'short'})}catch(e){return''}}
+function draw(r){var t=r.ticket;c.innerHTML='<h1 dir="auto">'+esc(t.subject)+'<span class="st '+t.status+'">'+T[t.status]+'</span></h1><p class="sub">#'+esc(t.id)+' · '+when(t.created)+'</p><div class="th">'+r.messages.map(function(m){return'<div class="m '+(m.staff?'s':'me')+'"><h4>'+(m.staff?T.team:T.sent)+' · '+when(m.created)+'</h4>'+(m.img?'<img src="'+esc(m.img)+'" alt="">':'')+'<div dir="auto">'+esc(m.body)+'</div></div>'}).join('')+'</div>'+(t.status==='closed'?'<p class="sub" style="margin-top:16px">'+T.closed_p+'</p>':'')+'<form id="f"><textarea id="b" dir="auto" maxlength="4000" placeholder="'+T.ph+'"></textarea><span class="err" id="e"></span><button id="s">'+T.send+'</button></form>';
+document.getElementById('f').onsubmit=function(ev){ev.preventDefault();var b=document.getElementById('b').value.trim();if(!b)return;var s=document.getElementById('s');s.disabled=true;
+fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:b})}).then(function(x){if(!x.ok)throw 0;return load()}).catch(function(){s.disabled=false;document.getElementById('e').textContent=T.err})}}
+function load(){return fetch(api).then(function(x){if(!x.ok)throw 0;return x.json()}).then(draw).catch(function(){c.innerHTML='<div class="gone">'+T.gone+'</div>'})}
+load();setInterval(function(){if(!document.hidden&&!(document.getElementById('b')||{}).value)load()},30000);})();</script></body></html>`,
+    { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
+
 async function ticketOut(env, t, origin, forStaff) {
   const { results } = await env.DB.prepare('SELECT m.*, u.handle, u.name, u.avatar, u.verified, u.role FROM ticket_msgs m LEFT JOIN users u ON u.id = m.uid WHERE m.tid = ? ORDER BY m.created ASC LIMIT 300').bind(t.id).all();
-  const u = forStaff ? await env.DB.prepare('SELECT id, handle, name, avatar, verified, role, email, created FROM users WHERE id = ?').bind(t.uid).first() : null;
+  const u = forStaff && t.uid ? await env.DB.prepare('SELECT id, handle, name, avatar, verified, role, email, created FROM users WHERE id = ?').bind(t.uid).first() : null;
   let info = {}; try { info = JSON.parse(t.info || '{}'); } catch {}
   return { ticket: { id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, logs: !!t.logs, info: forStaff ? info : undefined,
-    user: u ? { id: u.id, handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '', email: u.email || '', created: u.created } : undefined },
-    messages: (results || []).map((x) => ({ id: x.id, body: x.body, img: x.img ? media(origin, x.img) : '', created: x.created, staff: !!x.staff, user: { handle: x.handle || '', name: x.staff ? x.name || 'Qumrh' : x.name || '', avatar: media(origin, x.avatar), verified: !!x.verified, role: x.role || '' } })) };
+    mail: t.email ? { email: forStaff ? t.email : '', name: t.ename || '', sent: !!env.SUPPORT_MAIL } : undefined,
+    user: u ? { id: u.id, handle: u.handle, name: u.name, avatar: media(origin, u.avatar), verified: !!u.verified, role: u.role || '', email: u.email || '', created: u.created }
+      : forStaff && t.email ? { id: '', handle: '', name: t.ename || t.email, avatar: '', verified: false, role: '', email: t.email, created: 0 } : undefined },
+    messages: (results || []).map((x) => ({ id: x.id, body: x.body, img: x.img ? media(origin, x.img) : '', created: x.created, staff: !!x.staff,
+      user: x.uid === 'mail' ? { handle: '', name: t.ename || t.email || '', avatar: '', verified: false, role: '' } : { handle: x.handle || '', name: x.staff ? x.name || 'Qumrh' : x.name || '', avatar: media(origin, x.avatar), verified: !!x.verified, role: x.role || '' } })) };
 }
 
 async function admin(req, env, url) {
@@ -1524,7 +1651,7 @@ async function admin(req, env, url) {
     const { results } = await env.DB.prepare(`SELECT t.*, u.handle, u.name, u.avatar, u.verified, u.role, (SELECT body FROM ticket_msgs m WHERE m.tid = t.id AND m.uid != '' ORDER BY m.created DESC LIMIT 1) last, (SELECT COUNT(*) FROM ticket_msgs m WHERE m.tid = t.id) n FROM tickets t LEFT JOIN users u ON u.id = t.uid WHERE t.status = ? ORDER BY t.updated DESC LIMIT 200`).bind(st).all();
     const cnt = await env.DB.prepare("SELECT SUM(status = 'open') open, SUM(status = 'answered') answered, SUM(status = 'closed') closed FROM tickets").first();
     return J({ counts: { open: cnt.open || 0, answered: cnt.answered || 0, closed: cnt.closed || 0 }, tickets: (results || []).map((t) => ({ id: t.id, kind: t.kind, subject: t.subject, status: t.status, created: t.created, updated: t.updated, last: t.last === '' ? '📷' : t.last || '', messages: t.n, logs: !!t.logs,
-      user: { handle: t.handle || '', name: t.name || '', avatar: media(origin, t.avatar), verified: !!t.verified, role: t.role || '' } })) });
+      email: t.email || '', user: t.handle ? { handle: t.handle, name: t.name || '', avatar: media(origin, t.avatar), verified: !!t.verified, role: t.role || '' } : { handle: '', name: t.ename || t.email || '', avatar: '', verified: false, role: '' } })) });
   }
   if ((m = /^tickets\/([A-Za-z0-9]+)(\/logs|\/reply|\/image)?$/.exec(p))) {
     const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(m[1]).first(); if (!t) return J({ error: 'not found' }, 404);
@@ -1536,7 +1663,7 @@ async function admin(req, env, url) {
     }
     if (m[2] === '/image' && M === 'PUT') {
       const r = await tkPicSave(env, req, t, me, true);
-      if (r.status === 200) await notify(env, t.uid, me, 'ticket', t.id, '📷');
+      if (r.status === 200 && t.uid) await notify(env, t.uid, me, 'ticket', t.id, '📷');
       return r;
     }
     if (m[2] === '/reply' && M === 'POST') {
@@ -1546,8 +1673,10 @@ async function admin(req, env, url) {
       const ops = [env.DB.prepare('UPDATE tickets SET status = ?, updated = ? WHERE id = ?').bind(body ? (b.status === 'closed' ? 'closed' : 'answered') : status, now(), t.id)];
       if (body) ops.push(env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 1, ?, ?)').bind(rnd(12), t.id, me, body, now()));
       await env.DB.batch(ops);
-      if (body) await notify(env, t.uid, me, 'ticket', t.id, body.slice(0, 140));
-      return J({ ok: true });
+      if (body && t.uid) await notify(env, t.uid, me, 'ticket', t.id, body.slice(0, 140));
+      let mailed = false;
+      if (body && t.email) mailed = await mailReply(env, t, body).catch(() => false);
+      return J({ ok: true, mailed });
     }
   }
   return J({ error: 'not found' }, 404);

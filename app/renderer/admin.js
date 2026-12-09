@@ -440,12 +440,12 @@ async function adCommunity(el) {
 
 
 // ---------- tickets: help requests and logs from players (owner and Qumrh Team) ----------
-const TK_KIND = () => ({ bug: A('مشكلة', 'Problem'), recording: A('التسجيل', 'Recording'), account: A('الحساب', 'Account'), community: A('المجتمع', 'Community'), idea: A('اقتراح', 'Idea'), logs: A('سجلات', 'Logs'), other: A('أخرى', 'Other') });
+const TK_KIND = () => ({ bug: A('مشكلة', 'Problem'), recording: A('التسجيل', 'Recording'), account: A('الحساب', 'Account'), community: A('المجتمع', 'Community'), idea: A('اقتراح', 'Idea'), logs: A('سجلات', 'Logs'), email: A('بريد', 'E-mail'), other: A('أخرى', 'Other') });
 const TK_ST = () => ({ open: A('مفتوحة', 'Open'), answered: A('تم الرد', 'Answered'), closed: A('مغلقة', 'Closed') });
 async function adTickets(el) {
   AD.tst = AD.tst || 'open';
   const ST = TK_ST();
-  el.innerHTML = adHead(A('التذاكر', 'Tickets'), A('طلبات المساعدة والسجلات المرسلة من التطبيق. الرد يصل للاعب في الإشعارات.', 'Help requests and logs sent from the app. A reply reaches the player in their notifications.'))
+  el.innerHTML = adHead(A('التذاكر', 'Tickets'), A('طلبات المساعدة من التطبيق ورسائل support@qumrh.com. الرد يصل للاعب في الإشعارات، ولمن راسلنا بالبريد على صفحة تذكرته.', 'Help requests from the app and mail to support@qumrh.com. A reply reaches players in their notifications, and e-mail senders on their ticket page.'))
     + `<div class="tk-page"><aside class="tk-side-list"><div class="cm-tabs tk-tabs">${['open', 'answered', 'closed'].map((k) => `<button class="${AD.tst === k ? 'on' : ''}" data-tst="${k}">${ST[k]} <span class="num" data-tsc="${k}">·</span></button>`).join('')}</div>
       <div class="tk-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="tk-q" placeholder="${A('ابحث بالعنوان أو اللاعب أو الرقم', 'Search by subject, player or number')}" dir="auto"></div>
       <div class="tk-list" id="tk-list"><div class="cm-load sm"><div class="spin"></div></div></div></aside>
@@ -470,10 +470,10 @@ function adTkDraw(host, r) {
   const b = $('#ad-tn'); if (b) { b.hidden = !r.counts.open; b.textContent = r.counts.open; }
   for (const k of ['open', 'answered', 'closed']) { const c = $(`[data-tsc="${k}"]`); if (c) c.textContent = r.counts[k] || 0; }
   AD_TK = r.tickets;
-  host.innerHTML = r.tickets.map((x) => `<button class="tk-item ${AD.tkSel === x.id ? 'on' : ''}" data-tk="${x.id}" data-q="${esc((x.subject + ' ' + (x.user.handle || '') + ' ' + (x.user.name || '') + ' ' + x.id).toLowerCase())}">
+  host.innerHTML = r.tickets.map((x) => `<button class="tk-item ${AD.tkSel === x.id ? 'on' : ''}" data-tk="${x.id}" data-q="${esc((x.subject + ' ' + (x.user.handle || '') + ' ' + (x.user.name || '') + ' ' + (x.email || '') + ' ' + x.id).toLowerCase())}">
       ${avatarHtml(x.user, 36)}<div class="tk-ib"><div class="tk-it"><b dir="auto">${esc(x.subject)}</b><em>${adDate(x.updated, true)}</em></div>
       <p dir="auto">${esc(String(x.last || '').slice(0, 110))}</p>
-      <div class="tk-im"><span class="ad-tag k-${x.kind === 'logs' ? 'user' : 'post'}">${K[x.kind] || x.kind}</span>${x.logs ? `<span class="ad-tag">${A('سجلات', 'Logs')}</span>` : ''}<bdi>@${esc(x.user.handle || '?')}</bdi></div></div></button>`).join('')
+      <div class="tk-im"><span class="ad-tag k-${x.kind === 'logs' ? 'user' : 'post'}">${K[x.kind] || x.kind}</span>${x.logs ? `<span class="ad-tag">${A('سجلات', 'Logs')}</span>` : ''}<bdi>${x.user.handle ? '@' + esc(x.user.handle) : esc(x.email || '?')}</bdi></div></div></button>`).join('')
     || adEmpty(ICA.tickets, A('لا توجد تذاكر هنا', 'No tickets here'));
   for (const x of r.tickets.slice(0, 8)) if (!sapiKept('tickets/' + x.id, 10 * 60e3)) sapi('tickets/' + x.id).catch(() => {}); // the first tickets open at once
   $$('[data-tk]', host).forEach((x) => (x.onclick = () => { if (AD.tkSel === x.dataset.tk) return; AD.tkSel = x.dataset.tk; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === x)); adTkPane(); }));
@@ -508,20 +508,21 @@ async function adTicket(id, host) {
     const html = `<div class="tt${m ? ' tt-modal' : ''}" data-id="${esc(id)}" data-st="${tk.status}">
       <header class="tt-head"><div class="tt-ttl"><div class="tt-tags"><span class="ad-tag">${K[tk.kind] || tk.kind}</span><span class="ad-tag st-${tk.status}">${ST[tk.status]}</span></div>
           <h3 dir="auto">${esc(tk.subject)}</h3><p class="tt-sub"><span class="num">#${esc(tk.id)}</span> · ${adDate(tk.created, true)}${info.version ? ` · Qumrh ${esc(info.version)}` : ''}</p></div>
-        <button class="tt-who" type="button" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 34)}<span><b dir="auto">${esc(u.name || u.handle || '')}</b><em><bdi>@${esc(u.handle || '')}</bdi></em></span></button>
+        <button class="tt-who" type="button" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 34)}<span><b dir="auto">${esc(u.name || u.handle || '')}</b><em><bdi>${u.handle ? '@' + esc(u.handle) : esc(u.email || '')}</bdi></em></span></button>
         <div class="tt-acts">${tk.logs ? `<button class="btn sm ghost" id="tk-logs">${A('السجلات', 'Logs')}</button>` : ''}
           ${tk.status !== 'closed' ? `<button class="btn sm ghost" data-tks="closed">${A('إغلاق التذكرة', 'Close ticket')}</button>` : `<button class="btn sm ghost" data-tks="open">${A('إعادة فتحها', 'Reopen')}</button>`}
           ${m ? `<button class="btn sm ghost" data-close>✕</button>` : ''}</div></header>
       <div class="tt-body">
         <div class="tt-thread" id="tk-chat"></div>
         <aside class="tt-side">
-          <div class="tt-user" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 72)}<b dir="auto">${nameHtml(u)}</b><span><bdi>@${esc(u.handle || '')}</bdi></span>
-            ${u.created ? `<em>${A('عضو منذ', 'Member since')} ${adDate(u.created)}</em>` : ''}<button class="btn sm ghost" type="button">${A('الملف الشخصي', 'Profile')}</button></div>
+          <div class="tt-user" data-tkprof="${esc(u.handle || '')}">${avatarHtml(u, 72)}<b dir="auto">${nameHtml(u)}</b><span><bdi>${u.handle ? '@' + esc(u.handle) : esc(u.email || '')}</bdi></span>
+            ${u.created ? `<em>${A('عضو منذ', 'Member since')} ${adDate(u.created)}</em>` : ''}${u.handle ? `<button class="btn sm ghost" type="button">${A('الملف الشخصي', 'Profile')}</button>` : ''}</div>
+          ${tk.mail ? `<div class="tt-card"><h4>${A('وصلت بالبريد', 'Came by e-mail')}</h4><p class="hint" dir="ltr" style="word-break:break-all">${esc(tk.mail.email || '')}</p><p class="hint">${tk.mail.sent ? A('ردك يُرسل لبريده، ويظهر أيضًا على صفحة متابعة تذكرته.', 'Your answer is e-mailed to them and also shows on their ticket page.') : A('ردك يظهر للمرسل على صفحة متابعة تذكرته (الرابط وصله في أول رد تلقائي)، ويقدر يرد منها.', 'Your answer shows on the sender’s ticket page (the link was in the first automatic answer), and they can reply there.')}</p></div>` : ''}
           ${rows.length ? `<div class="tt-card"><h4>${A('جهاز اللاعب', 'Player’s PC')}</h4><dl class="tt-info">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd dir="auto" title="${esc(v)}">${esc(v)}</dd></div>`).join('')}</dl></div>` : ''}
           <div class="tt-card"><h4>${A('السجلات', 'Logs')}</h4>${tk.logs ? `<button class="btn sm" id="tk-logs2">${A('عرض السجلات', 'View logs')}</button>` : `<p class="hint">${A('لم تُرسل سجلات مع هذه التذكرة.', 'No logs were sent with this ticket.')}</p>`}</div>
         </aside>
       </div>
-      ${ttCompHtml({ id: 'tk-f', taId: 'tk-t', ph: A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications'),
+      ${ttCompHtml({ id: 'tk-f', taId: 'tk-t', ph: tk.mail ? A('اكتب ردك… يصل للمرسل كفريق دعم Qumrh', 'Write your reply… it reaches the sender from Qumrh Support') : A('اكتب ردك… يصل للاعب في الإشعارات', 'Write your reply… it reaches the player in their notifications'),
         top: `<div class="tt-can" id="tk-can"><span>${A('ردود جاهزة', 'Ready replies')}</span><i class="spin"></i></div>`,
         left: `<label class="tt-check"><input type="checkbox" id="tk-cl"><i></i><span>${A('أغلق التذكرة بعد الرد', 'Close the ticket after replying')}</span></label>` })}</div>`;
     if (tt) tt.outerHTML = html; else R.innerHTML = html;
