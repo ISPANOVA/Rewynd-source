@@ -828,7 +828,7 @@ function cmGifPicker(kind, picked) {
 }
 function cmEditProfile(u) {
   const colors = ['#ffc93c', '#ff5b3a', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
-  let accent = u.accent || '', cur = { ...u }, frame = (CM.me && CM.me.frame) || '';
+  let accent = u.accent || '', cur = { ...u }, frame = (CM.me && CM.me.frame) || '', picChanged = false;
   const m = modal(`<div class="pe">
       <h3>${cmT('edit')}</h3>
       <div class="pe-prev">
@@ -844,7 +844,7 @@ function cmEditProfile(u) {
       <div class="cm-fl"><span>${cmT('frame')}</span><div class="pe-frames">${cmFrameChoices(cur)}</div></div>
       <p class="pe-note">${icon('i-info')}<span>${t('pe_note')}</span><button class="pe-go" id="pe-acct">${t('s_account')}</button></p>
       <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pe-save">${cmT('save')}</button></div>
-    </div>`);
+    </div>`, { onClose: () => { if (picChanged && CM.view === 'profile' && CM.me && CM.profileHandle === CM.me.handle) cmProfile(CM.me.handle); } });
   const ban = $('#pe-ban', m.el);
   const paint = () => { ban.setAttribute('style', cmBanStyle({ ...cur, accent })); };
   $$('[data-c]', m.el).forEach((b) => (b.onclick = () => { accent = b.dataset.c; $$('[data-c]', m.el).forEach((x) => x.classList.toggle('on', x === b)); paint(); }));
@@ -853,7 +853,7 @@ function cmEditProfile(u) {
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#pe-acct', m.el).onclick = () => { m.close(); openAccountSettings(); };
   const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
-  const took = (kind, me) => { if (!me) return; CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); };
+  const took = (kind, me) => { if (!me) return; picChanged = true; CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); };
   $('#pe-av', m.el).onclick = () => cmPickSource('avatar', () => img('avatar'), (me) => took('avatar', me));
   ban.onclick = () => cmPickSource('banner', () => img('banner'), (me) => took('banner', me));
   const fm = $('#pe-folm', m.el); if (fm) { const sync = () => { $('#pe-foll', m.el).hidden = fm.value !== 'label'; }; fm.onchange = sync; sync(); }
