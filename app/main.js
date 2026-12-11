@@ -485,38 +485,44 @@ const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size
 const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
 
 try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf); if (st.size > 6e6) { const n = 2e6, fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); fs.writeFileSync(lf, b); } } catch {}
+async function applySettings(patch) {
+  patch = { ...(patch || {}) }; delete patch.socialToken; // the sign-in is only changed by signing in or out
+  const before = JSON.stringify(CAPTURE_KEYS.map((k) => settings.load()[k])), beforeMode = settings.load().captureMode;
+  let s = settings.save(patch);
+  const wanted = [...s.hotkeys, ...s.voice.phrases].map((x) => x.monitor).filter((m) => m !== undefined && m !== null && m !== 'all').map(Number);
+  if (wanted.length) {
+    const mons = [...new Set([...s.monitors, ...wanted])].sort();
+    if (mons.length !== s.monitors.length || s.monitorMode !== 'separate') s = settings.save({ monitors: mons, monitorMode: 'separate' });
+  }
+  const hkChanged = ['hotkeys', 'recordHotkey', 'screenHotkey', 'screenshotHotkey', 'regionHotkey', 'overlayHotkey', 'markHotkey', 'replayHotkey'].some((k) => k in patch);
+  const failed = hkChanged ? registerHotkeys() : [];
+  if ('clipsDir' in patch) watchClips();
+  if ('phone' in patch) phone.start();
+  if ('cleanupDays' in patch || 'cleanupMinFreeGB' in patch) library.cleanup().then((n) => n && send('thumbs', true)).catch(() => {});
+  if ('startWithWindows' in patch) { if (STORE) shell.openExternal('ms-settings:startupapps'); else app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] }); }
+  if ('voice' in patch || 'audio' in patch) voice.start();
+  const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
+  if (modeCh) manualOn = false;
+  if (modeCh && gamesOnly() && recorder.running && !gameRun) await recorder.stop(); // game only, and no game open: wait for one
+  else if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
+  else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun && signedIn()) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
+  if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
+  if (modeCh) send('status', recorder.status());
+  buildTray();
+  const { socialToken: _tk, ...shown } = s;
+  return { settings: { ...shown, signedIn: !!_tk }, failedHotkeys: failed };
+}
+async function toggleBuffer() {
+  if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); }
+  if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); }
+  buildTray(); send('status', recorder.status()); return recorder.status();
+}
 function ipc() {
   // only Qumrh's own pages (loaded from the app files) may talk to the main process
   const h = (ch, fn) => ipcMain.handle(ch, async (_e, ...a) => { if (!ownFrame(_e)) return { ok: false, error: 'denied' }; try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
 
   h('settings:get', () => { const { socialToken, ...rest } = settings.load(); return { ...rest, signedIn: !!socialToken }; }); // the sign-in never goes to the page
-  h('settings:set', async (patch) => {
-    patch = { ...(patch || {}) }; delete patch.socialToken; // the sign-in is only changed by signing in or out
-    const before = JSON.stringify(CAPTURE_KEYS.map((k) => settings.load()[k])), beforeMode = settings.load().captureMode;
-    let s = settings.save(patch);
-    const wanted = [...s.hotkeys, ...s.voice.phrases].map((x) => x.monitor).filter((m) => m !== undefined && m !== null && m !== 'all').map(Number);
-    if (wanted.length) {
-      const mons = [...new Set([...s.monitors, ...wanted])].sort();
-      if (mons.length !== s.monitors.length || s.monitorMode !== 'separate') s = settings.save({ monitors: mons, monitorMode: 'separate' });
-    }
-    const hkChanged = ['hotkeys', 'recordHotkey', 'screenHotkey', 'screenshotHotkey', 'regionHotkey', 'overlayHotkey', 'markHotkey', 'replayHotkey'].some((k) => k in patch);
-    const failed = hkChanged ? registerHotkeys() : [];
-    if ('clipsDir' in patch) watchClips();
-    if ('phone' in patch) phone.start();
-    if ('cleanupDays' in patch || 'cleanupMinFreeGB' in patch) library.cleanup().then((n) => n && send('thumbs', true)).catch(() => {});
-    if ('startWithWindows' in patch) { if (STORE) shell.openExternal('ms-settings:startupapps'); else app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] }); }
-    if ('voice' in patch || 'audio' in patch) voice.start();
-    const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
-    if (modeCh) manualOn = false;
-    if (modeCh && gamesOnly() && recorder.running && !gameRun) await recorder.stop(); // game only, and no game open: wait for one
-    else if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
-    else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun && signedIn()) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
-    if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
-    if (modeCh) send('status', recorder.status());
-    buildTray();
-    const { socialToken: _tk, ...shown } = s;
-    return { settings: { ...shown, signedIn: !!_tk }, failedHotkeys: failed };
-  });
+  h('settings:set', (patch) => applySettings(patch));
 
   h('rec:status', () => recorder.status());
   h('rec:save', (sec, mon) => saveClip(sec, 'button', null, mon ?? 'all'));
@@ -524,7 +530,7 @@ function ipc() {
   h('rec:screen', (i) => switchScreen(Number(i)));
   h('rec:pause', () => recorder.recordPause());
   h('rec:screenshot', async () => { const out = await recorder.screenshot(); try { const im = nativeImage.createFromPath(out); if (!im.isEmpty()) clipboard.writeImage(im); } catch {} return out; });
-  h('rec:toggleBuffer', async () => { if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); } if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); } buildTray(); return recorder.status(); });
+  h('rec:toggleBuffer', () => toggleBuffer());
   h('rec:redetect', async () => { recorder.encoder = null; recorder.capture = null; await recorder.restart(); return recorder.status(); });
 
   h('lib:list', async () => (await library.list()).map(withUrl));
@@ -553,6 +559,7 @@ function ipc() {
   h('lib:captions', (file, opts) => library.captions(file, opts, (p) => send('progress', { kind: 'captions', p })));
   h('lib:cleanupNow', () => library.cleanup());
   h('phone:info', () => phone.info());
+  h('phone:newLink', () => phone.newLink());
   h('lib:compress', async (file, opts) => { const out = await library.compress(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'compress', p })); await library.register({ file: out, game: opts.game, source: 'compress' }); return out; });
 
   h('share:config', () => share.config());
@@ -667,7 +674,7 @@ function ipc() {
   h('snip:done', (r) => snipDone(r));
   h('snip:cancel', () => { snipImg = null; if (snipWin) try { snipWin.close(); } catch {} return true; });
   h('overlay:close', () => { ovOpen = false; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); return true; });
-  h('overlay:app', () => { ovOpen = false; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); createWindow(); return true; });
+  h('overlay:app', (page) => { ovOpen = false; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); createWindow(); const go = () => send('open-library', { view: page === 'settings' ? 'settings' : 'library' }); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); return true; });
   h('rec:region', () => { setTimeout(regionShot, 250); return true; });
   h('rec:shot', () => takeShot());
   h('hk:suspend', (on) => { if (on) { globalShortcut.unregisterAll(); if (keyHelper) { const k = keyHelper; keyHelper = null; try { k.kill(); } catch {} } } else registerHotkeys(); return true; });
@@ -842,6 +849,8 @@ function watchClips() {
 phone.init({
   list: () => library.list(), status: () => recorder.status(),
   save: (sec) => saveClip(sec, 'phone'), shot: () => takeShot(), rec: () => toggleRecording(),
+  replay: () => toggleBuffer(), screen: (i) => switchScreen(i),
+  set: (patch) => applySettings(patch).then(() => send('settings-changed', true)), // only the few keys phone.js lets through
   log: (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} },
 });
 

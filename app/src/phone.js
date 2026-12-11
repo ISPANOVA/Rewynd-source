@@ -25,8 +25,11 @@ function token() {
 }
 function info() {
   const s = settings.load();
-  return { enabled: !!s.phone.enabled, running: !!server, url: server ? `http://${lanIp()}:${port}/?k=${token()}` : '', port };
+  return { enabled: !!s.phone.enabled, running: !!server, url: server ? `http://${lanIp()}:${port}/?k=${token()}` : '', port, ip: lanIp(), control: s.phone.control !== false, library: s.phone.library !== false, seen: lastSeen };
 }
+// a new private link: the old one stops working at once (for a lost or shared phone)
+function newLink() { const s = settings.load(); settings.save({ phone: { ...s.phone, token: crypto.randomBytes(12).toString('hex') } }); lastSeen = 0; return info(); }
+let lastSeen = 0;
 
 function stop() { if (server) { try { server.close(); } catch {} server = null; } }
 function start() {
@@ -52,12 +55,21 @@ async function handle(req, res) {
     if (!safeEq(u.searchParams.get('k'), settings.load().phone.token)) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('Qumrh: open the link shown in the app.'); }
     const k = u.searchParams.get('k');
     if (u.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(page(k)); }
+    const s = settings.load(), canCtl = s.phone.control !== false, canLib = s.phone.library !== false;
+    lastSeen = Date.now();
     if (u.pathname === '/api/state') {
       const st = hooks.status ? hooks.status() : {};
-      const s = settings.load();
-      const clips = (hooks.list ? await hooks.list() : []).sort((a, b) => b.created - a.created).slice(0, 1000).map((c) => ({ name: c.name, game: c.game, type: c.type, duration: c.duration, created: c.created, size: c.size, thumb: !!c.thumb, fav: !!c.favorite }));
-      return json(res, 200, { v: version, lang: s.language, theme: s.theme || 'rewynd', running: !!st.running, rec: !!st.recording, saving: !!st.saving, hotkeys: s.hotkeys.map((h) => h.seconds), clips });
+      const clips = (canLib && hooks.list ? await hooks.list() : []).sort((a, b) => b.created - a.created).slice(0, 1000).map((c) => ({ name: c.name, game: c.game, type: c.type, duration: c.duration, created: c.created, size: c.size, thumb: !!c.thumb, fav: !!c.favorite }));
+      return json(res, 200, { v: version, lang: s.language, theme: s.theme || 'rewynd', running: !!st.running, rec: !!st.recording, recSince: st.recording ? st.recording.since : 0, saving: !!st.saving,
+        hotkeys: s.hotkeys.map((h) => h.seconds), buffer: s.bufferSeconds, mic: !!(s.audio && s.audio.mic), mode: s.captureMode || 'game', device: !!s.captureDevice,
+        screen: st.screen, screens: st.screens || 1, control: canCtl, library: canLib, clips });
     }
+    if (req.method === 'POST' && /^\/api\//.test(u.pathname) && !canCtl) return json(res, 403, { error: 'control off' });
+    if (!canLib && (u.pathname === '/thumb' || u.pathname === '/file')) { res.writeHead(403); return res.end(); }
+    if (req.method === 'POST' && u.pathname === '/api/replay') { hooks.replay && await hooks.replay(); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && u.pathname === '/api/screen') { hooks.screen && hooks.screen(Number(u.searchParams.get('i')) || 0); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && u.pathname === '/api/mic') { hooks.set && await hooks.set({ audio: { ...s.audio, mic: !s.audio.mic } }); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && u.pathname === '/api/mode') { const m = u.searchParams.get('m'); if (['screen', 'game', 'window', 'device'].includes(m) && hooks.set) await hooks.set({ captureMode: m }); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/save') { const sec = Math.max(5, Math.min(3600, Number(u.searchParams.get('s')) || 60)); hooks.save && hooks.save(sec); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/shot') { hooks.shot && hooks.shot(); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/rec') { hooks.rec && hooks.rec(); return json(res, 200, { ok: true }); }
@@ -95,4 +107,4 @@ function page(k) {
   return fs.readFileSync(path.join(__dirname, 'phone.html'), 'utf8').replace('__KEY__', JSON.stringify(k));
 }
 
-module.exports = { init, start, stop, info, changed };
+module.exports = { init, start, stop, info, changed, newLink };

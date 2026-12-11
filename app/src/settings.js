@@ -67,7 +67,7 @@ function defaults() {
     theme: 'rewynd',              // colour theme of the app
     vibrate: true,               // controller buzz when something is saved         // where the in-game notice appears: tr | tl | br | bl
     facecam: { enabled: false, device: '', corner: 'br', size: 24 }, // camera in a corner of the clip (size = % of width)
-    phone: { enabled: false, port: 7878, token: '' }, // control from a phone on the same Wi-Fi
+    phone: { enabled: false, port: 7878, token: '', control: true, library: true }, // control from a phone on the same Wi-Fi
     startWithWindows: true,
     startMinimized: true,
     soundCue: true,

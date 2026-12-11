@@ -1221,9 +1221,7 @@ async function renderSettings() {
       ${setting(t('s_organize'), t('s_organize_d'), sw('s-org', s.organizeByGame))}
       ${setting(t('s_cleanup'), t('s_cleanup_d'), `<div class="row"><select id="s-clean">${[0, 7, 14, 30, 60, 90].map((d) => opt(d, s.cleanupDays || 0, d ? `${d} ${t('days')}` : t('never'))).join('')}</select><button class="btn sm" id="s-cleannow">${t('clean_now')}</button></div>`)}
     </div>
-    <div class="card"><h2>${t('s_overlay')}</h2>
-      ${setting(t('s_corner'), t('s_corner_d'), `<select id="s-corner">${['tr', 'tl', 'br', 'bl'].map((c) => opt(c, s.overlayCorner || 'tr', t('c_' + c))).join('')}</select>`)}
-    </div>
+    <div class="card" hidden></div>
     <div class="card"><h2>${t('s_facecam')}</h2>
       ${setting(t('s_facecam_on'), t('s_facecam_d'), sw('fc-on', s.facecam && s.facecam.enabled))}
       <div id="fc-more" class="${s.facecam && s.facecam.enabled ? '' : 'hidden'}">
@@ -1232,9 +1230,13 @@ async function renderSettings() {
         ${setting(t('s_cam_size'), '', `<select id="fc-size">${[16, 20, 24, 30, 36].map((x) => opt(x, (s.facecam || {}).size || 24, x + '%')).join('')}</select>`)}
       </div>
     </div>
-    <div class="card"><h2>${t('s_phone')}</h2>
-      ${setting(t('s_phone_on'), t('s_phone_d'), sw('ph-on', s.phone && s.phone.enabled))}
+    <div class="card ph2-card"><h2>${t('s_phone')}</h2>
+      <div class="ph2-hero ${s.phone && s.phone.enabled ? 'on' : ''}">${setting(t('s_phone_on'), t('ph_sub'), sw('ph-on', s.phone && s.phone.enabled))}</div>
       <div id="ph-link"></div>
+      <div class="ph2-opts ${s.phone && s.phone.enabled ? '' : 'hidden'}">
+        ${setting(t('ph_ctl'), t('ph_ctl_d'), sw('ph-ctl', !s.phone || s.phone.control !== false))}
+        ${setting(t('ph_lib'), t('ph_lib_d'), sw('ph-lib', !s.phone || s.phone.library !== false))}
+      </div>
     </div>
     <div class="card"><h2>${t('s_general')}</h2>
       <div class="setting" style="display:block"><div class="txt"><b>${t('s_theme')}</b><span>${t('s_theme_d')}</span></div>
@@ -1296,7 +1298,6 @@ async function renderSettings() {
   $('#s-org').onchange = (e) => saveSettings({ organizeByGame: e.target.checked });
   $('#s-clean').onchange = (e) => saveSettings({ cleanupDays: Number(e.target.value) || 0 });
   $('#s-cleannow').onclick = async () => { const n = await call('lib:cleanupNow').catch(() => 0); flash(`${t('cleaned')}: ${n || 0}`); refreshClips(); };
-  $('#s-corner').onchange = (e) => saveSettings({ overlayCorner: e.target.value });
   // facecam
   const fc = (patch) => saveSettings({ facecam: { ...S.settings.facecam, ...patch } });
   $('#fc-on').onchange = async (e) => { $('#fc-more').classList.toggle('hidden', !e.target.checked); await fc({ enabled: e.target.checked }); if (e.target.checked) fillCams(); };
@@ -1316,11 +1317,32 @@ async function renderSettings() {
   if (s.facecam && s.facecam.enabled) fillCams();
   // phone
   const showPhone = async () => {
+    const box = $('#ph-link'); if (!box) return;
     const i = await call('phone:info').catch(() => null);
-    $('#ph-link').innerHTML = i && i.url ? `<div class="linkbox" style="margin-top:8px"><input type="text" readonly dir="ltr" value="${esc(i.url)}"><button class="btn" id="ph-copy">${icon('i-copy')} ${t('copy')}</button></div>` : '';
-    if ($('#ph-copy')) $('#ph-copy').onclick = () => { call('share:copyText', i.url); flash(t('copied')); };
+    const on = !!(i && i.enabled);
+    $('.ph2-hero')?.classList.toggle('on', on); $('.ph2-opts')?.classList.toggle('hidden', !on);
+    if (!on) {
+      box.innerHTML = `<div class="ph2-feat">${[['i-rec', 'ph_f1', 'ph_f1d'], ['i-play', 'ph_f2', 'ph_f2d'], ['i-dl', 'ph_f3', 'ph_f3d']].map(([ic, a, b]) => `<div><i>${icon(ic)}</i><b>${t(a)}</b><span>${t(b)}</span></div>`).join('')}</div>`;
+      return;
+    }
+    if (!i.url) { box.innerHTML = `<div class="ph2-err">${icon('i-info')}<span>${t('ph_err')}</span></div>`; return; }
+    const ago = i.seen ? Math.max(0, Math.round((Date.now() - i.seen) / 60000)) : -1;
+    let qr = ''; try { qr = window.qrSvg(i.url); } catch {}
+    box.innerHTML = `<div class="ph2-link">
+      <div class="ph2-qr">${qr}<span>${t('ph_scan')}</span></div>
+      <div class="ph2-side">
+        <div class="ph2-st ${ago >= 0 && ago < 2 ? 'live' : ''}"><i></i>${ago < 0 ? t('ph_never') : ago < 2 ? t('ph_now') : t('ph_seen').replace('{n}', durTxt(ago * 60))}</div>
+        <ol class="ph2-steps"><li><b>${t('ph_s1')}</b><span>${t('ph_s1d')}</span></li><li><b>${t('ph_s2')}</b><span>${t('ph_s2d')}</span></li><li><b>${t('ph_s3')}</b><span>${t('ph_s3d')}</span></li></ol>
+        <div class="linkbox"><input type="text" readonly dir="ltr" value="${esc(i.url)}"><button class="btn" id="ph-copy">${icon('i-copy')} ${t('copy')}</button></div>
+        <div class="ph2-acts"><button class="btn sm" id="ph-new">${icon('i-refresh')} ${t('ph_new')}</button><span>${t('ph_new_d')}</span></div>
+      </div></div>
+      <p class="ph2-tip">${icon('i-info')}<span>${t('ph_fw')}</span></p>`;
+    $('#ph-copy').onclick = () => { call('share:copyText', i.url); flash(t('copied')); };
+    $('#ph-new').onclick = async () => { await call('phone:newLink').catch(() => {}); S.settings = await call('settings:get'); flash(t('ph_new_ok')); showPhone(); };
   };
   $('#ph-on').onchange = async (e) => { await saveSettings({ phone: { ...S.settings.phone, enabled: e.target.checked } }); setTimeout(showPhone, 400); };
+  $('#ph-ctl').onchange = (e) => saveSettings({ phone: { ...S.settings.phone, control: e.target.checked } });
+  $('#ph-lib').onchange = (e) => saveSettings({ phone: { ...S.settings.phone, library: e.target.checked } });
   showPhone();
   if ($('#s-hook')) $('#s-hook').onchange = (e) => saveSettings({ discordWebhook: e.target.value.trim() });
   $('#g-lang').onchange = async (e) => { await saveSettings({ language: e.target.value }, true); applyLang(); renderStatus(); go(S.view); };
@@ -1494,10 +1516,10 @@ function stagger(root) {
 }
 const SUB = () => [
   ['grp', t('grp_rec')], ['hotkeys', t('nav_hotkeys'), 'i-key'], ['voice', t('nav_voice'), 'i-voice'],
-  ['set:0', t('s_capture'), 'i-cam'], ['set:1', t('s_audio'), 'i-voice'], ['set:2', t('s_storage'), 'i-folder'], ['set:3', t('s_overlay'), 'i-full'],
-  ['set:4', t('s_facecam'), 'i-cam'], ['set:5', t('s_phone'), 'i-link'],
+  ['set:0', t('s_capture'), 'i-cam'], ['set:1', t('s_audio'), 'i-voice'], ['set:2', t('s_storage'), 'i-folder'],
+  ['set:4', t('s_facecam'), 'i-cam'], ['set:5', t('s_phone'), 'i-phone'],
   ['grp', t('grp_app')], ['set:7', t('s_account'), 'i-user'], ['set:6', t('s_general'), 'i-gear'], ['about', t('nav_about'), 'i-info']];
-const SET_ICON = ['i-cam', 'i-voice', 'i-folder', 'i-full', 'i-cam', 'i-link', 'i-gear', 'i-user'];
+const SET_ICON = ['i-cam', 'i-voice', 'i-folder', 'i-full', 'i-cam', 'i-phone', 'i-gear', 'i-user'];
 function renderSub(view) {
   const on = ['settings', 'hotkeys', 'voice', 'about'].includes(view);
   document.body.classList.toggle('has-sub', on);
@@ -1521,7 +1543,7 @@ const SET_GROUPS = [
   [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-br', '#s-cursor'], true]],
   [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
   [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
-  null, null, null,
+  null, null, [['ph_can', ['#ph-ctl', '#ph-lib']]],
   [['sg_look', ['.themes3', '#g-motion', '#g-lang']], ['sg_start', ['#g-start', '#g-min', '#g-auto', '#g-battery']], ['sg_notes', ['#g-dnotes', '#g-hint', '#g-sound']], ['sg_clips', ['#g-closesave', '#g-dc', '#g-imp']]],
 ];
 function groupSettings() {
@@ -1561,7 +1583,7 @@ function oneSection() {
   if ((S.setQ || '').trim()) return setSearch();
   const vv = $('#view-settings'); if (vv) { vv.classList.remove('searching'); $$(':scope > .card', vv).forEach((c) => (c.style.display = '')); $$('.setting, .sg', vv).forEach((r) => (r.style.display = '')); $('.set-none', vv)?.remove(); }
   const v = $('#view-settings'); const cards = $$(':scope > .card', v); if (!cards.length) return;
-  v.classList.add('one'); const i = Math.min(S.sec || 0, cards.length - 1);
+  v.classList.add('one'); if (S.sec === 3) S.sec = 0; const i = Math.min(S.sec || 0, cards.length - 1);
   cards.forEach((c, k) => c.classList.toggle('sel', k === i));
   const h2 = $('h2', cards[i]); $('.set-head', v)?.remove();
   const head = document.createElement('div'); head.className = 'set-head';
@@ -1656,8 +1678,9 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   window.smrh.on('voice-heard', (s) => { const m = $('#v-last'); if (m) { m.textContent = (s.hit ? '✓ ' : '') + s.text + (s.fromPc ? ' — ' + t('v_frompc') : ''); m.style.color = s.hit && !s.fromPc ? 'var(--ok)' : ''; } });
   window.smrh.on('voice-model', (s) => { const b = $('#v-model'); if (b && s.p != null) b.style.width = Math.round(s.p * 100) + '%'; if (s.done && S.view === 'voice') renderVoice(); });
   window.smrh.on('clips-changed', () => refreshClips());
+  window.smrh.on('settings-changed', async () => { S.settings = await call('settings:get'); renderStatus(); if (S.view === 'home' || (S.view === 'settings' && !document.activeElement?.matches('input,select'))) go(S.view); });
   // the recap after a game: its clips in the library
-  window.smrh.on('open-library', async (d) => { await refreshClips().catch(() => {}); S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
+  window.smrh.on('open-library', async (d) => { if (d && d.view === 'settings') { S.sec = 0; go('settings'); return; } await refreshClips().catch(() => {}); S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
   window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); const st = $('#view-library .lstats'); if (S.view === 'library' && st) st.outerHTML = statsHtml(); });
   window.smrh.on('update', (u) => { if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u); });
   window.smrh.on('log', (m) => console.log('[engine]', m));
