@@ -3645,3 +3645,4 @@ html[data-mode=light] .ed3-bar .timecode { background: #1a1b1f; }
 .gp-more { display: grid; place-items: center; min-height: 20px; }
 .gp-spin { width: 24px; height: 24px; margin: 10px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--gold); animation: spin .8s linear infinite; }
 .gp-empty { padding: 50px 10px; color: var(--muted); font-size: 13.5px; text-align: center; }
+.gp-opts b, .gp-opts span { color: var(--text); } .gp-opts span { color: var(--muted); }

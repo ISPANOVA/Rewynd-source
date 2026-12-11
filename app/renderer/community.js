@@ -713,7 +713,7 @@ async function cmProfile(handle) {
     <div class="pf pf2" style="--pa:${acc}">
       <div class="pf2-ban" style="${cmBanStyle(u)}"><div class="pf2-shade"></div>
         <button class="pf2-back" id="cm-back" title="${cmT('back')}">${icon('i-arrow')}</button>
-        ${u.isMe ? `<button class="pf2-ban-ed" id="cm-ban">${icon('i-cam')}<span>${cmT('banner')}</span></button>` : ''}</div>
+</div>
       <section class="pf2-head">
         <div class="pf2-row">
           <div class="pf2-av">${avatarHtml(u, 132)}${u.isMe ? `<button class="pf2-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
@@ -749,7 +749,7 @@ async function cmProfile(handle) {
     $('#cm-edit').onclick = () => cmEditProfile(u);
     $('#cm-acct').onclick = () => openAccountSettings();
     const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cmTb(); cmProfile(me.handle); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
-    $('#cm-av').onclick = () => img('avatar'); $('#cm-ban').onclick = () => img('banner');
+    $('#cm-av').onclick = () => cmPickSource('avatar', () => img('avatar'), (me) => { if (me) { CM.me = me; cmTb(); cmProfile(me.handle); } });
   }
 }
 
