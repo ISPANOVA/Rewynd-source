@@ -483,12 +483,15 @@ class Recorder extends EventEmitter {
   }
 
   /** Join buffer pieces into one clip (stream copy = instant). The sound comes from the audio pieces of the same moments. */
-  async joinSegments(segs, out, tag, wantSeconds = 0) {
-    try { return await this.joinOnce(segs, out, tag, wantSeconds); }
+  async joinSegments(segs, finalOut, tag, wantSeconds = 0) {
+    // written under a hidden .part name and renamed only when complete: the library never sees a half-made clip (no flicker)
+    const out = finalOut + '.part';
+    try { await this.joinOnce(segs, out, tag, wantSeconds); }
     catch (e) { // the newest piece may still be open for writing: try again without it
-      if (segs.length > 1 && /\.mp4$/.test(segs[segs.length - 1].n)) return this.joinOnce(segs.slice(0, -1), out, tag, wantSeconds);
-      throw e;
+      if (!(segs.length > 1 && /\.mp4$/.test(segs[segs.length - 1].n))) throw e;
+      await this.joinOnce(segs.slice(0, -1), out, tag, wantSeconds);
     }
+    try { fs.renameSync(out, finalOut); } catch (e) { fs.copyFileSync(out, finalOut); try { fs.unlinkSync(out); } catch {} }
   }
   async joinOnce(segs, out, tag, wantSeconds = 0) {
     const mk = (list) => { const f = path.join(os.tmpdir(), `rewynd_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
@@ -522,9 +525,9 @@ class Recorder extends EventEmitter {
     }
     let ts = aList ? [] : ['-fflags', '+genpts', '-avoid_negative_ts', 'make_zero'];
     const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', ...inputs, ...maps, '-c', 'copy', '-bsf:a', 'aac_adtstoasc',
-      ...ts, '-movflags', '+faststart', ...meta, out], { timeout: 120000 });
+      ...ts, '-movflags', '+faststart', ...meta, '-f', 'mp4', out], { timeout: 120000 });
     for (const f of [vList, aList]) if (f) try { fs.unlinkSync(f); } catch {}
-    if (!r.ok) throw new Error(r.stderr || 'join failed');
+    if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(r.stderr || 'join failed'); }
     // exact length: pieces start on keyframes (every 2 s); the extra start is hidden with an mp4 edit list (no re-encode, ~1 s)
     if (wantSeconds > 0) {
       const pr = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostdin', '-i', out], { timeout: 20000 });

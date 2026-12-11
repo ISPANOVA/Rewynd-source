@@ -766,7 +766,7 @@ function renderLibrary() {
   $('#lib-pick').onclick = () => { S.delSel = S.delSel ? null : new Set(); S.selecting = false; renderLibrary(); };
   if ($('#sel-all')) $('#sel-all').onclick = () => { $$('#view-library .clip').forEach((el) => S.delSel.add(el.dataset.file)); renderLibrary(); };
   if ($('#ls-free')) $('#ls-free').onclick = freeSpaceDialog;
-  if (!S._diskAt || Date.now() - S._diskAt > 60000) { S._diskAt = Date.now(); call('lib:disk').then((d) => { const was = JSON.stringify(S.disk); S.disk = d; if (S.view === 'library' && JSON.stringify(d) !== was) renderLibrary(); }).catch(() => {}); }
+  if (!S._diskAt || Date.now() - S._diskAt > 60000) { S._diskAt = Date.now(); call('lib:disk').then((d) => { const was = JSON.stringify(S.disk); S.disk = d; const st = $('#view-library .lstats'); if (S.view === 'library' && JSON.stringify(d) !== was && st && S.clips.length) st.outerHTML = statsHtml(); }).catch(() => {}); }
   $$('[data-bulk]').forEach((b) => (b.onclick = async () => {
     const files = [...S.delSel], kind = b.dataset.bulk;
     if (kind === 'montage') { S.selecting = true; S.picked = files.filter((f) => (S.clips.find((c) => c.file === f) || {}).type === 'video').sort((a, b2) => (S.clips.find((c) => c.file === a).created - S.clips.find((c) => c.file === b2).created)); S.delSel = null; return renderLibrary(); }
@@ -802,12 +802,28 @@ function renderLibrary() {
 }
 
 async function refreshClips(force) {
+  const before = new Map((S.clips || []).map((c) => [c.file, c]));
   S.clips = await call('lib:list');
   // redraw only when the list really changed (a clip that is still being finished must not make the page flicker)
-  const sig = S.clips.map((c) => c.file + '|' + c.size + '|' + c.duration + '|' + (c.thumbUrl ? 1 : 0) + '|' + c.favorite + '|' + (c.share ? 1 : 0)).join('\n');
-  if (!force && sig === S._clipSig) return; S._clipSig = sig;
-  if (S.view === 'library') renderLibrary();
-  if (S.view === 'home') renderHome();
+  const key = (c) => c.file + '|' + c.duration + '|' + (c.thumbUrl ? 1 : 0) + '|' + c.favorite + '|' + (c.share ? 1 : 0) + '|' + c.name;
+  const sig = S.clips.map(key).join('\n'), files = S.clips.map((c) => c.file).join('\n');
+  if (!force && sig === S._clipSig) return;
+  const sameFiles = files === S._clipFiles; S._clipSig = sig; S._clipFiles = files;
+  if (S.view === 'library') {
+    // same clips, only a detail changed (a thumbnail arrived, a star, a link): update just those cards in place
+    const root = $('#view-library');
+    if (!force && sameFiles && root && root.querySelector('.clip')) {
+      for (const c of S.clips) {
+        const old = before.get(c.file); if (old && key(old) === key(c)) continue;
+        const el = $$('.clip', root).find((x) => x.dataset.file === c.file); if (!el) continue;
+        const tmp = document.createElement('div'); tmp.innerHTML = clipCard(c).trim(); const nu = tmp.firstElementChild;
+        el.replaceWith(nu); bindClipCards(nu.parentElement);
+      }
+      return;
+    }
+    renderLibrary();
+  }
+  if (S.view === 'home' && !sameFiles) renderHome();
 }
 
 // ---------------- SHARE ----------------
@@ -1240,6 +1256,7 @@ async function renderSettings() {
     </div>
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
   if (typeof renderAccount === 'function') renderAccount();
+  groupSettings();
 
   // monitors
   $$('[data-prev]').forEach(async (ph) => { const u = await call('sys:screenPreview', Number(ph.dataset.prev), 640).catch(() => '') || await call('sys:monitorPreview', Number(ph.dataset.prev)).catch(() => ''); if (u) ph.outerHTML = `<img src="${u}">`; });
@@ -1499,18 +1516,50 @@ function pop(root) {
   clearTimeout(root._pt); root._pt = setTimeout(() => root.classList.remove('pop'), 700);
 }
 /** settings search: every matching row from every section, the rest hidden */
+// settings are shown in small labelled groups (what belongs together sits together); rarely touched ones fold away
+const SET_GROUPS = [
+  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-br', '#s-cursor'], true]],
+  [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
+  [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
+  null, null, null,
+  [['sg_look', ['.themes3', '#g-motion', '#g-lang']], ['sg_start', ['#g-start', '#g-min', '#g-auto', '#g-battery']], ['sg_notes', ['#g-dnotes', '#g-hint', '#g-sound']], ['sg_clips', ['#g-closesave', '#g-dc', '#g-imp']]],
+];
+function groupSettings() {
+  const v = $('#view-settings'); if (!v) return;
+  const cards = $$(':scope > .card', v);
+  SET_GROUPS.forEach((groups, i) => {
+    const card = cards[i]; if (!card || !groups) return;
+    const rowOf = (sel) => { const el = $(sel, card); return el && el.closest('.setting'); };
+    const used = new Set();
+    for (const [k, sels, fold] of groups) {
+      const rows = sels.map(rowOf).filter((r) => r && !used.has(r)); if (!rows.length) continue;
+      rows.forEach((r) => used.add(r));
+      const g = document.createElement(fold ? 'details' : 'div'); g.className = 'sg' + (fold ? ' fold' : '');
+      g.innerHTML = fold ? `<summary class="sg-h"><span>${t(k)}</span><i></i></summary>` : `<div class="sg-h"><span>${t(k)}</span></div>`;
+      rows[0].before(g); const box = document.createElement('div'); box.className = 'sg-b'; g.appendChild(box); rows.forEach((r) => box.appendChild(r));
+    }
+  });
+  // sliders show their level
+  $$('input[type=range]', v).forEach((r) => {
+    if (r.nextElementSibling && r.nextElementSibling.classList.contains('rv')) return;
+    const o = document.createElement('output'); o.className = 'rv num'; const up = () => { o.textContent = Math.round(Number(r.value) * 100) + '%'; r.style.backgroundSize = (100 * (r.value - r.min) / (r.max - r.min)) + '% 100%'; };
+    r.after(o); up(); r.addEventListener('input', up);
+    const wrap = document.createElement('span'); wrap.className = 'rng'; r.before(wrap); wrap.append(r, o);
+  });
+}
 function setSearch() {
   const v = $('#view-settings'), q = (S.setQ || '').trim().toLowerCase(); if (!v) return;
   const cards = $$(':scope > .card', v);
   if (!q) { $$('.setting', v).forEach((r) => (r.style.display = '')); v.classList.remove('searching'); return oneSection(); }
   v.classList.remove('one'); v.classList.add('searching'); $('.set-head', v)?.remove();
   let n = 0;
-  cards.forEach((c) => { let any = false; $$('.setting', c).forEach((r) => { const hit = r.textContent.toLowerCase().includes(q) || ($('h2', c)?.textContent || '').toLowerCase().includes(q); r.style.display = hit ? '' : 'none'; if (hit) { any = true; n++; } }); c.style.display = any ? '' : 'none'; });
+  cards.forEach((c) => { let any = false; $$('.setting', c).forEach((r) => { const hit = r.textContent.toLowerCase().includes(q) || ($('h2', c)?.textContent || '').toLowerCase().includes(q); r.style.display = hit ? '' : 'none'; if (hit) { any = true; n++; } }); c.style.display = any ? '' : 'none';
+    $$('.sg', c).forEach((g) => { const vis = $$('.setting', g).some((r) => r.style.display !== 'none'); g.style.display = vis ? '' : 'none'; if (vis && g.tagName === 'DETAILS') g.open = true; }); });
   let e = $('.set-none', v); if (!n) { if (!e) { e = document.createElement('div'); e.className = 'set-none'; v.appendChild(e); } e.textContent = t('set_none'); } else if (e) e.remove();
 }
 function oneSection() {
   if ((S.setQ || '').trim()) return setSearch();
-  const vv = $('#view-settings'); if (vv) { vv.classList.remove('searching'); $$(':scope > .card', vv).forEach((c) => (c.style.display = '')); $$('.setting', vv).forEach((r) => (r.style.display = '')); $('.set-none', vv)?.remove(); }
+  const vv = $('#view-settings'); if (vv) { vv.classList.remove('searching'); $$(':scope > .card', vv).forEach((c) => (c.style.display = '')); $$('.setting, .sg', vv).forEach((r) => (r.style.display = '')); $('.set-none', vv)?.remove(); }
   const v = $('#view-settings'); const cards = $$(':scope > .card', v); if (!cards.length) return;
   v.classList.add('one'); const i = Math.min(S.sec || 0, cards.length - 1);
   cards.forEach((c, k) => c.classList.toggle('sel', k === i));
@@ -1609,7 +1658,7 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   window.smrh.on('clips-changed', () => refreshClips());
   // the recap after a game: its clips in the library
   window.smrh.on('open-library', async (d) => { await refreshClips().catch(() => {}); S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
-  window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); if (S.view === 'library') renderLibrary(); });
+  window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); const st = $('#view-library .lstats'); if (S.view === 'library' && st) st.outerHTML = statsHtml(); });
   window.smrh.on('update', (u) => { if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u); });
   window.smrh.on('log', (m) => console.log('[engine]', m));
   const u = await call('upd:get'); if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u);

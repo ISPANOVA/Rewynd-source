@@ -708,24 +708,25 @@ async function cmProfile(handle) {
   const acc = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
   const since = fmtSince(u.created, S.settings.language === 'en');
   const posts = u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts;
-  const stat = (k, v, list) => `<div class="pf-stat ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : ''}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></div>`;
+  const stat = (k, v, list) => `<button class="pf2-st ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : 'tabindex="-1"'}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></button>`;
   root.innerHTML = `
-    <div class="pf" style="--pa:${acc}">
-      <div class="pf-ban" style="${cmBanStyle(u)}"><button class="pf-back" id="cm-back" title="${cmT('back')}">${icon('i-arrow')}</button>${u.isMe ? `<button class="pf-ban-ed" id="cm-ban">${icon('i-cam')}<span>${cmT('banner')}</span></button>` : ''}</div>
-      <section class="pf-card">
-        <div class="pf-top">
-          <div class="pf-av">${avatarHtml(u, 118)}${u.isMe ? `<button class="pf-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
-          <div class="pf-acts">${u.isMe ? `<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ghost ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
-            : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ghost ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ghost ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
+    <div class="pf pf2" style="--pa:${acc}">
+      <div class="pf2-ban" style="${cmBanStyle(u)}"><div class="pf2-shade"></div>
+        <button class="pf2-back" id="cm-back" title="${cmT('back')}">${icon('i-arrow')}</button>
+        ${u.isMe ? `<button class="pf2-ban-ed" id="cm-ban">${icon('i-cam')}<span>${cmT('banner')}</span></button>` : ''}</div>
+      <section class="pf2-head">
+        <div class="pf2-row">
+          <div class="pf2-av">${avatarHtml(u, 132)}${u.isMe ? `<button class="pf2-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
+          <div class="pf2-acts">${u.isMe ? `<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
+            : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
-        <div class="pf-id">
+        <div class="pf2-id">
           <h1>${nameHtml(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv num" id="pf-lv" title="${cmT('lv')}">Lv ${u.level.level}</button>` : ''}</h1>
-          <div class="pf-sub"><bdi dir="ltr" class="pf-h">@${esc(u.handle)}</bdi><span class="pf-dot"></span><span class="pf-since">${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
-          ${u.bio ? `<p class="pf-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf-bio muted">${cmT('bio_empty')}</p>` : ''}
-          ${Object.keys(u.gids || {}).length ? `<div class="pf-gids">${Object.entries(u.gids).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}</div>` : ''}
-          ${Object.keys(u.links || {}).length ? `<div class="pf-links">${Object.entries(u.links).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>` : ''}
+          <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
+          ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf2-bio muted">${cmT('bio_empty')}</p>` : ''}
+          <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>
+          <div class="pf2-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf2-st"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
         </div>
-        <div class="pf-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf-stat fl-lab"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
       </section>
       <div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="reposts">${ICO.repost}${cmT('tab_reposts')}</button>${u.isMe ? `<button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n" id="pf-tn" hidden>${cmT('saved_only')}</span>` : ''}</div>
       <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
@@ -784,6 +785,7 @@ function cmEditProfile(u) {
         <button class="pe-ban" id="pe-ban" style="${cmBanStyle(cur)}"><span>${icon('i-cam')} ${cmT('banner')}</span></button>
         <button class="pe-av" id="pe-av" title="${cmT('avatar')}">${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i></button>
       </div>
+      <p class="pe-gif">${S.settings.language === 'en' ? 'Use any picture for your photo and cover — an animated GIF works too.' : 'اختر أي صورة لصورتك وغلافك — وتقدر تستخدم GIF متحرك كمان.'}</p>
       <label class="cm-fl"><span>${cmT('f_name')}</span><input id="pe-name" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
       ${CM.me && CM.me.owner ? `<div class="pe-own"><div class="cm-fl"><span>${cmT('joined_on')}</span>${dateFields(u.created, 'pe-jd')}</div>
         <div class="cm-fl"><span>${cmT('fol_show')}</span><div class="pe-fol"><select id="pe-folm"><option value="real">${cmT('fol_real')}</option><option value="hide" ${CM.me.hideFollowers ? 'selected' : ''}>${cmT('fol_hide')}</option><option value="label" ${!CM.me.hideFollowers && CM.me.followersLabel ? 'selected' : ''}>${cmT('fol_label')}</option></select><input id="pe-foll" maxlength="16" dir="auto" placeholder="∞" value="${esc(CM.me.followersLabel || '')}"></div><em class="cm-hint">${cmT('fol_d')}</em></div></div>` : ''}

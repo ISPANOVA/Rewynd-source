@@ -50,6 +50,13 @@ function adRail() {
   if (n.hidden && S.view === 'admin') go('home');
 }
 
+// the panel's pages in a few labelled groups (only the ones this person may open)
+function adNavGroups() {
+  const all = TABS(), by = (keys) => all.filter(([k]) => keys.includes(k));
+  return [['', by(['overview'])], [A('الدعم', 'Support'), by(['tickets'])], [A('الإشراف', 'Moderation'), by(['reports', 'verify', 'clips', 'bans'])],
+    [A('المجتمع', 'Community'), by(['users', 'community'])], [A('النظام', 'System'), by(['logs', 'updates', 'links'])],
+    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'community', 'logs', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
+}
 async function renderAdmin() {
   const root = $('#view-admin');
   if (!adStaff()) { root.innerHTML = ''; return go('home'); }
@@ -58,7 +65,7 @@ async function renderAdmin() {
     <div class="ad">
       <aside class="ad-side">
         <div class="ad-who">${avatarHtml(CM.me, 40)}<div><b>${nameHtml(CM.me)}</b><span>${adOwner() ? A('لوحة التحكم', 'Control panel') : A('لوحة الإدارة', 'Staff panel')}</span></div></div>
-        <nav class="ad-nav">${TABS().map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : k === 'tickets' ? '<i id="ad-tn" hidden></i>' : k === 'verify' ? '<i id="ad-vn" hidden></i>' : ''}</button>`).join('')}</nav>
+        <nav class="ad-nav">${adNavGroups().map(([g, tabs]) => `${g ? `<div class="ad-ng">${g}</div>` : ''}${tabs.map(([k, l]) => `<button class="${AD.tab === k ? 'on' : ''}" data-adt="${k}" title="${esc(l)}">${ICA[k]}<span>${l}</span>${k === 'reports' ? '<i id="ad-rn" hidden></i>' : k === 'tickets' ? '<i id="ad-tn" hidden></i>' : k === 'verify' ? '<i id="ad-vn" hidden></i>' : ''}</button>`).join('')}`).join('')}</nav>
       </aside>
       <section class="ad-main" id="ad-main"><div class="cm-load"><div class="spin"></div></div></section>
     </div>`;

@@ -769,8 +769,8 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/me\/(avatar|banner)$/.exec(p)) && M === 'PUT') {
     if (!uid) return need();
-    const ct = req.headers.get('content-type') || ''; if (!/^image\/(png|jpeg|webp)$/.test(ct)) return J({ error: 'png, jpg or webp' }, 400);
-    const buf = await req.arrayBuffer(); if (buf.byteLength > MAX_IMG) return J({ error: 'too big' }, 413);
+    const ct = req.headers.get('content-type') || ''; if (!/^image\/(png|jpeg|webp|gif)$/.test(ct)) return J({ error: 'png, jpg, webp or gif' }, 400);
+    const buf = await req.arrayBuffer(); if (buf.byteLength > (ct === 'image/gif' ? 8 * 1024 ** 2 : MAX_IMG)) return J({ error: 'too big' }, 413); // animated GIFs may be bigger
     const key = `s/i/${uid}/${m[1]}-${rnd(6)}`;
     const old = await env.DB.prepare(`SELECT ${m[1]} k FROM users WHERE id = ?`).bind(uid).first();
     await makeRoom(env, buf.byteLength);

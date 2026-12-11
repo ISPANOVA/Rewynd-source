@@ -173,8 +173,25 @@ async function cover(id, at) {
 /** Profile picture or banner from a file the person picked (made smaller first). */
 async function image(kind, file) {
   const bin = require('./bin');
+  const av = kind === 'avatar';
+  // a GIF stays animated (cropped, up to 8 s, smaller frames until it fits); anything else becomes a sharp JPEG
+  if (/\.gif$/i.test(file)) {
+    const tries = av ? [[256, 15], [200, 12], [160, 10]] : [[960, 12], [800, 10], [640, 8]];
+    for (const [w, fps] of tries) {
+      const h = av ? w : Math.round(w / 3), out = path.join(os.tmpdir(), `rewynd-${kind}-${Date.now()}.gif`);
+      const vf = `fps=${fps},scale=${w}:${h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${w}:${h},split[a][b];[a]palettegen=max_colors=${av ? 128 : 160}:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`;
+      const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-t', '8', '-i', file, '-filter_complex', vf, '-loop', '0', out], { timeout: 60000 });
+      if (!r.ok || !fs.existsSync(out)) continue;
+      const buf = fs.readFileSync(out); try { fs.unlinkSync(out); } catch {}
+      if (buf.length > 7.5 * 1024 * 1024) continue;
+      const res = await share.request(`${cloud()}/api/s/me/${kind}`, { method: 'PUT', headers: { authorization: 'Bearer ' + token(), 'content-type': 'image/gif', 'content-length': buf.length }, body: buf });
+      const j = res.json() || {}; if (res.status >= 400) throw new Error(j.error || 'HTTP ' + res.status);
+      return j.me;
+    }
+    throw new Error('IMAGE');
+  }
   const out = path.join(os.tmpdir(), `rewynd-${kind}-${Date.now()}.jpg`);
-  const vf = kind === 'avatar' ? "scale=320:320:force_original_aspect_ratio=increase,crop=320:320" : "scale=1500:500:force_original_aspect_ratio=increase,crop=1500:500";
+  const vf = av ? "scale=400:400:force_original_aspect_ratio=increase,crop=400:400" : "scale=1800:600:force_original_aspect_ratio=increase,crop=1800:600";
   const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-frames:v', '1', '-vf', vf, '-q:v', '3', out], { timeout: 20000 });
   if (!r.ok || !fs.existsSync(out)) throw new Error('IMAGE');
   const buf = fs.readFileSync(out); try { fs.unlinkSync(out); } catch {}

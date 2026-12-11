@@ -57,6 +57,21 @@ async function renderHelp() {
   $('#hp-fix').onclick = helpRepair;
   $('#hp-mine').onclick = () => helpMine();
   $('#hp-mail').onclick = () => call('sys:open', 'mailto:support@qumrh.com');
+  // questions open and close smoothly (height + fade), one at a time
+  $$('.hp2-item', root).forEach((d) => {
+    const sum = $('summary', d), body = $('p', d);
+    sum.onclick = (e) => {
+      e.preventDefault(); if (d._anim) return;
+      const open = !d.open;
+      if (open) { $$('.hp2-item[open]', root).forEach((o) => o !== d && o._close && o._close()); d.open = true; }
+      const h = body.scrollHeight;
+      d._anim = body.animate(open ? [{ height: '0px', opacity: 0, paddingBottom: '0px' }, { height: h + 'px', opacity: 1, paddingBottom: getComputedStyle(body).paddingBottom }]
+        : [{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0, paddingBottom: '0px' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      d.classList.toggle('opening', open);
+      d._anim.onfinish = () => { d._anim = null; if (!open) d.open = false; d.classList.remove('opening'); };
+    };
+    d._close = () => { if (d.open && !d._anim) sum.onclick(new Event('click')); };
+  });
   $('#hp-q').oninput = (e) => {
     const q = e.target.value.trim().toLowerCase(); let n = 0;
     $$('.hp2-item', root).forEach((d) => { const ok = !q || q.split(/\s+/).every((w) => d.dataset.q.includes(w)); d.hidden = !ok; if (ok) n++; if (q && ok && n === 1) d.open = true; });
