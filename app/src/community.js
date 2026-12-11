@@ -200,6 +200,33 @@ async function image(kind, file) {
   return j.me;
 }
 
+/** Profile picture or cover from a GIF picked in the GIF search (downloaded first, then made smaller like any GIF). */
+const GIF_HOST = /(^|\.)(klipy\.com|klipy\.co|giphy\.com)$/i;
+function fetchGif(u, left = 3) {
+  const https = require('https');
+  return new Promise((resolve, reject) => {
+    let url; try { url = new URL(u); } catch { return reject(new Error('IMAGE')); }
+    if (url.protocol !== 'https:' || !GIF_HOST.test(url.hostname)) return reject(new Error('IMAGE'));
+    const req = https.get(url, { timeout: 20000, headers: { 'user-agent': 'Qumrh' } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && left > 0) { res.resume(); return fetchGif(new URL(res.headers.location, url).href, left - 1).then(resolve, reject); }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('IMAGE')); }
+      const parts = []; let n = 0;
+      res.on('data', (c) => { n += c.length; if (n > 20 * 1024 * 1024) { req.destroy(); reject(new Error('too big')); } else parts.push(c); });
+      res.on('end', () => resolve(Buffer.concat(parts)));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('IMAGE'))); req.on('error', reject);
+  });
+}
+async function imageUrl(kind, u) {
+  if (kind !== 'avatar' && kind !== 'banner') throw new Error('IMAGE');
+  const buf = await fetchGif(u);
+  if (buf.slice(0, 4).toString('latin1') !== 'GIF8') throw new Error('IMAGE');
+  const tmp = path.join(os.tmpdir(), `rewynd-pick-${Date.now()}.gif`);
+  fs.writeFileSync(tmp, buf);
+  try { return await image(kind, tmp); } finally { try { fs.unlinkSync(tmp); } catch {} }
+}
+
 /** Link Google or Discord to the account that is signed in (sign in with either one afterwards). */
 async function link(provider) {
   const r = await api('POST', '/api/s/link', { provider });
@@ -218,4 +245,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, link, signedIn: () => !!token() };
+module.exports = { cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token() };

@@ -669,6 +669,9 @@ function ipc() {
     return community.image(kind, r.filePaths[0]);
   });
 
+  h('cm:gifs', (q, page) => community.api('GET', `/api/s/gifs?q=${encodeURIComponent(String(q || '').slice(0, 60))}&page=${Math.max(1, Number(page) || 1)}&loc=${(app.getLocaleCountryCode() || 'us').toLowerCase()}`));
+  h('cm:imageUrl', (kind, url) => community.imageUrl(kind, String(url || '')));
+
   h('voice:state', () => voice.state());
   h('voice:download', () => voice.download());
   h('snip:done', (r) => snipDone(r));

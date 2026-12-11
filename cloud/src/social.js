@@ -767,6 +767,7 @@ export async function social(req, env, url, ctx) {
     await env.DB.prepare('INSERT OR IGNORE INTO game_icons (name, key, created) VALUES (?, ?, ?)').bind(name, key, now()).run();
     return J({ ok: true });
   }
+  if (p === '/api/s/gifs' && M === 'GET') { if (!uid) return need(); return gifSearch(env, url, uid); }
   if ((m = /^\/api\/s\/me\/(avatar|banner)$/.exec(p)) && M === 'PUT') {
     if (!uid) return need();
     const ct = req.headers.get('content-type') || ''; if (!/^image\/(png|jpeg|webp|gif)$/.test(ct)) return J({ error: 'png, jpg, webp or gif' }, 400);
@@ -1740,4 +1741,43 @@ async function admin(req, env, url) {
     }
   }
   return J({ error: 'not found' }, 404);
+}
+
+// ---- GIF search for profile pictures and covers (like the picker in chat apps) ----
+// Uses KLIPY (KLIPY_KEY) or GIPHY (GIPHY_KEY), whichever secret is set; results are cached for a few minutes.
+const pickUrl = (o) => (o && typeof o === 'object' && typeof o.url === 'string' && /^https:\/\//.test(o.url) ? o : null);
+function klipyItem(it) {
+  const f = it && (it.file || it.files); if (!f) return null;
+  const sz = (k) => f[k] || {};
+  const prev = pickUrl(sz('sm').webp) || pickUrl(sz('sm').gif) || pickUrl(sz('md').webp) || pickUrl(sz('md').gif) || pickUrl(sz('xs').gif) || pickUrl(f.webp) || pickUrl(f.gif);
+  const full = pickUrl(sz('hd').gif) || pickUrl(sz('md').gif) || pickUrl(sz('sm').gif) || pickUrl(f.gif);
+  if (!prev || !full) return null;
+  return { id: String(it.slug || it.id || full.url), title: String(it.title || '').slice(0, 80), preview: prev.url, url: full.url, w: Number(prev.width) || 200, h: Number(prev.height) || 150 };
+}
+function giphyItem(it) {
+  const im = it && it.images; if (!im) return null;
+  const prev = pickUrl(im.fixed_width_downsampled) || pickUrl(im.fixed_width), full = pickUrl(im.downsized_medium) || pickUrl(im.original);
+  if (!prev || !full) return null;
+  return { id: String(it.id), title: String(it.title || '').slice(0, 80), preview: prev.url, url: full.url, w: Number(prev.width) || 200, h: Number(prev.height) || 150 };
+}
+async function gifSearch(env, url, uid) {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 60), page = Math.max(1, Math.min(20, Number(url.searchParams.get('page')) || 1)), per = 30;
+  const loc = /^[a-z]{2}$/.test(url.searchParams.get('loc') || '') ? url.searchParams.get('loc') : 'us';
+  let api;
+  if (env.KLIPY_KEY) {
+    api = `https://api.klipy.com/api/v1/${encodeURIComponent(env.KLIPY_KEY)}/gifs/${q ? 'search' : 'trending'}?page=${page}&per_page=${per}&customer_id=${encodeURIComponent(uid)}&locale=${loc}&content_filter=medium&format_filter=gif,webp` + (q ? '&q=' + encodeURIComponent(q) : '');
+  } else if (env.GIPHY_KEY) {
+    api = `https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}?api_key=${encodeURIComponent(env.GIPHY_KEY)}&limit=${per}&offset=${(page - 1) * per}&rating=pg-13&bundle=messaging_non_clips` + (q ? '&q=' + encodeURIComponent(q) : '');
+  } else return J({ error: 'gifs off', items: [] }, 503);
+  const cache = caches.default, ck = new Request(`https://gif-cache.qumrh/${env.KLIPY_KEY ? 'k' : 'g'}/${loc}/${page}/${encodeURIComponent(q.toLowerCase())}`);
+  const hit = await cache.match(ck).catch(() => null);
+  if (hit) return J(await hit.json());
+  let j;
+  try { const r = await fetch(api, { headers: { accept: 'application/json' } }); if (!r.ok) return J({ error: 'gif search failed', items: [] }, 502); j = await r.json(); } catch { return J({ error: 'gif search failed', items: [] }, 502); }
+  let items, more;
+  if (env.KLIPY_KEY) { const d = (j && j.data) || {}; items = (Array.isArray(d.data) ? d.data : []).filter((x) => !x.type || x.type === 'gif').map(klipyItem).filter(Boolean); more = !!d.has_next; }
+  else { items = (Array.isArray(j.data) ? j.data : []).map(giphyItem).filter(Boolean); const pg = j.pagination || {}; more = (pg.offset || 0) + (pg.count || 0) < (pg.total_count || 0); }
+  const out = { items, more, page };
+  await cache.put(ck, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=600' } })).catch(() => {});
+  return J(out);
 }

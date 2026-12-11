@@ -776,6 +776,56 @@ function readDateFields(root, id) {
   return Number.isFinite(d.getTime()) ? d.getTime() : null;
 }
 const fmtSince = (ms, en) => { const d = new Date(ms); return d.toLocaleDateString(en ? 'en-GB' : 'ar-EG', d.getFullYear() <= 0 ? { month: 'long', year: 'numeric', era: 'short' } : { month: 'long', year: 'numeric' }); };
+// where a new profile picture or cover comes from: a file on this PC, or any GIF from the search (like chat apps)
+function cmPickSource(kind, fromFile, picked) {
+  const en = S.settings.language === 'en', av = kind === 'avatar';
+  const m = modal(`<div class="gp-src"><h3>${av ? (en ? 'Change profile picture' : 'تغيير الصورة الشخصية') : (en ? 'Change cover' : 'تغيير الغلاف')}</h3>
+    <div class="gp-opts"><button data-s="file"><i>${icon('i-folder')}</i><b>${en ? 'Upload a picture' : 'رفع صورة'}</b><span>${en ? 'PNG, JPG, WEBP or GIF from your PC' : 'PNG أو JPG أو WEBP أو GIF من جهازك'}</span></button>
+      <button data-s="gif"><i class="gp-gi">GIF</i><b>${en ? 'Choose a GIF' : 'اختيار GIF'}</b><span>${en ? 'Search animated GIFs from everywhere' : 'ابحث عن أي GIF متحرك في العالم'}</span></button></div></div>`);
+  $('[data-s=file]', m.el).onclick = () => { m.close(); fromFile(); };
+  $('[data-s=gif]', m.el).onclick = () => { m.close(); cmGifPicker(kind, picked); };
+}
+const GIF_TAGS = [['trending', 'الأكثر رواجًا', 'Trending', ''], ['gaming', 'ألعاب', 'Gaming'], ['anime', 'أنمي', 'Anime'], ['gg', 'GG', 'GG'], ['funny', 'مضحك', 'Funny'], ['cat', 'قطط', 'Cats'],
+  ['fire', 'نار', 'Fire'], ['aesthetic', 'جمالي', 'Aesthetic'], ['dance', 'رقص', 'Dance'], ['football', 'كرة قدم', 'Football'], ['cars', 'سيارات', 'Cars'], ['space', 'فضاء', 'Space']];
+function cmGifPicker(kind, picked) {
+  const en = S.settings.language === 'en', av = kind === 'avatar';
+  let q = '', page = 1, more = false, busy = false, seq = 0, taking = false, timer = null;
+  const m = modal(`<div class="gp ${av ? 'av' : 'ban'}"><h3>${en ? 'Choose a GIF' : 'اختر GIF'}<span>${av ? (en ? 'for your profile picture' : 'لصورتك الشخصية') : (en ? 'for your cover' : 'لغلافك')}</span></h3>
+    <label class="gp-q">${icon('i-search')}<input id="gp-q" type="search" autocomplete="off" placeholder="${en ? 'Search GIFs…' : 'ابحث عن GIF…'}"></label>
+    <div class="gp-tags">${GIF_TAGS.map(([k, a, e], i) => `<button class="${i === 0 ? 'on' : ''}" data-tag="${k}">${en ? e : a}</button>`).join('')}</div>
+    <div class="gp-scroll" id="gp-scroll"><div class="gp-grid" id="gp-grid"></div><div class="gp-more" id="gp-more"></div></div></div>`);
+  const grid = $('#gp-grid', m.el), sc = $('#gp-scroll', m.el), foot = $('#gp-more', m.el), input = $('#gp-q', m.el);
+  const msg = (txt) => { grid.innerHTML = ''; foot.innerHTML = `<div class="gp-empty">${txt}</div>`; };
+  async function load(reset) {
+    if (busy && !reset) return;
+    const my = ++seq; busy = true;
+    if (reset) { page = 1; grid.innerHTML = Array.from({ length: 12 }, (_, i) => `<div class="gp-sk" style="height:${90 + (i * 37) % 70}px"></div>`).join(''); foot.innerHTML = ''; sc.scrollTop = 0; }
+    else foot.innerHTML = '<div class="gp-spin"></div>';
+    try {
+      const r = await call('cm:gifs', q, page);
+      if (my !== seq) return;
+      if (reset) grid.innerHTML = '';
+      grid.insertAdjacentHTML('beforeend', (r.items || []).map((g) => `<button class="gp-it" data-u="${esc(g.url)}" title="${esc(g.title)}" style="aspect-ratio:${Math.max(.4, Math.min(3, g.w / g.h || 1.3)).toFixed(3)}"><img loading="lazy" src="${esc(g.preview)}" alt=""></button>`).join(''));
+      more = !!r.more && (r.items || []).length > 0; page++;
+      foot.innerHTML = '';
+      if (reset && !(r.items || []).length) msg(en ? 'No GIFs found. Try another word.' : 'لا توجد نتائج، جرّب كلمة أخرى.');
+    } catch (e) {
+      if (my !== seq) return;
+      msg(/gifs off/.test(e.message) ? (en ? 'GIF search is not available right now.' : 'البحث عن GIF غير متاح الآن.') : (en ? 'Could not load GIFs. Check your connection.' : 'تعذّر تحميل الصور، تأكد من الاتصال.'));
+    } finally { if (my === seq) busy = false; }
+  }
+  sc.addEventListener('scroll', () => { if (more && !busy && sc.scrollTop + sc.clientHeight > sc.scrollHeight - 400) load(false); });
+  input.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { q = input.value.trim(); $$('[data-tag]', m.el).forEach((b) => b.classList.toggle('on', !q && b.dataset.tag === 'trending')); load(true); }, 350); };
+  $$('[data-tag]', m.el).forEach((b) => (b.onclick = () => { q = b.dataset.tag === 'trending' ? '' : b.dataset.tag; input.value = q ? b.textContent : ''; $$('[data-tag]', m.el).forEach((x) => x.classList.toggle('on', x === b)); load(true); }));
+  grid.addEventListener('click', async (e) => {
+    const it = e.target.closest('.gp-it'); if (!it || taking) return;
+    taking = true; it.classList.add('busy'); m.el.classList.add('taking');
+    try { const me = await call('cm:imageUrl', kind, it.dataset.u); picked(me); m.close(); flash(en ? 'Saved' : 'تم الحفظ'); }
+    catch (err) { flash(friendly(err.message), 3500, { kind: 'err' }); it.classList.remove('busy'); m.el.classList.remove('taking'); }
+    finally { taking = false; }
+  });
+  load(true); setTimeout(() => input.focus(), 50);
+}
 function cmEditProfile(u) {
   const colors = ['#ffc93c', '#ff5b3a', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
   let accent = u.accent || '', cur = { ...u }, frame = (CM.me && CM.me.frame) || '';
@@ -785,7 +835,7 @@ function cmEditProfile(u) {
         <button class="pe-ban" id="pe-ban" style="${cmBanStyle(cur)}"><span>${icon('i-cam')} ${cmT('banner')}</span></button>
         <button class="pe-av" id="pe-av" title="${cmT('avatar')}">${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i></button>
       </div>
-      <p class="pe-gif">${S.settings.language === 'en' ? 'Use any picture for your photo and cover — an animated GIF works too.' : 'اختر أي صورة لصورتك وغلافك — وتقدر تستخدم GIF متحرك كمان.'}</p>
+      <p class="pe-gif">${S.settings.language === 'en' ? 'Use a picture from your PC or pick any GIF from the search.' : 'استخدم صورة من جهازك أو اختر أي GIF من البحث.'}</p>
       <label class="cm-fl"><span>${cmT('f_name')}</span><input id="pe-name" maxlength="40" value="${esc(u.name)}" dir="auto"></label>
       ${CM.me && CM.me.owner ? `<div class="pe-own"><div class="cm-fl"><span>${cmT('joined_on')}</span>${dateFields(u.created, 'pe-jd')}</div>
         <div class="cm-fl"><span>${cmT('fol_show')}</span><div class="pe-fol"><select id="pe-folm"><option value="real">${cmT('fol_real')}</option><option value="hide" ${CM.me.hideFollowers ? 'selected' : ''}>${cmT('fol_hide')}</option><option value="label" ${!CM.me.hideFollowers && CM.me.followersLabel ? 'selected' : ''}>${cmT('fol_label')}</option></select><input id="pe-foll" maxlength="16" dir="auto" placeholder="∞" value="${esc(CM.me.followersLabel || '')}"></div><em class="cm-hint">${cmT('fol_d')}</em></div></div>` : ''}
@@ -803,7 +853,9 @@ function cmEditProfile(u) {
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#pe-acct', m.el).onclick = () => { m.close(); openAccountSettings(); };
   const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
-  $('#pe-av', m.el).onclick = () => img('avatar'); ban.onclick = () => img('banner');
+  const took = (kind, me) => { if (!me) return; CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); };
+  $('#pe-av', m.el).onclick = () => cmPickSource('avatar', () => img('avatar'), (me) => took('avatar', me));
+  ban.onclick = () => cmPickSource('banner', () => img('banner'), (me) => took('banner', me));
   const fm = $('#pe-folm', m.el); if (fm) { const sync = () => { $('#pe-foll', m.el).hidden = fm.value !== 'label'; }; fm.onchange = sync; sync(); }
   $('#pe-save', m.el).onclick = async () => {
     try { const r = await call('cm:api', 'PATCH', '/api/s/me', { name: $('#pe-name', m.el).value, bio: $('#pe-bio', m.el).value, accent, frame, ...(CM.me && CM.me.owner && $('#pe-folm', m.el) ? (() => { const fm = $('#pe-folm', m.el).value, d = readDateFields(m.el, 'pe-jd'); if (d === null) throw new Error(cmT('bad_date')); return { created: d, hideFollowers: fm === 'hide', followersLabel: fm === 'label' ? $('#pe-foll', m.el).value.trim() : '' }; })() : {}) }); CM.me = r.me; cmTb(); m.close(); flash(t('saved'), 1800); cmProfile(r.me.handle); }

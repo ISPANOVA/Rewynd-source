@@ -3610,3 +3610,38 @@ html[data-mode=light] .ed3-bar .timecode { background: #1a1b1f; }
 .ph2-err { color: #ffc2c8; background: rgba(255,77,94,.1); }
 .ph2-opts { margin-top: 14px; }
 @media (max-width: 1000px) { .ph2-link { grid-template-columns: 1fr; } .ph2-feat { grid-template-columns: 1fr; } }
+
+/* ---- picture source + GIF search (profile picture and cover) ---- */
+.modal:has(.gp-src) { width: min(520px, calc(100vw - 40px)); }
+.gp-src h3, .gp h3 { margin: 0 0 16px; font-size: 19px; font-weight: 800; }
+.gp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gp-opts button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); text-align: start; transition: border-color .15s, background .15s, transform .15s var(--ease); }
+.gp-opts button:hover { border-color: rgba(var(--accent-rgb), .5); background: var(--surface-3); transform: translateY(-2px); }
+.gp-opts i { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: rgba(var(--accent-rgb), .12); color: var(--gold); margin-bottom: 6px; font-style: normal; }
+.gp-opts i svg { width: 22px; height: 22px; }
+.gp-opts i.gp-gi { font-weight: 900; font-size: 13px; letter-spacing: .04em; background: linear-gradient(135deg, var(--gold), #ff5b3a); color: #17120a; }
+.gp-opts b { font-size: 14.5px; } .gp-opts span { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.modal:has(.gp) { width: min(720px, calc(100vw - 40px)); padding-bottom: 14px; }
+.gp h3 { display: flex; align-items: baseline; gap: 10px; } .gp h3 span { font-size: 13px; font-weight: 500; color: var(--muted); }
+.gp-q { position: relative; display: block; }
+.gp-q svg { position: absolute; top: 50%; inset-inline-start: 14px; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.gp-q input { width: 100%; height: 44px; border-radius: 12px; padding-inline-start: 42px; font-size: 14px; }
+.gp-tags { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 12px 0; padding-bottom: 2px; }
+.gp-tags::-webkit-scrollbar { display: none; }
+.gp-tags button { flex: none; height: 32px; padding: 0 14px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.gp-tags button:hover { color: var(--text); border-color: var(--line-2); }
+.gp-tags button.on { background: rgba(var(--accent-rgb), .14); border-color: rgba(var(--accent-rgb), .5); color: var(--gold); }
+.gp-scroll { height: min(460px, 56vh); overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.gp-grid { columns: 3 150px; column-gap: 8px; }
+.gp-it, .gp-sk { display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; min-height: 0; box-shadow: none; break-inside: avoid; border-radius: 10px; overflow: hidden; background: var(--surface-2); position: relative; }
+.gp-it img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gp-it::after { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: inset 0 0 0 0 var(--gold); transition: box-shadow .12s; }
+.gp-it:hover::after { box-shadow: inset 0 0 0 3px var(--gold); }
+.gp-it.busy::before { content: ''; position: absolute; z-index: 1; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .8s linear infinite; }
+.gp-it.busy img { filter: brightness(.45); }
+.modal.taking .gp-it:not(.busy) { opacity: .4; pointer-events: none; }
+.gp-sk { animation: gpPulse 1.2s ease-in-out infinite; }
+@keyframes gpPulse { 50% { opacity: .5; } }
+.gp-more { display: grid; place-items: center; min-height: 20px; }
+.gp-spin { width: 24px; height: 24px; margin: 10px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--gold); animation: spin .8s linear infinite; }
+.gp-empty { padding: 50px 10px; color: var(--muted); font-size: 13.5px; text-align: center; }
