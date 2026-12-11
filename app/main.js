@@ -368,6 +368,7 @@ async function onGameSeen(exe) {
       try { const f = await saveClip(keep, 'gameclose', L('أُغلقت اللعبة', 'Game closed')); if (f && f.length) session.clips += f.length; } catch {}
     }
     if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
+    recorder.aimGame(''); // capture nothing until the next game
     sessionRecap();
     if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
   }, 5000);
@@ -387,6 +388,7 @@ function watchClose(exe) {
     recorder.emit('log', 'game ' + closed + ' closed (manual replay) -> keep ' + keep + 's');
     if (keep > 0) { try { await saveClip(keep, 'gameclose', L('أُغلقت اللعبة', 'Game closed')); } catch {} }
     if (recorder.lastGame === closed) recorder.lastGame = null;
+    recorder.aimGame(''); // the game is gone: capture nothing until the next game (never whatever is full screen)
   }, 5000);
 }
 

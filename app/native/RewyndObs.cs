@@ -154,8 +154,10 @@ namespace Smrh
         static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null; static IntPtr devSrc = IntPtr.Zero; static IntPtr screenSrc = IntPtr.Zero;
         static IntPtr GameData(string win)
         {
+            // 1.3.5: no "any full screen" grabbing — until Qumrh names a real game it captures nothing, so a full-screen
+            // browser, video player or Discord is never recorded as a game
             bool any = string.IsNullOrEmpty(win);
-            return Data("capture_mode", any ? "any_fullscreen" : "window", "window", any ? "" : win, "priority", 2L /*same exe*/, "capture_cursor", GetI("cursor", 1) == 1,
+            return Data("capture_mode", "window", "window", any ? "" : win, "priority", 2L /*same exe*/, "capture_cursor", GetI("cursor", 1) == 1,
                         "anti_cheat_hook", true, "capture_overlays", false, "hook_rate", 2L /*fast*/, "allow_transparency", false);
         }
         // screen recording: move the one-screen picture to another screen while it keeps recording ("screen <x>|<y>|<index>")
@@ -172,7 +174,7 @@ namespace Smrh
         {
             if (gameSrc == IntPtr.Zero || win == gameWin) return;
             gameWin = win; O.obs_source_update(gameSrc, GameData(win));
-            Out("LOG game target " + (win.Length > 0 ? win : "any full screen"));
+            Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
         }
         // the capture card must give a picture: if none comes (the card was still busy for a moment, or it doesn't like its own
         // default mode), it is opened again, then in common modes — 1080p60, 1080p30, 720p60, 720p30 — until a picture comes.
