@@ -94,6 +94,7 @@ const APP_PRODUCT = /(google chrome|microsoft edge|firefox|opera( gx)?( internet
 // engines that only games use: a big window of these is a game even when it is not full screen
 const GAME_CLASS = /^(UnityWndClass|UnrealWindow|SDL_app|GLFW30|LWJGL|Valve001|CryENGINE|RiotWindowClass|Godot_Engine|Engine|OgreD3D11Wnd|OgreGLWindow|Rockstar\w*|grcWindow|LaunchUnrealUEditor|TankWindowClass|SWFDEC|Respawn\w*|AnvilWindowClass|Frostbite\w*|Warframe|MapleStoryClass|League of Legends.*|PUBG.*|Diablo\w*|Blizzard\w*|Overwatch|Hearthstone|D3D Window|DirectX Window|DX\d+Window)$/i;
 const SYSTEM_PATH = /\\windows\\(system32|syswow64|systemapps|immersivecontrolpanel)\\|\\windowsapps\\microsoft\.(windows|zunevideo|zunemusic|photos|gaming|xbox(app|gamingoverlay|identityprovider)|getstarted|bingnews|bingweather|todos|people|yourphone|outlookforwindows|windowscalculator)/i;
+const GAME_HINT = /\\(steam|steamlibrary|epic games|riot games|rockstar games|ubisoft|ea games|xboxgames|gog games|bethesda|blizzard|battle\.net|games?)\\|\bgame\b/i;
 // the player said "this is not a game" (or "this is a game") for this .exe
 const userSaid = (exe) => { const g = exe && load()[exe.toLowerCase()]; return g && typeof g.user === 'boolean' ? g.user : null; };
 /** Is this window a game? Apps (browsers, chat, players, launchers…) never are, even full screen. */
@@ -104,8 +105,12 @@ function isGameWindow({ exe, full, big, title, cls, path: exePath, product }) {
   if (cls && APP_CLASS.test(cls)) return false;
   if (product && APP_PRODUCT.test(product)) return false;
   if (exePath && SYSTEM_PATH.test(exePath)) return false;
+  // strict: a real sign of a game is needed — a launcher library / game folder, a game engine window, a known game,
+  // or a full-screen window whose folder or product says "game". Full screen on its own is not enough (videos, browsers).
   const strong = !!inLibrary(exePath) || inGameFolder(exePath) || (cls && GAME_CLASS.test(cls)) || !!(SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase()));
-  return full ? true : big && (strong || knownGame(exe));
+  if (strong) return full || big;
+  if (big && knownGame(exe)) return true;
+  return full && GAME_HINT.test(`${exePath || ''} ${product || ''}`);
 }
 // a game seen before counts only when it came from a game folder / a launcher library / an engine window (or the player said so)
 const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game && g.user !== false && (g.strong || g.user === true || inLibrary(g.path) || inGameFolder(g.path))); };

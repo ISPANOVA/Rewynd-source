@@ -1,6 +1,6 @@
 // Help & support: what's new, common questions, a ticket to Qumrh's team (with the app's logs if wanted),
 // sending the logs on their own, a repair that starts the recorder clean, and the person's own tickets with the team's replies.
-/* global S, $, $$, call, modal, flash, esc, t, go, friendly, avatarHtml, CM, cmSignInModal */
+/* global S, $, $$, call, modal, flash, esc, t, go, friendly, avatarHtml, CM, cmSignInModal, icon */
 const HL = (ar, en) => (S.settings.language === 'en' ? en : ar);
 const HELP_IC = {
   news: '<svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.2"/></svg>',
@@ -10,26 +10,6 @@ const HELP_IC = {
   repair: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6.1 5.6L3.5 17a1.8 1.8 0 0 0 2.5 2.5l5.1-5.1a4.5 4.5 0 0 0 5.6-6.1l-2.7 2.7-2.4-.6-.6-2.4z"/></svg>',
   logs: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/><path d="M12 9.5v0"/></svg>',
 };
-// what changed, newest first
-const HELP_NEWS = () => [
-  ['1.3.6', HL('وضع «اللعبة فقط» لا يلتقط أبدًا برنامجًا مفتوحًا بملء الشاشة (متصفح أو فيديو أو ديسكورد): يلتقط اللعبة التي تعرّف عليها Qumrh فقط، ولا شيء قبل فتحها', 'Game only never captures a full-screen app (browser, video or Discord): it captures only the game Qumrh recognised, and nothing before one opens')],
-  ['1.3.5', HL('تعرّف أدق على الألعاب: المتصفحات والديسكورد وستيم ومشغلات الفيديو وباقي البرامج العادية لا تُعد ألعابًا أبدًا، فلا يبدأ التسجيل بسببها ولا يُحفظ مقطع عند إغلاقها · من الإعدادات العامة ← «البرامج التي تُعامل كألعاب» تقدر تصحح أي برنامج بنفسك', 'Smarter game detection: browsers, Discord, Steam, video players and other normal apps never count as games, so they never start recording or save a clip when closed · In General settings → “Programs treated as games” you can correct any program yourself')],
-  ['1.3.4', HL('رسائل بريد الدعم support@qumrh.com تصل الآن كتذاكر في لوحة التحكم، ويرد عليها فريق الدعم من البرنامج', 'Mail to support@qumrh.com now arrives as tickets in the control panel, and the support team answers from the app')],
-  ['1.3.3', HL('تسجيل شاشة مثل برامج البث: اختر الشاشة وانقل التسجيل لشاشة أخرى أثناء التصوير بدون إيقاف (من الرئيسية أو Alt+F5 أو أيقونة البرنامج بجانب الساعة) · تصميم أهدأ وأكثر ترتيبًا للرئيسية والمكتبة ولوحة التحكم · بريد الدعم الجديد support@qumrh.com', 'Screen recording like streaming apps: pick a screen and move the recording to another screen mid-recording without stopping (from Home, Alt+F5 or the tray icon) · A calmer, tidier Home, Library and control panel · New support e-mail support@qumrh.com')],
-  ['1.3.2', HL('الموقع الآن على qumrh.com · لو أُغلقت اللعبة أو انهارت تُحفظ آخر 5 دقائق تلقائيًا (من الإعدادات العامة تغيّر المدة أو توقفها) · الثيم المختار عليه علامة واضحة، وتغيير الثيم بحركة الشعار · قنوات Discord تُحفظ في حسابك وتظهر على كل أجهزتك · زر Discord ينشر المقطع بنفسه في القناة عبر Webhook · واجهة رئيسية جديدة', 'The website now lives at qumrh.com · If your game closes or crashes, the last 5 minutes are saved by themselves (change the length or turn it off in General settings) · Your chosen theme is clearly marked, and switching themes plays a logo animation · Discord channels are kept in your account and show on all your PCs · The Discord button posts the clip to the channel by itself through a webhook · A new home screen')],
-  ['1.3.1', HL('ألعاب Steam وEpic تُكتشف تلقائيًا حتى لو كانت في نافذة، بأسمائها الحقيقية · ألعاب جهازك تظهر أولًا عند اختيار لعبة للنشر، والبحث بأي جزء من الاسم · Ctrl+K: ابحث عن أي صفحة أو أمر أو لقطة أو إعداد من مكان واحد · ملخّص بعد كل جلسة لعب: كم لقطة حفظت، واضغط لمشاهدتها · تحكّم بالمكتبة من لوحة المفاتيح: الأسهم للتنقّل، Enter للفتح، F للمفضلة، F2 لإعادة التسمية، Delete للحذف · البرنامج يفتح أسرع · شاشة التحديث بنفس شكل برنامج التثبيت · الإشعارات تفتح تحت الجرس، ودوائر الألعاب في صف واحد', 'Steam and Epic games are detected automatically, even in a window, by their real names · your PC’s games come first when picking a game to post, and any part of the name finds them · Ctrl+K: reach any page, action, clip or setting from one box · a recap after each play session: how many clips you saved, click to watch them · the library by keyboard: arrows to move, Enter to open, F to star, F2 to rename, Delete to delete · Qumrh opens faster · the update window has the setup’s look · notifications open under the bell, game circles sit on one line')],
-  ['1.3.0', HL('ثيم أسود OLED · اكتب 0:12 في تعليق ليصبح رابطًا ينتقل إلى تلك اللحظة · حسابات الألعاب في ملفك (Riot وSteam وEpic وPlayStation وXbox) بزر نسخ · مسودات ونشر مجدول في وقت تختاره · إعادة نشر مقاطع غيرك في ملفك · طلب التوثيق من إعدادات الحساب · إشعارات مجمّعة بصوت هادئ · صفحة استكشاف على الموقع · المايك المختار يرجع يشتغل لوحده لو اتوصّل متأخر', 'OLED black theme · Write 0:12 in a comment and it jumps the clip there · Game accounts on your profile (Riot, Steam, Epic, PlayStation, Xbox) with a copy button · Drafts and scheduled posts · Repost other people’s clips on your profile · Ask for verification from account settings · Grouped notifications with a calm sound · An Explore page on the website · Your chosen microphone comes back on its own if it was plugged in late')],
-  ['1.2.9', HL('أخف وأسرع: ذاكرة أقل وكرت شاشة أقل خصوصًا على الأجهزة الضعيفة · إعداد سريع بعد أول دخول: الجودة ومكان الحفظ والأزرار · شارك على ديسكورد بحجم 10 أو 50 أو 100 ميجا واسحب المقطع للمحادثة مباشرة · صوت تسجيل جديد هادئ خاص بـ Qumrh · تروفي بجانب اسمك كلما نشرت مقاطع أكثر، اضغطه لترى كل التروفيهات وكم باقي لك · لقطة الشاشة تُنسخ فورًا لتلصقها في أي مكان · حظر وكتم للحسابات · احفظ المقاطع التي تعجبك في «المحفوظات» · تفاعلات سريعة 🔥 😂 😮 💀 · مستويات ونقاط تظهر بجانب اسمك · إطارات للصورة الشخصية تفتحها بالمستوى والتروفيهات · اختر غلاف المقطع قبل النشر أو بعده · عرض مضغوط للمكتبة · هاشتاجات في العنوان تفتح صفحة لكل هاشتاج · صاحب المقطع يثبّت تعليقًا · حماية أقوى لحسابك وبياناتك', 'Lighter and faster: less memory and less graphics-card use, especially on weak PCs · Quick setup after your first sign-in: quality, save folder and keys · Share to Discord at 10, 50 or 100 MB and drag the clip straight into the chat · A new, calm Qumrh capture sound · A trophy next to your name as you post more clips; click it to see them all and how far the next one is · Screenshots are copied right away so you can paste them anywhere · Block and mute accounts · Save clips you like to “Saved” · Quick reactions 🔥 😂 😮 💀 · Levels and points next to your name · Picture frames you open with levels and trophies · Pick a clip’s cover before or after posting · A compact library view · Hashtags in titles open a page for each tag · Clip owners can pin a comment · Stronger protection for your account and data')],
-  ['1.2.8', HL('محرر بشكل جديد: الأدوات على اليسار، إعدادات اللقطة على اليمين، وشريط التحكم والمسارات بعرض الشاشة · شاشة تجهيز الفيديو بالشعار ثم «الفيديو جاهز!» · نافذة نشر جديدة فيها كل الألعاب لتختار منها · اختر من يرى لقطتك: الجميع أو من معه الرابط أو المتابعون أو أنت فقط · سجّل الدخول في الموقع بحسابك نفسه لتعجب وتعلّق على اللقطات', 'A new editor layout: tools on the left, clip settings on the right, the controls and tracks across the bottom · A render screen with our logo, then “Video ready!” · A new post window with every game to pick from · Choose who sees your clip: everyone, anyone with the link, followers or only you · Sign in on the website with the same account to like and comment')],
-  ['1.2.7', HL('يفتح البرنامج وحسابك والألعاب والفيديوهات ظاهرة فورًا، ثم تتحدّث من الإنترنت في الخلفية — حتى بعد تشغيل الجهاز مباشرة', 'Qumrh opens with your account, games and clips already there, then updates them from the internet in the background — even right after Windows starts')],
-  ['1.2.6', HL('ألوان جديدة: رمادي وفضي وأصفر في الوضع الداكن والفاتح، وشعار أصفر جديد · صفحة «تذاكري» جديدة بمحادثة واضحة مع الفريق · إرسال صور في التذاكر · تذكرة مفتوحة واحدة في كل مرة', 'New colours: gray, silver and yellow in dark and light mode, and a new yellow logo · A new My tickets page with a clear conversation with the team · Send pictures in tickets · One open ticket at a time')],
-  ['1.2.5', HL('إصلاح خروج الحساب وحده بعد تسجيل الدخول (لوحة التحكم وتذاكري والإعدادات) · صفحة المساعدة أبسط', 'Fixed being signed out on its own right after signing in (control panel, my tickets, settings) · A simpler Help page')],
-  ['1.2.4', HL('تفعيل الحساب الجديد بكود على البريد · الدخول ينتقل بك للتطبيق بحركة ترجيع · إيموجي في التعليقات · تكمل الفيديو الطويل من حيث توقفت · إشعار عند وصول لقطتك لعدد كبير من المشاهدات · رد تلقائي على التذاكر بالعربية والإنجليزية', 'Confirm new accounts with a code by e-mail · Signing in rewinds you into the app · Emoji in comments · Long clips carry on where you stopped · A notification when your clip reaches a big view count · Tickets get an instant answer in Arabic or English')],
-  ['1.2.3', HL('دخول جديد: اسحب سهمي الشعار واتركهما فيُعاد الزمن إلى شاشة الدخول · صوت شريط يُعاد للخلف · الشعار يلف عند حفظ تعديل أو نشر لقطة · نصوص وستيكرات وتبطيء وتسريع في المحرر · صفحة لكل لعبة ومتابعتها', 'New way in: pull the logo’s arrows and let go to rewind into sign-in · A tape-rewind sound · The logo turns when you save an edit or post a clip · Text, stickers, slow and fast parts in the editor · A page for every game, and following games')],
-  ['1.2.2', HL('ألعاب حقيقية فقط في قائمة الألعاب بصورتها واسمها · علامة Qumrh على كل فيديو تشاركه · صفحة المساعدة والتذاكر · إصلاح التسجيل بضغطة', 'Real games only in the games row, with their art and name · Qumrh mark on every clip you share · Help page and tickets · One-click repair')],
-  ['1.2.1', HL('صوت كارت الكابتشر في التسجيل وفي المعاينة مباشرةً · رسالة المعاينة تختفي وحدها', 'Capture card sound in recordings and live in the preview · The preview notice fades by itself')],
-  ['1.2.0', HL('محرر جديد: قص أجزاء متعددة، قص الصورة، معاينة النتيجة · مشغّل واحد في كل مكان · شعار جديد · معاينة كاملة للشاشة', 'New editor: cut several parts, crop, preview the result · One player everywhere · New logo · Full-screen preview')],
-];
 const HELP_FAQ = () => [
   [HL('أين تُحفظ لقطاتي؟', 'Where are my clips saved?'), HL('في مجلد اللقطات الذي تختاره من الإعدادات ← التخزين. ومن المكتبة اضغط «فتح المجلد».', 'In the clips folder you pick in Settings → Storage. From the library, press “Open folder”.')],
   [HL('ضغطت الاختصار ولم تُحفظ لقطة', 'I pressed the shortcut and no clip was saved'), HL('تأكد أن التسجيل يعمل (نقطة خضراء أعلى الشاشة)، وأن الاختصار لا تستخدمه لعبة أو برنامج آخر. يمكنك تغييره من الإعدادات ← الأزرار.', 'Check that recording is on (green dot at the top) and that no game or app uses the same shortcut. You can change it in Settings → Hotkeys.')],
@@ -44,43 +24,49 @@ const helpDate = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en
 
 async function renderHelp() {
   const root = $('#view-help'); if (!root) return;
-  const ver = await call('sys:version').catch(() => '');
   if (S.helpPage === 'tickets') return helpMinePage();
   root.classList.remove('wide');
-  root.innerHTML = `<div class="hp">
-    <h1 class="hp-h1">${HL('المساعدة والدعم', 'Help & support')}</h1>
-    <section class="hp-sec"><h2>${HL('ما الجديد؟', 'What’s new?')}</h2>
-      <div class="hp-row2">
-        <div class="hp-card wide"><i>${HELP_IC.news}</i><div><b>Qumrh ${esc(ver)}</b><span>${HL('تعرّف على ما أُضيف مؤخرًا', 'See what launched recently')}</span></div><button class="btn sm ghost" id="hp-news">${HL('ما الجديد', 'Read changelog')}</button></div>
-        <div class="hp-card wide"><i>${HELP_IC.mine}</i><div><b>${HL('تذاكري', 'My tickets')}</b><span id="hp-mine-s">${HL('طلباتك وردود فريق Qumrh', 'Your requests and the Qumrh Team’s replies')}</span></div><button class="btn sm ghost" id="hp-mine">${HL('عرض', 'View')}</button></div>
-      </div></section>
-    <section class="hp-sec"><h2>${HL('المساعدة', 'Help')}</h2>
-      <div class="hp-row3">
-        <div class="hp-card big"><i>${HELP_IC.faq}</i><div><b>${HL('ابحث عن حل', 'Find a solution')}</b><span>${HL('إجابات أكثر الأسئلة شيوعًا', 'Answers to the most common questions')}</span></div><button class="btn ghost" id="hp-faq">${HL('الأسئلة الشائعة', 'Check FAQ')}</button></div>
-        <div class="hp-card big hl"><i>${HELP_IC.ticket}</i><div><b>${HL('افتح تذكرة دعم', 'Open a support ticket')}</b><span>${HL('فريق Qumrh يقرأ كل تذكرة ويرد عليك هنا', 'The Qumrh Team reads every ticket and replies here')} · ${HL('أو راسلنا على', 'or e-mail')} <a href="#" id="hp-mail" dir="ltr">support@qumrh.com</a></span></div><button class="btn brass" id="hp-new">${HL('افتح تذكرة', 'Open a ticket')}</button></div>
-      </div></section>
-    <section class="hp-sec"><h2>${HL('أصلحها بنفسك', 'Self help')}</h2>
-      <div class="hp-row2">
-        <div class="hp-card wide"><i>${HELP_IC.repair}</i><div><b>${HL('وضع الإصلاح', 'Repair mode')}</b><span>${HL('يعيد تشغيل التسجيل من البداية ويحذف الملفات المؤقتة. لقطاتك وإعداداتك لن تتأثر.', 'Restarts recording from scratch and clears temporary files. Your clips and settings stay safe.')}</span></div><button class="btn sm ghost" id="hp-fix">${HL('ابدأ الإصلاح', 'Start repair')}</button></div>
-        <div class="hp-card wide"><i>${HELP_IC.logs}</i><div><b>${HL('أرسل السجلات', 'Send logs')}</b><span>${HL('إذا طلب منك الفريق ذلك، أرسل سجلات البرنامج ليعرف سبب المشكلة.', 'When the team asks, send the app’s logs so they can find the cause.')}</span></div><button class="btn sm ghost" id="hp-logs">${HL('أرسل السجلات', 'Send logs')}</button></div>
-      </div></section>
-    <section class="hp-sec" id="hp-faq-sec"><h2>${HL('الأسئلة الشائعة', 'Frequently asked questions')}</h2>
-      <div class="hp-faq">${HELP_FAQ().map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>
+  const faq = HELP_FAQ();
+  root.innerHTML = `<div class="hp2">
+    <section class="hp2-hero">
+      <div class="hp2-hi">
+        <span class="hp2-kick">${HL('الدعم', 'Support')}</span>
+        <h1>${HL('كيف نقدر نساعدك؟', 'How can we help?')}</h1>
+        <p>${HL('ابحث في الإجابات السريعة، أو كلّم فريق الدعم مباشرة وسيرد عليك داخل البرنامج.', 'Search the quick answers, or talk to the support team directly — they reply right here in the app.')}</p>
+        <label class="hp2-q">${icon('i-search')}<input type="text" id="hp-q" placeholder="${HL('اكتب مشكلتك… مثلًا: صوت، شاشة سوداء، اختصار', 'Describe the problem… e.g. sound, black screen, shortcut')}"></label>
+      </div>
+      <div class="hp2-cta">
+        <button class="hp2-big brass" id="hp-new"><i>${HELP_IC.ticket}</i><span><b>${HL('افتح تذكرة دعم', 'Open a support ticket')}</b><em>${HL('عادةً نرد خلال 24 ساعة', 'We usually reply within 24 hours')}</em></span></button>
+        <button class="hp2-big" id="hp-mine"><i>${HELP_IC.mine}</i><span><b>${HL('تذاكري', 'My tickets')}</b><em id="hp-mine-s">${HL('طلباتك وردود الفريق', 'Your requests and the team’s replies')}</em></span><s id="hp-mine-n" hidden></s></button>
+      </div>
+    </section>
+    <section class="hp2-tools">
+      <button class="hp2-tool" id="hp-fix"><i>${HELP_IC.repair}</i><span><b>${HL('وضع الإصلاح', 'Repair mode')}</b><em>${HL('يعيد تشغيل التسجيل نظيفًا. لقطاتك وإعداداتك لا تتأثر.', 'Restarts recording clean. Your clips and settings stay safe.')}</em></span></button>
+      <button class="hp2-tool" id="hp-logs"><i>${HELP_IC.logs}</i><span><b>${HL('أرسل السجلات', 'Send logs')}</b><em>${HL('عندما يطلبها الفريق ليعرف سبب المشكلة.', 'When the team asks, so they can find the cause.')}</em></span></button>
+      <button class="hp2-tool" id="hp-mail"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></i><span><b>${HL('راسلنا بالبريد', 'E-mail us')}</b><em dir="ltr">support@qumrh.com</em></span></button>
+    </section>
+    <section class="hp2-faq">
+      <div class="hp2-fh"><h2>${HL('أسئلة شائعة', 'Common questions')}</h2><span id="hp-count">${faq.length}</span></div>
+      <div class="hp2-list" id="hp-list">${faq.map(([q, a], i) => `<details class="hp2-item" data-q="${esc((q + ' ' + a).toLowerCase())}" ${i === 0 ? 'open' : ''}><summary><span dir="auto">${esc(q)}</span><i></i></summary><p dir="auto">${esc(a)}</p></details>`).join('')}</div>
+      <div class="hp2-none" id="hp-none" hidden><b>${HL('لم نجد إجابة لهذا', 'No answer for that yet')}</b><span>${HL('افتح تذكرة وسيساعدك الفريق بنفسه.', 'Open a ticket and the team will help you directly.')}</span><button class="btn brass sm" id="hp-new2">${HL('افتح تذكرة', 'Open a ticket')}</button></div>
+    </section>
   </div>`;
-  $('#hp-news').onclick = helpNews;
-  $('#hp-faq').onclick = () => { const f = $('#hp-faq-sec'); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const d = $('details', f); if (d) d.open = true; };
   $('#hp-new').onclick = () => helpNewTicket();
+  $('#hp-new2').onclick = () => helpNewTicket();
   $('#hp-logs').onclick = helpSendLogs;
   $('#hp-fix').onclick = helpRepair;
   $('#hp-mine').onclick = () => helpMine();
-  { const m = $('#hp-mail'); if (m) m.onclick = (e) => { e.preventDefault(); call('sys:open', 'mailto:support@qumrh.com'); }; }
-  if (CM.me) call('cm:api', 'GET', '/api/s/tickets').then((r) => { const n = r.tickets.filter((x) => x.status === 'answered').length, el = $('#hp-mine-s'); if (el && r.tickets.length) el.textContent = n ? HL(`${n} تذكرة بها رد جديد`, `${n} ticket(s) with a reply`) : HL(`${r.tickets.length} تذكرة`, `${r.tickets.length} ticket(s)`); }).catch(() => {});
-}
-
-function helpNews() {
-  const m = modal(`<h3>${HL('ما الجديد في Qumrh', 'What’s new in Qumrh')}</h3><div class="hp-news">${HELP_NEWS().map(([v, d]) => `<div><b class="num">${v}</b><p>${esc(d).replace(/ · /g, '<br>')}</p></div>`).join('')}</div>
-    <div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn" data-close>${HL('تم', 'Done')}</button></div>`, { small: true });
-  $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
+  $('#hp-mail').onclick = () => call('sys:open', 'mailto:support@qumrh.com');
+  $('#hp-q').oninput = (e) => {
+    const q = e.target.value.trim().toLowerCase(); let n = 0;
+    $$('.hp2-item', root).forEach((d) => { const ok = !q || q.split(/\s+/).every((w) => d.dataset.q.includes(w)); d.hidden = !ok; if (ok) n++; if (q && ok && n === 1) d.open = true; });
+    $('#hp-count').textContent = n; $('#hp-none').hidden = n > 0;
+  };
+  if (CM.me) call('cm:api', 'GET', '/api/s/tickets').then((r) => {
+    const n = r.tickets.filter((x) => x.status === 'answered').length, el = $('#hp-mine-s'), b = $('#hp-mine-n');
+    if (el && r.tickets.length) el.textContent = n ? HL(`${n} تذكرة بها رد جديد`, `${n} ticket(s) with a new reply`) : HL(`${r.tickets.length} تذكرة`, `${r.tickets.length} ticket(s)`);
+    if (b && n) { b.hidden = false; b.textContent = n; }
+  }).catch(() => {});
 }
 
 // the basics of this PC that help the team (no names, no keys)

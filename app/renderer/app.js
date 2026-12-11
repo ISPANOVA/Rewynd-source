@@ -1058,13 +1058,20 @@ function accelFromEvent(e) {
   return [...mods, k].join('+');
 }
 
-function hkInput(val, attrs) { return `<input type="text" readonly class="hk-input" value="${esc(val || '')}" ${attrs}>`; }
+// a shortcut box: the keys show as keycaps; click it, then press the new keys
+function hkInput(val, attrs) { return `<span class="hkf"><input type="text" readonly class="hk-input" value="${esc(val || '')}" ${attrs}><span class="hk-keys" aria-hidden="true">${hkCaps(val)}</span></span>`; }
+const HK_NICE = { Mouse3: 'Mouse ⊙', Mouse4: 'Mouse 4', Mouse5: 'Mouse 5', Pad: '🎮', Plus: '+', Space: 'Space', Return: 'Enter', Escape: 'Esc', PrintScreen: 'PrtSc' };
+function hkCaps(v) {
+  if (!v) return `<em class="hk-empty">${t('hk_set')}</em>`;
+  return String(v).split('+').map((k) => `<kbd>${esc(HK_NICE[k] || k)}</kbd>`).join('<i>+</i>');
+}
+function hkPaint(inp) { const k = inp.parentElement && inp.parentElement.querySelector('.hk-keys'); if (k) k.innerHTML = inp.classList.contains('listening') ? `<em class="hk-wait">${esc(t('hk_press2'))}</em>` : hkCaps(inp.value); }
 // controller buttons in the browser's standard order -> the names the key helper understands (XInput)
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'];
 function bindHk(inp, onSet) {
   inp.onclick = () => {
     if (inp.classList.contains('listening')) return;
-    inp.classList.add('listening'); const old = inp.value; inp.value = t('hk_press2');
+    inp.classList.add('listening'); const old = inp.value; inp.value = t('hk_press2'); hkPaint(inp);
     call('hk:suspend', true).catch(() => {}); // typing a key here must not fire it
     let padHeld = new Set(), padTimer = null, armed = false;
     const finish = (a) => { inp.value = a; done(); onSet(a); };
@@ -1093,34 +1100,33 @@ function bindHk(inp, onSet) {
     };
     padTimer = setInterval(poll, 30);
     const done = () => {
-      inp.classList.remove('listening'); clearInterval(padTimer);
+      inp.classList.remove('listening'); clearInterval(padTimer); hkPaint(inp);
       window.removeEventListener('keydown', kd, true); window.removeEventListener('mousedown', md, true); window.removeEventListener('mouseup', up, true);
       inp.blur(); setTimeout(() => call('hk:suspend', false).catch(() => {}), 300);
     };
     window.addEventListener('keydown', kd, true); window.addEventListener('mousedown', md, true); window.addEventListener('mouseup', up, true);
     inp.onblur = () => setTimeout(() => { if (inp.classList.contains('listening') && document.activeElement !== inp) { inp.value = old; done(); } }, 150);
   };
+  const f = inp.closest('.hkf'); if (f) f.onclick = (e) => { if (e.target !== inp) inp.click(); };
 }
 
 async function renderHotkeys() {
   DISPLAYS = await call('sys:displays').catch(() => []);
   const s = S.settings; const multi = DISPLAYS.length > 1;
+  const other = [['rec', 'hk_record', '', s.recordHotkey], ['screen', 'hk_screen', 'hk_screen_d', s.screenHotkey], ['shot', 'hk_shot', 'hk_shot_d', s.screenshotHotkey], ['region', 'hk_region', 'hk_region_d', s.regionHotkey],
+    ['menu', 'hk_menu', 'hk_menu_d', s.overlayHotkey], ['mark', 'hk_mark', 'hk_mark_d', s.markHotkey], ['replay', 'hk_replay', 'hk_replay_d', s.replayHotkey]];
   $('#view-hotkeys').innerHTML = `
-    <div class="page-head"><div><h1>${t('hk_title')}</h1><div class="sub">${t('hk_sub')}</div></div></div><div class="rule"></div>
-    <div class="card paper corner"><h2>${t('hk_save')}</h2><div class="spacer"></div>
-      ${s.hotkeys.map((h, i) => `<div class="hk-row ${multi ? 'multi' : ''}">${hkInput(h.accel, `data-i="${i}"`)}<select data-sec="${i}">${durOptions(h.seconds)}</select>${multi ? `<select data-mon="${i}">${monOptions(h.monitor)}</select>` : ''}
-        <button class="btn icon" data-rm="${i}">${icon('i-trash')}</button></div>`).join('')}
-      <button class="btn" id="hk-add">+ ${t('hk_add')}</button><div class="hint" style="margin-top:10px">${t('hk_more')}</div></div>
-    <div class="card"><h2>${t('hk_other')}</h2>
-      <div class="setting"><div class="txt"><b>${t('hk_record')}</b></div><div style="width:220px">${hkInput(s.recordHotkey, 'id="hk-rec"')}</div></div>
-      <div class="setting"><div class="txt"><b>${t('hk_screen')}</b><span>${t('hk_screen_d')}</span></div><div style="width:220px">${hkInput(s.screenHotkey, 'id="hk-screen"')}</div></div>
-      <div class="setting"><div class="txt"><b>${t('hk_shot')}</b><span>${t('hk_shot_d')}</span></div><div style="width:220px">${hkInput(s.screenshotHotkey, 'id="hk-shot"')}</div></div>
-      <div class="setting"><div class="txt"><b>${t('hk_region')}</b><span>${t('hk_region_d')}</span></div><div style="width:220px">${hkInput(s.regionHotkey, 'id="hk-region"')}</div></div>
-      <div class="setting"><div class="txt"><b>${t('hk_menu')}</b><span>${t('hk_menu_d')}</span></div><div style="width:220px">${hkInput(s.overlayHotkey, 'id="hk-menu"')}</div></div>
-      <div class="setting"><div class="txt"><b>${t('hk_mark')}</b><span>${t('hk_mark_d')}</span></div><div style="width:220px">${hkInput(s.markHotkey, 'id="hk-mark"')}</div></div>
-      <div class="setting"><div class="txt"><b>${t('hk_replay')}</b><span>${t('hk_replay_d')}</span></div><div style="width:220px">${hkInput(s.replayHotkey, 'id="hk-replay"')}</div></div></div>
-    <div class="card"><h2>${t('deck_title')}</h2><div class="hint">${t('deck_d')}</div>
-      <div class="mono" dir="ltr" style="font-size:12.5px;line-height:2;user-select:text">Qumrh.exe --save=60 &nbsp;·&nbsp; --shot &nbsp;·&nbsp; --region &nbsp;·&nbsp; --record &nbsp;·&nbsp; --menu</div></div>`;
+    <div class="page-head"><div><h1>${t('hk_title')}</h1><div class="sub">${t('hk_sub')}</div></div></div>
+    <div class="card hk2-card"><div class="hk2-h"><div><h2>${t('hk_save')}</h2><p>${t('hk_save_d')}</p></div><button class="btn sm" id="hk-add">${icon('i-plus')} ${t('hk_add')}</button></div>
+      <div class="hk2-list">${s.hotkeys.map((h, i) => `<div class="hk2-row ${multi ? 'multi' : ''}"><span class="hk2-n num">${i + 1}</span>
+        ${hkInput(h.accel, `data-i="${i}"`)}
+        <span class="hk2-lab">${t('hx_save')}</span><select class="sel" data-sec="${i}">${durOptions(h.seconds)}</select>${multi ? `<select class="sel" data-mon="${i}">${monOptions(h.monitor)}</select>` : ''}
+        <button class="btn ic ghost hk2-rm" data-rm="${i}" title="${esc(t('hk_rm'))}">${icon('i-trash')}</button></div>`).join('')}</div>
+      <div class="hk2-tip">${icon('i-pad')}<span>${t('hk_more')}</span></div></div>
+    <div class="card hk2-card"><div class="hk2-h"><div><h2>${t('hk_other')}</h2></div></div>
+      <div class="hk2-grid">${other.map(([id, k, d, v]) => `<div class="hk2-tile"><div class="hk2-tt"><b>${t(k)}</b>${d ? `<span>${t(d)}</span>` : ''}</div>${hkInput(v, `id="hk-${id}"`)}</div>`).join('')}</div></div>
+    <div class="card hk2-card"><div class="hk2-h"><div><h2>${t('deck_title')}</h2><p>${t('deck_d')}</p></div></div>
+      <div class="hk2-code" dir="ltr">${['--save=60', '--shot', '--region', '--record', '--menu'].map((x) => `<code>Qumrh.exe ${x}</code>`).join('')}</div></div>`;
   const hks = () => S.settings.hotkeys.map((x) => ({ ...x }));
   $$('[data-i]').forEach((inp) => bindHk(inp, (a) => { const h = hks(); h[inp.dataset.i].accel = a; saveSettings({ hotkeys: h }); }));
   $$('[data-sec]').forEach((sel) => (sel.onchange = () => { const h = hks(); h[sel.dataset.sec].seconds = Number(sel.value); saveSettings({ hotkeys: h }); }));
@@ -1161,25 +1167,6 @@ function themeSwap(k, e) {
   setTimeout(() => { applyTheme(k); o.classList.add('out'); }, 620);
   setTimeout(() => o.remove(), 1250);
 }
-// ---- which programs count as games: the player can correct Qumrh (a browser or a player is never a game) ----
-async function openGameList() {
-  const furl = (f) => (f ? 'file:///' + f.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^file:\/\/\/([A-Za-z])%3A/, 'file:///$1:') : '');
-  const m = modal(`<h2>${t('gl_title')}</h2><p class="hint" style="margin:-4px 0 14px">${t('gl_sub')}</p><div class="gl-list" id="gl-list"><div class="hint">…</div></div>
-    <div style="display:flex;justify-content:flex-end"><button class="btn brass" data-close>${t('ok')}</button></div>`);
-  const draw = (list) => {
-    const box = $('#gl-list', m.el); if (!box) return;
-    box.innerHTML = list.length ? list.map((g) => {
-      const st = g.user === null ? (g.game && !g.app ? 'auto-game' : 'auto-app') : g.user ? 'game' : 'app';
-      return `<div class="gl-row ${st.startsWith('auto') ? '' : 'set'}" data-exe="${esc(g.exe)}">
-        <span class="gl-ic">${g.icon ? `<img src="${furl(g.icon)}" alt="">` : icon('i-pad')}</span>
-        <span class="gl-nm"><b dir="auto">${esc(g.name)}</b><i>${esc(g.exe)}.exe · ${t(st === 'game' || st === 'auto-game' ? 'gl_is_game' : 'gl_is_app')}${g.user === null ? ' · ' + t('gl_auto') : ''}</i></span>
-        <span class="seg gl-seg"><button class="${g.user === true ? 'on' : ''}" data-v="1">${t('gl_game')}</button><button class="${g.user === false ? 'on' : ''}" data-v="0">${t('gl_app')}</button><button class="${g.user === null ? 'on' : ''}" data-v="">${t('gl_auto')}</button></span></div>`;
-    }).join('') : `<div class="hint">${t('gl_none')}</div>`;
-    $$('.gl-row button', box).forEach((b) => (b.onclick = async () => { const exe = b.closest('.gl-row').dataset.exe; draw(await call('games:mark', exe, b.dataset.v === '' ? null : b.dataset.v === '1')); }));
-  };
-  draw(await call('games:detected').catch(() => []));
-}
-
 async function renderSettings() {
   const s = S.settings, a = s.audio;
   const fetchDM = () => Promise.all([call('sys:displays').catch(() => []), call('sys:mics').catch(() => [])]).then((r) => (S.dm = r));
@@ -1205,28 +1192,21 @@ async function renderSettings() {
     <div class="card"><h2>${t('s_audio')}</h2>
       ${setting(t('s_game'), t('s_game_d'), sw('a-game', a.game))}
       ${setting(t('s_voiceapp'), t('s_voiceapp_d'), sw('a-voice', a.voiceApp))}
-      ${setting(t('s_voiceexe'), t('s_voiceexe_d'), `<span class="badge">${esc((S.status && S.status.voiceName) || t('none_running'))}</span>`)}
-      ${setting(t('s_apps'), t('s_apps_d'), '')}
       ${setting(t('s_mic'), '', sw('a-mic', a.mic))}
       ${setting(t('s_micdev'), '', `<select id="a-micdev" style="max-width:320px">${opt('default', a.micId, t('default_dev'))}${mics.map((m) => opt(m.id, a.micId, esc(m.name))).join('')}</select>`)}
       ${setting(t('s_ns'), t('s_ns_d'), sw('a-ns', a.noiseSuppression))}
       ${setting(t('s_vol_game'), '', `<input type="range" id="a-vg" min="0" max="2" step="0.05" value="${a.gameVolume}">`)}
       ${setting(t('s_vol_voice'), '', `<input type="range" id="a-vv" min="0" max="2" step="0.05" value="${a.voiceVolume}">`)}
       ${setting(t('s_vol_mic'), '', `<input type="range" id="a-vm" min="0" max="3" step="0.05" value="${a.micVolume}">`)}
-      ${setting(t('s_offset'), t('s_offset_d'), `<input type="number" id="a-off" value="${s.avOffsetMs || 0}" step="10" style="width:100px">`)}
     </div>
     <div class="card"><h2>${t('s_storage')}</h2>
       ${setting(t('s_clipsdir'), esc(s.clipsDir), `<button class="btn sm" id="s-clipsdir">${t('change')}</button>`)}
       ${setting(t('s_limit'), t('s_limit_d'), `<input type="number" id="s-limit" min="0" value="${s.folderLimitGB}" style="width:100px">`)}
       ${setting(t('s_organize'), t('s_organize_d'), sw('s-org', s.organizeByGame))}
       ${setting(t('s_cleanup'), t('s_cleanup_d'), `<div class="row"><select id="s-clean">${[0, 7, 14, 30, 60, 90].map((d) => opt(d, s.cleanupDays || 0, d ? `${d} ${t('days')}` : t('never'))).join('')}</select><button class="btn sm" id="s-cleannow">${t('clean_now')}</button></div>`)}
-      ${setting(t('s_minfree'), t('s_minfree_d'), `<input type="number" id="s-minfree" min="0" value="${s.cleanupMinFreeGB || 0}" style="width:100px">`)}
     </div>
     <div class="card"><h2>${t('s_overlay')}</h2>
-      ${setting(t('s_vibrate'), t('s_vibrate_d'), sw('s-vib', s.vibrate !== false))}
-      ${setting(t('s_wm'), t('s_wm_d'), `<span class="s-pro">${t('s_wm_pro')}</span>`)}
       ${setting(t('s_corner'), t('s_corner_d'), `<select id="s-corner">${['tr', 'tl', 'br', 'bl'].map((c) => opt(c, s.overlayCorner || 'tr', t('c_' + c))).join('')}</select>`)}
-      ${['clip', 'shot', 'rec'].map((k) => setting(t('snd_' + k), '', `<div class="row"><select data-snd="${k}">${[`qumrh${k === 'clip' ? '' : '_' + k}`, 'chime', 'pop', 'shutter', 'beep', 'coin', 'off'].map((n) => opt(n, (s.sounds || {})[k], t('sn_' + n))).join('')}</select><button class="btn sm" data-sndt="${k}">▶ ${t('test')}</button></div>`)).join('')}
     </div>
     <div class="card"><h2>${t('s_facecam')}</h2>
       ${setting(t('s_facecam_on'), t('s_facecam_d'), sw('fc-on', s.facecam && s.facecam.enabled))}
@@ -1255,9 +1235,6 @@ async function renderSettings() {
       ${setting(t('s_minimized'), '', sw('g-min', s.startMinimized))}
       ${setting(t('s_autobuf'), '', sw('g-auto', s.autoStartBuffer))}
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
-      ${setting(t('s_uisound'), t('s_uisound_d'), sw('g-uisound', s.uiSounds !== false))}
-      ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
-      ${setting(t('s_gamelist'), t('s_gamelist_d'), `<button class="btn" id="g-gamelist">${icon('i-pad')} ${t('s_gamelist_btn')}</button>`)}
       ${setting(t('s_closesave'), t('s_closesave_d'), `<select id="g-closesave">${[0, 60, 120, 300, 600].map((v) => `<option value="${v}" ${Number(s.closeSave ?? 300) === v ? 'selected' : ''}>${v ? durTxt(v) : t('off')}</option>`).join('')}</select>`)}
       ${setting(t('s_battery'), t('s_battery_d'), sw('g-battery', !!s.pauseOnBattery))}
     </div>
@@ -1298,16 +1275,11 @@ async function renderSettings() {
   $('#a-vg').onchange = (e) => aud({ gameVolume: Number(e.target.value) });
   $('#a-vv').onchange = (e) => aud({ voiceVolume: Number(e.target.value) });
   $('#a-vm').onchange = (e) => aud({ micVolume: Number(e.target.value) });
-  $('#a-off').onchange = (e) => saveSettings({ avOffsetMs: Number(e.target.value) || 0 });
   $('#s-limit').onchange = (e) => saveSettings({ folderLimitGB: Math.max(0, Number(e.target.value) || 0) });
   $('#s-org').onchange = (e) => saveSettings({ organizeByGame: e.target.checked });
   $('#s-clean').onchange = (e) => saveSettings({ cleanupDays: Number(e.target.value) || 0 });
-  $('#s-minfree').onchange = (e) => saveSettings({ cleanupMinFreeGB: Math.max(0, Number(e.target.value) || 0) });
   $('#s-cleannow').onclick = async () => { const n = await call('lib:cleanupNow').catch(() => 0); flash(`${t('cleaned')}: ${n || 0}`); refreshClips(); };
   $('#s-corner').onchange = (e) => saveSettings({ overlayCorner: e.target.value });
-  $('#s-vib').onchange = (e) => saveSettings({ vibrate: e.target.checked });
-  $$('[data-snd]').forEach((sel) => (sel.onchange = () => saveSettings({ sounds: { ...S.settings.sounds, [sel.dataset.snd]: sel.value } })));
-  $$('[data-sndt]').forEach((b) => (b.onclick = () => call('sys:testSound', $(`[data-snd="${b.dataset.sndt}"]`).value)));
   // facecam
   const fc = (patch) => saveSettings({ facecam: { ...S.settings.facecam, ...patch } });
   $('#fc-on').onchange = async (e) => { $('#fc-more').classList.toggle('hidden', !e.target.checked); await fc({ enabled: e.target.checked }); if (e.target.checked) fillCams(); };
@@ -1346,11 +1318,8 @@ async function renderSettings() {
   $('#g-imp').onclick = () => importFlow(false);
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
-  $('#g-uisound').onchange = (e) => { saveSettings({ uiSounds: e.target.checked }); if (e.target.checked && window.sfxRewind) sfxRewind(0.42, 0.4); };
-  $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
   $('#g-battery').onchange = (e) => saveSettings({ pauseOnBattery: e.target.checked });
   $('#g-closesave').onchange = (e) => saveSettings({ closeSave: Number(e.target.value) });
-  $('#g-gamelist').onclick = () => openGameList();
 }
 
 // ---------------- ABOUT / UPDATES ----------------
