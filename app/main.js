@@ -406,13 +406,13 @@ function startFgWatch() {
       const s = settings.load();
       // a game: full screen, or a big window from a game folder (Steam, Epic…) or a game seen before. Launchers and helpers never count.
       const big = Number(pct) >= 55;
-      const isGame = !NOT_GAMES.test(exe) && !!title && !games.NOT_GAME_EXE.test(exe)
-        && (full === '1' || (big && (!!games.inLibrary(exePath) || games.inGameFolder(exePath) || games.knownGame(exe))));
+      const win = { exe, full: full === '1', big, title, cls, path: exePath, product };
+      const isGame = !NOT_GAMES.test(exe) && games.isGameWindow(win);
       // game only: aim the capture at the game's own window (like hooking a game by name), works when Qumrh starts after the game too
       if (isGame) {
         const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
         recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
-        recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe, { path: exePath, product, game: true }).catch(() => {});
+        recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe, { path: exePath, product, game: true, strong: games.strongGame(win) }).catch(() => {});
         onGameSeen(exe);
         watchClose(exe);
       }
@@ -637,6 +637,18 @@ function ipc() {
   h('cm:api', (method, p, body) => community.api(method, p, body));
   h('games:mine', () => require('./src/games').names());
   h('games:local', () => games.local().catch(() => [])); // installed + played games for the game picker
+  h('games:detected', () => games.detected());
+  h('games:mark', async (exe, v) => {
+    exe = String(exe || ''); games.setUserGame(exe, v === null ? null : !!v);
+    // "not a game": forget it right away (no clip when it closes, and game-only recording stops if it started for it)
+    if (v === false) {
+      const same = (x) => x && x.toLowerCase() === exe.toLowerCase();
+      if (same(closeExe)) { clearInterval(closeWatch); closeExe = null; }
+      if (same(recorder.lastGame)) recorder.lastGame = null;
+      if (same(gameRun)) { gameRun = null; clearInterval(gameCheck); if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } }
+    }
+    return games.detected();
+  });
   h('cm:apiText', (method, p, text) => community.apiText(method, p, text));
   h('cm:putBytes', (p, type, bytes) => { if (!/^\/api\/s\/(admin\/)?tickets\/[A-Za-z0-9]+\/image$/.test(p) || !/^image\/(jpeg|png|webp)$/.test(type)) throw new Error('pictures only'); return community.putBytes(p, type, bytes); });
   h('cm:publish', (file, opts) => community.publish(file, opts || {}, (p) => send('progress', { kind: 'publish', p }), (st) => send('progress', { kind: 'publish-' + st, p: 0 })));

@@ -1161,6 +1161,25 @@ function themeSwap(k, e) {
   setTimeout(() => { applyTheme(k); o.classList.add('out'); }, 620);
   setTimeout(() => o.remove(), 1250);
 }
+// ---- which programs count as games: the player can correct Qumrh (a browser or a player is never a game) ----
+async function openGameList() {
+  const furl = (f) => (f ? 'file:///' + f.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/').replace(/^file:\/\/\/([A-Za-z])%3A/, 'file:///$1:') : '');
+  const m = modal(`<h2>${t('gl_title')}</h2><p class="hint" style="margin:-4px 0 14px">${t('gl_sub')}</p><div class="gl-list" id="gl-list"><div class="hint">…</div></div>
+    <div style="display:flex;justify-content:flex-end"><button class="btn brass" data-close>${t('ok')}</button></div>`);
+  const draw = (list) => {
+    const box = $('#gl-list', m.el); if (!box) return;
+    box.innerHTML = list.length ? list.map((g) => {
+      const st = g.user === null ? (g.game && !g.app ? 'auto-game' : 'auto-app') : g.user ? 'game' : 'app';
+      return `<div class="gl-row ${st.startsWith('auto') ? '' : 'set'}" data-exe="${esc(g.exe)}">
+        <span class="gl-ic">${g.icon ? `<img src="${furl(g.icon)}" alt="">` : icon('i-pad')}</span>
+        <span class="gl-nm"><b dir="auto">${esc(g.name)}</b><i>${esc(g.exe)}.exe · ${t(st === 'game' || st === 'auto-game' ? 'gl_is_game' : 'gl_is_app')}${g.user === null ? ' · ' + t('gl_auto') : ''}</i></span>
+        <span class="seg gl-seg"><button class="${g.user === true ? 'on' : ''}" data-v="1">${t('gl_game')}</button><button class="${g.user === false ? 'on' : ''}" data-v="0">${t('gl_app')}</button><button class="${g.user === null ? 'on' : ''}" data-v="">${t('gl_auto')}</button></span></div>`;
+    }).join('') : `<div class="hint">${t('gl_none')}</div>`;
+    $$('.gl-row button', box).forEach((b) => (b.onclick = async () => { const exe = b.closest('.gl-row').dataset.exe; draw(await call('games:mark', exe, b.dataset.v === '' ? null : b.dataset.v === '1')); }));
+  };
+  draw(await call('games:detected').catch(() => []));
+}
+
 async function renderSettings() {
   const s = S.settings, a = s.audio;
   const fetchDM = () => Promise.all([call('sys:displays').catch(() => []), call('sys:mics').catch(() => [])]).then((r) => (S.dm = r));
@@ -1238,6 +1257,7 @@ async function renderSettings() {
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
       ${setting(t('s_uisound'), t('s_uisound_d'), sw('g-uisound', s.uiSounds !== false))}
       ${setting(t('s_overlap'), t('s_overlap_d'), sw('g-overlap', s.noOverlap))}
+      ${setting(t('s_gamelist'), t('s_gamelist_d'), `<button class="btn" id="g-gamelist">${icon('i-pad')} ${t('s_gamelist_btn')}</button>`)}
       ${setting(t('s_closesave'), t('s_closesave_d'), `<select id="g-closesave">${[0, 60, 120, 300, 600].map((v) => `<option value="${v}" ${Number(s.closeSave ?? 300) === v ? 'selected' : ''}>${v ? durTxt(v) : t('off')}</option>`).join('')}</select>`)}
       ${setting(t('s_battery'), t('s_battery_d'), sw('g-battery', !!s.pauseOnBattery))}
     </div>
@@ -1330,6 +1350,7 @@ async function renderSettings() {
   $('#g-overlap').onchange = (e) => saveSettings({ noOverlap: e.target.checked });
   $('#g-battery').onchange = (e) => saveSettings({ pauseOnBattery: e.target.checked });
   $('#g-closesave').onchange = (e) => saveSettings({ closeSave: Number(e.target.value) });
+  $('#g-gamelist').onclick = () => openGameList();
 }
 
 // ---------------- ABOUT / UPDATES ----------------

@@ -73,7 +73,55 @@ const GAME_DIR = /\\(steamapps\\common|epic games|gog games|gog galaxy\\games|ri
 const NOT_GAME_EXE = /crash|report|unins|setup|redist|dxsetup|easyanticheat|^eac|battleye|^be(service|launcher)|anticheat|updater|webhelper|cefprocess|subprocess|bootstrap|prereq|launcher$/i;
 const inGameFolder = (exePath) => !!exePath && GAME_DIR.test(exePath);
 /** Seen as a game before (full screen once): it counts in a window too. */
-const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game); };
+// ---- what is a game, and what is just an app ----
+// Apps that are never games, even full screen (browsers, chat, video players, launchers, editors, Windows itself…)
+const APP_EXE = new RegExp('^(' + [
+  'explorer', 'rewynd', 'qumrh', 'qumrh-update', 'electron', 'dwm', 'taskmgr', 'mstsc', 'notepad', 'notepad\\+\\+', 'mspaint', 'calc', 'calculatorapp', 'snippingtool', 'screenclippinghost',
+  'applicationframehost', 'searchhost', 'searchapp', 'shellexperiencehost', 'startmenuexperiencehost', 'lockapp', 'textinputhost', 'systemsettings', 'control', 'mmc', 'regedit', 'cmd', 'powershell', 'pwsh', 'windowsterminal', 'wt', 'conhost',
+  'chrome', 'msedge', 'msedgewebview2', 'firefox', 'brave', 'opera', 'opera_gx', 'launcher', 'vivaldi', 'arc', 'yandex', 'browser', 'iexplore', 'chromium', 'thorium', 'floorp', 'librewolf', 'waterfox', 'duckduckgo',
+  'vlc', 'mpc-hc', 'mpc-hc64', 'mpc-be', 'mpc-be64', 'mpv', 'potplayer', 'potplayermini', 'potplayermini64', 'kmplayer', 'kmplayer64x', 'wmplayer', 'video\\.ui', 'microsoft\\.media\\.player', 'photos', 'microsoft\\.photos', 'itunes', 'winamp', 'aimp', 'foobar2000', 'musicbee', 'spotify', 'deezer', 'tidal', 'applemusic', 'appletv', 'netflix', 'plex', 'kodi', 'stremio', 'jellyfin', 'mediamonkey', 'smplayer', 'qq(player|music)',
+  'discord', 'discordptb', 'discordcanary', 'telegram', 'whatsapp', 'signal', 'slack', 'teams', 'ms-teams', 'zoom', 'skype', 'viber', 'messenger', 'guilded', 'teamspeak', 'ts3client_win64', 'mumble', 
+  'steam', 'steamwebhelper', 'steamservice', 'epicgameslauncher', 'epicwebhelper', 'battle\\.net', 'agent', 'riotclientservices', 'riotclientux', 'riotclientuxrender', 'origin', 'eadesktop', 'ealauncher', 'eabackgroundservice', 'upc', 'uplay', 'ubisoftconnect', 'galaxyclient', 'goggalaxy', 'gamebar', 'xboxpcapp', 'xboxapp', 'gamingservices', 'playnite\\.desktopapp', 'playnite\\.fullscreenapp', 'heroicgameslauncher', 'itch', 'amazongames', 'rockstarlauncher', 'launcherpatcher', 'socialclubhelper', 'minecraftlauncher', 'curseforge', 'overwolf', 'medal', 'outplayed', 'nvidia (app|share)', 'nvcontainer', 'radeonsoftware', 'amdrsserv',
+  'code', 'cursor', 'devenv', 'rider64', 'idea64', 'pycharm64', 'webstorm64', 'clion64', 'studio64', 'sublime_text', 'notion', 'obsidian', 'figma', 'postman', 'githubdesktop', 'gitkraken', 'claude', 'chatgpt', 'copilot',
+  'winword', 'excel', 'powerpnt', 'outlook', 'onenote', 'msaccess', 'acrord32', 'acrobat', 'sumatrapdf', 'foxitpdfreader', 'wps',
+  'obs64', 'obs32', 'streamlabs obs', 'streamlabs desktop', 'xsplit', 'bandicam', 'sharex', 'lightshot', 'photoshop', 'illustrator', 'afterfx', 'adobe premiere pro', 'premiere pro', 'lightroom', 'resolve', 'vegas\\d*', 'capcut', 'filmora', 'kdenlive', 'shotcut', 'audacity', 'flstudio', 'fl64', 'ableton live.*', 'blender', 'gimp.*', 'krita', 'paint\\.net', 'canva',
+  'anydesk', 'teamviewer', 'parsecd', 'rustdesk', 'moonlight', 'sunshine', 'vmware', 'vmplayer', 'virtualbox', 'virtualboxvm', 'msiafterburner', 'rtss', 'hwinfo64', 'cpuz', 'gpu-z', 'winrar', '7zfm', 'qbittorrent', 'utorrent', 'idman', 'fdm',
+].join('|') + ')$', 'i');
+// window kinds that belong to apps (web views, Electron, Firefox, Qt players, Windows frames, WPF, Java apps…)
+const APP_CLASS = /^(Chrome_WidgetWin_\d+|Chrome_RenderWidgetHostHWND|MozillaWindowClass|MozillaDialogClass|ApplicationFrameWindow|Windows\.UI\.Core\.CoreWindow|CabinetWClass|ExploreWClass|Qt\d*(QWindow|Window)\w*|MediaPlayerClassicW|mpv|VLC.*|PotPlayer\w*|KMPlayer\w*|wxWindow\w*|HwndWrapper\[.*|SunAwtFrame|SunAwtDialog|ConsoleWindowClass|CASCADIA_HOSTING_WINDOW_CLASS|PseudoConsoleWindow|OpusApp|XLMAIN|PPTFrameClass|rctrl_renwnd32|Notepad|Notepad\+\+|TaskManagerWindow|Shell_TrayWnd|Shell_SecondaryTrayWnd|WorkerW|Progman|#32770|TeamViewer\w*|AnyDesk\w*|VirtualBox\w*|VMPlayerFrame|VMUIFrame|SDL_app_mpv|GlassWndClass-GlassWindowClass-\d+|Photoshop|OWL\.DocumentWindow|Afx:.*)$/i;
+// what the program calls itself, for apps whose .exe name is unusual
+const APP_PRODUCT = /(google chrome|microsoft edge|firefox|opera( gx)?( internet)? browser|^opera$|brave( browser)?|vivaldi|yandex|chromium|discord|^steam$|steam client|valve steam|vlc media player|videolan|media player|mpc-hc|potplayer|kmplayer|spotify|telegram|whatsapp|microsoft teams|zoom( workplace)?$|slack|skype|^microsoft office|microsoft® office|visual studio|^code$|obs studio|streamlabs|adobe|davinci resolve|epic games launcher|battle\.net|^ea app$|ea desktop|ubisoft connect|gog galaxy|riot client|xbox app|operating system|^windows|explorer|notepad|calculator|^photos$|netflix|youtube|twitch|anydesk|teamviewer|electron)/i;
+// engines that only games use: a big window of these is a game even when it is not full screen
+const GAME_CLASS = /^(UnityWndClass|UnrealWindow|SDL_app|GLFW30|LWJGL|Valve001|CryENGINE|RiotWindowClass|Godot_Engine|Engine|OgreD3D11Wnd|OgreGLWindow|Rockstar\w*|grcWindow|LaunchUnrealUEditor|TankWindowClass|SWFDEC|Respawn\w*|AnvilWindowClass|Frostbite\w*|Warframe|MapleStoryClass|League of Legends.*|PUBG.*|Diablo\w*|Blizzard\w*|Overwatch|Hearthstone|D3D Window|DirectX Window|DX\d+Window)$/i;
+const SYSTEM_PATH = /\\windows\\(system32|syswow64|systemapps|immersivecontrolpanel)\\|\\windowsapps\\microsoft\.(windows|zunevideo|zunemusic|photos|gaming|xbox(app|gamingoverlay|identityprovider)|getstarted|bingnews|bingweather|todos|people|yourphone|outlookforwindows|windowscalculator)/i;
+// the player said "this is not a game" (or "this is a game") for this .exe
+const userSaid = (exe) => { const g = exe && load()[exe.toLowerCase()]; return g && typeof g.user === 'boolean' ? g.user : null; };
+/** Is this window a game? Apps (browsers, chat, players, launchers…) never are, even full screen. */
+function isGameWindow({ exe, full, big, title, cls, path: exePath, product }) {
+  if (!exe || !title) return false;
+  const said = userSaid(exe); if (said !== null) return said && (full || big);
+  if (APP_EXE.test(exe) || NOT_GAME_EXE.test(exe)) return false;
+  if (cls && APP_CLASS.test(cls)) return false;
+  if (product && APP_PRODUCT.test(product)) return false;
+  if (exePath && SYSTEM_PATH.test(exePath)) return false;
+  const strong = !!inLibrary(exePath) || inGameFolder(exePath) || (cls && GAME_CLASS.test(cls)) || !!(SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase()));
+  return full ? true : big && (strong || knownGame(exe));
+}
+// a game seen before counts only when it came from a game folder / a launcher library / an engine window (or the player said so)
+const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game && g.user !== false && (g.strong || g.user === true || inLibrary(g.path) || inGameFolder(g.path))); };
+const strongGame = ({ exe, cls, path: exePath }) => !!inLibrary(exePath) || inGameFolder(exePath) || !!(cls && GAME_CLASS.test(cls)) || !!(exe && (SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase())));
+/** The player's own word: this .exe is a game (true), is not a game (false), or let Qumrh decide (null). */
+function setUserGame(exe, v) {
+  if (!exe) return; const k = exe.toLowerCase(), d = load(); d[k] = d[k] || { name: '', tried: 0 };
+  if (v === null) delete d[k].user; else { d[k].user = !!v; if (v === false) d[k].game = false; else d[k].game = true; }
+  save();
+}
+/** Programs Qumrh has seen as games (or the player marked), for the "detected games" list in settings. */
+function detected() {
+  return Object.entries(load()).filter(([, g]) => g.game || typeof g.user === 'boolean').map(([exe, g]) => ({ exe, name: byExe(exe)?.name || g.name || exe, icon: g.icon || '', user: typeof g.user === 'boolean' ? g.user : null,
+    game: g.user === false ? false : !!g.game, app: !!(APP_EXE.test(exe) || NOT_GAME_EXE.test(exe) || (g.path && SYSTEM_PATH.test(g.path))) })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 
 async function learn(exe, info = {}) {
   if (!exe) return null;
@@ -82,7 +130,7 @@ async function learn(exe, info = {}) {
   const known = d[key];
   if (known && (known.icon || known.tried > Date.now() - 864e5)) {
     // the launcher's own name wins over what the .exe says (Steam: "ROB RUN", not "Shipping")
-    if ((lib && lib.name && known.name !== lib.name && !SPECIAL[key] && !byPattern(key)) || (info.game && !known.game)) { known.name = (lib && lib.name && !SPECIAL[key] && !byPattern(key)) ? lib.name : known.name; if (info.game) known.game = true; if (lib && lib.appid) known.appid = lib.appid; save(); }
+    if ((lib && lib.name && known.name !== lib.name && !SPECIAL[key] && !byPattern(key)) || (info.game && !known.game) || (info.strong && !known.strong)) { known.name = (lib && lib.name && !SPECIAL[key] && !byPattern(key)) ? lib.name : known.name; if (info.game && known.user !== false) known.game = true; if (info.strong) known.strong = true; if (lib && lib.appid) known.appid = lib.appid; save(); }
     return known;
   }
   // the helper already told us where the program is and what it calls itself; PowerShell only for older helpers
@@ -95,7 +143,7 @@ async function learn(exe, info = {}) {
   const lib2 = lib || inLibrary(exePath);
   let name = SPECIAL[key] || byPattern(key) || (lib2 && lib2.name) || '';
   if (!name) for (const c of [product, desc]) { const t = tidy(c); if (t && !GENERIC.test(t) && t.length > 1) { name = t; break; } }
-  const g = { name: name || '', path: exePath, icon: '', tried: Date.now(), ...(info.game ? { game: true } : {}), ...(lib2 && lib2.appid ? { appid: lib2.appid } : {}) };
+  const g = { name: name || '', path: exePath, icon: '', tried: Date.now(), ...(info.game ? { game: true } : {}), ...(info.strong ? { strong: true } : {}), ...(lib2 && lib2.appid ? { appid: lib2.appid } : {}) };
   if (exePath) {
     try {
       const img = await app.getFileIcon(exePath, { size: 'large' });
@@ -112,11 +160,11 @@ function byName(name) { const n = String(name || '').toLowerCase(); return Objec
 async function local() {
   await libraryReady();
   const out = [], seen = new Set(), push = (name, appid) => { const k = String(name).toLowerCase(); if (!name || seen.has(k)) return; seen.add(k); out.push({ name, cover: appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/library_600x900.jpg` : '', local: true }); };
-  for (const g of Object.values(load())) if (g.name && g.game !== false && !GENERIC.test(g.name)) push(g.name, g.appid);
+  for (const [k, g] of Object.entries(load())) if (g.name && g.game && g.user !== false && !APP_EXE.test(k) && !GENERIC.test(g.name)) push(g.name, g.appid);
   for (const g of LIB) push(g.name, g.appid);
   return out;
 }
 
 /** Names of the games played on this PC (for the games row: yours first). */
-const names = () => [...new Set(Object.values(load()).filter((g) => g.name && g.game !== false && !GENERIC.test(g.name)).map((g) => g.name))].slice(0, 30);
-module.exports = { learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local };
+const names = () => [...new Set(Object.entries(load()).filter(([k, g]) => g.name && g.game && g.user !== false && !APP_EXE.test(k) && !GENERIC.test(g.name)).map(([, g]) => g.name))].slice(0, 30);
+module.exports = { learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
