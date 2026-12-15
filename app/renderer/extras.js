@@ -34,8 +34,8 @@ function dcManage(after) {
   // Discord does not give apps the names of the server and the channel behind a webhook: the person writes them once
   // (the server's name is filled in by itself when its widget is public)
   const nameForm = (c, isNew) => `<div class="dc-nf" data-nf="${c.id}">
-      <label><span>${X('dc_srv')}</span><input data-f="server" dir="auto" maxlength="60" value="${esc(c.server || '')}" placeholder="${X('dc_srv_ph')}"></label>
-      <label><span>${X('dc_ch')}</span><div class="dc-hash"><i>#</i><input data-f="name" dir="auto" maxlength="60" value="${esc(isNew ? '' : (c.name || ''))}" placeholder="general"></div></label>
+      <label><span>${X('dc_srv')}</span><input type="text" data-f="server" dir="auto" maxlength="60" value="${esc(c.server || '')}" placeholder="${X('dc_srv_ph')}"></label>
+      <label><span>${X('dc_ch')}</span><div class="dc-hash"><i>#</i><input type="text" data-f="name" dir="auto" maxlength="60" value="${esc(isNew ? '' : (c.name || ''))}" placeholder="general"></div></label>
       <div class="dc-nf-a"><button class="btn sm ghost" data-nfx>${t('cancel')}</button><button class="btn sm brass" data-nfok>${t('save')}</button></div>
       <p class="hint">${X('dc_names_d')}</p></div>`;
   let editing = null, pending = null; // the row being renamed / the webhook just checked and waiting for its names

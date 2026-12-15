@@ -778,9 +778,9 @@ function ipc() {
   h('games:detected', () => games.detected());
   h('games:art', () => games.art().catch(() => []));
   h('sessions:list', () => sessionsLoad());
-  h('app:capture', async (r) => { // a part of the window as a picture (the monthly recap card), saved next to the clips
+  h('app:capture', async (r) => { // a part of the window as a picture (the monthly recap card), saved in Pictures\\Qumrh
     const img = await win.webContents.capturePage({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.w), height: Math.round(r.h) });
-    const dir = path.join(settings.load().clipsDir, 'Qumrh Recap'); fs.mkdirSync(dir, { recursive: true });
+    const dir = path.join(app.getPath('pictures'), 'Qumrh'); // in Pictures, never among the clips fs.mkdirSync(dir, { recursive: true });
     const f = path.join(dir, `${String(r.name || 'Recap').replace(/[\\/:*?"<>|]/g, '').slice(0, 60)}.png`); fs.writeFileSync(f, img.toPNG());
     try { require('electron').clipboard.writeImage(img); } catch {}
     return f;

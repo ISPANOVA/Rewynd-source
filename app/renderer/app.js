@@ -1584,7 +1584,7 @@ const SET_GROUPS = [
   [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
   [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
   null, null, [['ph_can', ['#ph-ctl', '#ph-lib']]],
-  [['sg_look', ['.themes3', '#g-motion', '#g-lang']], ['sg_start', ['#g-start', '#g-min', '#g-auto', '#g-battery']], ['sg_notes', ['#g-dnotes', '#g-hint', '#g-sound']], ['sg_clips', ['#g-closesave', '#g-dc', '#g-imp']]],
+  [['sg_look', ['.themes3', '#g-motion', '#g-lang']], ['sg_start', ['#g-start', '#g-min', '#g-auto', '#g-battery']], ['sg_notes', ['#g-dnotes', '#g-hint', '#g-sound']], ['sg_clips', ['#g-closesave', '#g-kills', '#g-dc', '#g-imp']]],
 ];
 function groupSettings() {
   const v = $('#view-settings'); if (!v) return;

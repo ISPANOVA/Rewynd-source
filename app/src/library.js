@@ -39,6 +39,8 @@ function parseInfo(txt) {
   if (v) {
     const wh = /(?:^|[\s,(])(\d{2,5})x(\d{2,5})(?=[\s,\[]|$)/.exec(v.info); if (wh) { out.width = Number(wh[1]); out.height = Number(wh[2]); }
     const fr = /([\d.]+)(k?) (?:fps|tbr)/.exec(v.info); if (fr) out.fps = Number(fr[1]) * (fr[2] ? 1000 : 1) || 60;
+    // a screen recording is often "variable": its average (fps) is low when little moves; its real rate is the tbr
+    const tb = /([\d.]+)(k?) tbr/.exec(v.info); if (tb) { const r = Number(tb[1]) * (tb[2] ? 1000 : 1); if (r > out.fps && r <= 240) out.fps = r; }
   }
   return out;
 }
@@ -554,7 +556,9 @@ async function exportClip(file, opts, onProgress) {
   });
   // 2b) text and stickers made in the editor
   if (overlays.length) v = overlayFilters(fc, args, job, v, overlays, W, H, cr, start, dur, next);
-  // 2c) zoom punches (meme style)
+  // 2c) zoom punches (meme style). A screen recording has gaps between frames when nothing moves: one frame every 1/fps first,
+  // so the punch lands at its time and a frozen moment always has its picture
+  if (punches.length || holds.length) { const o = next(); fc.push(`${v}fps=${Math.min(120, Math.max(10, p.fps || 60)).toFixed(3)}${o}`); v = o; }
   if (punches.length) { const o = next(), fps = Math.min(120, Math.max(10, p.fps || 60)); fc.push(`${v}zoompan=z='1+0.32*(${punchExpr(punches, fps)})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${even(W)}x${even(H)}:fps=${fps.toFixed(3)}${o}`); v = o; }
   // 3) speed: the whole clip and/or parts of it (slow motion, fast forward), each part at its own rate; frozen moments
   const fps0 = Math.min(120, Math.max(10, p.fps || 60));
@@ -653,8 +657,11 @@ async function cutJoin(file, ranges, encoder, onProgress) {
   const p = await probe(file), nA = p.tracks.length, K = ranges.length;
   const out = path.join(require('os').tmpdir(), `qumrh-cut-${Date.now()}.mp4`);
   const fc = [];
+  // one frame every 1/fps, to the very end (a screen recording leaves gaps where nothing moved: those must stay too)
+  const F = Math.min(120, Math.max(10, p.fps || 60)).toFixed(3);
+  fc.push(`[0:v]fps=${F},tpad=stop_mode=clone:stop_duration=10,trim=end=${f3(p.duration || 1e5)},setpts=PTS-STARTPTS,split=${K}${ranges.map((_, k) => `[cs${k}]`).join('')}`);
   ranges.forEach(([a, b], k) => {
-    fc.push(`[0:v]trim=start=${f3(a)}:end=${f3(b)},setpts=PTS-STARTPTS[cv${k}]`);
+    fc.push(`[cs${k}]trim=start=${f3(a)}:end=${f3(b)},setpts=PTS-STARTPTS[cv${k}]`);
     for (let j = 0; j < nA; j++) fc.push(`[0:a:${j}]atrim=start=${f3(a)}:end=${f3(b)},asetpts=PTS-STARTPTS[ca${j}_${k}]`);
   });
   fc.push(`${ranges.map((_, k) => `[cv${k}]`).join('')}concat=n=${K}:v=1:a=0[cvo]`);

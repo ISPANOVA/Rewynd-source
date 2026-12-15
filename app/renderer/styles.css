@@ -3860,3 +3860,60 @@ html[data-mode=light] .ed3-bar .timecode { background: #1a1b1f; }
 .ex-pre button b { font-size: 12px; } .ex-pre button span { font-size: 10.5px; color: var(--muted); }
 .ex-pre button.on { border-color: var(--gold) !important; box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .2); }
 .ex-pre button:first-child { grid-column: 1 / -1; }
+.timeline .seg { padding: 0; border: 0; display: block; }
+.timeline .seg:not(.gone) { background: none; }
+.dc-nf input { background: var(--surface-2) !important; color: var(--text) !important; border: 1px solid var(--line-2) !important; border-radius: 10px; padding-inline: 12px; outline: 0; }
+.dc-nf .dc-hash input { padding-inline-start: 26px; }
+.dc-nf input:focus { border-color: rgba(88,101,242,.9) !important; box-shadow: 0 0 0 3px rgba(88,101,242,.22); }
+
+/* =====================================================================================================
+   1.3.7 — the new look: one premium layer over every page (home, library, editor, settings, profile,
+   control panel, help). Depth from light, not from boxes: a soft glow of the accent behind each page,
+   cards that catch light on their top edge, bigger calmer titles, and motion that answers the hand.
+   ===================================================================================================== */
+html[data-mode=dark] #main::before { content: ''; position: fixed; inset-inline-start: 84px; inset-inline-end: 0; top: 64px; height: 420px; pointer-events: none; z-index: 0;
+  background: radial-gradient(60% 100% at 18% 0%, rgba(var(--accent-rgb), .07), transparent 70%), radial-gradient(50% 80% at 92% 0%, rgba(124,108,255,.05), transparent 70%); }
+#main > .view { position: relative; z-index: 1; }
+/* titles */
+.page-head h1, .ad-h h1, .set-head h1, #view-library .page-head h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+html[data-mode=dark] .page-head h1, html[data-mode=dark] .ad-h h1 { background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.72)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.page-head .sub, .ad-h p { color: var(--muted); font-size: 13.5px; }
+/* cards: a thin line of light on the top edge, a deeper surface, a gentle lift when they can be clicked */
+html[data-mode=dark] .card, html[data-mode=dark] .ad-card, html[data-mode=dark] .lstats, html[data-mode=dark] .hp2-tool, html[data-mode=dark] .ach-c, html[data-mode=dark] .ach-week, html[data-mode=dark] .ach-season {
+  background-image: linear-gradient(180deg, rgba(255,255,255,.028), rgba(255,255,255,0) 120px); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 1px 2px rgba(0,0,0,.25); }
+.ad-card, .hp2-tool, .clip, .ssl-i, .tpl, .ach-c { transition: transform .2s var(--e-out), border-color .2s, box-shadow .2s; }
+.hp2-tool:hover, .ad-kpi:hover { transform: translateY(-2px); border-color: var(--line-gold); }
+html[data-mode=dark] .clip:hover { box-shadow: 0 14px 34px -14px rgba(0,0,0,.8), 0 0 0 1px rgba(var(--accent-rgb), .28); }
+.ach-c.got:hover { transform: translateY(-2px); }
+/* the side bar: the page you are on glows softly */
+.nav-item { transition: background .2s, color .2s, transform .15s var(--e-out); }
+.nav-item:active { transform: scale(.94); }
+html[data-mode=dark] .nav-item.active { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35), 0 8px 22px -8px rgba(var(--accent-rgb), .55); }
+/* buttons: the main one has a moving sheen, every button gives under the finger */
+.btn { transition: transform .12s var(--e-out), background .2s, border-color .2s, box-shadow .2s, color .2s; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn.brass { position: relative; overflow: hidden; }
+.btn.brass::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); transform: translateX(-120%); transition: transform .6s var(--e-out); pointer-events: none; }
+.btn.brass:hover::after { transform: translateX(120%); }
+html[data-mode=dark] .btn.brass { box-shadow: 0 6px 18px -8px rgba(var(--accent-rgb), .8); }
+/* settings: each row lights up under the mouse; the section icon glows */
+.setting { transition: background .18s; border-radius: 12px; }
+html[data-mode=dark] .setting:hover { background: rgba(255,255,255,.018); }
+html[data-mode=dark] .set-head .big-ic { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .3), 0 10px 26px -10px rgba(var(--accent-rgb), .6); }
+/* control panel: numbers that read at a glance, bars that grow from the floor */
+.ad-kpi b { font-size: 30px !important; font-weight: 800; letter-spacing: -.02em; }
+html[data-mode=dark] .ad-kpi b { background: linear-gradient(180deg, #fff, rgba(var(--accent-rgb), .9)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ad-bars i { border-radius: 4px 4px 1px 1px; background: linear-gradient(180deg, var(--gold), rgba(var(--accent-rgb), .35)) !important; transform-origin: bottom; animation: adGrow .6s var(--e-out) both; }
+.ad-bars i:nth-child(3n) { animation-delay: .05s; } .ad-bars i:nth-child(3n+1) { animation-delay: .1s; }
+@keyframes adGrow { from { transform: scaleY(0); } }
+.ad-nav button { transition: background .15s, color .15s, padding .2s var(--e-out); }
+.ad-nav button:hover:not(.on) { padding-inline-start: 16px; }
+/* help: the hero carries the accent */
+html[data-mode=dark] .hp2-hero { background: radial-gradient(90% 140% at 100% 0%, rgba(var(--accent-rgb), .14), transparent 55%), radial-gradient(70% 120% at 0% 100%, rgba(124,108,255,.08), transparent 60%), var(--surface); }
+/* library stats: the numbers stand out */
+.lstats b { font-size: 22px; letter-spacing: -.01em; }
+/* the profile: the name sits a little bigger, tabs underline with the accent */
+.pf-tabs button.on { position: relative; }
+html[data-mode=dark] .pf-tabs button.on::after { box-shadow: 0 0 12px rgba(var(--accent-rgb), .7); }
+html.rm .ad-bars i, html.rm .ach-md .ach-shine, html.rm .nfx-rainbow { animation: none !important; }
+.rcp-card, .rcp-in { min-height: 470px; } .rcp-in { gap: 14px; } .rcp-big b { font-size: 72px; }

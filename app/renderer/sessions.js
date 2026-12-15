@@ -93,9 +93,9 @@ async function openRecap(ym) {
       <div class="rcp-in">
         <div class="rcp-brand"><svg viewBox="0 0 256 256"><use href="#reel"/></svg><b>Qumrh</b><span>${esc(t('rc_title').replace('{m}', mName))}</span></div>
         ${vids.length || ses.length ? `<div class="rcp-big"><b class="num">${vids.length}</b><span>${t('rc_clips')}</span></div>
-        <div class="rcp-row"><div><b class="num">${(played / 3600).toFixed(played >= 36000 ? 0 : 1)}</b><span>${t('rc_hours')}</span></div><div><b class="num">${games.size}</b><span>${t('rc_games')}</span></div><div><b class="num">${streak}</b><span>${t('rc_streak')} · ${t('rc_days')}</span></div></div>
+        <div class="rcp-row"><div><b class="num">${played ? hm(played) : hm(vids.reduce((n, c) => n + (c.duration || 0), 0))}</b><span>${played ? t('rc_hours') : t('rc_rec')}</span></div><div><b class="num">${games.size}</b><span>${t('rc_games')}</span></div><div><b class="num">${streak}</b><span>${t('rc_streak')}</span></div></div>
         ${top ? `<div class="rcp-top">${gameChipArt(top)}<div><em>${t('rc_top')}</em><b dir="auto">${esc(top)}</b><span class="num">${byGame.get(top) || 0} ${t('rc_clips')}${pt.get(top) ? ' · ' + hm(pt.get(top)) : ''}</span></div></div>` : ''}
-        <div class="rcp-facts">${busy ? `<div><em>${t('rc_day')}</em><b>${esc(busyTxt)}</b><span class="num">${busy[1]} ${t('rc_clips')}</span></div>` : ''}${longest ? `<div><em>${t('rc_long')}</em><b class="num">${fmtTime(longest.duration)}</b><span dir="auto">${esc(longest.game || '')}</span></div>` : ''}${kills ? `<div><em>${t('ss_kills')}</em><b class="num">${kills}</b><span>${t('rc_kills')}</span></div>` : ''}</div>`
+        <div class="rcp-facts">${busy ? `<div><em>${t('rc_day')}</em><b>${esc(busyTxt)}</b><span class="num">${busy[1]} ${t('rc_clips')}</span></div>` : ''}${longest ? `<div><em>${t('rc_long')}</em><b class="num">${fmtTime(longest.duration)}</b><span dir="auto">${esc(longest.game || '')}</span></div>` : ''}${kills ? `<div><em>${t('rc_kills')}</em><b class="num">${kills}</b><span>${SL('🎯', '🎯')}</span></div>` : ''}</div>`
         : `<div class="rcp-empty">${t('rc_empty')}</div>`}
         <div class="rcp-foot">qumrh.com</div>
       </div>
@@ -107,6 +107,6 @@ async function openRecap(ym) {
   if ($('#rc-save', m.el)) $('#rc-save', m.el).onclick = async () => {
     const card = $('#rc-card', m.el); card.scrollIntoView({ block: 'nearest' }); await new Promise((r) => setTimeout(r, 120));
     const r = card.getBoundingClientRect();
-    try { const f = await call('app:capture', { x: r.left, y: r.top, w: r.width, h: r.height, name: `Qumrh ${new Date(from).toISOString().slice(0, 7)}` }); flash(t('rc_saved'), 4000, { action: { label: t('reveal'), run: () => call('lib:reveal', f) } }); } catch (e) { flash(t('error') + ': ' + e.message, 4000); }
+    try { const f = await call('app:capture', { x: r.left, y: r.top, w: r.width, h: r.height, name: `Qumrh recap ${ym[0]}-${String(ym[1] + 1).padStart(2, '0')}` }); flash(t('rc_saved'), 4000, { action: { label: t('reveal'), run: () => call('lib:reveal', f) } }); } catch (e) { flash(t('error') + ': ' + e.message, 4000); }
   };
 }
