@@ -370,7 +370,15 @@ function folderExes(dirs) {
   for (const d of dirs) { try { for (const f of fs.readdirSync(d)) { const m = /^(.+)\.exe$/i.exec(f); if (m && !games.NOT_GAME_EXE.test(m[1])) out.set(m[1].toLowerCase(), m[1]); } } catch {} }
   return out;
 }
+// achievements: tell the account what happened today (a game played, a montage, a vertical video, an edit) — once a day each
+const actSent = new Map();
+function reportAct(kind) {
+  const day = new Date().toISOString().slice(0, 10); if (actSent.get(kind) === day || !signedIn()) return;
+  actSent.set(kind, day);
+  community.api('POST', '/api/s/me/act', { kind }).then((r) => { if (r && r.fresh && r.fresh.length) send('ach-fresh', r.fresh); }).catch(() => actSent.delete(kind));
+}
 function startPlay(exe, byGame, exePath) {
+  setTimeout(() => reportAct('play'), 60e3); // a minute in: a real game, not a flash
   play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
   session.exe = exe; session.clips = 0; session.since = play.since;
   clearInterval(playTimer); playTimer = setInterval(checkPlay, CHECK_EVERY);
@@ -605,10 +613,10 @@ function ipc() {
   h('lib:extract', async (file) => { const r = await library.extractTracks(file); return { ...r, trackFiles: r.trackFiles.map((t) => ({ ...t, url: pathToFileURL(t.file).href, waveUrl: t.wave ? pathToFileURL(t.wave).href : '' })) }; });
   h('rec:devHold', (on) => recorder.devHold(!!on));
   h('lib:strip', async (file, dur) => { const f = await library.filmstrip(file, dur); return f ? { url: pathToFileURL(f.file).href, n: f.n, cols: f.cols, rows: f.rows, every: f.every } : null; });
-  h('lib:export', async (file, opts) => { const out = await library.exportEdit(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'export', p })); await library.register({ file: out, game: opts.game, source: 'edit' }); return out; });
+  h('lib:export', async (file, opts) => { const out = await library.exportEdit(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'export', p })); await library.register({ file: out, game: opts.game, source: 'edit' }); reportAct(opts && opts.vertical ? 'vertical' : 'edit'); return out; });
   h('lib:replace', (orig, edited) => library.replaceClip(orig, edited));
   h('lib:exportAudio', (file, track, a, b) => library.exportAudio(file, track, a, b));
-  h('lib:montage', async (files, opts) => { const out = await library.montage(files, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'montage', p })); await library.register({ file: out, game: 'Montage', source: 'edit' }); return out; });
+  h('lib:montage', async (files, opts) => { const out = await library.montage(files, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'montage', p })); await library.register({ file: out, game: 'Montage', source: 'edit' }); reportAct('montage'); return out; });
   h('lib:whisper', () => library.whisperState());
   h('lib:captions', (file, opts) => library.captions(file, opts, (p) => send('progress', { kind: 'captions', p })));
   h('lib:cleanupNow', () => library.cleanup());

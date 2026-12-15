@@ -58,7 +58,7 @@ const Editor = {
     this.pause();
     this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
-    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.cropRect = null; this.cropEdit = false; this.solo = null;
+    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.fut = []; this.rmMode = false; this.cropRect = null; this.cropEdit = false; this.solo = null;
     EdLayers.reset(this);
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
@@ -190,7 +190,8 @@ const Editor = {
       </div>
       <div class="ed3-bar transport" dir="ltr">
         <div class="ed3-bl">
-          <button class="btn icon tool" id="ed-split" title="${t('ed_split')} (S)">${ED_ICONS.cut}</button>
+          <button class="btn tool ed-rmtool" id="ed-rmtool" title="${t('ed_rm_tool_t')} (X)">${ED_ICONS.cut}<span>${t('ed_rm_tool')}</span></button>
+          <button class="btn icon tool" id="ed-split" title="${t('ed_split')} (S)">${ED_ICONS.split || ED_ICONS.cut}</button>
           <button class="btn icon tool" id="ed-del" title="${t('ed_del_part')} (Delete)" disabled>${ED_ICONS.trash}<span id="ed-del-l" class="hidden">${t('ed_del_part')}</span></button>
           <button class="btn icon tool" id="ed-in" title="${t('ed_trim_in')}">${ED_ICONS.tin}</button>
           <button class="btn icon tool" id="ed-out" title="${t('ed_trim_out')}">${ED_ICONS.tout}</button>
@@ -203,6 +204,7 @@ const Editor = {
         </div>
         <div class="ed3-br">
           <button class="btn icon tool" id="ed-undo" title="${t('ed_undo')} (Ctrl+Z)" disabled>${ED_ICONS.undo}</button>
+          <button class="btn icon tool ed-redo" id="ed-redo" title="${t('ed_redo')} (Ctrl+Y)" disabled>${ED_ICONS.undo}</button>
           <button class="btn icon" id="ed-fs" title="${t('fullscreen')}">${icon('i-full')}</button>
           <span class="tp-sep"></span>
           <div class="ed-zm" title="${t('ed_zoom_t')}"><button type="button" data-zm="-">−</button><input type="range" id="ed-zr" min="0" max="1" step="0.001" value="${Math.log(this.zoom || 1) / Math.log(40)}"><button type="button" data-zm="+">+</button><button type="button" class="fit" data-zm="fit" title="${t('ed_zoom_fit')}">⤢</button><span class="zoom num" id="ed-zoom">${Math.round((this.zoom || 1) * 100)}%</span></div>
@@ -213,7 +215,7 @@ const Editor = {
           <div class="lane vid"><div class="lh"><span class="ico">${ED_ICONS.video}</span><div class="names"><b>${t('lane_video')}</b></div></div>
             <div class="lb"><div class="timeline" id="ed-tl"><div class="fstrip" id="ed-fstrip"></div>
               <div class="slowmark hidden" id="ed-slowmark"></div><div class="shade" id="ed-sl"></div><div class="shade" id="ed-sr"></div><div class="range" id="ed-range"></div>
-              <div class="segs" id="ed-segs"></div>
+              <div class="segs" id="ed-segs"></div><div class="rmsel hidden" id="ed-rmsel"><b></b></div>
               <div class="marks" id="ed-marks"></div><div class="handle" id="ed-hs"></div><div class="handle" id="ed-he"></div><div class="playhead" id="ed-ph"></div></div></div></div>
           ${EdLayers.laneHtml()}
           <div class="moments" id="ed-moments"></div>
@@ -338,10 +340,39 @@ const Editor = {
     const tl = $('#ed-tl');
     const pos = (e) => { const r = tl.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * this.end0(); };
     let drag = null;
+    // snap to the things that matter (cuts, markers, loud moments, the playhead) when within ~8 px
+    const snap = (x, skipPh) => {
+      const r = tl.getBoundingClientRect(), tol = 8 / Math.max(1, r.width) * this.end0();
+      const pts = [0, this.end0(), ...this.cuts, ...(this.marks || []), ...(this.hl || []), ...(skipPh ? [] : [v.currentTime])];
+      let best = x, d = tol; for (const p of pts) { const dd = Math.abs(p - x); if (dd < d) { d = dd; best = p; } }
+      return best;
+    };
+    const sel = $('#ed-rmsel');
+    const showSel = (a, b) => { const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%'; sel.classList.remove('hidden'); sel.style.left = pc(a); sel.style.width = pc(b - a); sel.firstElementChild.textContent = '✂ ' + fmtTime(b - a); };
     tl.onmousedown = (e) => {
-      if (e.target.id === 'ed-hs') drag = 's'; else if (e.target.id === 'ed-he') drag = 'e'; else { drag = 'p'; const x = pos(e); v.currentTime = x; const sg = this.segs().find((g) => x >= g.a && x < g.b); this.selSeg = this.cuts.length && sg ? sg.a : null; this.drawSegs(); }
+      if (e.button !== 0) return;
+      // a part taken out: a click brings it back
+      const gone = e.target.closest && e.target.closest('.seg.gone');
+      if (gone && !this.rmMode) { this.restorePart(Number(gone.dataset.a)); return; }
+      // the edge of a cut: drag it to fine-tune where the part starts or ends
+      const edge = e.target.closest && e.target.closest('.cutl');
+      if (edge) {
+        const i = Number(edge.dataset.i), from = this.cuts[i]; this.snapshot();
+        const lo = (this.cuts[i - 1] ?? 0) + 0.1, hi = (this.cuts[i + 1] ?? this.end0()) - 0.1;
+        const mv = (ev) => { const x = Math.min(hi, Math.max(lo, snap(pos(ev), true))); this.removed = this.removed.map((r) => (r === this.cuts[i] ? x : r)); this.cuts[i] = x; if (this.selSeg === from) this.selSeg = x; v.currentTime = x; this.drawSegs(); this.updateTl(); };
+        const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); if (this.cuts[i] === from) this.hist.pop(); this.drawSegs(); };
+        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); return;
+      }
+      if (e.target.id === 'ed-hs') drag = 's'; else if (e.target.id === 'ed-he') drag = 'e';
+      else if (this.rmMode) {
+        // remove tool: drag over the part to take out — it goes as soon as you let go (Ctrl+Z brings it back)
+        const a0 = snap(pos(e)); showSel(a0, a0);
+        const mv = (ev) => { const x = snap(pos(ev)); showSel(Math.min(a0, x), Math.max(a0, x)); v.currentTime = x; };
+        const up = (ev) => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); sel.classList.add('hidden'); const x = snap(pos(ev)); this.removeRange(Math.min(a0, x), Math.max(a0, x)); };
+        window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); return;
+      } else { drag = 'p'; const x = pos(e); v.currentTime = x; const sg = this.segs().find((g) => x >= g.a && x < g.b); this.selSeg = this.cuts.length && sg ? sg.a : null; this.drawSegs(); }
       const mv = (ev) => {
-        const x = pos(ev);
+        const x = drag === 'p' ? pos(ev) : snap(pos(ev), true);
         if (drag === 's') { this.start = Math.min(x, this.end - 0.1); v.currentTime = this.start; }
         else if (drag === 'e') { this.end = Math.max(x, this.start + 0.1); v.currentTime = this.end; }
         else v.currentTime = x;
@@ -350,6 +381,7 @@ const Editor = {
       const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); drag = null; };
       window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
     };
+    tl.onmousemove = (e) => { tl.classList.toggle('rm', this.rmMode); };
 
     // keys
     document.onkeydown = (e) => {
@@ -362,9 +394,13 @@ const Editor = {
       else if (k === 'f' || k === 'F') fs();
       else if (k === 'm' || k === 'M') $('#ed-mark').click();
       else if (k === 's' || k === 'S') $('#ed-split').click();
+      else if (k === 'x' || k === 'X') $('#ed-rmtool').click();
+      else if (k === 'j' || k === 'J') step(-5); else if (k === 'l' || k === 'L') step(5); else if (k === 'k' || k === 'K') toggle();
+      else if (((k === 'y' || k === 'Y') && (e.ctrlKey || e.metaKey)) || ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey) && e.shiftKey)) { e.preventDefault(); $('#ed-redo').click(); }
+      else if (k === 'Escape' && this.rmMode) $('#ed-rmtool').click();
       else if (k === 'Delete' || k === 'Backspace') { if (EdLayers.del(this)) return; if (!$('#ed-del').disabled) $('#ed-del').click(); }
       else if (k === 't' || k === 'T') { e.preventDefault(); EdLayers.addOv(this, { kind: 'text', text: '' }); }
-      else if ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#ed-undo').click(); }
+      else if ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); $('#ed-undo').click(); }
       else if (k === 'c' || k === 'C') $('#ed-cropbtn').click();
       else if (k === 'Escape' && this.cropEdit) $('#ed-cropbtn').click();
     };
@@ -392,11 +428,13 @@ const Editor = {
     $('#ed-rename').onclick = () => this.renameDialog();
     $('#ed-back').onclick = () => { this.pause(); go(S.prevView && !['editor'].includes(S.prevView) ? S.prevView : 'library'); };
     // cut the clip into parts at the playhead, take parts out, see the result before saving
-    $('#ed-split').onclick = () => { const x = +v.currentTime.toFixed(3), D = this.end0(); if (x < 0.05 || x > D - 0.05 || this.cuts.some((c) => Math.abs(c - x) < 0.05)) return; const parent = this.segs().find((g) => x > g.a && x < g.b); this.cuts.push(x); this.cuts.sort((a, b) => a - b); if (parent && parent.gone) this.removed.push(x); this.hist.push({ k: 'split', x, gone: !!(parent && parent.gone) }); this.selSeg = x; this.drawSegs(); };
-    $('#ed-del').onclick = () => { const a = this.selSeg; if (a === null || a === undefined) return; const was = this.removed.includes(a); if (!was && this.segs().filter((g) => !g.gone).length <= 1) { flash(t('ed_keep_one'), 2500, { kind: 'err' }); return; } this.removed = was ? this.removed.filter((r) => r !== a) : [...this.removed, a]; this.hist.push({ k: was ? 'back' : 'del', a }); this.drawSegs(); };
-    $('#ed-undo').onclick = () => { const h = this.hist.pop(); if (!h) return; if (h.k === 'split') { this.cuts = this.cuts.filter((c) => c !== h.x); this.removed = this.removed.filter((r) => r !== h.x); if (this.selSeg === h.x) this.selSeg = null; } else if (h.k === 'del') this.removed = this.removed.filter((r) => r !== h.a); else if (h.k === 'back') this.removed.push(h.a); else if (h.k === 'crop') { this.cropRect = h.r; this.applyCrop(); } this.drawSegs(); };
+    $('#ed-rmtool').onclick = () => { this.rmMode = !this.rmMode; $('#ed-rmtool').classList.toggle('on', this.rmMode); tl.classList.toggle('rm', this.rmMode); if (this.rmMode) flash(t('ed_rm_hint'), 3500); };
+    $('#ed-split').onclick = () => { const x = +v.currentTime.toFixed(3), D = this.end0(); if (x < 0.05 || x > D - 0.05 || this.cuts.some((c) => Math.abs(c - x) < 0.05)) return; this.snapshot(); const parent = this.segs().find((g) => x > g.a && x < g.b); this.cuts.push(x); this.cuts.sort((a, b) => a - b); if (parent && parent.gone) this.removed.push(x); this.selSeg = x; this.drawSegs(); };
+    $('#ed-del').onclick = () => { const a = this.selSeg; if (a === null || a === undefined) return; const was = this.removed.includes(a); if (was) return this.restorePart(a); if (this.segs().filter((g) => !g.gone).length <= 1) { flash(t('ed_keep_one'), 2500, { kind: 'err' }); return; } this.snapshot(); this.removed = [...this.removed, a]; this.drawSegs(); };
+    $('#ed-undo').onclick = () => { const h = this.hist.pop(); if (!h) return; this.fut.push(this.state()); this.setState(h); };
+    $('#ed-redo').onclick = () => { const h = this.fut.pop(); if (!h) return; this.hist.push(this.state()); this.setState(h); };
     // crop: draw the part of the picture to keep, right on the video
-    $('#ed-cropbtn').onclick = () => { this.cropEdit = !this.cropEdit; if (this.cropEdit) { this._cropBefore = this.cropRect; if (!this.cropRect) this.cropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }; } else if (JSON.stringify(this._cropBefore) !== JSON.stringify(this.cropRect)) this.hist.push({ k: 'crop', r: this._cropBefore }); this.applyCrop(); this.drawSegs(); };
+    $('#ed-cropbtn').onclick = () => { this.cropEdit = !this.cropEdit; if (this.cropEdit) { this._cropBefore = this.state(); if (!this.cropRect) this.cropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }; } else if (this._cropBefore && JSON.stringify(this._cropBefore.cropRect) !== JSON.stringify(this.cropRect)) { this.hist.push(this._cropBefore); this.fut = []; } this.applyCrop(); this.drawSegs(); };
     this.bindCrop(v);
     new ResizeObserver(() => { if (this.cropEdit) this.placeCrop(); }).observe($('#ed-stage'));
     this.applyCrop(); this.drawSegs();
@@ -407,13 +445,48 @@ const Editor = {
   segs() { const D = this.end0(), pts = [0, ...this.cuts.filter((c) => c > 0 && c < D), D]; const out = []; for (let i = 0; i < pts.length - 1; i++) out.push({ a: pts[i], b: pts[i + 1], gone: this.removed.includes(pts[i]) }); return out; },
   kept() { return this.segs().filter((g) => !g.gone).map((g) => [Math.max(g.a, this.start), Math.min(g.b, this.end)]).filter(([a, b]) => b - a > 0.04); },
   firstKept() { const k = this.kept(); return k.length ? k[0][0] : this.start; },
+  // history: every change to the parts (cut, take out, bring back, move an edge, crop) can be undone and redone
+  state() { return { cuts: [...this.cuts], removed: [...this.removed], cropRect: this.cropRect ? { ...this.cropRect } : null }; },
+  setState(h) { this.cuts = [...h.cuts]; this.removed = [...h.removed]; this.cropRect = h.cropRect; this.selSeg = null; this.applyCrop(); this.drawSegs(); this.updateTl(); },
+  snapshot() { this.hist.push(this.state()); if (this.hist.length > 200) this.hist.shift(); this.fut = []; },
+  // take out [a, b] in one go (the remove tool); cut points that end up between two kept parts are tidied away
+  removeRange(a, b) {
+    const D = this.end0(); a = Math.max(0, a); b = Math.min(D, b);
+    if (b - a < 0.1) return;
+    if (this.segs().filter((g) => !g.gone).reduce((t0, g) => t0 + Math.max(0, Math.min(g.b, D) - g.a) - Math.max(0, Math.min(g.b, b) - Math.max(g.a, a)), 0) < 0.2) { flash(t('ed_keep_one'), 2500, { kind: 'err' }); return; }
+    this.snapshot();
+    const near = (x) => this.cuts.find((c) => Math.abs(c - x) < 0.05);
+    const parentA = this.segs().find((g) => a > g.a && a < g.b), parentB = this.segs().find((g) => b > g.a && b < g.b);
+    if (a > 0.05 && !near(a)) { this.cuts.push(+a.toFixed(3)); if (parentA && parentA.gone) this.removed.push(+a.toFixed(3)); }
+    if (b < D - 0.05 && !near(b)) { this.cuts.push(+b.toFixed(3)); if (parentB && parentB.gone) this.removed.push(+b.toFixed(3)); }
+    this.cuts.sort((x, y) => x - y);
+    const A = near(a) ?? 0, B = near(b) ?? D;
+    for (const g of this.segs()) if (g.a >= A - 0.001 && g.b <= B + 0.001 && !this.removed.includes(g.a)) this.removed.push(g.a);
+    this.tidy(); this.selSeg = null; this.drawSegs(); this.updateTl();
+    const v = $('#ed-video'); if (v && v.currentTime >= A && v.currentTime < B) v.currentTime = Math.min(B, D - 0.01);
+    flash(`${t('ed_rm_done')} · ${fmtTime(B - A)} — Ctrl+Z`, 2500);
+  },
+  restorePart(a) { if (!this.removed.includes(a)) return; this.snapshot(); this.removed = this.removed.filter((r) => r !== a); this.tidy(); this.drawSegs(); this.updateTl(); },
+  // a cut point between two kept parts (or two removed parts) does nothing: it goes
+  tidy() {
+    const D = this.end0();
+    for (let again = true; again;) {
+      again = false; const pts = [0, ...this.cuts, D];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const left = this.removed.includes(pts[i - 1]), right = this.removed.includes(pts[i]);
+        if (left === right) { this.cuts = this.cuts.filter((c) => c !== pts[i]); this.removed = this.removed.filter((r) => r !== pts[i]); again = true; break; }
+      }
+    }
+    this.removed = this.removed.filter((r) => r === 0 || this.cuts.includes(r));
+  },
   drawSegs() {
     const host = $('#ed-segs'); if (!host) return;
     const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%', sg = this.segs();
-    host.innerHTML = this.cuts.length || this.removed.length ? sg.map((g) => `<div class="seg ${g.gone ? 'gone' : ''} ${this.selSeg === g.a ? 'sel' : ''}" style="left:${pc(g.a)};width:${pc(g.b - g.a)}">${g.gone ? `<span>${t('ed_cut_out')}</span>` : ''}</div>`).join('') + this.cuts.map((c) => `<i class="cutl" style="left:${pc(c)}"></i>`).join('') : '';
+    host.innerHTML = this.cuts.length || this.removed.length ? sg.map((g) => `<div class="seg ${g.gone ? 'gone' : ''} ${this.selSeg === g.a ? 'sel' : ''}" data-a="${g.a}" style="left:${pc(g.a)};width:${pc(g.b - g.a)}" ${g.gone ? `title="${t('ed_restore_click')}"` : ''}>${g.gone ? `<span><em>${t('ed_cut_out')}</em><u>↺ ${t('ed_restore_part')}</u></span>` : ''}</div>`).join('') + this.cuts.map((c, i) => `<i class="cutl" data-i="${i}" style="left:${pc(c)}" title="${t('ed_drag_edge')}"></i>`).join('') : '';
     const sel = sg.find((g) => g.a === this.selSeg), del = $('#ed-del');
     if (del) { del.disabled = !sel; $('#ed-del-l').textContent = sel && sel.gone ? t('ed_restore_part') : t('ed_del_part'); del.classList.toggle('on', !!(sel && sel.gone)); }
     const un = $('#ed-undo'); if (un) un.disabled = !this.hist.length;
+    const rd = $('#ed-redo'); if (rd) rd.disabled = !(this.fut && this.fut.length);
     const cb = $('#ed-cropbtn'); if (cb) cb.classList.toggle('on', this.cropEdit || !!this.cropRect);
     const total = this.kept().reduce((t0, [a, b]) => t0 + (b - a), 0), l = $('#ed-l'); if (l && (this.cuts.length || this.removed.length)) l.textContent = fmtTime(total);
   },

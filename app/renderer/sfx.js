@@ -73,3 +73,14 @@ function sfxNote() {
   });
   note(880, t, 0.4, 0.1); note(1318.5, t + 0.1, 0.55, 0.085); // A5 → E6
 }
+/** An achievement: a short rising arpeggio (C6 E6 G6 C7), bright but soft. */
+function sfxAch() {
+  if (!sfxOn()) return; const c = sfxCtx(); if (!c) return;
+  const t = c.currentTime + 0.02, out = c.createGain(); out.gain.value = 0.6; out.connect(c.destination);
+  [1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+    const o = c.createOscillator(), g = c.createGain(), at = t + i * 0.085; o.type = i === 3 ? 'triangle' : 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.12, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + (i === 3 ? 0.9 : 0.35));
+    o.connect(g); g.connect(out); o.start(at); o.stop(at + 1);
+  });
+}
+window.sfxAch = sfxAch;

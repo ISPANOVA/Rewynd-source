@@ -70,6 +70,88 @@ async function trophyCheck(env, uid) {
     }
   } catch {}
 }
+// ---------------- 1.3.7: achievements, weekly challenges, seasons, showcase, name effects ----------------
+// every achievement: what it counts, how many, its tier (bronze → silver → gold → legend)
+export const ACH = [
+  ['first_post', 'bronze', 'posts', 1], ['posts_10', 'silver', 'posts', 10], ['posts_50', 'gold', 'posts', 50], ['posts_200', 'legend', 'posts', 200],
+  ['likes_100', 'silver', 'likes', 100], ['likes_1000', 'gold', 'likes', 1000], ['views_1000', 'silver', 'views', 1000], ['views_10000', 'gold', 'views', 10000],
+  ['games_5', 'silver', 'games', 5], ['fans_10', 'bronze', 'followers', 10], ['fans_100', 'gold', 'followers', 100], ['talk_25', 'bronze', 'comments', 25],
+  ['montage', 'bronze', 'act_montage', 1], ['vertical', 'bronze', 'act_vertical', 1], ['editor', 'bronze', 'act_edit', 1], ['streak_7', 'gold', 'streak', 7], ['streak_30', 'legend', 'streak', 30],
+].map(([id, tier, k, n]) => ({ id, tier, k, n }));
+export const ACT_KINDS = ['play', 'montage', 'vertical', 'edit'];
+// weekly challenges: three a week, picked from this list the same way for everyone; done = points (XP) once
+const CHAL = { post3: { n: 3, xp: 60 }, likes20: { n: 20, xp: 60 }, comment5: { n: 5, xp: 40 }, react10: { n: 10, xp: 30 }, tag1: { n: 1, xp: 30 }, play3: { n: 3, xp: 50 }, edit1: { n: 1, xp: 30 }, views100: { n: 100, xp: 60 } };
+const SEASON_NEED = 6; // weekly challenges in a season (three months) for that season's badge
+// name effects: opened by level
+export const NFX = { glow: 10, gradient: 20, rainbow: 35 };
+const nfxOk = (fx, xp, uid) => (fx && NFX[fx] && (uid === OWNER_ID || levelOf(xp).level >= NFX[fx]) ? fx : '');
+const dayOf = (t = now()) => new Date(t).toISOString().slice(0, 10);
+const weekStart = (t = now()) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.getTime(); };
+const seasonOf = (t = now()) => { const d = new Date(t), q = Math.floor(d.getUTCMonth() / 3); return { id: `s${d.getUTCFullYear()}q${q + 1}`, n: (d.getUTCFullYear() - 2026) * 4 + q - 2, from: Date.UTC(d.getUTCFullYear(), q * 3, 1), to: Date.UTC(d.getUTCFullYear(), q * 3 + 3, 1) }; };
+function weekChallenges(ws) { const keys = Object.keys(CHAL); let h = Math.floor(ws / 864e5); const out = []; while (out.length < 3) { h = (h * 1103515245 + 12345) % 2147483648; const k = keys[h % keys.length]; if (!out.includes(k)) out.push(k); } return out; }
+// the numbers an account's achievements and challenges are measured on
+async function achStats(env, uid) {
+  const ws = weekStart(), q = (sql, ...b) => env.DB.prepare(sql).bind(...b).first().catch(() => null);
+  const [po, fo, co, acts, days, wPost, wLikes, wCom, wRx, wTag, wPlay, wEdit, wViews] = await Promise.all([
+    q("SELECT COUNT(*) n, COALESCE(SUM(likes),0) l, COALESCE(SUM(views),0) v, COUNT(DISTINCT CASE WHEN COALESCE(game,'') <> '' THEN lower(game) END) g FROM posts WHERE uid = ?", uid),
+    q('SELECT COUNT(*) n FROM follows WHERE b = ?', uid), q('SELECT COUNT(*) n FROM comments WHERE uid = ?', uid),
+    env.DB.prepare('SELECT kind, COUNT(*) n FROM acts WHERE uid = ? GROUP BY kind').bind(uid).all().catch(() => ({ results: [] })),
+    env.DB.prepare("SELECT day FROM acts WHERE uid = ? AND kind = 'play' ORDER BY day").bind(uid).all().catch(() => ({ results: [] })),
+    q('SELECT COUNT(*) n FROM posts WHERE uid = ? AND created >= ?', uid, ws),
+    q('SELECT COUNT(*) n FROM likes l JOIN posts p ON p.id = l.pid WHERE p.uid = ? AND l.created >= ? AND l.uid <> ?', uid, ws, uid),
+    q('SELECT COUNT(*) n FROM comments WHERE uid = ? AND created >= ?', uid, ws), q('SELECT COUNT(*) n FROM reactions WHERE uid = ? AND created >= ?', uid, ws),
+    q("SELECT COUNT(*) n FROM posts WHERE uid = ? AND created >= ? AND title LIKE '%#%'", uid, ws),
+    q("SELECT COUNT(*) n FROM acts WHERE uid = ? AND kind = 'play' AND day >= ?", uid, dayOf(ws)), q("SELECT COUNT(*) n FROM acts WHERE uid = ? AND kind = 'edit' AND day >= ?", uid, dayOf(ws)),
+    q('SELECT COUNT(*) n FROM views v JOIN posts p ON p.id = v.pid WHERE p.uid = ? AND v.created >= ?', uid, ws),
+  ]);
+  const act = {}; for (const r of (acts && acts.results) || []) act[r.kind] = r.n;
+  // the longest run of days in a row with a game played
+  let best = 0, run = 0, prev = 0; for (const r of (days && days.results) || []) { const t = Date.parse(r.day + 'T00:00:00Z'); run = prev && t - prev === 864e5 ? run + 1 : 1; prev = t; best = Math.max(best, run); }
+  return { posts: po ? po.n : 0, likes: po ? po.l : 0, views: po ? po.v : 0, games: po ? po.g : 0, followers: fo ? fo.n : 0, comments: co ? co.n : 0, streak: best,
+    act_montage: act.montage || 0, act_vertical: act.vertical || 0, act_edit: act.edit || 0,
+    week: { post3: wPost ? wPost.n : 0, likes20: wLikes ? wLikes.n : 0, comment5: wCom ? wCom.n : 0, react10: wRx ? wRx.n : 0, tag1: wTag ? wTag.n : 0, play3: wPlay ? wPlay.n : 0, edit1: wEdit ? wEdit.n : 0, views100: wViews ? wViews.n : 0 } };
+}
+// how many players have each achievement (kept a few minutes: it changes slowly)
+let rare = null, rareAt = 0;
+async function rarity(env) {
+  if (rare && now() - rareAt < 10 * 60e3) return rare;
+  const [tot, rows] = await Promise.all([env.DB.prepare('SELECT COUNT(*) n FROM users WHERE COALESCE(banned,0) = 0').first().catch(() => null), env.DB.prepare('SELECT id, COUNT(*) n FROM ach GROUP BY id').all().catch(() => ({ results: [] }))]);
+  const all = Math.max(1, tot ? tot.n : 1), r = {}; for (const x of rows.results || []) r[x.id] = Math.round((x.n / all) * 1000) / 10;
+  rare = r; rareAt = now(); return r;
+}
+// new achievements and finished challenges are written (with a notification) when they happen; returns what is new
+export async function achCheck(env, uid) {
+  if (!uid) return { fresh: [] };
+  const st = await achStats(env, uid), have = new Set(((await env.DB.prepare('SELECT id FROM ach WHERE uid = ?').bind(uid).all().catch(() => ({ results: [] }))).results || []).map((x) => x.id));
+  const fresh = [], put = [];
+  for (const a of ACH) if ((st[a.k] || 0) >= a.n && !have.has(a.id)) { fresh.push(a.id); put.push(env.DB.prepare('INSERT OR IGNORE INTO ach (uid, id, at) VALUES (?, ?, ?)').bind(uid, a.id, now()), env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), uid, uid, 'ach', '', a.id, now())); }
+  const ws = weekStart(), wk = dayOf(ws), done = new Set(((await env.DB.prepare('SELECT id FROM chal WHERE uid = ? AND week = ?').bind(uid, wk).all().catch(() => ({ results: [] }))).results || []).map((x) => x.id));
+  for (const k of weekChallenges(ws)) if (st.week[k] >= CHAL[k].n && !done.has(k)) { fresh.push('chal:' + k); put.push(env.DB.prepare('INSERT OR IGNORE INTO chal (uid, week, id, at) VALUES (?, ?, ?, ?)').bind(uid, wk, k, now()), env.DB.prepare('UPDATE users SET xp = COALESCE(xp, 0) + ? WHERE id = ?').bind(CHAL[k].xp, uid)); }
+  if (put.length) await env.DB.batch(put).catch(() => {});
+  // the season's badge: enough weekly challenges inside these three months
+  const se = seasonOf();
+  if (!have.has(se.id)) { const c = await env.DB.prepare('SELECT COUNT(*) n FROM chal WHERE uid = ? AND at >= ? AND at < ?').bind(uid, se.from, se.to).first().catch(() => null); if (c && c.n >= SEASON_NEED) { fresh.push(se.id); await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO ach (uid, id, at) VALUES (?, ?, ?)').bind(uid, se.id, now()), env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), uid, uid, 'ach', '', se.id, now())]).catch(() => {}); } }
+  if (fresh.length) rare = null;
+  return { fresh, st };
+}
+// the whole picture for one account (its own page shows progress; someone else's shows what is earned)
+export async function achOf(env, uid, mine) {
+  const [got, rr, u] = await Promise.all([env.DB.prepare('SELECT id, at FROM ach WHERE uid = ?').bind(uid).all().catch(() => ({ results: [] })), rarity(env), env.DB.prepare('SELECT xp, showcase, nfx FROM users WHERE id = ?').bind(uid).first().catch(() => null)]);
+  const at = new Map((got.results || []).map((x) => [x.id, x.at])), st = mine ? await achStats(env, uid) : null;
+  const list = ACH.map((a) => ({ id: a.id, tier: a.tier, need: a.n, have: st ? Math.min(a.n, st[a.k] || 0) : undefined, got: at.has(a.id), at: at.get(a.id) || 0, rare: rr[a.id] || 0 }));
+  const seasons = [...at.keys()].filter((k) => /^s\d{4}q\d$/.test(k)).sort().map((k) => ({ id: k, n: (Number(k.slice(1, 5)) - 2026) * 4 + Number(k.slice(6)) - 3, at: at.get(k), rare: rr[k] || 0 }));
+  let sc = {}; try { sc = JSON.parse((u && u.showcase) || '{}') || {}; } catch {}
+  const out = { list, seasons, showcase: { ach: (Array.isArray(sc.ach) ? sc.ach : []).filter((k) => at.has(k)).slice(0, 3), post: typeof sc.post === 'string' ? sc.post : '' }, nfx: nfxOk(u && u.nfx, u && u.xp, uid) };
+  if (mine) {
+    const ws = weekStart(), wk = dayOf(ws), se = seasonOf();
+    const [done, sn] = await Promise.all([env.DB.prepare('SELECT id FROM chal WHERE uid = ? AND week = ?').bind(uid, wk).all().catch(() => ({ results: [] })), env.DB.prepare('SELECT COUNT(*) n FROM chal WHERE uid = ? AND at >= ? AND at < ?').bind(uid, se.from, se.to).first().catch(() => null)]);
+    const dn = new Set((done.results || []).map((x) => x.id));
+    out.week = { ends: ws + 7 * 864e5, list: weekChallenges(ws).map((k) => ({ id: k, need: CHAL[k].n, have: Math.min(CHAL[k].n, st.week[k] || 0), xp: CHAL[k].xp, done: dn.has(k) })) };
+    out.season = { id: se.id, n: se.n, ends: se.to, done: sn ? sn.n : 0, need: SEASON_NEED, got: at.has(se.id) };
+    const lv = levelOf(u && u.xp).level; out.nfxOpen = Object.keys(NFX).filter((k) => uid === OWNER_ID || lv >= NFX[k]); out.nfxNeed = NFX;
+  }
+  return out;
+}
 // ---------------- hashtags (#clutch, #ضحك …) written in a clip's title ----------------
 export const tagsOf = (title) => [...new Set([...String(title || '').matchAll(/#([\p{L}\p{N}_]{2,30})/gu)].map((x) => x[1].toLowerCase()))].slice(0, 8);
 async function setTags(env, pid, title, created) {
@@ -121,7 +203,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.4-a';
+const SCHEMA_V = '1.3.7-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -191,6 +273,13 @@ async function schema(env) {
   await env.DB.prepare("ALTER TABLE users ADD COLUMN gids TEXT DEFAULT ''").run().catch(() => {});
   // 1.3.2: your Discord channels (webhooks) follow your account to every PC you sign in on
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_hooks (uid TEXT PRIMARY KEY, data TEXT, updated INTEGER)').run().catch(() => {});
+  // 1.3.7: achievements (one row per account and achievement), what the app reports (played today, made a montage…),
+  // weekly challenges done, the profile's showcase and the name effect picked
+  for (const q of ['CREATE TABLE IF NOT EXISTS ach (uid TEXT, id TEXT, at INTEGER, PRIMARY KEY (uid, id))', 'CREATE INDEX IF NOT EXISTS ach_id ON ach (id)',
+    'CREATE TABLE IF NOT EXISTS acts (uid TEXT, kind TEXT, day TEXT, PRIMARY KEY (uid, kind, day))',
+    'CREATE TABLE IF NOT EXISTS chal (uid TEXT, week TEXT, id TEXT, at INTEGER, PRIMARY KEY (uid, week, id))'])
+    await env.DB.prepare(q).run().catch(() => {});
+  for (const c of ["users ADD COLUMN showcase TEXT DEFAULT ''", "users ADD COLUMN nfx TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
   // hashtags: one row per clip and tag (from the clip's title)
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS post_tags (pid TEXT, tag TEXT, created INTEGER, PRIMARY KEY (pid, tag))').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS post_tags_t ON post_tags (tag, created)').run().catch(() => {});
@@ -373,13 +462,13 @@ async function canned(env) {
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label, nfx FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
   const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
-  return { ...userOut(u, origin), level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), nfx: nfxOk(u.nfx, u.xp, uid), level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level };
@@ -397,9 +486,9 @@ function cleanLinks(b) {
 }
 function postOut(p, origin) {
   return { id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked, saved: !!p.saved, vis: p.vis || 'public', rx: rxParse(p.rx),
-    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: levelOf(p.xp).level } };
+    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: levelOf(p.xp).level, nfx: nfxOk(p.nfx, p.xp, p.uid) } };
 }
-const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp`;
+const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.nfx`;
 // who can see a clip: everyone (public), anyone with the link (unlisted: never listed anywhere, opens by its link),
 // the owner's followers, or only the owner (private)
 const VIS = ['public', 'unlisted', 'followers', 'private'];
@@ -597,6 +686,38 @@ export async function social(req, env, url, ctx) {
   const uid = await who(env, req);
   const need = () => J({ error: 'sign in first' }, 401);
 
+  // 1.3.7: what the app did today (a game played, a montage, a vertical video, an edit) → achievements and challenges
+  if (p === '/api/s/me/act' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})), kind = String(b.kind || '');
+    if (!ACT_KINDS.includes(kind)) return J({ error: 'bad kind' }, 400);
+    await env.DB.prepare('INSERT OR IGNORE INTO acts (uid, kind, day) VALUES (?, ?, ?)').bind(uid, kind, dayOf()).run().catch(() => {});
+    const r = await achCheck(env, uid); return J({ ok: true, fresh: r.fresh });
+  }
+  if (p === '/api/s/me/ach' && M === 'GET') {
+    if (!uid) return need();
+    const r = await achCheck(env, uid); const a = await achOf(env, uid, true);
+    return J({ ...a, fresh: r.fresh });
+  }
+  // the three achievements and the clip shown at the top of the profile
+  if (p === '/api/s/me/showcase' && M === 'PUT') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({}));
+    const have = new Set(((await env.DB.prepare('SELECT id FROM ach WHERE uid = ?').bind(uid).all()).results || []).map((x) => x.id));
+    const ach = [...new Set((Array.isArray(b.ach) ? b.ach : []).map(String))].filter((k) => have.has(k)).slice(0, 3);
+    let post = typeof b.post === 'string' ? b.post.replace(/[^A-Za-z0-9]/g, '').slice(0, 40) : '';
+    if (post && !(await env.DB.prepare('SELECT 1 x FROM posts WHERE id = ? AND uid = ?').bind(post, uid).first())) post = '';
+    await env.DB.prepare('UPDATE users SET showcase = ? WHERE id = ?').bind(JSON.stringify({ ach, post }), uid).run();
+    return J({ ok: true, showcase: { ach, post } });
+  }
+  if (p === '/api/s/me/nfx' && M === 'PUT') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})), fx = String(b.fx || '');
+    const u = await env.DB.prepare('SELECT xp FROM users WHERE id = ?').bind(uid).first();
+    if (fx && !nfxOk(fx, u && u.xp, uid)) return J({ error: 'locked' }, 403);
+    await env.DB.prepare('UPDATE users SET nfx = ? WHERE id = ?').bind(fx, uid).run();
+    return J({ ok: true, nfx: fx });
+  }
   if (p === '/api/s/me') {
     if (!uid) return need();
     if (M === 'GET') { return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
@@ -802,7 +923,7 @@ export async function social(req, env, url, ctx) {
     await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)')
       .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis).run();
-    if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid)); else await trophyCheck(env, uid);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid).then(() => achCheck(env, uid))); else { await trophyCheck(env, uid); await achCheck(env, uid); }
     await addXp(env, uid, XP.post);
     await setTags(env, id, url.searchParams.get('title') || '', when);
     logIt(env, req, uid, 'post', id, url.searchParams.get('title') || '');
@@ -880,7 +1001,7 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, banned, xp, frame, hide_fol, fol_label FROM users WHERE handle = ?').bind(hd).first();
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, banned, xp, frame, hide_fol, fol_label, nfx, showcase FROM users WHERE handle = ?').bind(hd).first();
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     // blocks: someone who blocked you is "not found" for you; someone you blocked shows only the way to unblock
     let rel = { blocked: false, muted: false };
@@ -898,8 +1019,9 @@ export async function social(req, env, url, ctx) {
       env.DB.prepare(`SELECT COALESCE(SUM(p.likes),0) l, COALESCE(SUM(p.views),0) v, COUNT(*) n FROM posts p WHERE p.uid = ? AND ${visOk(uid)}`).bind(u.id).first(),
       uid ? env.DB.prepare('SELECT 1 x FROM follows WHERE a = ? AND b = ?').bind(uid, u.id).first() : null,
     ]);
-    const tr = await trophiesOf(env, u.id);
-    return J({ user: { ...userOut(u, origin), level: levelOf(u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
+    const [tr, ach] = await Promise.all([trophiesOf(env, u.id), achOf(env, u.id, false)]);
+    const scPost = ach.showcase.post ? (posts.results || []).find((x) => x.id === ach.showcase.post) : null;
+    return J({ user: { ...userOut(u, origin), nfx: ach.nfx, ach: { list: ach.list.filter((x) => x.got), seasons: ach.seasons, showcase: { ach: ach.showcase.ach, post: scPost ? postOut(scPost, origin) : null } }, level: levelOf(u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)$/.exec(p))) {
     const id = m[1];

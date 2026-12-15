@@ -42,7 +42,7 @@ const VB = (u) => (u && u.verified ? `<svg class="vb" role="img" aria-label="${c
 const ROLE_B = (u) => (u && u.role === 'dev' ? `<span class="rb dev" title="${cmT('role_dev_t')}" aria-label="${cmT('role_dev_t')}"><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg></span>`
   : u && u.role === 'team' ? `<span class="rb team" title="${cmT('role_team')}" aria-label="${cmT('role_team')}"><svg viewBox="0 0 256 256"><use href="#reel"/></svg></span>` : '');
 // all the badges sit together, right after the name
-const nameHtml = (u) => { const b = VB(u) + ROLE_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
+const nameHtml = (u) => { const b = VB(u) + ROLE_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
 const LINKS = {
   youtube: ['YouTube', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"/></svg>'],
   twitch: ['Twitch', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4.3 2 3 5.4v13.8h4.7V22h2.6l2.7-2.8h3.9L22 14V2zm16 11.2-2.9 3h-4.7l-2.6 2.6v-2.6H6.2V3.7h14.1zM17.4 7v5h-1.7V7zm-4.7 0v5H11V7z"/></svg>'],
@@ -157,12 +157,13 @@ async function cmNotes() {
   r.notes = groups;
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'react' ? `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)} ${[n.body, ...n.more.map(() => '')].filter(Boolean).slice(0, 1).map((e) => `<i class="nt-rx">${REACT[e] || ''}</i>`).join('')}</span><em>${ago(n.created)}</em></span>`
         : `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)}</span>${n.body && !n.more.length ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>`}
       ${n.thumb ? `<img src="${esc(n.thumb)}" alt="" loading="lazy" decoding="async">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
-  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if ((b.dataset.nk === 'trophy' || b.dataset.nk === 'verify_ok' || b.dataset.nk === 'verify_no') && CM.me) return cmProfile(CM.me.handle); if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
+  $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if ((b.dataset.nk === 'trophy' || b.dataset.nk === 'ach' || b.dataset.nk === 'verify_ok' || b.dataset.nk === 'verify_no') && CM.me) return cmProfile(CM.me.handle); if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
   if (r.unread) { call('cm:api', 'POST', '/api/s/notes').catch(() => {}); cmSetUnread(0); }
 }
 // emoji for comments: a small panel by the box; a click puts the emoji where the cursor is (recent ones first)
@@ -728,7 +729,8 @@ async function cmProfile(handle) {
           <div class="pf2-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf2-st"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
         </div>
       </section>
-      <div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="reposts">${ICO.repost}${cmT('tab_reposts')}</button>${u.isMe ? `<button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n" id="pf-tn" hidden>${cmT('saved_only')}</span>` : ''}</div>
+      ${achShowcaseHtml(u)}
+      <div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="ach">✦ ${AL('الإنجازات', 'Achievements')}<span class="num">${(u.ach ? u.ach.list.length + (u.ach.seasons || []).length : 0) || ''}</span></button><button data-ptab="reposts">${ICO.repost}${cmT('tab_reposts')}</button>${u.isMe ? `<button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n" id="pf-tn" hidden>${cmT('saved_only')}</span>` : ''}</div>
       <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
         : `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${cmT(u.isMe ? 'no_posts_me' : 'no_posts')}</h3>${u.isMe ? `<button class="btn brass" id="cm-new3">${ICO.plus} ${cmT('post_first')}</button>` : ''}</div>`}</div>
     </div>`;
@@ -742,8 +744,8 @@ async function cmProfile(handle) {
   if ($('#pf-lv')) $('#pf-lv').onclick = () => cmLevel(u);
   $$('[data-gid]', root).forEach((b) => (b.onclick = () => { call('share:copyText', b.dataset.gid); flash(cmT('gid_copied').replace('{n}', b.dataset.gid), 2200); }));
   if ($('#cm-umore')) $('#cm-umore').onclick = (e) => cmUserMenu(e.currentTarget, u);
-  $$('[data-ptab]', root).forEach((b) => (b.onclick = () => { $$('[data-ptab]', root).forEach((x) => x.classList.toggle('on', x === b)); if ($('#pf-tn')) $('#pf-tn').hidden = b.dataset.ptab !== 'saved'; if (b.dataset.ptab === 'saved') cmSavedInto($('.pf-grid', root)); else if (b.dataset.ptab === 'reposts') cmRepostsInto($('.pf-grid', root), u); else cmProfile(u.handle); }));
-  cmBindFollow(root);
+  $$('[data-ptab]', root).forEach((b) => (b.onclick = () => { $$('[data-ptab]', root).forEach((x) => x.classList.toggle('on', x === b)); if ($('#pf-tn')) $('#pf-tn').hidden = b.dataset.ptab !== 'saved'; $('.pf-grid', root).classList.remove('ach-grid-host'); if (b.dataset.ptab === 'ach') achInto($('.pf-grid', root), u); else if (b.dataset.ptab === 'saved') cmSavedInto($('.pf-grid', root)); else if (b.dataset.ptab === 'reposts') cmRepostsInto($('.pf-grid', root), u); else cmProfile(u.handle); }));
+  cmBindFollow(root); achBindProfile(root, u);
   if ($('#cm-new3')) $('#cm-new3').onclick = () => cmPickClip();
   if (u.isMe) {
     $('#cm-edit').onclick = () => cmEditProfile(u);
@@ -1187,6 +1189,7 @@ async function cmPublish(c) {
       else if (r && r.at) flash(cmT('scheduled_ok').replace('{t}', new Date(r.at).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { weekday: 'short', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })), 5000);
       else flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
       if (r && r.removedOld) flash(cmT('pruned'), 5000);
+      if (typeof achPoll === 'function') setTimeout(achPoll, 2500);
       if (S.view === 'home' && CM.view !== 'profile') renderCommunity();
     } catch (e) {
       busy(false);
