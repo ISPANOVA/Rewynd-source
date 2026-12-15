@@ -623,34 +623,61 @@ function ipc() {
   h('share:openDiscord', (file) => share.openDiscord(file));
   // Discord without Nitro takes files up to 10 MB: the clip is made to fit the size picked (or sent as it is), then
   // dragged straight into any chat. Each size is made once and kept until Qumrh closes.
+  // Discord sizes: ONE job at a time. The same clip + size asked again (the menu reopened) = the job already running;
+  // another size or clip stops the running one first; the person can stop it. Nothing starts until a size is picked.
+  let dcz = null; // { file, mb, p, procs, cancelled, done, promise }
+  const dczStop = () => { if (!dcz || dcz.done) return false; dcz.cancelled = true; for (const p of dcz.procs) { try { p.kill(); } catch {} } send('sized:p', { file: dcz.file, mb: dcz.mb, p: -1 }); return true; };
+  const dczDir = () => { const d = path.join(app.getPath('temp'), 'qumrh-discord'); fs.mkdirSync(d, { recursive: true }); return d; };
+  const dczOut = (file, mb) => path.join(dczDir(), path.basename(file).replace(/\.mp4$/i, '') + (mb === 'orig' ? ' (Qumrh).mp4' : ` (${mb}MB).mp4`));
+  // a size made before for this clip (newer than the clip, and fitting): ready at once
+  const dczCached = (file, mb) => {
+    try {
+      const size = fs.statSync(file).size, mt = fs.statSync(file).mtimeMs;
+      const same = mb === 'orig' || size <= Number(mb) * 1048576 * 0.97; // fits already: only the mark is added
+      if (same && library.isMarked(file)) return { file, size, same: true };
+      const out = dczOut(file, same ? 'orig' : mb), st = fs.statSync(out);
+      if (st.mtimeMs > mt && st.size > 0 && (same || st.size <= Number(mb) * 1048576)) return { file: out, size: st.size, same };
+    } catch {}
+    return null;
+  };
+  h('share:sizedState', (file) => ({
+    running: dcz && !dcz.done && dcz.file === file ? { mb: dcz.mb, p: dcz.p } : null,
+    ready: ['orig', '10', '50', '100'].filter((mb) => dczCached(file, mb)),
+  }));
+  h('share:sizedCancel', () => dczStop());
   h('share:sized', async (file, mb) => {
     if (!library.isOwnFile(file) || !fs.existsSync(file)) throw new Error('NOT_FOUND');
-    const size = fs.statSync(file).size;
-    const dir = path.join(app.getPath('temp'), 'qumrh-discord'); fs.mkdirSync(dir, { recursive: true });
-    if (mb === 'orig' || !(Number(mb) > 0) || size <= Number(mb) * 1048576 * 0.97) { // same size: only Qumrh's mark is added (once, kept for next time)
-      if (library.isMarked(file)) return { file, size, same: true };
-      const keep = path.join(dir, path.basename(file).replace(/\.mp4$/i, '') + ' (Qumrh).mp4');
-      try { const st = fs.statSync(keep); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0) return { file: keep, size: st.size, same: true }; } catch {}
-      share.begin();
-      const made = await library.withMark(file, recorder.ffEncoder(), (x) => send('sized:p', { file, mb, p: x }));
-      if (share.isCancelled()) throw new Error('CANCELLED');
-      if (made !== file) { try { fs.renameSync(made, keep); } catch { fs.copyFileSync(made, keep); try { fs.unlinkSync(made); } catch {} } }
-      return { file: made === file ? file : keep, size: fs.statSync(made === file ? file : keep).size, same: true };
-    }
-    const out = path.join(dir, path.basename(file).replace(/\.mp4$/i, '') + ` (${mb}MB).mp4`);
-    try { const st = fs.statSync(out); if (st.mtimeMs > fs.statSync(file).mtimeMs && st.size > 0 && st.size <= Number(mb) * 1048576) return { file: out, size: st.size }; } catch {}
-    const p = await library.probe(file), dur = Math.max(1, p.duration || 1), kbps = (Number(mb) * 8192 * 0.92) / dur;
-    const height = kbps < 400 ? 360 : kbps < 900 ? 480 : kbps < 2600 ? 720 : (p.height || 1080) > 1080 ? 1080 : undefined;
-    share.begin();
-    // the encoder can overshoot (long clips, many sound tracks): if the file is still too big, encode again aimed lower
-    const limit = Number(mb) * 1048576; let target = Number(mb) * 0.92;
-    for (let pass = 0; pass < 3; pass++) {
-      await library.compress(file, { targetMB: target, height, out }, (x) => send('sized:p', { file, mb, p: pass ? Math.min(0.99, 0.6 + x * 0.4) : x }));
-      if (share.isCancelled()) throw new Error('CANCELLED');
-      const got = fs.statSync(out).size; if (got <= limit) break;
-      target = Math.max(0.5, target * (limit / got) * 0.9);
-    }
-    return { file: out, size: fs.statSync(out).size };
+    mb = String(mb || 'orig');
+    if (dcz && !dcz.done && dcz.file === file && dcz.mb === mb) return dcz.promise; // already being made: the same job, never a second one
+    const hit = dczCached(file, mb); if (hit) return hit;
+    dczStop(); // another size or clip was being made: it stops now
+    const job = dcz = { file, mb, p: 0, procs: new Set(), cancelled: false, done: false };
+    const prog = (x) => { job.p = x; if (!job.cancelled) send('sized:p', { file, mb, p: x }); };
+    prog.onSpawn = (p) => { job.procs.add(p); if (job.cancelled) { try { p.kill(); } catch {} } };
+    const stopped = () => { if (job.cancelled) throw new Error('CANCELLED'); };
+    job.promise = (async () => {
+      const size = fs.statSync(file).size;
+      if (mb === 'orig' || size <= Number(mb) * 1048576 * 0.97) { // same size: only Qumrh's mark is added (once, kept for next time)
+        const keep = dczOut(file, 'orig');
+        const made = await library.withMark(file, recorder.ffEncoder(), prog); stopped();
+        if (made !== file) { try { fs.renameSync(made, keep); } catch { fs.copyFileSync(made, keep); try { fs.unlinkSync(made); } catch {} } }
+        return { file: made === file ? file : keep, size: fs.statSync(made === file ? file : keep).size, same: true };
+      }
+      const out = dczOut(file, mb);
+      const p = await library.probe(file), dur = Math.max(1, p.duration || 1), kbps = (Number(mb) * 8192 * 0.92) / dur;
+      const height = kbps < 400 ? 360 : kbps < 900 ? 480 : kbps < 2600 ? 720 : (p.height || 1080) > 1080 ? 1080 : undefined;
+      // the encoder can overshoot (long clips, many sound tracks): if the file is still too big, encode again aimed lower
+      const limit = Number(mb) * 1048576; let target = Number(mb) * 0.92;
+      for (let pass = 0; pass < 3; pass++) {
+        const pp = (x) => prog(pass ? Math.min(0.99, 0.6 + x * 0.4) : x); pp.onSpawn = prog.onSpawn;
+        try { await library.compress(file, { targetMB: target, height, out }, pp); } catch (e) { stopped(); throw e; }
+        stopped();
+        const got = fs.statSync(out).size; if (got <= limit) break;
+        target = Math.max(0.5, target * (limit / got) * 0.9);
+      }
+      return { file: out, size: fs.statSync(out).size };
+    })().catch((e) => { if (job.cancelled) throw new Error('CANCELLED'); throw e; }).finally(() => { job.done = true; });
+    return job.promise;
   });
   h('share:discord', (file, msg, hook) => share.discord(file, { message: msg, webhook: hook }));
   h('share:hookInfo', (url) => share.hookInfo(url));

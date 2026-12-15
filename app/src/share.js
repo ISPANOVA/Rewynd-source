@@ -162,8 +162,24 @@ async function upload(file, { title, onProgress, onStage } = {}) {
     } else result = { url: ext.src, expires: ext.expires };
   }
   if (toSend !== file) try { fs.unlinkSync(toSend); } catch {}
+  if (result && result.id && result.deleteToken) result.poster = await sendPoster(result, file);
   library.update(path.basename(file), { share: result });
   return result;
+}
+
+/** A frame of the clip as the link's picture (what Discord, X and WhatsApp show), instead of the Qumrh banner. */
+async function sendPoster(share, file) {
+  if (!CLOUD || !share || !share.id || !share.deleteToken) return false;
+  const out = path.join(require('os').tmpdir(), `qumrh-poster-${Date.now()}.jpg`);
+  try {
+    const meta = await library.probe(file).catch(() => ({}));
+    const at = Math.max(0, Math.min(3, (meta.duration || 2) / 3)); // a moment in, not the very first (often black) frame
+    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(2), '-i', file, '-frames:v', '1', '-vf', 'scale=1280:-2', '-q:v', '5', out], { timeout: 30000 });
+    if (!fs.existsSync(out)) return false;
+    const buf = fs.readFileSync(out);
+    const r = await request(`${CLOUD}/api/clip/${share.id}/thumb`, { method: 'PUT', headers: { 'content-type': 'image/jpeg', 'x-delete-token': share.deleteToken }, body: buf, size: buf.length });
+    return r.status === 200;
+  } catch { return false; } finally { try { fs.unlinkSync(out); } catch {} }
 }
 
 async function unshare(file) {
@@ -199,6 +215,9 @@ async function discord(file, { message, webhook } = {}) {
   // bigger than Discord's limit: a share link (Discord plays it inline); if no host answers, shrink the clip to fit and attach it
   const entry = (await library.list()).find((c) => c.file === file);
   let link = entry && entry.share && entry.share.url ? entry.share.url : null;
+  if (link && entry.share.id && !entry.share.poster) { // a link made before 1.3.7: give it the clip's own picture now
+    if (await sendPoster(entry.share, file)) library.update(path.basename(file), { share: { ...entry.share, poster: true } });
+  }
   if (!link) { try { link = (await upload(file)).url; } catch (e) { if (/CANCELLED/.test(e.message)) throw e; link = null; } }
   if (!link) {
     const recorder = require('./recorder');
@@ -216,7 +235,10 @@ async function hookInfo(url) {
   const r = await request(url, { method: 'GET' });
   const j = r.json() || {};
   if (r.status >= 300 || !j.id) throw new Error('BAD_WEBHOOK');
-  return { name: j.name || 'Discord', channel: j.channel_id || '', guild: j.guild_id || '' };
+  // Discord does not tell a webhook the names of its server and channel; the server's name is public only when its widget is on
+  let server = '';
+  if (j.guild_id) { try { const w = await request(`https://discord.com/api/guilds/${j.guild_id}/widget.json`, { method: 'GET' }); const wj = w.status === 200 ? w.json() : null; if (wj && wj.name) server = String(wj.name).slice(0, 60); } catch {} }
+  return { name: j.name || 'Discord', channel: j.channel_id || '', guild: j.guild_id || '', server, avatar: j.avatar ? `https://cdn.discordapp.com/avatars/${j.id}/${j.avatar}.png?size=64` : '' };
 }
 
 /** No webhook? Copy the clip and open Discord so the user just presses Ctrl+V in any chat. */

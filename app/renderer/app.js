@@ -895,13 +895,13 @@ async function openShare(c) {
     <h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${icon('i-discord')} ${t('sh_discord')}</h3>
     ${c.type === 'video' ? `<div class="dcz">
       <div class="dcz-h">${t('dz_size')}</div>
-      <div class="dcz-sizes">${[['orig', t('dz_orig')], ['10', '10 MB'], ['50', '50 MB'], ['100', '100 MB']].map(([k, l]) => `<button data-dz="${k}" class="${k === '10' ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="dcz-sizes">${[['orig', t('dz_orig')], ['10', '10 MB'], ['50', '50 MB'], ['100', '100 MB']].map(([k, l]) => `<button data-dz="${k}">${l}</button>`).join('')}</div>
       <div class="dcz-card" id="dcz-card" draggable="true">
         <div class="dcz-th">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" alt="" draggable="false" loading="lazy" decoding="async">` : ''}<span class="num">${fmtTime(c.duration || 0)}</span></div>
         <div class="dcz-tx"><b>${t('dz_drag')}</b><span id="dcz-st">${t('dz_drag_d')}</span><div class="progress hidden" id="dcz-pr"><div></div></div></div>
         <span class="dcz-grip">${icon('i-discord')}</span>
       </div>
-      <div class="row dcz-acts"><button class="btn sm" id="dcz-copy">${icon('i-copy')} ${t('dz_copy')}</button><button class="btn sm ghost" id="dcz-open">${icon('i-discord')} ${t('discord_open')}</button></div>
+      <div class="row dcz-acts"><button class="btn sm" id="dcz-copy">${icon('i-copy')} ${t('dz_copy')}</button><button class="btn sm ghost" id="dcz-open">${icon('i-discord')} ${t('discord_open')}</button><span class="grow"></span><button class="btn sm danger hidden" id="dcz-stop">✕ ${t('dz_stop')}</button></div>
     </div>` : ''}
     <button class="btn brass" id="sh-dopen" style="width:100%;${c.type === 'video' ? 'display:none' : ''}">${icon('i-discord')} ${t('discord_open')}</button>
     <div class="hint" style="margin-top:6px">${t('discord_open_d')}</div>
@@ -938,23 +938,33 @@ async function openShare(c) {
   $('#sh-dopen', el).onclick = async () => { await call('share:openDiscord', c.file); flash(t('discord_paste'), 5000); };
   // Discord: pick a size, the clip is made to fit, then drag it into any chat (or copy it and paste)
   if ($('#dcz-card', el)) {
-    let mb = '10', ready = null, job = 0;
-    const card = $('#dcz-card', el), st = $('#dcz-st', el), pr = $('#dcz-pr', el);
-    const offP = window.smrh.on('sized:p', (d) => { if (d.file === c.file && String(d.mb) === mb && !ready) { pr.classList.remove('hidden'); pr.firstElementChild.style.width = Math.round(d.p * 100) + '%'; st.textContent = t('dz_making') + ' ' + Math.round(d.p * 100) + '%'; } });
+    let mb = '', ready = null, job = 0;
+    const card = $('#dcz-card', el), st = $('#dcz-st', el), pr = $('#dcz-pr', el), stop = $('#dcz-stop', el);
+    const busy = (on) => { card.classList.toggle('busy', on); stop.classList.toggle('hidden', !on); };
+    const showP = (p) => { pr.classList.remove('hidden'); pr.firstElementChild.style.width = Math.round(p * 100) + '%'; st.textContent = t('dz_making') + ' ' + Math.round(p * 100) + '%'; };
+    const pick = (k) => { mb = k; $$('[data-dz]', el).forEach((x) => x.classList.toggle('on', x.dataset.dz === k)); };
+    const offP = window.smrh.on('sized:p', (d) => { if (d.file === c.file && String(d.mb) === mb && !ready && d.p >= 0) showP(d.p); });
     const obs2 = new MutationObserver(() => { if (!document.body.contains(el)) { offP(); obs2.disconnect(); } }); obs2.observe($('#modal-root'), { childList: true });
+    // one job at a time (Qumrh stops the previous size by itself); the same size again joins the job already running
     const make = async () => {
-      const my = ++job; ready = null; card.classList.add('busy'); card.classList.remove('ok'); pr.classList.add('hidden'); st.textContent = t('dz_making');
+      const my = ++job; ready = null; busy(true); card.classList.remove('ok'); pr.classList.add('hidden'); st.textContent = t('dz_making');
       try {
         const r = await call('share:sized', c.file, mb); if (my !== job) return;
-        ready = r.file; card.classList.remove('busy'); card.classList.add('ok'); pr.classList.add('hidden');
+        ready = r.file; busy(false); card.classList.add('ok'); pr.classList.add('hidden');
         st.textContent = `${fmtSize(r.size)} · ${t('dz_drag_d')}`;
-      } catch (e) { if (my !== job) return; card.classList.remove('busy'); st.textContent = /CANCELLED/.test(e.message) ? t('upload_cancelled') : t('error') + ': ' + e.message; }
+        $$('[data-dz]', el).forEach((x) => { if (x.dataset.dz === mb) x.classList.add('rd'); });
+      } catch (e) { if (my !== job) return; busy(false); pr.classList.add('hidden'); st.textContent = /CANCELLED/.test(e.message) ? t('dz_stopped') : t('error') + ': ' + e.message; }
     };
-    $$('[data-dz]', el).forEach((b) => (b.onclick = () => { if (b.dataset.dz === mb && ready) return; mb = b.dataset.dz; $$('[data-dz]', el).forEach((x) => x.classList.toggle('on', x === b)); make(); }));
-    card.ondragstart = (e) => { e.preventDefault(); if (ready) window.smrh.drag(ready); else flash(t('dz_wait')); };
-    $('#dcz-copy', el).onclick = async () => { if (!ready) return flash(t('dz_wait')); await call('share:copyFile', ready); flash(t('dz_copied'), 4000); };
-    $('#dcz-open', el).onclick = async () => { if (!ready) return flash(t('dz_wait')); await call('share:openDiscord', ready); flash(t('discord_paste'), 5000); };
-    make();
+    $$('[data-dz]', el).forEach((b) => (b.onclick = () => { if (b.dataset.dz === mb && (ready || card.classList.contains('busy'))) return; pick(b.dataset.dz); make(); }));
+    stop.onclick = async () => { job++; await call('share:sizedCancel').catch(() => {}); busy(false); pr.classList.add('hidden'); pick(''); st.textContent = t('dz_stopped'); };
+    const need = () => { flash(mb ? t('dz_wait') : t('dz_pick')); };
+    card.ondragstart = (e) => { e.preventDefault(); if (ready) window.smrh.drag(ready); else need(); };
+    $('#dcz-copy', el).onclick = async () => { if (!ready) return need(); await call('share:copyFile', ready); flash(t('dz_copied'), 4000); };
+    $('#dcz-open', el).onclick = async () => { if (!ready) return need(); await call('share:openDiscord', ready); flash(t('discord_paste'), 5000); };
+    // nothing starts by itself: the menu shows the size still being made for this clip (opened again), or the sizes already ready
+    const now = await call('share:sizedState', c.file).catch(() => null);
+    (now && now.ready || []).forEach((k) => { const x = $(`[data-dz="${k}"]`, el); if (x) x.classList.add('rd'); });
+    if (now && now.running) { pick(now.running.mb); make(); showP(now.running.p); } else st.textContent = t('dz_pick');
   }
   $('#sh-mydc', el).onclick = () => { m.close(); dcSend(c); };
   $('#sh-dcm', el).onclick = () => { m.close(); dcManage(); };

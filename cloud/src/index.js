@@ -53,6 +53,7 @@ async function cleanup(env) {
   const { results } = await env.DB.prepare('SELECT id, r2key FROM clips WHERE expires < ? LIMIT 500').bind(t).all();
   for (const c of results || []) {
     if (c.r2key && env.CLIPS) await env.CLIPS.delete(c.r2key).catch(() => {});
+    if (env.CLIPS) await env.CLIPS.delete(`thumbs/${c.id}.jpg`).catch(() => {});
     await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run();
   }
   await env.DB.prepare('DELETE FROM ip_uploads WHERE day < ?').bind(new Date(t - 3 * 864e5).toISOString().slice(0, 10)).run();
@@ -72,7 +73,7 @@ function sharePage(c, origin) {
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
 <meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
-<meta property="og:image" content="${origin}/og-6.png"><meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-6.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#09090b"><link rel="icon" href="/icon.png?v=6">
 <style>${PAGE_CSS}
@@ -85,7 +86,7 @@ html[lang=ar] h1{letter-spacing:0}
 .meta .tcx{box-shadow:none}
 </style></head><body>
 <header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="ghost" id="lang" type="button">العربية</button><a class="cta hd" href="/#download" data-t="get">Get Qumrh — free</a></header>
-<main><div class="frame"><video src="${esc(src)}" controls autoplay playsinline preload="metadata"></video></div>
+<main><div class="frame"><video src="${esc(src)}"${c.thumb ? ` poster="${origin}/t/${c.id}.jpg"` : ''} controls autoplay playsinline preload="metadata"></video></div>
 <h1 dir="auto">${esc(title)}</h1><div class="meta">${mm ? `<span class="tcx">${mm}</span>` : ''}<span><b>${c.views || 0}</b> <i data-t="views">views</i></span><span><i data-t="exp">Link expires</i> <bdi>${exp}</bdi></span></div>
 ${promoHtml(logo)}
 </main>${LANG_JS}</body></html>`;
@@ -243,12 +244,34 @@ async function handle(req, env, ctx) {
         return json({ id, url: `${origin}/v/${id}`, deleteToken: del, expires });
       }
 
-      let m = p.match(/^\/api\/clip\/([A-Za-z0-9]+)$/);
+      // the picture Discord / X / WhatsApp show for a shared clip: a frame of the clip itself (sent by the app with the clip's own key)
+      let m = p.match(/^\/api\/clip\/([A-Za-z0-9]+)\/thumb$/);
+      if (m && req.method === 'PUT') {
+        if (!env.CLIPS) return json({ error: 'storage not configured' }, 503);
+        const c = await env.DB.prepare('SELECT id, del_token, expires FROM clips WHERE id = ?').bind(m[1]).first();
+        if (!c || c.expires < now()) return json({ error: 'not found' }, 404);
+        if (!timingSafeEqual(req.headers.get('x-delete-token') || '', c.del_token)) return json({ error: 'forbidden' }, 403);
+        if (!/^image\/jpeg$/.test(req.headers.get('content-type') || '')) return json({ error: 'jpeg only' }, 415);
+        const buf = await req.arrayBuffer();
+        if (!buf.byteLength || buf.byteLength > 900 * 1024) return json({ error: 'too big' }, 413);
+        const b = new Uint8Array(buf); if (b[0] !== 0xff || b[1] !== 0xd8) return json({ error: 'jpeg only' }, 415);
+        await env.CLIPS.put(`thumbs/${c.id}.jpg`, buf, { httpMetadata: { contentType: 'image/jpeg', cacheControl: 'public, max-age=86400' } });
+        return json({ ok: true, url: `${origin}/t/${c.id}.jpg` });
+      }
+      m = p.match(/^\/t\/([A-Za-z0-9]+)\.jpg$/);
+      if (m && env.CLIPS) {
+        const obj = await env.CLIPS.get(`thumbs/${m[1]}.jpg`);
+        if (!obj) return Response.redirect(`${origin}/og-6.png`, 302);
+        return new Response(obj.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+      }
+
+      m = p.match(/^\/api\/clip\/([A-Za-z0-9]+)$/);
       if (m && req.method === 'DELETE') {
         const c = await env.DB.prepare('SELECT * FROM clips WHERE id = ?').bind(m[1]).first();
         if (!c) return json({ ok: true });
         if (!timingSafeEqual(req.headers.get('x-delete-token') || '', c.del_token) && !isAdmin(req, env)) return json({ error: 'forbidden' }, 403);
         if (c.r2key && env.CLIPS) await env.CLIPS.delete(c.r2key);
+        if (env.CLIPS) await env.CLIPS.delete(`thumbs/${c.id}.jpg`).catch(() => {});
         await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run();
         return json({ ok: true });
       }
@@ -258,7 +281,8 @@ async function handle(req, env, ctx) {
         const c = await env.DB.prepare('SELECT * FROM clips WHERE id = ?').bind(m[1]).first();
         if (!c || c.expires < now()) return new Response(await notFound(env, req), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
         ctx.waitUntil(env.DB.prepare('UPDATE clips SET views = views + 1 WHERE id = ?').bind(c.id).run());
-        return new Response(sharePage(c, origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60' } });
+        const thumb = env.CLIPS ? !!(await env.CLIPS.head(`thumbs/${c.id}.jpg`).catch(() => null)) : false;
+        return new Response(sharePage({ ...c, thumb }, origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60' } });
       }
 
       m = p.match(/^\/f\/([A-Za-z0-9]+)\.mp4$/);

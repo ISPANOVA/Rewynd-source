@@ -35,6 +35,7 @@ function ffmpegProgress(args, durationSec, onProgress, cwd) {
   return new Promise((resolve) => {
     const p = spawn(module.exports.ffmpeg(), ['-hide_banner', '-y', '-progress', 'pipe:1', '-nostats', ...args], { windowsHide: true, cwd: cwd || binDir() });
     module.exports.currentJob = p;
+    if (onProgress && onProgress.onSpawn) onProgress.onSpawn(p); // the caller keeps its own handle (to stop exactly this job)
     try { require('os').setPriority(p.pid, 10); } catch {}
     let err = '';
     p.stdout.on('data', (d) => {

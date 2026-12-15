@@ -3,9 +3,10 @@ const X = (k) => t('x_' + k);
 
 // ================= my Discord channels =================
 function dcList() {
-  const s = S.settings; let l = Array.isArray(s.discordChannels) ? s.discordChannels : [];
-  if (!l.length && s.discordWebhook) { l = [{ id: 'c' + Date.now().toString(36), name: 'Discord', url: s.discordWebhook }]; saveSettings({ discordChannels: l }, true); }
-  return l;
+  const s = S.settings; let l = Array.isArray(s.discordChannels) ? s.discordChannels : null;
+  // only the very old single webhook moves into the list (once); an emptied list stays empty
+  if (!l && s.discordWebhook) { l = [{ id: 'c' + Date.now().toString(36), name: 'Discord', url: s.discordWebhook }]; saveSettings({ discordChannels: l }, true); }
+  return l || [];
 }
 // your channels follow your account: added on the PC, they appear on the laptop (and a channel removed on one PC
 // is removed everywhere). The server keeps the list; each PC remembers what it saw there last time to tell
@@ -20,7 +21,7 @@ function dcSync() {
     const L = new Set(loc.map((x) => x.url));
     const out = srv.filter((h) => !(prev.has(h.url) && !L.has(h.url)));            // removed on this PC: gone from the account
     for (const h of loc) if (!out.some((x) => x.url === h.url) && !(prev.has(h.url) && !srv.some((x) => x.url === h.url))) out.push(h); // added here; not if another PC removed it
-    const same = (a, b) => a.length === b.length && a.every((x, i) => x.url === b[i].url && x.name === b[i].name);
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x.url === b[i].url && x.name === b[i].name && (x.server || '') === (b[i].server || ''));
     if (!same(out, srv)) await call('cm:api', 'PUT', '/api/s/me/hooks', { hooks: out });
     await saveSettings({ discordChannels: out, discordWebhook: out[0] ? out[0].url : '', discordSynced: out.map((x) => x.url) }, true);
   })().catch(() => {}).finally(() => { dcBusy = null; });
@@ -29,29 +30,53 @@ function dcSync() {
 setTimeout(() => dcSync(), 9000); // a little after start, once the account is there
 
 function dcManage(after) {
+  const save = async (l) => { await saveSettings({ discordChannels: l, discordWebhook: l[0] ? l[0].url : '' }, true); };
+  // Discord does not give apps the names of the server and the channel behind a webhook: the person writes them once
+  // (the server's name is filled in by itself when its widget is public)
+  const nameForm = (c, isNew) => `<div class="dc-nf" data-nf="${c.id}">
+      <label><span>${X('dc_srv')}</span><input data-f="server" dir="auto" maxlength="60" value="${esc(c.server || '')}" placeholder="${X('dc_srv_ph')}"></label>
+      <label><span>${X('dc_ch')}</span><div class="dc-hash"><i>#</i><input data-f="name" dir="auto" maxlength="60" value="${esc(isNew ? '' : (c.name || ''))}" placeholder="general"></div></label>
+      <div class="dc-nf-a"><button class="btn sm ghost" data-nfx>${t('cancel')}</button><button class="btn sm brass" data-nfok>${t('save')}</button></div>
+      <p class="hint">${X('dc_names_d')}</p></div>`;
+  let editing = null, pending = null; // the row being renamed / the webhook just checked and waiting for its names
   const draw = () => {
     const l = dcList();
-    m.el.querySelector('.dc-l').innerHTML = l.map((c) => `<div class="dc-row"><span class="dc-ic">${icon('i-discord')}</span><div><b>#${esc(c.name)}</b><span>${esc(c.server || X('dc_channel'))}</span></div>
-      <button class="btn sm ghost" data-dtest="${c.id}">${X('dc_test')}</button><button class="btn sm ghost danger-t" data-ddel="${c.id}">${icon('i-trash')}</button></div>`).join('') || `<p class="nt-empty">${X('dc_none')}</p>`;
-    $$('[data-ddel]', m.el).forEach((b) => (b.onclick = async () => { await saveSettings({ discordChannels: dcList().filter((x) => x.id !== b.dataset.ddel) }, true); draw(); dcSync(); }));
+    const rows = l.map((c) => editing === c.id ? nameForm(c, false) : `<div class="dc-row"><span class="dc-ic">${icon('i-discord')}</span><div><b>#${esc(c.name)}</b><span>${esc(c.server || X('dc_srv_none'))}</span></div>
+      <button class="btn sm ghost" data-dtest="${c.id}">${X('dc_test')}</button><button class="btn sm ghost" data-dren="${c.id}" title="${X('dc_rename')}">${icon('i-pen')}</button><button class="btn sm ghost danger-t" data-ddel="${c.id}" title="${t('delete')}">${icon('i-trash')}</button></div>`).join('');
+    m.el.querySelector('.dc-l').innerHTML = (pending ? nameForm(pending, true) : '') + (rows || (pending ? '' : `<p class="nt-empty">${X('dc_none')}</p>`));
+    $$('[data-ddel]', m.el).forEach((b) => (b.onclick = async () => {
+      const c = dcList().find((x) => x.id === b.dataset.ddel); if (!c) return;
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.classList.add('sure'); b.innerHTML = X('dc_sure'); setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.classList.remove('sure'); b.innerHTML = icon('i-trash'); } }, 3000); return; }
+      await save(dcList().filter((x) => x.id !== c.id)); draw(); dcSync().then(() => { if (m.el.isConnected) draw(); }); flash(X('dc_removed').replace('{n}', c.name));
+    }));
+    $$('[data-dren]', m.el).forEach((b) => (b.onclick = () => { editing = b.dataset.dren; draw(); }));
     $$('[data-dtest]', m.el).forEach((b) => (b.onclick = async () => { const c = dcList().find((x) => x.id === b.dataset.dtest); b.disabled = true; try { await call('share:hookInfo', c.url); flash(X('dc_ok')); } catch { flash(X('dc_bad'), 3500); } b.disabled = false; }));
+    $$('[data-nf]', m.el).forEach((f) => {
+      const id = f.dataset.nf, val = (k) => $(`[data-f="${k}"]`, f).value.trim();
+      $('[data-nfx]', f).onclick = () => { editing = null; pending = null; draw(); };
+      $('[data-nfok]', f).onclick = async () => {
+        if (pending && pending.id === id) {
+          const c = { id, url: pending.url, name: val('name') || pending.name, server: val('server') };
+          await save([...dcList().filter((x) => x.url !== c.url), c]); pending = null; draw(); dcSync(); flash(X('dc_added').replace('{n}', c.name));
+          if (after) { m.close(); after(); }
+        } else { await save(dcList().map((x) => (x.id === id ? { ...x, name: val('name') || x.name, server: val('server') } : x))); editing = null; draw(); dcSync(); }
+      };
+      $('[data-f="name"]', f).focus();
+    });
   };
   const m = modal(`<div class="dc-m"><div class="dc-hero">${icon('i-discord')}<div><h3>${X('dc_h')}</h3><p class="hint">${X('dc_d')}</p></div></div>
     <div class="dc-l"></div>
     <div class="dc-add"><input type="url" id="dc-url" dir="ltr" placeholder="https://discord.com/api/webhooks/..."><button class="btn brass" id="dc-go">${X('dc_add')}</button></div>
     <details class="dc-how"><summary>${X('dc_how_t')}</summary><ol><li>${X('dc_how1')}</li><li>${X('dc_how2')}</li><li>${X('dc_how3')}</li></ol></details></div>`);
   m.el.classList.add('dc-modal');
-  draw(); dcSync().then(() => { if (m.el.isConnected) draw(); });
+  draw(); dcSync().then(() => { if (m.el.isConnected && !editing && !pending) draw(); });
   $('#dc-go', m.el).onclick = async () => {
     const url = $('#dc-url', m.el).value.trim(), b = $('#dc-go', m.el); if (!url) return;
     b.disabled = true;
     try {
       const info = await call('share:hookInfo', url);
-      const l = dcList().filter((x) => x.url !== url);
-      l.push({ id: 'c' + Date.now().toString(36), name: info.name, url, server: '' });
-      await saveSettings({ discordChannels: l, discordWebhook: l[0].url }, true);
-      $('#dc-url', m.el).value = ''; draw(); dcSync(); flash(X('dc_added').replace('{n}', info.name));
-      if (after) { m.close(); after(); }
+      pending = { id: 'c' + Date.now().toString(36), url, name: info.name, server: info.server || '' };
+      $('#dc-url', m.el).value = ''; editing = null; draw();
     } catch { flash(X('dc_bad'), 4000); }
     b.disabled = false;
   };
@@ -61,7 +86,7 @@ async function dcSend(c, chosen) {
   const l = dcList();
   if (!l.length) return dcManage(() => dcSend(c));
   if (!chosen && l.length > 1) {
-    const m = modal(`<h3>${X('dc_pick')}</h3><div class="dc-l">${l.map((x) => `<button class="dc-row pick" data-dc="${x.id}"><span class="dc-ic">${icon('i-discord')}</span><div><b>#${esc(x.name)}</b></div></button>`).join('')}</div>
+    const m = modal(`<h3>${X('dc_pick')}</h3><div class="dc-l">${l.map((x) => `<button class="dc-row pick" data-dc="${x.id}"><span class="dc-ic">${icon('i-discord')}</span><div><b>#${esc(x.name)}</b><span>${esc(x.server || '')}</span></div></button>`).join('')}</div>
       <label class="cm-fl"><span>${X('dc_msg')}</span><input id="dc-msg" dir="auto" maxlength="300"></label>`, { small: true });
     $$('[data-dc]', m.el).forEach((b) => (b.onclick = () => { const ch = l.find((x) => x.id === b.dataset.dc); const msg = $('#dc-msg', m.el).value; m.close(); dcSend(c, { ...ch, msg }); }));
     return;
