@@ -3917,3 +3917,127 @@ html[data-mode=dark] .hp2-hero { background: radial-gradient(90% 140% at 100% 0%
 html[data-mode=dark] .pf-tabs button.on::after { box-shadow: 0 0 12px rgba(var(--accent-rgb), .7); }
 html.rm .ad-bars i, html.rm .ach-md .ach-shine, html.rm .nfx-rainbow { animation: none !important; }
 .rcp-card, .rcp-in { min-height: 470px; } .rcp-in { gap: 14px; } .rcp-big b { font-size: 72px; }
+
+/* ---- 1.3.7 editor: removed parts leave the timeline and wait in a tray at the top ---- */
+.lane .ablock i.wp { inset: 2px auto; top: 2px; bottom: 2px; -webkit-mask-repeat: no-repeat; }
+.lane .ablock i.wp + i.wp { box-shadow: -1px 0 0 rgba(255,255,255,.55); }
+.timeline .cutl.join { cursor: default; background: #ff5b3a; width: 3px; margin-left: -1.5px; box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 0 10px rgba(255,91,58,.7); }
+.timeline .cutl.join b { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: #ff5b3a; color: #fff; font-size: 9px; font-weight: 800; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.timeline .cutl.join:hover { background: #ff5b3a; }
+.ed-bin { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--ed-p, var(--surface)); border: 1px solid var(--ed-ln, var(--line)); border-top: 0; border-bottom: 0; animation: binIn .3s var(--e-out); }
+@keyframes binIn { from { opacity: 0; transform: translateY(-4px); } }
+.ed-bin.hidden { display: none; }
+.bin-h { display: flex; align-items: center; gap: 6px; flex: none; font-size: 12px; color: var(--text-2); }
+.bin-h svg { width: 15px; height: 15px; color: #ff8a73; } .bin-h b { font-weight: 700; }
+.bin-h em { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: rgba(255,91,58,.18); color: #ff8a73; }
+.bin-l { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.bin-i { position: relative; display: flex; align-items: center; gap: 7px; flex: none; padding: 3px 9px 3px 3px; border-radius: 10px; border: 1px solid rgba(255,91,58,.35); background: rgba(255,91,58,.07); color: var(--text); font: 600 11.5px var(--font); cursor: pointer; transition: border-color .15s, background .15s, transform .12s; }
+.bin-i:hover { border-color: var(--gold); background: rgba(var(--accent-rgb), .1); } .bin-i:active { transform: scale(.96); }
+.bin-i i { width: 46px; height: 26px; border-radius: 7px; background: #000 no-repeat; flex: none; }
+.bin-i em { font-style: normal; color: var(--muted); font-size: 11px; }
+.bin-i u { text-decoration: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); color: var(--gold); font-size: 12px; }
+.bin-i:hover u { background: var(--gold); color: #17120a; }
+
+/* =====================================================================================================
+   1.3.7 — REDESIGN, page by page
+   ===================================================================================================== */
+/* ---------- shared: page titles get a kicker line and a big, tight title ---------- */
+html .page-head { position: relative; padding-bottom: 6px; margin-bottom: 18px; }
+html .page-head h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.03em; }
+html .page-head::after { content: ''; position: absolute; bottom: -4px; inset-inline-start: 0; width: 56px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--gold), transparent); }
+
+/* ---------- HOME: a cinematic hero that changes with the state ---------- */
+html .hrec.hx { position: relative; overflow: hidden; isolation: isolate; border-radius: 24px; padding: 26px !important; gap: 18px 30px; grid-template-columns: minmax(300px, 430px) minmax(0, 1fr); border: 1px solid var(--line-2);
+  background: radial-gradient(120% 140% at 0% 0%, rgba(var(--accent-rgb), .13), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(124,108,255,.10), transparent 60%), var(--surface); }
+html .hrec.hx.hx-rec { background: radial-gradient(120% 140% at 0% 0%, rgba(255,77,85,.2), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(255,77,85,.08), transparent 60%), var(--surface); border-color: rgba(255,77,85,.35); }
+html .hrec.hx.hx-wait { background: radial-gradient(120% 140% at 0% 0%, rgba(124,108,255,.16), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(var(--accent-rgb), .07), transparent 60%), var(--surface); }
+html .hrec.hx::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px); background-size: 22px 22px; -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%); mask-image: linear-gradient(180deg, #000, transparent 70%); }
+html .hx .hr-prev { border-radius: 18px; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 24px 50px -20px rgba(0,0,0,.85); }
+html .hx-run .hr-prev { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .55), 0 0 40px -6px rgba(var(--accent-rgb), .45), 0 24px 50px -20px rgba(0,0,0,.85); }
+html .hx-rec .hr-prev { box-shadow: 0 0 0 2px rgba(255,77,85,.7), 0 0 44px -6px rgba(255,77,85,.5), 0 24px 50px -20px rgba(0,0,0,.85); }
+html .hx-t, html .hx-run .hx-t, html .hx-rec .hx-t, html[dir=rtl] .hx-run .hx-t, html[dir=rtl] .hx-rec .hx-t { font-size: 30px; font-weight: 800; letter-spacing: -.025em; line-height: 1.15; }
+html[data-mode=dark] .hx-run .hx-t, html[data-mode=dark] .hx-rec .hx-t { background: linear-gradient(90deg, #fff 35%, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-mode=dark][dir=rtl] .hx-run .hx-t, html[data-mode=dark][dir=rtl] .hx-rec .hx-t { background: linear-gradient(270deg, #fff 35%, var(--gold)); -webkit-background-clip: text; background-clip: text; }
+html .hx-d { font-size: 14px; }
+html .hx .h-state { padding: 5px 12px 5px 10px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px solid var(--line); width: max-content; font-weight: 700; }
+html .hx .hr-sp { height: 32px; padding: 0 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-size: 12px; backdrop-filter: blur(6px); }
+html .hx .hr-sp:hover { border-color: var(--line-gold); background: rgba(var(--accent-rgb), .08); }
+html .hx .hr-sp b { color: var(--text); }
+html .hx-bar { border-top: 1px dashed var(--line-2); padding-top: 18px; }
+html .hrec.hx .save-btn.btn { height: 64px; border-radius: 16px; flex-direction: column; gap: 2px; max-width: 200px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid var(--line-2); }
+html .hrec.hx .save-btn.btn .t { font-size: 20px; font-weight: 800; }
+html .hrec.hx .save-btn.btn:not(:disabled):hover { background: linear-gradient(180deg, rgba(var(--accent-rgb), .22), rgba(var(--accent-rgb), .06)); border-color: var(--gold); transform: translateY(-3px); box-shadow: 0 16px 30px -14px rgba(var(--accent-rgb), .8); }
+html .hx .hr-acts .btn { height: 48px; border-radius: 14px; } html .hx .hr-acts .btn.ic { width: 48px; }
+/* the community feed under the hero */
+html .hf-sec > h2, html .hf-h h2, html .hf-t { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+html .hf-g { transition: transform .18s var(--e-out); } html .hf-g:hover { transform: translateY(-3px) scale(1.03); }
+
+/* ---------- LIBRARY: header with glass stat tiles, bigger cards with the title on the picture ---------- */
+html .lstats { border-radius: 20px; overflow: hidden; border: 1px solid var(--line-2); background: radial-gradient(100% 140% at 0% 0%, rgba(var(--accent-rgb), .1), transparent 50%), var(--surface); }
+html .lstats > * { position: relative; }
+html .lstats b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+html .lib-bar { padding: 8px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+html .lib-q { flex: 1; max-width: 420px; }
+html .lib-chips { gap: 8px; padding: 2px 0 6px; }
+html .lib-chips .chip { height: 34px; border-radius: 99px; padding-inline: 14px; font-weight: 600; }
+html .lib-chips .chip.active { box-shadow: 0 0 0 1px var(--gold), 0 8px 18px -10px rgba(var(--accent-rgb), .9); }
+html .day-head { font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); display: flex; align-items: center; gap: 10px; }
+html .day-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-2), transparent); }
+html[dir=rtl] .day-head::after { background: linear-gradient(270deg, var(--line-2), transparent); }
+html .clips:not(.as-list) .clip { border-radius: 18px; padding: 7px; background: var(--surface); border: 1px solid var(--line); }
+html .clips:not(.as-list) .clip .thumb { border-radius: 13px; }
+html .clips:not(.as-list) .clip .title { font-size: 13.5px; font-weight: 700; margin-top: 9px; padding-inline: 4px; }
+html .clips:not(.as-list) .clip .sub { padding-inline: 4px 4px; padding-bottom: 3px; }
+html .clips:not(.as-list) .clip:hover { transform: translateY(-4px); border-color: rgba(var(--accent-rgb), .45); }
+html .clip .thumb .dur { border-radius: 8px; padding: 3px 8px; background: rgba(0,0,0,.7); backdrop-filter: blur(6px); font-weight: 700; }
+html .clip .acts .btn { border-radius: 10px; backdrop-filter: blur(10px); background: rgba(10,10,14,.7); }
+
+/* ---------- SETTINGS: a floating menu and roomy groups ---------- */
+html .set-head { padding: 22px 24px; border-radius: 20px; margin-bottom: 18px; border: 1px solid var(--line-2); background: radial-gradient(120% 160% at 0% 0%, rgba(var(--accent-rgb), .14), transparent 55%), var(--surface); }
+html[dir=rtl] .set-head { background: radial-gradient(120% 160% at 100% 0%, rgba(var(--accent-rgb), .14), transparent 55%), var(--surface); }
+html .set-head h1 { font-size: 28px; letter-spacing: -.02em; }
+html .set-head .big-ic { width: 56px; height: 56px; padding: 13px; border-radius: 16px; background: linear-gradient(145deg, rgba(var(--accent-rgb), .3), rgba(var(--accent-rgb), .08)); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .4); }
+html #view-settings .card, html #view-hotkeys .card, html #view-voice .card, html #view-about .card { border-radius: 18px; }
+html .sg-h { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+html .setting { padding: 16px 18px; }
+html .setting .txt b { font-size: 14.5px; }
+html .switch { transform: scale(1.08); }
+html .themes3 .tc, html .tc { border-radius: 16px; transition: transform .18s var(--e-out), box-shadow .2s; }
+html .tc:hover { transform: translateY(-3px); }
+
+/* ---------- PROFILE: a taller banner, a bigger avatar, stats as pills ---------- */
+html .pf2-ban { border-radius: 24px; min-height: 240px; }
+html .pf2-av { box-shadow: 0 0 0 5px var(--bg), 0 18px 40px -12px rgba(0,0,0,.8); }
+html .pf2-id h1, html .pf2-id .nm, html .pf2-id b:first-child { font-size: 30px; letter-spacing: -.02em; }
+html .pf2-stats { gap: 8px; flex-wrap: wrap; }
+html .pf2-stats > * { padding: 7px 14px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); }
+html .pf2-stats > *:hover { border-color: var(--line-gold); }
+html .pf-tabs { gap: 6px; border-bottom: 1px solid var(--line); }
+html .pf-tabs button { border-radius: 12px 12px 0 0; padding: 12px 16px; font-weight: 700; }
+html .pf-tabs button.on { background: linear-gradient(180deg, rgba(var(--accent-rgb), .12), transparent); }
+
+/* ---------- CONTROL PANEL: glass side menu, bold numbers ---------- */
+html .ad-side { border-radius: 20px; border: 1px solid var(--line-2); background: linear-gradient(180deg, rgba(var(--accent-rgb), .07), transparent 40%), var(--surface); }
+html .ad-nav button { border-radius: 11px; height: 38px; font-weight: 600; }
+html .ad-nav button.on { background: linear-gradient(90deg, rgba(var(--accent-rgb), .22), rgba(var(--accent-rgb), .06)); color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+html[dir=rtl] .ad-nav button.on { background: linear-gradient(270deg, rgba(var(--accent-rgb), .22), rgba(var(--accent-rgb), .06)); box-shadow: inset -3px 0 0 var(--gold); }
+html .ad-card { border-radius: 18px; }
+html .ad-kpi { position: relative; overflow: hidden; }
+html .ad-kpi::after { content: ''; position: absolute; width: 140px; height: 140px; inset-inline-end: -50px; top: -60px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), .16), transparent 70%); pointer-events: none; }
+html .ad-h h1 { font-size: 32px; }
+
+/* ---------- HELP: a bigger welcome, tools as coloured tiles ---------- */
+html .hp2-hero { border-radius: 24px; padding: 34px !important; border: 1px solid var(--line-2); }
+html .hp2-hero h1, html .hp2-big { font-size: 36px !important; letter-spacing: -.03em; }
+html .hp2-tools { gap: 12px; }
+html .hp2-tool { border-radius: 18px; padding: 18px !important; }
+html .hp2-tool svg, html .hp2-tool .ic { color: var(--gold); }
+html .hp2-faq { border-radius: 20px; }
+html .hp2-item { border-radius: 14px; transition: background .15s, border-color .15s; }
+html .hp2-item:hover { border-color: var(--line-gold); }
+
+/* ---------- EDITOR: deeper panels, a stage that glows ---------- */
+html .ed3-top { border-radius: 18px 18px 0 0; }
+html #ed-stage video { border-radius: 10px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.9); }
+html .ed3-rail button.on { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .45), 0 8px 20px -10px rgba(var(--accent-rgb), .8); }
+html .ed3-tl .lane .lh { font-weight: 700; }

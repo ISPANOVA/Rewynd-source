@@ -46,6 +46,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .tile .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--surface-3)}
 .tile b{font-size:14.5px;font-weight:700;display:block;color:var(--text)}
 .tile.live b{color:#ffd0d5}
+.tile:active{transform:scale(.97)}.tile.flash{animation:tflash .5s ease}@keyframes tflash{0%{box-shadow:0 0 0 0 rgba(255,255,255,.5)}100%{box-shadow:0 0 0 14px rgba(255,255,255,0)}}
 .tile span{font-size:12px;color:var(--muted);display:block;margin-top:2px;font-variant-numeric:tabular-nums}
 .tile.on{border-color:rgba(var(--accent-rgb),.35)}.tile.on .ic{background:rgba(var(--accent-rgb),.14);color:var(--gold)}.tile.on span{color:var(--text-2)}
 .tile.live{background:rgba(255,77,94,.12);border-color:rgba(255,77,94,.5)}.tile.live .ic{background:var(--red);color:#fff}.tile.live span{color:#ffb3bb}
@@ -160,12 +161,12 @@ h2{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em}
 const K=__KEY__;let L='ar',S=null,last='',filter='all',query='',shown=24,tab=localStorage.getItem('tab')||'ctl',tick=null;
 const $=(id)=>document.getElementById(id);
 const T={ar:{save:'احفظ آخر',shot:'لقطة شاشة',shot_d:'صورة للشاشة الآن',rec:'التسجيل',rec_d:'ابدأ تسجيلًا طويلًا',stop:'اضغط للإيقاف',replay:'الإعادة الفورية',r_on:'مُفعّلة',r_off:'متوقفة — اضغط للتشغيل',
-  mic:'الميكروفون',mic_on:'يعمل',mic_off:'مكتوم',lib:'المكتبة',ctl:'التحكم',on:'يسجّل في الخلفية',off:'متوقف',recording:'يسجّل الآن',sent:'تم، جاري الحفظ…',done:'تم',err:'تعذّر الوصول إلى الكمبيوتر',
+  mic:'الميكروفون',mic_on:'يعمل',mic_off:'مكتوم',lib:'المكتبة',ctl:'التحكم',on:'يسجّل في الخلفية',off:'متوقف',recording:'يسجّل الآن',sent:'جاري حفظ اللقطة…',shot_ok:'اتاخدت صورة للشاشة',done:'تم',err:'تعذّر الوصول إلى الكمبيوتر',
   quick:'تحكم سريع',mode:'ما يُسجَّل',m_screen:'الشاشة',m_game:'اللعبة',m_window:'نافذة',m_device:'كارت',scr:'الشاشة المسجّلة',screen:'شاشة',need:'شغّل الإعادة الفورية أولًا',hint:'يحفظ آخر لحظات اللعب على الكمبيوتر',
   ctl_off:'أزرار التحكم مغلقة من إعدادات Qumrh على الكمبيوتر.',lib_off:'عرض اللقطات مغلق من إعدادات Qumrh على الكمبيوتر.',
   all:'الكل',fav:'المفضلة',videos:'فيديوهات',shots:'صور',search:'ابحث في اللقطات',dl:'تحميل',dling:'جاري التحميل…',none:'لا توجد لقطات هنا بعد',more:'عرض المزيد',items:(n)=>n===1?'لقطة واحدة':n===2?'لقطتان':n<=10?n+' لقطات':n+' لقطة'},
  en:{save:'Save last',shot:'Screenshot',shot_d:'Picture of the screen now',rec:'Record',rec_d:'Start a long recording',stop:'Tap to stop',replay:'Instant replay',r_on:'On',r_off:'Off — tap to turn on',
-  mic:'Microphone',mic_on:'On',mic_off:'Muted',lib:'Library',ctl:'Control',on:'Instant replay on',off:'Paused',recording:'Recording',sent:'Done, saving…',done:'Done',err:'PC not reachable',
+  mic:'Microphone',mic_on:'On',mic_off:'Muted',lib:'Library',ctl:'Control',on:'Instant replay on',off:'Paused',recording:'Recording',sent:'Saving the clip…',shot_ok:'Screenshot taken',done:'Done',err:'PC not reachable',
   quick:'Quick controls',mode:'Capturing',m_screen:'Screen',m_game:'Game',m_window:'Window',m_device:'Card',scr:'Recorded screen',screen:'Screen',need:'Turn on instant replay first',hint:'Keeps the last moments of play on the PC',
   ctl_off:'Control buttons are turned off in Qumrh on the PC.',lib_off:'Clip viewing is turned off in Qumrh on the PC.',
   all:'All',fav:'Favorites',videos:'Videos',shots:'Pictures',search:'Search clips',dl:'Download',dling:'Downloading…',none:'Nothing here yet',more:'Show more',items:(n)=>n+(n===1?' item':' items')}};
@@ -181,36 +182,43 @@ let pick=Number(localStorage.getItem('dur'))||0;
 const fileUrl=(c,dl)=>q('/file?n='+encodeURIComponent(c.name)+(dl?'&dl=1':''));
 
 function toast(m){const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800);}
-async function post(p,msg){try{const r=await fetch(q(p),{method:'POST'});if(!r.ok)throw 0;toast(msg||t('done'));if(navigator.vibrate)navigator.vibrate(30);setTimeout(load,700);setTimeout(load,2000);}catch{toast(t('err'));}}
+// a tap changes the button at once (no 'Done' and no redraw of the page); the PC's answer only confirms it
+async function post(p,msg){try{if(navigator.vibrate)navigator.vibrate(20);const r=await fetch(q(p),{method:'POST'});if(!r.ok)throw 0;if(msg)toast(msg);setTimeout(load,800);}catch{toast(t('err'));load();}}
 
-function setTab(x){tab=x;try{localStorage.setItem('tab',x)}catch{}
+function setTab(x,byHand){const moved=byHand&&x!==tab;tab=x;try{localStorage.setItem('tab',x)}catch{}
   const ctl=x==='ctl';$('tab-ctl').hidden=!ctl||!S.control;$('ctl-off').hidden=!ctl||S.control;$('tab-lib').hidden=ctl;
   if(!ctl&&!S.library){$('tab-lib').hidden=true;$('ctl-off').hidden=false;$('ctl-off').textContent=t('lib_off');}else $('ctl-off').textContent=t('ctl_off');
-  $('tabs').querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===x));scrollTo(0,0);}
-$('tabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  $('tabs').querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===x));if(moved)scrollTo(0,0);}
+$('tabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab,true));
 
 function controls(){
   const s=S;$('st').className='st '+(s.rec?'rec':s.running?'on':'');
   $('stt').textContent=s.rec?t('recording')+' '+clock((Date.now()-s.recSince)/1000):s.running?t('on'):t('off');
   const durs=[...new Set([...(s.hotkeys||[]),30,60,300].map(Number))].filter(x=>x>0&&x<=(s.buffer||600)).sort((a,b)=>a-b);
   if(!pick||!durs.includes(pick))pick=(s.hotkeys&&s.hotkeys[0])||durs[0]||60;
-  $('durs').innerHTML=durs.map(x=>'<button class="'+(x===pick?'on':'')+'" data-d="'+x+'">'+dur(x)+'</button>').join('');
-  $('durs').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{pick=Number(b.dataset.d);try{localStorage.setItem('dur',pick)}catch{}controls();});
+  put('durs',durs.map(x=>'<button class="'+(x===pick?'on':'')+'" data-d="'+x+'">'+dur(x)+'</button>').join(''));
   $('save').disabled=!s.running;$('save-t').textContent=t('save')+' '+dur(pick);$('save-s').textContent=s.running?t('hint'):t('need');
   const tile=(id,cls,ic,b,sp)=>'<button class="tile '+cls+'" id="'+id+'"><span class="ic">'+icon(ic)+'</span><span><b>'+b+'</b><span'+(id==='t-rec'?' id="rec-t"':'')+'>'+sp+'</span></span></button>';
-  $('tiles').innerHTML=tile('t-replay',s.running?'on':'','i-power',t('replay'),s.running?t('r_on')+' · '+dur(s.buffer||600):t('r_off'))+
+  put('tiles',tile('t-replay',s.running?'on':'','i-power',t('replay'),s.running?t('r_on')+' · '+dur(s.buffer||600):t('r_off'))+
     tile('t-rec',s.rec?'live':'',s.rec?'i-stop':'i-rec',t('rec'),s.rec?clock((Date.now()-s.recSince)/1000)+' · '+t('stop'):t('rec_d'))+
-    tile('t-shot','','i-cam',t('shot'),t('shot_d'))+tile('t-mic',s.mic?'on':'',s.mic?'i-mic':'i-micoff',t('mic'),s.mic?t('mic_on'):t('mic_off'));
-  $('t-replay').onclick=()=>post('/api/replay');$('t-rec').onclick=()=>post('/api/rec');$('t-shot').onclick=()=>post('/api/shot',t('sent'));$('t-mic').onclick=()=>post('/api/mic');
+    tile('t-shot','','i-cam',t('shot'),t('shot_d'))+tile('t-mic',s.mic?'on':'',s.mic?'i-mic':'i-micoff',t('mic'),s.mic?t('mic_on'):t('mic_off')));
   $('t-rec').disabled=!s.running&&!s.rec;
   const ms=['screen','game','window'].concat(s.device?['device']:[]),mi={screen:'i-screen',game:'i-pad',window:'i-win',device:'i-card'};
-  $('modes').innerHTML=ms.map(m=>'<button class="'+(m===s.mode?'on':'')+'" data-m="'+m+'">'+icon(mi[m])+t('m_'+m)+'</button>').join('');
-  $('modes').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(b.dataset.m!==S.mode)post('/api/mode?m='+b.dataset.m);});
+  put('modes',ms.map(m=>'<button class="'+(m===s.mode?'on':'')+'" data-m="'+m+'">'+icon(mi[m])+t('m_'+m)+'</button>').join(''));
   const many=s.screens>1&&s.screen!=null;$('sec-scr').hidden=!many;
-  if(many){$('scrs').innerHTML=Array.from({length:s.screens},(_,i)=>'<button class="'+(i===s.screen?'on':'')+'" data-s="'+i+'">'+icon('i-screen')+t('screen')+' '+(i+1)+'</button>').join('');
-    $('scrs').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>post('/api/screen?i='+b.dataset.s));}
+  if(many)put('scrs',Array.from({length:s.screens},(_,i)=>'<button class="'+(i===s.screen?'on':'')+'" data-s="'+i+'">'+icon('i-screen')+t('screen')+' '+(i+1)+'</button>').join(''));
   clearInterval(tick);if(s.rec)tick=setInterval(()=>{const e=$('rec-t');if(e)e.textContent=clock((Date.now()-S.recSince)/1000)+' · '+t('stop');$('stt').textContent=t('recording')+' '+clock((Date.now()-S.recSince)/1000);},1000);
 }
+// the page is only touched where something really changed (no flicker, the scroll stays where it is)
+function put(id,html){const e=$(id);if(e._h!==html){e._h=html;e.innerHTML=html;}}
+$('durs').onclick=(e)=>{const b=e.target.closest('[data-d]');if(!b)return;pick=Number(b.dataset.d);try{localStorage.setItem('dur',pick)}catch{}controls();};
+$('tiles').onclick=(e)=>{const b=e.target.closest('.tile');if(!b||b.disabled)return;
+  if(b.id==='t-replay'){S.running=!S.running;controls();post('/api/replay');}
+  else if(b.id==='t-rec'){S.rec=!S.rec;if(S.rec)S.recSince=Date.now();controls();post('/api/rec');}
+  else if(b.id==='t-shot'){b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),500);post('/api/shot',t('shot_ok'));}
+  else if(b.id==='t-mic'){S.mic=!S.mic;controls();post('/api/mic');}};
+$('modes').onclick=(e)=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===S.mode)return;S.mode=b.dataset.m;controls();post('/api/mode?m='+b.dataset.m);};
+$('scrs').onclick=(e)=>{const b=e.target.closest('[data-s]');if(!b)return;S.screen=Number(b.dataset.s);controls();post('/api/screen?i='+b.dataset.s);};
 $('save').onclick=()=>{$('save').classList.remove('go');void $('save').offsetWidth;$('save').classList.add('go');post('/api/save?s='+pick,t('sent'));};
 
 function list(){

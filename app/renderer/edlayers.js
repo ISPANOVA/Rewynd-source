@@ -168,17 +168,18 @@ const EdLayers = {
 
   // ---------- timeline lanes: blocks you can move and stretch ----------
   lanes(ed) {
-    const D = ed.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%';
+    // positions on the joined timeline (removed parts take no room)
+    const pc = (x) => (ed.pcx ? ed.pcx(x) : (x / ed.end0() * 100).toFixed(3) + '%'), wd = (a, b) => (ed.mx ? (Math.max(0, ed.mx(b) - ed.mx(a)) / ed.dk() * 100) : ((b - a) / ed.end0() * 100)).toFixed(3) + '%';
     const hov = $('#ed-xov'), hsp = $('#ed-xsp'); if (!hov || !hsp) return;
     const rows = [], rowOf = new Map();
     [...ed.ovs].sort((a, b) => a.from - b.from).forEach((o) => { let r = rows.findIndex((end) => end <= o.from + 0.001); if (r < 0) { r = rows.length; rows.push(0); } rows[r] = o.to; rowOf.set(o.id, r); });
     const nR = Math.max(1, Math.min(4, rows.length));
     hov.closest('.lane').style.setProperty('--rows', nR);
     const lab = (o) => (o.kind === 'emoji' ? o.text : esc((o.text || '').split('\n')[0] || t('ol_text')));
-    hov.innerHTML = ed.ovs.map((o) => `<div class="xb xo ${o.kind} ${this.sel(ed, 'ov') === o ? 'sel' : ''}" data-xb="ov:${o.id}" style="left:${pc(o.from)};width:${pc(o.to - o.from)};top:calc(${Math.min(3, rowOf.get(o.id))} * var(--rh))"><i class="h l"></i><span dir="auto">${lab(o)}</span><i class="h r"></i></div>`).join('');
-    hsp.innerHTML = ed.speeds.map((s) => `<div class="xb sp ${s.rate < 1 ? 'slow' : 'fast'} ${s.ramp ? 'ramp' : ''} ${this.sel(ed, 'sp') === s ? 'sel' : ''}" data-xb="sp:${s.id}" style="left:${pc(s.from)};width:${pc(s.to - s.from)}"><i class="h l"></i><span>${s.ramp ? '∿ ' : ''}${s.rate}×</span><i class="h r"></i></div>`).join('') + (typeof EdFx !== 'undefined' ? EdFx.marks(ed, pc) : '');
+    hov.innerHTML = ed.ovs.map((o) => `<div class="xb xo ${o.kind} ${this.sel(ed, 'ov') === o ? 'sel' : ''}" data-xb="ov:${o.id}" style="left:${pc(o.from)};width:${wd(o.from, o.to)};top:calc(${Math.min(3, rowOf.get(o.id))} * var(--rh))"><i class="h l"></i><span dir="auto">${lab(o)}</span><i class="h r"></i></div>`).join('');
+    hsp.innerHTML = ed.speeds.map((s) => `<div class="xb sp ${s.rate < 1 ? 'slow' : 'fast'} ${s.ramp ? 'ramp' : ''} ${this.sel(ed, 'sp') === s ? 'sel' : ''}" data-xb="sp:${s.id}" style="left:${pc(s.from)};width:${wd(s.from, s.to)}"><i class="h l"></i><span>${s.ramp ? '∿ ' : ''}${s.rate}×</span><i class="h r"></i></div>`).join('') + (typeof EdFx !== 'undefined' ? EdFx.marks(ed, pc) : '');
     $$('.xb', hov.parentElement.parentElement.parentElement).forEach((b) => (b.onmousedown = (e) => this.drag(ed, e, b)));
-    [hov, hsp].forEach((h) => (h.onmousedown = (e) => { if (e.target === h) { const r = h.getBoundingClientRect(); $('#ed-video').currentTime = elClip((e.clientX - r.left) / r.width) * D; this.select(ed, null, null); } }));
+    [hov, hsp].forEach((h) => (h.onmousedown = (e) => { if (e.target === h) { const r = h.getBoundingClientRect(); $('#ed-video').currentTime = ed.ix ? ed.ix(elClip((e.clientX - r.left) / r.width) * ed.dk()) : elClip((e.clientX - r.left) / r.width) * ed.end0(); this.select(ed, null, null); } }));
   },
   drag(ed, e, b) {
     if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
@@ -192,7 +193,7 @@ const EdLayers = {
     const lo = k === 'sp' ? Math.max(0, ...ed.speeds.filter((s) => s !== o && s.to <= a0 + 0.001).map((s) => s.to)) : 0;
     const hi = k === 'sp' ? Math.min(D, ...ed.speeds.filter((s) => s !== o && s.from >= b0 - 0.001).map((s) => s.from)) : D;
     const mv = (ev) => {
-      const d = (ev.clientX - x0) / W * D; if (Math.abs(ev.clientX - x0) > 2) moved = true; if (!moved) return;
+      const d = (ev.clientX - x0) / W * (ed.dk ? ed.dk() : D); if (Math.abs(ev.clientX - x0) > 2) moved = true; if (!moved) return;
       if (mode === 'm') { const len = b0 - a0, na = Math.min(hi - len, Math.max(lo, a0 + d)); o.from = na; o.to = na + len; }
       else if (mode === 'l') o.from = Math.min(o.to - 0.2, Math.max(lo, a0 + d));
       else o.to = Math.max(o.from + 0.2, Math.min(hi, b0 + d));

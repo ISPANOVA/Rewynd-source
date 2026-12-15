@@ -121,6 +121,7 @@ const Editor = {
         <span class="ed-meta num" dir="ltr">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps</span>
         <button class="btn brass ed-savetop" id="ed-save">${icon('i-dl')} ${t('ed_render')}</button>
       </div>
+      <div class="ed-bin hidden" id="ed-bin"></div>
       <div class="ed2 ed3 ${this.panel === false ? 'nopanel' : ''}" id="ed3">
         <nav class="ed3-rail l">${left.map(railBtn).join('')}</nav>
         <div class="ed3-view ed2-view" id="ed-viewbox">
@@ -238,7 +239,7 @@ const Editor = {
         ${sep ? `<button class="btn solo ${this.solo === i ? 'on' : ''}" data-solo="${i}" title="${t('solo_t')}">S</button>` : ''}
         <button class="btn sm exp" data-axp="${i}" title="${t('ed_audio_export')}">${icon('i-dl')}</button>
         <input type="range" min="0" max="2" step="0.05" value="${this.vols[i]}" data-vol="${i}"><span class="pct mono" data-pct="${i}">${Math.round(this.vols[i] * 100)}%</span></div>
-      <div class="lb"><div class="ablock ${sep ? '' : 'fixed'}" data-ab="${i}" title="${sep ? t('lane_drag') : ''}"><i style="${tf.waveUrl ? `-webkit-mask-image:url('${tf.waveUrl}')` : ''}"></i><span data-off="${i}"></span></div><div class="ph2"></div></div>
+      <div class="lb"><div class="ablock ${sep ? '' : 'fixed'}" data-ab="${i}" data-wave="${esc(tf.waveUrl || '')}" title="${sep ? t('lane_drag') : ''}"><i style="${tf.waveUrl ? `-webkit-mask-image:url('${tf.waveUrl}')` : ''}"></i><span data-off="${i}"></span></div><div class="ph2"></div></div>
     </div>`;
   },
 
@@ -340,24 +341,24 @@ const Editor = {
 
     // timeline drag
     const tl = $('#ed-tl');
-    const pos = (e) => { const r = tl.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * this.end0(); };
+    const pos = (e) => { const r = tl.getBoundingClientRect(); return this.ix(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * this.dk()); };
     let drag = null;
     // snap to the things that matter (cuts, markers, loud moments, the playhead) when within ~8 px
     const snap = (x, skipPh) => {
-      const r = tl.getBoundingClientRect(), tol = 8 / Math.max(1, r.width) * this.end0();
+      const r = tl.getBoundingClientRect(), tol = 8 / Math.max(1, r.width) * this.dk();
       const pts = [0, this.end0(), ...this.cuts, ...(this.marks || []), ...(this.hl || []), ...(skipPh ? [] : [v.currentTime])];
-      let best = x, d = tol; for (const p of pts) { const dd = Math.abs(p - x); if (dd < d) { d = dd; best = p; } }
+      let best = x, d = tol; const cx = this.mx(x); for (const p of pts) { const dd = Math.abs(this.mx(p) - cx); if (dd < d) { d = dd; best = p; } }
       return best;
     };
     const sel = $('#ed-rmsel');
-    const showSel = (a, b) => { const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%'; sel.classList.remove('hidden'); sel.style.left = pc(a); sel.style.width = pc(b - a); sel.firstElementChild.textContent = '✂ ' + fmtTime(b - a); };
+    const showSel = (a, b) => { sel.classList.remove('hidden'); sel.style.left = this.pcx(a); sel.style.width = ((this.mx(b) - this.mx(a)) / this.dk() * 100).toFixed(3) + '%'; sel.firstElementChild.textContent = '✂ ' + fmtTime(b - a); };
     tl.onmousedown = (e) => {
       if (e.button !== 0) return;
       // a part taken out: a click brings it back
       const gone = e.target.closest && e.target.closest('.seg.gone');
       if (gone && !this.rmMode) { this.restorePart(Number(gone.dataset.a)); return; }
       // the edge of a cut: drag it to fine-tune where the part starts or ends
-      const edge = e.target.closest && e.target.closest('.cutl');
+      const edge = e.target.closest && e.target.closest('.cutl:not(.join)');
       if (edge) {
         const i = Number(edge.dataset.i), from = this.cuts[i]; this.snapshot();
         const lo = (this.cuts[i - 1] ?? 0) + 0.1, hi = (this.cuts[i + 1] ?? this.end0()) - 0.1;
@@ -443,6 +444,24 @@ const Editor = {
     this.updateTl();
   },
 
+  // ---------------- the timeline after a cut: removed parts take no room on any lane (picture, sounds, text, ruler) ----------------
+  goneSegs() { return this.segs().filter((g) => g.gone); },
+  dk() { return Math.max(0.001, this.end0() - this.goneSegs().reduce((n, g) => n + (g.b - g.a), 0)); },
+  /** clip time -> time on the joined timeline */
+  mx(x) { let c = x; for (const g of this.goneSegs()) { if (x >= g.b) c -= g.b - g.a; else if (x > g.a) c -= x - g.a; } return Math.max(0, c); },
+  /** time on the joined timeline -> clip time */
+  ix(c) { let x = c; for (const g of this.goneSegs()) if (x >= g.a - 1e-6) x += g.b - g.a; return Math.min(this.end0(), x); },
+  pcx(x) { return (this.mx(x) / this.dk() * 100).toFixed(3) + '%'; },
+  // the removed parts, kept aside at the top of the editor: a click puts each back where it was
+  drawBin() {
+    const host = $('#ed-bin'); if (!host) return;
+    const gone = this.goneSegs(), st = this.strip;
+    host.classList.toggle('hidden', !gone.length);
+    if (!gone.length) { host.innerHTML = ''; return; }
+    const frame = (x) => { if (!st) return ''; const k = Math.min(st.n - 1, Math.floor(x / st.every)), c = k % st.cols, r = Math.floor(k / st.cols); return `background-image:url('${st.url}');background-size:${st.cols * 100}% ${st.rows * 100}%;background-position:${st.cols > 1 ? (c / (st.cols - 1)) * 100 : 0}% ${st.rows > 1 ? (r / (st.rows - 1)) * 100 : 0}%`; };
+    host.innerHTML = `<span class="bin-h">${ED_ICONS.cut || '✂'}<b>${t('ed_bin')}</b><em class="num">${gone.length}</em></span><div class="bin-l">${gone.map((g) => `<button type="button" class="bin-i" data-bin="${g.a}" title="${t('ed_bin_back')}"><i style="${frame((g.a + g.b) / 2)}"></i><span class="num" dir="ltr">${fmtTime(g.a)}–${fmtTime(g.b)}</span><em class="num">${(g.b - g.a).toFixed(1)}s</em><u>↺</u></button>`).join('')}</div>`;
+    $$('[data-bin]', host).forEach((b) => (b.onclick = () => { const a = Number(b.dataset.bin); this.restorePart(a); const v = $('#ed-video'); if (v) v.currentTime = a; flash(t('ed_bin_done'), 1800); }));
+  },
   // ---------------- parts (cut points) ----------------
   segs() { const D = this.end0(), pts = [0, ...this.cuts.filter((c) => c > 0 && c < D), D]; const out = []; for (let i = 0; i < pts.length - 1; i++) out.push({ a: pts[i], b: pts[i + 1], gone: this.removed.includes(pts[i]) }); return out; },
   kept() { return this.segs().filter((g) => !g.gone).map((g) => [Math.max(g.a, this.start), Math.min(g.b, this.end)]).filter(([a, b]) => b - a > 0.04); },
@@ -483,14 +502,18 @@ const Editor = {
   },
   drawSegs() {
     const host = $('#ed-segs'); if (!host) return;
-    const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%', sg = this.segs();
-    host.innerHTML = this.cuts.length || this.removed.length ? sg.map((g) => `<div class="seg ${g.gone ? 'gone' : ''} ${this.selSeg === g.a ? 'sel' : ''}" data-a="${g.a}" style="left:${pc(g.a)};width:${pc(g.b - g.a)}" ${g.gone ? `title="${t('ed_restore_click')}"` : ''}>${g.gone ? `<span><em>${t('ed_cut_out')}</em><u>↺ ${t('ed_restore_part')}</u></span>` : ''}</div>`).join('') + this.cuts.map((c, i) => `<i class="cutl" data-i="${i}" style="left:${pc(c)}" title="${t('ed_drag_edge')}"></i>`).join('') : '';
+    const sg = this.segs(), wd = (g) => ((this.mx(g.b) - this.mx(g.a)) / this.dk() * 100).toFixed(3) + '%';
+    const joinAt = (c) => sg.some((g) => g.gone && (Math.abs(g.a - c) < 1e-6 || Math.abs(g.b - c) < 1e-6));
+    host.innerHTML = this.cuts.length || this.removed.length ? sg.filter((g) => !g.gone).map((g) => `<div class="seg ${this.selSeg === g.a ? 'sel' : ''}" data-a="${g.a}" style="left:${this.pcx(g.a)};width:${wd(g)}"></div>`).join('')
+      + [...new Set(this.cuts.map((c) => this.mx(c).toFixed(3)))].map((cx) => { const i = this.cuts.findIndex((c) => this.mx(c).toFixed(3) === cx), c = this.cuts[i], j = joinAt(c); return `<i class="cutl ${j ? 'join' : ''}" data-i="${i}" style="left:${(Number(cx) / this.dk() * 100).toFixed(3)}%" title="${j ? t('ed_join_t') : t('ed_drag_edge')}">${j ? '<b>✂</b>' : ''}</i>`; }).join('') : '';
     const sel = sg.find((g) => g.a === this.selSeg), del = $('#ed-del');
     if (del) { del.disabled = !sel; $('#ed-del-l').textContent = sel && sel.gone ? t('ed_restore_part') : t('ed_del_part'); del.classList.toggle('on', !!(sel && sel.gone)); }
     const un = $('#ed-undo'); if (un) un.disabled = !this.hist.length;
     const rd = $('#ed-redo'); if (rd) rd.disabled = !(this.fut && this.fut.length);
     const cb = $('#ed-cropbtn'); if (cb) cb.classList.toggle('on', this.cropEdit || !!this.cropRect);
     const total = this.kept().reduce((t0, [a, b]) => t0 + (b - a), 0), l = $('#ed-l'); if (l && (this.cuts.length || this.removed.length)) l.textContent = fmtTime(total);
+    const tt = $('#ed-tt'); if (tt) tt.textContent = '/ ' + fmtTime(this.dk());
+    this.drawBin(); this.drawRuler(); this.drawStrip(); this.drawMarks(); this.drawWaves(); if (typeof EdLayers !== 'undefined') EdLayers.lanes(this);
   },
 
   // ---------------- crop ----------------
@@ -607,17 +630,28 @@ const Editor = {
 
   updateTl() {
     const v = $('#ed-video'); if (!v) return;
-    const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%';
+    const pc = (x) => this.pcx(x), span = (a, b) => ((this.mx(b) - this.mx(a)) / this.dk() * 100).toFixed(3) + '%';
     $('#ed-sl').style.cssText = `left:0;width:${pc(this.start)}`;
     $('#ed-sr').style.cssText = `left:${pc(this.end)};right:0`;
-    $('#ed-range').style.cssText = `left:${pc(this.start)};width:${pc(this.end - this.start)}`;
-    const sm = $('#ed-slowmark'); if (sm) { sm.classList.toggle('hidden', !this.slow); if (this.slow) sm.style.cssText = `left:${pc(this.slow.from)};width:${pc(this.slow.to - this.slow.from)}`; }
+    $('#ed-range').style.cssText = `left:${pc(this.start)};width:${span(this.start, this.end)}`;
+    const sm = $('#ed-slowmark'); if (sm) { sm.classList.toggle('hidden', !this.slow); if (this.slow) sm.style.cssText = `left:${pc(this.slow.from)};width:${span(this.slow.from, this.slow.to)}`; }
     $$('.ed2-tl .ph2').forEach((x) => (x.style.left = pc(v.currentTime || 0)));
     $('#ed-hs').style.left = pc(this.start); $('#ed-he').style.left = pc(this.end); $('#ed-ph').style.left = pc(v.currentTime || 0);
     const tc = (x) => { const m = Math.floor(x / 60), s = (x % 60).toFixed(3).padStart(6, '0'); return `${m}:${s}`; };
     const fr = Math.round((v.currentTime || 0) * (this.info.fps || 60));
     $('#ed-tc').textContent = `${tc(v.currentTime || 0)}  ·  #${fr}`;
     $('#ed-s').textContent = tc(this.start); $('#ed-e').textContent = tc(this.end); $('#ed-l').textContent = tc(this.cuts.length ? this.kept().reduce((t0, [x, y]) => t0 + (y - x), 0) : this.end - this.start);
+  },
+
+  // each sound lane joins up like the picture: only its kept pieces, side by side
+  drawWaves() {
+    const gone = this.goneSegs(), D = this.end0(), K = this.dk();
+    $$('.ablock[data-ab]').forEach((ab) => {
+      const url = ab.dataset.wave; if (!url) return;
+      if (!gone.length) { ab.innerHTML = `<i style="-webkit-mask-image:url('${url}')"></i><span data-off="${ab.dataset.ab}">${$('[data-off]', ab) ? $('[data-off]', ab).textContent : ''}</span>`; return; }
+      const keep = this.segs().filter((g) => !g.gone), full = (D / K * 100).toFixed(4);
+      ab.innerHTML = keep.map((g) => { const L = this.mx(g.a) / K * 100, W = (g.b - g.a) / K * 100; return `<i class="wp" style="left:${L.toFixed(4)}%;width:${W.toFixed(4)}%;-webkit-mask-image:url('${url}');-webkit-mask-size:${(full / W * 100).toFixed(4)}% 100%;-webkit-mask-position:${D - (g.b - g.a) > 1e-6 ? ((g.a / (D - (g.b - g.a))) * 100).toFixed(4) : 0}% 0"></i>`; }).join('') + `<span data-off="${ab.dataset.ab}"></span>`;
+    });
   },
 
   progress(kindWanted, label) {
@@ -670,7 +704,7 @@ const Editor = {
     const t0 = tl.getBoundingClientRect();
     // the point that stays still: under the mouse, else the playhead (if it is on screen), else the middle
     let ax = clientX;
-    if (ax == null) { const px = t0.left + (v ? v.currentTime / D : 0) * t0.width; ax = px > r.left + 40 && px < r.right - 20 ? px : (Math.max(t0.left, r.left) + r.right) / 2; }
+    if (ax == null) { const px = t0.left + (v ? this.mx(v.currentTime) / this.dk() : 0) * t0.width; ax = px > r.left + 40 && px < r.right - 20 ? px : (Math.max(t0.left, r.left) + r.right) / 2; }
     const frac = Math.min(1, Math.max(0, (ax - t0.left) / t0.width));
     const apply = (zz) => {
       this.zoom = zz; w.style.setProperty('--z', zz);
@@ -699,7 +733,7 @@ const Editor = {
       const tw = Math.round(H * 16 / 9), count = Math.ceil(W / tw), D = this.end0() || 1;
       let h = '';
       for (let i = 0; i < count; i++) {
-        const tm = Math.min(D - 0.001, ((i + 0.5) * tw / W) * D), k = Math.min(st.n - 1, Math.floor(tm / st.every));
+        const tm = Math.min(D - 0.001, this.ix(((i + 0.5) * tw / W) * this.dk())), k = Math.min(st.n - 1, Math.floor(tm / st.every));
         const c = k % st.cols, r = Math.floor(k / st.cols);
         h += `<i style="left:${i * tw}px;width:${tw}px;background-position:${-c * tw}px ${-r * H}px"></i>`;
       }
@@ -710,7 +744,7 @@ const Editor = {
 
   drawRuler() {
     const el = $('#ed-rul'); if (!el) return;
-    const D = this.end0(), px = el.getBoundingClientRect().width || 800;
+    const D = this.dk(), px = el.getBoundingClientRect().width || 800;
     const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300], step = steps.find((x) => px / (D / x) >= 70) || 600;
     let h = ''; for (let x = 0; x <= D + 0.001; x += step) h += `<span style="left:${(x / D * 100).toFixed(3)}%">${fmtTime(x)}</span>`;
     el.innerHTML = h;
@@ -719,9 +753,9 @@ const Editor = {
   /** markers (from the key during play, or added here) + loud moments found in the sound */
   drawMarks() {
     const host = $('#ed-marks'), row = $('#ed-moments'), v = $('#ed-video'); if (!host || !v) return;
-    const D = this.end0(), pc = (x) => (x / D * 100).toFixed(3) + '%';
+    const D = this.end0(), pc = (x) => this.pcx(x), out = (x) => this.goneSegs().some((g) => x > g.a && x < g.b);
     const all = [...(this.marks || []).map((x) => ({ t: x, k: 'mk' })), ...(this.hl || []).filter((h) => !(this.marks || []).some((m) => Math.abs(m - h) < 2)).map((x) => ({ t: x, k: 'hl' }))].sort((a, b) => a.t - b.t);
-    host.innerHTML = all.map((m) => `<button class="pin ${m.k}" style="left:${pc(m.t)}" data-t="${m.t}" title="${m.k === 'mk' ? t('mk_one') : t('hl_one')} · ${fmtTime(m.t)}"></button>`).join('');
+    host.innerHTML = all.filter((m) => !out(m.t)).map((m) => `<button class="pin ${m.k}" style="left:${pc(m.t)}" data-t="${m.t}" title="${m.k === 'mk' ? t('mk_one') : t('hl_one')} · ${fmtTime(m.t)}"></button>`).join('');
     row.innerHTML = all.length ? `<span class="lbl">${t('moments')}</span>` + all.map((m) => `<span class="mo ${m.k}" data-t="${m.t}">${m.k === 'mk' ? '◆' : '★'} ${fmtTime(m.t)}${m.k === 'mk' ? `<i data-rm="${m.t}" title="${t('del')}">✕</i>` : ''}</span>`).join('')
       + `<span class="grow"></span><span class="hint" style="margin:0">${t('moments_hint')}</span>` : '';
     const jump = (x, around) => { v.pause(); if (around) { this.start = Math.max(0, x - 6); this.end = Math.min(D, x + 6); } v.currentTime = Math.max(0, x); this.updateTl(); };
