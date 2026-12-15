@@ -700,7 +700,7 @@ const Editor = {
   zoomTo(z, clientX, instant) {
     const w = $('#ed-tlw'); if (!w) return;
     z = Math.max(1, Math.min(40, z)); this.zoomT = z;
-    const tl = $('#ed-tl'), r = w.getBoundingClientRect(), v = $('#ed-video'), D = this.end0() || 1;
+    const tl = $('#ed-tl'), r = w.getBoundingClientRect(), v = $('#ed-video');
     const t0 = tl.getBoundingClientRect();
     // the point that stays still: under the mouse, else the playhead (if it is on screen), else the middle
     let ax = clientX;
