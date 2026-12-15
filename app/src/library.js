@@ -627,6 +627,7 @@ async function exportClip(file, opts, onProgress) {
   }
   if (fc.length) args.push('-filter_complex', fc.join(';'));
   args.push('-map', v === '[0:v]' ? '0:v:0' : v);
+  if (segs.length > 1 || punches.length) args.push('-r', fps0.toFixed(3), '-fps_mode', 'cfr'); // a joined / frozen video keeps a known frame rate (see cutJoin)
   if (aOut) args.push('-map', aOut);
   if (opts.keepTracks && separate && !retimed && !moved) for (let i = 1; i < p.tracks.length; i++) args.push('-map', `0:a:${i}`);
 
@@ -667,7 +668,8 @@ async function cutJoin(file, ranges, encoder, onProgress) {
   fc.push(`${ranges.map((_, k) => `[cv${k}]`).join('')}concat=n=${K}:v=1:a=0[cvo]`);
   for (let j = 0; j < nA; j++) fc.push(`${ranges.map((_, k) => `[ca${j}_${k}]`).join('')}concat=n=${K}:v=0:a=1[cao${j}]`);
   const total = ranges.reduce((t, [a, b]) => t + (b - a), 0);
-  const args = ['-i', file, '-filter_complex', fc.join(';'), '-map', '[cvo]'];
+  // the frame rate said out loud: without it the encoder can take the joined video for a million frames a second and starve the first frames (grey)
+  const args = ['-i', file, '-filter_complex', fc.join(';'), '-map', '[cvo]', '-r', F, '-fps_mode', 'cfr'];
   for (let j = 0; j < nA; j++) args.push('-map', `[cao${j}]`);
   const enc = /nvenc|amf|qsv/.test(encoder || '') ? encoder : 'libx264';
   args.push(...encoderFor(enc), '-b:v', '40M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k');

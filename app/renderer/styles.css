@@ -4041,3 +4041,34 @@ html .ed3-top { border-radius: 18px 18px 0 0; }
 html #ed-stage video { border-radius: 10px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.9); }
 html .ed3-rail button.on { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .45), 0 8px 20px -10px rgba(var(--accent-rgb), .8); }
 html .ed3-tl .lane .lh { font-weight: 700; }
+
+/* ---------- SETTINGS (layout): the menu as icon tiles, every setting its own card ---------- */
+html #sub { padding: 16px 14px 30px; }
+html #sub .it { height: 46px; gap: 12px; border-radius: 13px; font-weight: 600; margin-bottom: 2px; }
+html #sub .it svg { width: 32px; height: 32px; padding: 7px; border-radius: 10px; background: var(--surface-2); opacity: 1; color: var(--text-2); transition: background .2s, color .2s; }
+html #sub .it:hover svg { color: var(--gold); }
+html #sub .it.on { background: linear-gradient(90deg, rgba(var(--accent-rgb), .16), rgba(var(--accent-rgb), .03)); box-shadow: none; color: var(--text); }
+html[dir=rtl] #sub .it.on { background: linear-gradient(270deg, rgba(var(--accent-rgb), .16), rgba(var(--accent-rgb), .03)); }
+html #sub .it.on svg { background: var(--gold); color: #17120a; box-shadow: 0 6px 16px -6px rgba(var(--accent-rgb), .9); }
+html #sub .sub-q { border-radius: 13px; }
+html #view-settings .card:not(.set-head) { background: transparent; border: 0; padding: 0; box-shadow: none; }
+html #view-settings .card .setting { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 8px; padding: 16px 20px; border-top: 1px solid var(--line) !important; }
+html[data-mode=dark] #view-settings .card .setting:hover { border-color: rgba(var(--accent-rgb), .3); background: linear-gradient(90deg, rgba(var(--accent-rgb), .05), transparent 50%), var(--surface); }
+html #view-settings:not(.searching) .card > h2 { display: none; }
+html .sg-h { margin: 18px 4px 10px; display: flex; align-items: center; gap: 8px; }
+html .sg-h::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(var(--accent-rgb), .35), transparent); }
+html[dir=rtl] .sg-h::after { background: linear-gradient(270deg, rgba(var(--accent-rgb), .35), transparent); }
+
+/* ---------- HELP (layout): tools as tall tiles, questions in two columns ---------- */
+html .hp2-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html .hp2-tool { min-height: 96px; display: flex; align-items: flex-start; gap: 14px; background: radial-gradient(120% 140% at 0% 0%, rgba(var(--accent-rgb), .08), transparent 55%), var(--surface); }
+html .hp2-tool > svg, html .hp2-tool > i, html .hp2-tool .hp2-ic { width: 44px; height: 44px; padding: 11px; border-radius: 14px; background: rgba(var(--accent-rgb), .14); flex: none; }
+html .hp2-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) { html .hp2-list { grid-template-columns: 1fr; } }
+html .hp2-item { margin: 0 !important; background: var(--surface-2); }
+
+/* ---------- HOME (layout): section titles with an accent mark, bigger game circles ---------- */
+html .hf-h, html .hf-sec > h2 { display: flex; align-items: center; gap: 10px; }
+html .hf-h h2::before, html .hf-sec > h2::before { content: ''; display: inline-block; width: 6px; height: 20px; border-radius: 3px; margin-inline-end: 10px; vertical-align: -3px; background: linear-gradient(180deg, var(--gold), rgba(var(--accent-rgb), .3)); }
+html .hf-g i, html .hf-g .cov, html .hf-g .brand { box-shadow: 0 0 0 2px var(--line-2), 0 12px 24px -12px rgba(0,0,0,.8); transition: box-shadow .2s; }
+html .hf-g:hover i, html .hf-g:hover .cov, html .hf-g:hover .brand { box-shadow: 0 0 0 2px var(--gold), 0 0 24px -4px rgba(var(--accent-rgb), .6); }
