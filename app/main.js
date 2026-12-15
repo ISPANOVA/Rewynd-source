@@ -30,6 +30,7 @@ const bin = require('./src/bin');
 const settings = require('./src/settings');
 const recorder = require('./src/recorder');
 const games = require('./src/games');
+const kills = require('./src/kills');
 const library = require('./src/library');
 const share = require('./src/share');
 const community = require('./src/community');
@@ -280,6 +281,36 @@ function markersFor(c, e) {
   return MARKS.filter((m) => m >= start - 500 && m <= end + 1500).map((m) => +Math.max(0, Math.min(dur, (m - start) / 1000)).toFixed(2));
 }
 
+// ---- kills → clips by themselves (Counter-Strike 2 and League of Legends tell this PC when the player gets a kill) ----
+// Kills close together are ONE clip (a double kill, a clutch, an ace): it is saved a few seconds after the last one,
+// with some seconds before the first, and every kill is a marker on the editor timeline.
+let killBurst = null;
+function startKills() {
+  if (settings.load().autoKills === false) return;
+  let token = settings.load().killsToken; if (!token) { token = require('crypto').randomBytes(12).toString('hex'); settings.save({ killsToken: token }); }
+  games.libraryReady().then((lib) => kills.start({ lib, token })).catch(() => kills.start({ lib: [], token }));
+}
+kills.on('log', (m) => recorder.emit('log', m));
+kills.on('kill', (k) => {
+  if (settings.load().autoKills === false || !recorder.running) return;
+  const now = Date.now(); MARKS = MARKS.filter((m) => now - m < 3 * 3600e3); MARKS.push(now);
+  if (play) session.kills = (session.kills || 0) + k.n;
+  recorder.emit('log', `kills: ${k.game} +${k.n}${k.big ? ' ' + k.big : ''}`);
+  if (!killBurst) killBurst = { first: now, n: 0, big: '', quiet: true, tries: 0 };
+  const b = killBurst; b.n += k.n; b.quiet = b.quiet && !!k.quiet; if (k.big === 'ace' || (k.big && !b.big)) b.big = k.big;
+  clearTimeout(b.t); b.t = setTimeout(fireKills, now - b.first > 20e3 ? 0 : 4500);
+});
+async function fireKills() {
+  const b = killBurst; if (!b) return;
+  if (recorder.saving && b.tries++ < 15) { b.t = setTimeout(fireKills, 1000); return; } // another clip is being saved: right after it
+  killBurst = null;
+  if (b.quiet && b.n < 2) return; // warm-up and deathmatch: only several kills together
+  const secs = Math.min(60, Math.ceil((Date.now() - b.first) / 1000) + Math.max(5, Number(settings.load().killsBefore) || 10));
+  const n = b.n, label = b.big === 'ace' ? L('إيس!', 'Ace!') : n === 1 ? L('قتلة', 'Kill') : n === 2 ? L('قتلتين', 'Double kill') : L(`${n} قتلات`, `${n} kills`);
+  lastTrigger = { key: '', at: 0 }; // each burst is its own moment: never swallowed by the cooldown of the one before
+  await saveClip(secs, 'kill', label, 'all');
+}
+
 // ---- replay the last clip over the game, without leaving it ----
 let replayWin = null;
 async function toggleReplay() {
@@ -346,14 +377,22 @@ let pausedForBattery = false; // instant replay rests because the laptop is unpl
 const onBattery = () => { try { return !!settings.load().pauseOnBattery && powerMonitor.isOnBatteryPower(); } catch { return false; } };
 // one play session: from the game opening to it closing (for the recap)
 const session = { exe: '', clips: 0, since: 0 };
-// the game closed: "3 clips from ROB RUN" — a click opens them in the library
-function sessionRecap() {
-  const n = session.clips, exe = session.exe, mins = Math.round((Date.now() - session.since) / 60000);
+// every session that was really played is kept (the last 200): the session page and the monthly recap are built from them
+const SESS_FILE = () => path.join(app.getPath('userData'), 'sessions.json');
+function sessionsLoad() { try { const a = JSON.parse(fs.readFileSync(SESS_FILE(), 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } }
+function sessionKeep(rec) { const a = sessionsLoad().filter((x) => x.id !== rec.id); a.unshift(rec); try { fs.writeFileSync(SESS_FILE(), JSON.stringify(a.slice(0, 200))); } catch {} }
+// the game closed: "3 clips from ROB RUN" — a click opens that session's page (its clips, how long it was played)
+function sessionRecap(played = 0) {
+  const n = session.clips, exe = session.exe, since = session.since, mins = Math.round((Date.now() - since) / 60000);
   session.clips = 0; session.exe = '';
+  if (!exe || played < MIN_PLAY) return;
+  const g0 = games.byExe(exe), rec = { id: since.toString(36), game: (g0 && g0.name) || exe, exe, start: since, end: Date.now(), played: Math.round(played / 1000), clips: n, kills: session.kills || 0 };
+  session.kills = 0;
+  sessionKeep(rec); send('session-end', rec);
   if (!n || !Notification.isSupported() || settings.load().desktopNotes === false) return;
-  const g = games.byExe(exe), name = (g && g.name) || exe;
+  const name = rec.game;
   const nt = new Notification({ title: L(`${n} ${n === 1 ? 'لقطة' : n === 2 ? 'لقطتان' : n <= 10 ? 'لقطات' : 'لقطة'} من ${name}`, `${n} clip${n === 1 ? '' : 's'} from ${name}`), body: L(`في جلسة مدتها ${mins} دقيقة — اضغط لمشاهدتها`, `From a ${mins}-minute session — click to watch them`), icon: icon(), silent: true });
-  nt.on('click', () => { createWindow(); const go = () => send('open-library', { game: name }); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); });
+  nt.on('click', () => { createWindow(); const go = () => send('open-session', rec.id); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); });
   nt.show();
 }
 
@@ -429,7 +468,7 @@ async function closePlay() {
   } else if (keep > 0) recorder.emit('log', `game ${closed}: open only ${Math.round(played / 1000)}s (a launcher or a loading screen) -> no clip`);
   if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
   recorder.aimGame(''); // capture nothing until the next game
-  sessionRecap();
+  sessionRecap(played);
   if (p.byGame) {
     gameRun = null;
     if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
@@ -563,6 +602,7 @@ async function applySettings(patch) {
   if ('cleanupDays' in patch || 'cleanupMinFreeGB' in patch) library.cleanup().then((n) => n && send('thumbs', true)).catch(() => {});
   if ('startWithWindows' in patch) { if (STORE) shell.openExternal('ms-settings:startupapps'); else app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] }); }
   if ('voice' in patch || 'audio' in patch) voice.start();
+  if ('autoKills' in patch) { if (s.autoKills === false) kills.stop(); else startKills(); }
   const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
   if (modeCh) manualOn = false;
   if (modeCh && gamesOnly() && recorder.running && !gameRun) await recorder.stop(); // game only, and no game open: wait for one
@@ -736,6 +776,15 @@ function ipc() {
   h('games:mine', () => require('./src/games').names());
   h('games:local', () => games.local().catch(() => [])); // installed + played games for the game picker
   h('games:detected', () => games.detected());
+  h('games:art', () => games.art().catch(() => []));
+  h('sessions:list', () => sessionsLoad());
+  h('app:capture', async (r) => { // a part of the window as a picture (the monthly recap card), saved next to the clips
+    const img = await win.webContents.capturePage({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.w), height: Math.round(r.h) });
+    const dir = path.join(settings.load().clipsDir, 'Qumrh Recap'); fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, `${String(r.name || 'Recap').replace(/[\\/:*?"<>|]/g, '').slice(0, 60)}.png`); fs.writeFileSync(f, img.toPNG());
+    try { require('electron').clipboard.writeImage(img); } catch {}
+    return f;
+  });
   h('games:mark', async (exe, v) => {
     exe = String(exe || ''); games.setUserGame(exe, v === null ? null : !!v);
     // "not a game": forget it right away (no clip when it closes, and game-only recording stops if it started for it)
@@ -1081,6 +1130,7 @@ app.whenReady().then(async () => {
   watchClips();
   phone.start();
   games.library(); // read the Steam/Epic games once in the background (game detection and the game picker use it)
+  startKills();
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
   powerMonitor.on('on-battery', async () => {
     if (!settings.load().pauseOnBattery || !recorder.running || recorder.rec || recorder.saving) return;

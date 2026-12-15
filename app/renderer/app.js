@@ -487,6 +487,23 @@ function renderHome(full) {
 }
 
 // ---------------- LIBRARY ----------------
+// each game's picture for the filters: the community's game icon, else its own .exe icon, else its Steam art
+const gk = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[®™©]/g, '').replace(/[^a-z0-9]+/g, '');
+S.gameArt = new Map();
+async function loadGameArt() {
+  if (S._artAt && Date.now() - S._artAt < 10 * 60e3) return; S._artAt = Date.now();
+  const [loc, all] = await Promise.all([call('games:art').catch(() => []), call('cm:api', 'GET', '/api/s/games/all').catch(() => null)]);
+  const m = new Map();
+  for (const g of loc || []) { const k = gk(g.name); if (!k) continue; const o = m.get(k) || {}; m.set(k, { icon: o.icon || g.icon, cover: o.cover || g.cover }); }
+  for (const g of (all && all.games) || []) if (g.cover) { const k = gk(g.name); m.set(k, { ...(m.get(k) || {}), cloud: g.cover }); }
+  const was = S.gameArt.size; S.gameArt = m;
+  if (S.view === 'library' && m.size !== was) renderLibrary();
+}
+function gameChipArt(name) {
+  const a = S.gameArt.get(gk(name)); const u = a && (a.cloud || a.icon || a.cover);
+  if (name === 'Desktop' || name === 'سطح المكتب') return `<i class="gc-art ph">${icon('i-mon')}</i>`;
+  return u ? `<i class="gc-art ${a.cloud || a.icon ? '' : 'wide'}" style="background-image:url('${esc(u)}')"></i>` : `<i class="gc-art ph">${esc(String(name || '?').trim().slice(0, 1).toUpperCase())}</i>`;
+}
 function clipCard(c) {
   const isImg = c.type === 'image';
   const d = c.duration ? fmtTime(c.duration) : '';
@@ -514,8 +531,10 @@ function bindClipCards(root) {
     // hover: plays silently in the card (like YouTube), after a short moment so passing over doesn't start it
     if (c.type === 'video') {
       let hv = null, tm = null; const th = $('.thumb', el);
-      el.onmouseenter = () => { tm = setTimeout(() => { if (!th) return; hv = document.createElement('video'); hv.className = 'hov'; hv.muted = true; hv.loop = true; hv.playsInline = true; hv.src = c.url; hv.currentTime = Math.min(2, (c.duration || 4) / 4); th.appendChild(hv); hv.play().catch(() => {}); requestAnimationFrame(() => hv && hv.classList.add('on')); }, 350); };
-      el.onmouseleave = () => { clearTimeout(tm); if (hv) { const x = hv; hv = null; x.classList.remove('on'); setTimeout(() => { x.pause(); x.removeAttribute('src'); x.load(); x.remove(); }, 160); } };
+      el.onmouseenter = () => { tm = setTimeout(() => { if (!th) return; hv = document.createElement('video'); hv.className = 'hov'; hv.muted = true; hv.loop = true; hv.playsInline = true; hv.src = c.url; hv.currentTime = Math.min(2, (c.duration || 4) / 4); th.appendChild(hv); if (!$('.hov-bar', th)) th.insertAdjacentHTML('beforeend', '<span class="hov-bar"><i></i></span>'); hv.ontimeupdate = () => { const b = $('.hov-bar i', th); if (b && hv && hv.duration) b.style.width = (hv.currentTime / hv.duration) * 100 + '%'; }; hv.play().catch(() => {}); requestAnimationFrame(() => { if (hv) { hv.classList.add('on'); th.classList.add('hovp'); } }); }, 350); };
+      // moving across the picture scrubs through the clip (like YouTube)
+      let sq = 0; th.onmousemove = (e) => { if (!hv || !hv.duration || sq) return; sq = requestAnimationFrame(() => { sq = 0; if (!hv) return; const r = th.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); hv.currentTime = f * hv.duration; }); };
+      el.onmouseleave = () => { clearTimeout(tm); th.classList.remove('hovp'); if (hv) { const x = hv; hv = null; x.classList.remove('on'); setTimeout(() => { x.pause(); x.removeAttribute('src'); x.load(); x.remove(); }, 160); } };
     }
     el.onclick = (e) => {
       if (e.target.closest('[data-act="pick"]') && !S.delSel) { S.delSel = new Set([c.file]); S.selecting = false; return renderLibrary(); }
@@ -726,6 +745,8 @@ function renderLibrary() {
       <div class="ph-acts">
         <button class="btn sm ${S.delSel ? 'brass' : 'ghost'}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
         <button class="btn sm ${S.selecting ? 'brass' : 'ghost'}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
+        <button class="btn sm ghost" id="lib-sess">${icon('i-list')} ${t('ss_list')}</button>
+        <button class="btn sm ghost lib-rcp" id="lib-recap">✦ ${t('rc_btn')}</button>
         <button class="btn sm ghost" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button>
         <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
       </div></div>
@@ -742,7 +763,7 @@ function renderLibrary() {
       <span class="chip ${S.filter === 'fav' ? 'active' : ''}" data-f="fav">★ ${t('favorites')}</span>
       <span class="chip ${S.filter === 'videos' ? 'active' : ''}" data-f="videos">${t('only_videos')}</span>
       <span class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
-      ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span class="chip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${esc(g)}</span>`).join('')}
+      ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span class="chip gchip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${gameChipArt(g)}${esc(g)}<em class="num">${S.clips.filter((c) => c.game === g).length}</em></span>`).join('')}
     </div>
     ${S.delSel ? `<div class="selbar"><b>${t('sel_n')}: ${S.delSel.size}</b><span class="grow"></span>
       <button class="btn sm" id="sel-all">${t('sel_all')}</button>
@@ -759,10 +780,13 @@ function renderLibrary() {
     ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : S.libView === 'compact' ? 'as-compact' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
       : emptyHtml('library')}`;
   $$('.chip', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
+  loadGameArt();
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $('#lib-folder').onclick = () => call('lib:openFolder');
   $('#lib-import').onclick = () => importFlow(false);
+  $('#lib-sess').onclick = () => openSessions();
+  $('#lib-recap').onclick = () => openRecap();
   $('#lib-dur').onchange = (e) => { S.libDur = e.target.value; renderLibrary(); };
   $('#lib-sort').onchange = (e) => { S.libSort = e.target.value; renderLibrary(); };
   $$('[data-vm]').forEach((b) => (b.onclick = () => { S.libView = b.dataset.vm; try { localStorage.setItem('libView', S.libView); } catch {} renderLibrary(); }));
@@ -1268,6 +1292,7 @@ async function renderSettings() {
       ${setting(t('s_autobuf'), '', sw('g-auto', s.autoStartBuffer))}
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
       ${setting(t('s_closesave'), t('s_closesave_d'), `<select id="g-closesave">${[0, 60, 120, 300, 600].map((v) => `<option value="${v}" ${Number(s.closeSave ?? 300) === v ? 'selected' : ''}>${v ? durTxt(v) : t('off')}</option>`).join('')}</select>`)}
+      ${setting(t('s_kills'), t('s_kills_d'), sw('g-kills', s.autoKills !== false))}
       ${setting(t('s_battery'), t('s_battery_d'), sw('g-battery', !!s.pauseOnBattery))}
     </div>
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
@@ -1372,6 +1397,7 @@ async function renderSettings() {
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
   $('#g-battery').onchange = (e) => saveSettings({ pauseOnBattery: e.target.checked });
+  $('#g-kills').onchange = (e) => saveSettings({ autoKills: e.target.checked });
   $('#g-closesave').onchange = (e) => saveSettings({ closeSave: Number(e.target.value) });
 }
 

@@ -161,7 +161,9 @@ const Editor = {
                 <select id="ed-cams">${[16, 20, 24, 30, 36].map((x) => `<option value="${x}" ${this.camSize === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></div>
             </div>
             <div class="ed2-pane ${this.tab === 'fx' ? '' : 'hidden'}" data-pane="fx">
+              <div class="sec"><h3>${t('tpl_title')}</h3><div id="ed-tpl"></div></div>
               <div class="sec"><h3>${t('ed_speedparts')}</h3><div id="ed-spd"></div></div>
+              <div class="sec"><h3>${t('fx_title')}</h3><div id="ed-meme"></div></div>
               <div class="sec"><h3>${t('ed_blur')}</h3><div id="ed-blurs"></div><button class="btn sm" id="ed-badd">${t('blur_add')}</button></div>
             </div>
             <div class="ed2-pane ${this.tab === 'caps' ? '' : 'hidden'}" data-pane="caps">
@@ -626,12 +628,13 @@ const Editor = {
   saveMenu(btn) {
     document.querySelector('.ed-savemenu')?.remove();
     const m = document.createElement('div'); m.className = 'ed-savemenu';
-    m.innerHTML = `<button data-sm="new"><b>${t('save_new')}</b><span>${t('save_new_d')}</span></button><button data-sm="replace"><b>${t('save_replace')}</b><span>${t('save_replace_d')}</span></button>`;
+    m.innerHTML = EdFx.presetChips(this) + `<button data-sm="new"><b>${t('save_new')}</b><span>${t('save_new_d')}</span></button><button data-sm="replace"><b>${t('save_replace')}</b><span>${t('save_replace_d')}</span></button>`;
     document.body.appendChild(m);
-    const r = btn.getBoundingClientRect(); m.style.width = Math.max(r.width, 260) + 'px'; m.style.left = Math.min(r.left, innerWidth - Math.max(r.width, 260) - 8) + 'px';
+    const r = btn.getBoundingClientRect(); m.style.width = Math.max(r.width, 340) + 'px'; m.style.left = Math.min(r.left, innerWidth - Math.max(r.width, 340) - 8) + 'px';
     m.style.top = (r.top - m.offsetHeight - 8 > 8 ? r.top - m.offsetHeight - 8 : r.bottom + 8) + 'px';
     const close = (e) => { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', close, true); } };
     setTimeout(() => document.addEventListener('mousedown', close, true));
+    m.querySelectorAll('[data-pre]').forEach((b) => (b.onclick = () => { this.preset = b.dataset.pre; m.querySelectorAll('[data-pre]').forEach((x) => x.classList.toggle('on', x === b)); }));
     m.querySelectorAll('[data-sm]').forEach((b) => (b.onclick = () => { m.remove(); document.removeEventListener('mousedown', close, true); this.export(b.dataset.sm === 'replace'); }));
   },
 
@@ -644,8 +647,8 @@ const Editor = {
       const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
       const overlays = await EdLayers.forExport(this);
       const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null };
-      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate })),
-        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game });
+      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
+        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, ...EdFx.preset(this, vertical) });
       ov.set(1);
       if (replace) {
         ov.label(t('ed_rend_rep'));

@@ -88,7 +88,7 @@ async function register(info) {
   }
   let p = /\.png$/i.test(file) ? { duration: 0, tracks: [] } : await probe(file);
   // smart name: "Game 2026-11-21 18-13-05 (1m05s).mp4" -> the length is in the name too
-  if (p.duration && ['hotkey', 'voice', 'phone', 'recording', 'overlay'].includes(info.source) && !/\(\d+m?\d*s?\)\.mp4$/i.test(file)) {
+  if (p.duration && ['hotkey', 'voice', 'phone', 'recording', 'overlay', 'kill'].includes(info.source) && !/\(\d+m?\d*s?\)\.mp4$/i.test(file)) {
     const d = Math.round(p.duration), lab = d >= 60 ? `${Math.floor(d / 60)}m${d % 60 ? String(d % 60).padStart(2, '0') + 's' : ''}` : `${d}s`;
     const to = file.replace(/\.mp4$/i, ` (${lab}).mp4`);
     if (!fs.existsSync(to)) for (let i = 0; i < 5; i++) { try { fs.renameSync(file, to); file = to; break; } catch { await new Promise((r) => setTimeout(r, 300)); } }
@@ -403,7 +403,47 @@ function retimeSegs(ranges, dur, speed) {
   return segs;
 }
 /** time in the cut clip -> time in the retimed result */
-function retimeMap(segs, x) { let acc = 0; for (const g of segs) { if (x <= g.b) return acc + Math.max(0, x - g.a) / g.rate; acc += (g.b - g.a) / g.rate; } return acc; }
+function retimeMap(segs, x) { let acc = 0; for (const g of segs) { if (g.hold) { acc += g.hold; continue; } if (x <= g.b) return acc + Math.max(0, x - g.a) / g.rate; acc += (g.b - g.a) / g.rate; } return acc; }
+/** length of the result: every part at its speed, plus the frozen moments */
+const segsLen = (segs) => segs.reduce((n, g) => n + (g.hold || (g.b - g.a) / g.rate), 0);
+/** a speed part with "smooth" on: it eases in and out (a few short steps from 1× to its speed and back) instead of jumping */
+function rampParts(list) {
+  const out = [];
+  for (const r of list || []) {
+    const len = (Number(r.to) || 0) - (Number(r.from) || 0), rate = Number(r.rate) || 1;
+    if (!r.ramp || Math.abs(rate - 1) < 0.01 || len < 0.6) { out.push(r); continue; }
+    const R = Math.min(0.6, len / 3), n = Math.max(2, Math.min(5, Math.floor(R / 0.1))), st = R / n, ease = (k) => k * k * (3 - 2 * k);
+    for (let k = 0; k < n; k++) out.push({ from: r.from + st * k, to: r.from + st * (k + 1), rate: 1 + (rate - 1) * ease((k + 1) / (n + 1)) });
+    out.push({ from: r.from + R, to: r.to - R, rate });
+    for (let k = n - 1; k >= 0; k--) out.push({ from: r.to - st * (k + 1), to: r.to - st * k, rate: 1 + (rate - 1) * ease((k + 1) / (n + 1)) });
+  }
+  return out;
+}
+/** frozen moments: the picture stops at x for `hold` seconds (silence under it), then the clip goes on */
+function addHolds(segs, holds) {
+  for (const h of [...holds].sort((p, q) => p.x - q.x)) {
+    const i = segs.findIndex((g) => !g.hold && h.x >= g.a && h.x <= g.b); if (i < 0) continue;
+    const g = segs[i], parts = [];
+    if (h.x - g.a >= 0.05) parts.push({ ...g, b: h.x });
+    parts.push({ a: h.x, b: h.x, rate: 1, hold: h.hold });
+    if (g.b - h.x >= 0.05) parts.push({ ...g, a: h.x });
+    else if (!parts.some((q) => !q.hold)) parts.unshift({ ...g }); // never lose the piece itself
+    segs.splice(i, 1, ...parts);
+  }
+  return segs;
+}
+// sound effects made here (no recordings from anywhere): a deep boom, a whoosh, a bright ding, a horn
+const SFX = {
+  boom: { d: 1.4, e: '0.95*sin(2*PI*(42+110*exp(-14*t))*t)*exp(-3.2*t)' },
+  whoosh: { d: 0.7, e: '(random(0)*2-1)*0.55*sin(PI*t/0.7)*sin(PI*t/0.7)', f: ',highpass=f=500,lowpass=f=4500' },
+  ding: { d: 1.6, e: '0.42*sin(2*PI*1568*t)*exp(-4*t)+0.22*sin(2*PI*3136*t)*exp(-6.5*t)+0.12*sin(2*PI*2349*t)*exp(-5*t)' },
+  horn: { d: 1.0, e: '0.2*(sgn(sin(2*PI*415*t))+sgn(sin(2*PI*419*t))+sgn(sin(2*PI*523*t)))*lt(t,0.85)*min(1,t*40)', f: ',lowpass=f=3200' },
+};
+/** the picture "punches" in for a moment (zoom in fast, back out smoothly) at each time — before any speed change */
+function punchExpr(list, fps) {
+  const t = `(in/${fps.toFixed(3)})`;
+  return list.map((T) => `if(between(${t},${f3(T)},${f3(T + 0.07)}),(${t}-${f3(T)})/0.07,if(between(${t},${f3(T + 0.07)},${f3(T + 0.55)}),pow(1-(${t}-${f3(T + 0.07)})/0.48,2),0))`).join('+');
+}
 /** text / stickers drawn in the app (PNG, any language and emoji) laid on the picture with their entry animation */
 function overlayFilters(fc, args, job, v, list, W, H, cr, start, dur, next) {
   list.forEach((o, i) => {
@@ -464,9 +504,12 @@ async function exportClip(file, opts, onProgress) {
   const cr = opts.cropRect && (opts.cropRect.w < 0.995 || opts.cropRect.h < 0.995) ? opts.cropRect : null;
   const cropF = cr ? (() => { const cw = Math.max(16, Math.round(cr.w * W / 2) * 2), ch = Math.max(16, Math.round(cr.h * H / 2) * 2), cx = Math.min(W - cw, Math.max(0, Math.round(cr.x * W))), cy = Math.min(H - ch, Math.max(0, Math.round(cr.y * H))); W = cw; H = ch; return `crop=${cw}:${ch}:${cx}:${cy}`; })() : '';
   if (cr) opts = { ...opts, blurs: (opts.blurs || []).map((b) => ({ ...b, x: (b.x - cr.x) / cr.w, y: (b.y - cr.y) / cr.h, w: b.w / cr.w, h: b.h / cr.h })).filter((b) => b.x < 1 && b.y < 1 && b.x + b.w > 0 && b.y + b.h > 0).map((b) => ({ ...b, x: Math.max(0, b.x), y: Math.max(0, b.y), w: Math.min(1 - Math.max(0, b.x), b.w), h: Math.min(1 - Math.max(0, b.y), b.h) })) };
-  const parts = opts.speeds || (opts.slow && opts.slow.rate ? [opts.slow] : []);
-  const segs = retimeSegs(parts.map((r) => ({ from: r.from - start, to: r.to - start, rate: r.rate })), dur, Number(opts.speed) || 1);
-  const retimed = segs.some((g) => Math.abs(g.rate - 1) > 1e-3);
+  const parts = rampParts(opts.speeds || (opts.slow && opts.slow.rate ? [opts.slow] : []));
+  const holds = (opts.freezes || []).map((h) => ({ x: Math.max(0, Math.min(dur, (Number(h.at) || 0) - start)), hold: Math.min(5, Math.max(0.2, Number(h.dur) || 1)) })).filter((h) => (Number(h.x) >= 0));
+  const segs = addHolds(retimeSegs(parts.map((r) => ({ from: r.from - start, to: r.to - start, rate: r.rate })), dur, Number(opts.speed) || 1), holds);
+  const retimed = segs.some((g) => g.hold || Math.abs(g.rate - 1) > 1e-3);
+  const punches = (opts.punches || []).map((x) => (Number(x.at) || 0) - start).filter((x) => x >= 0 && x < dur);
+  const sfx = (opts.sfx || []).filter((x) => SFX[x.kind]).map((x) => ({ ...x, x: (Number(x.at) || 0) - start })).filter((x) => x.x >= 0 && x.x < dur);
   const overlays = (opts.overlays || []).filter((o) => o && o.png);
   const texts = (opts.texts || []).filter((x) => String(x.text || '').trim());
   let blurs = opts.blurs || [];
@@ -476,10 +519,10 @@ async function exportClip(file, opts, onProgress) {
   const offs = (opts.offsets || []).map((x) => Math.round((Number(x) || 0) * 1000) / 1000); // seconds each sound is moved (+ later, - earlier)
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
-  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved;
+  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0;
   const had = isMarked(file), wm = opts.watermark !== false && !had; // every video that leaves Qumrh carries its mark (once)
-  const needsEncode = !!(wm || cropF || vertical || retimed || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
-  const outDur = retimeMap(segs, dur);
+  const needsEncode = !!(wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
+  const outDur = segsLen(segs);
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
   const done = (r) => { rmJob(job); if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(cleanErr(r.err)); } fs.renameSync(out, finalOut); if (wm || had) setMarked(finalOut); return finalOut; };
@@ -511,12 +554,15 @@ async function exportClip(file, opts, onProgress) {
   });
   // 2b) text and stickers made in the editor
   if (overlays.length) v = overlayFilters(fc, args, job, v, overlays, W, H, cr, start, dur, next);
-  // 3) speed: the whole clip and/or parts of it (slow motion, fast forward), each part at its own rate
-  const trimOf = (g, i, a) => `${a}trim=${f3(g.a)}${i < segs.length - 1 ? `:${f3(g.b)}` : ''}`;
+  // 2c) zoom punches (meme style)
+  if (punches.length) { const o = next(), fps = Math.min(120, Math.max(10, p.fps || 60)); fc.push(`${v}zoompan=z='1+0.32*(${punchExpr(punches, fps)})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${even(W)}x${even(H)}:fps=${fps.toFixed(3)}${o}`); v = o; }
+  // 3) speed: the whole clip and/or parts of it (slow motion, fast forward), each part at its own rate; frozen moments
+  const fps0 = Math.min(120, Math.max(10, p.fps || 60));
+  const trimOf = (g, i, a) => (g.hold ? `${a}trim=start=${f3(Math.max(0, Math.min(g.a, dur - 1.5 / fps0)))}:end=${f3(Math.max(0, Math.min(g.a, dur - 1.5 / fps0)) + 1.5 / fps0)}` : `${a}trim=${f3(g.a)}${i < segs.length - 1 ? `:${f3(g.b)}` : ''}`);
   if (segs.length > 1) {
     const o = next(), labels = segs.map((_, i) => `[sv${i}]`);
     fc.push(`${v}split=${segs.length}${labels.join('')}`);
-    segs.forEach((g, i) => fc.push(`${labels[i]}${trimOf(g, i, '')},setpts=(PTS-STARTPTS)/${g.rate.toFixed(4)}[sp${i}]`));
+    segs.forEach((g, i) => fc.push(g.hold ? `${labels[i]}${trimOf(g, i, '')},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${f3(g.hold + 0.1)},trim=duration=${f3(g.hold)},setpts=PTS-STARTPTS[sp${i}]` : `${labels[i]}${trimOf(g, i, '')},setpts=(PTS-STARTPTS)/${g.rate.toFixed(4)}[sp${i}]`));
     fc.push(`${segs.map((_, i) => `[sp${i}]`).join('')}concat=n=${segs.length}:v=1:a=0${o}`); v = o;
   } else if (retimed) { const o = next(); fc.push(`${v}setpts=PTS/${segs[0].rate.toFixed(4)}${o}`); v = o; }
   // 4) vertical 9:16 (1080x1920): center crop / whole picture on a blurred background / camera on top + game below
@@ -563,10 +609,17 @@ async function exportClip(file, opts, onProgress) {
     const tempo = (r) => (Math.abs(r - 1) > 1e-3 ? ',' + atempoChain(r) : '');
     if (segs.length > 1) {
       fc.push(`[amx]asplit=${segs.length}${segs.map((_, i) => `[sa${i}]`).join('')}`);
-      segs.forEach((g, i) => fc.push(`[sa${i}]a${trimOf(g, i, '')},asetpts=PTS-STARTPTS${tempo(g.rate)}[spa${i}]`));
+      segs.forEach((g, i) => { if (g.hold) fc.push(`[sa${i}]anullsink`, `anullsrc=r=48000:cl=stereo,atrim=0:${f3(g.hold)}[spa${i}]`); else fc.push(`[sa${i}]a${trimOf(g, i, '')},asetpts=PTS-STARTPTS${tempo(g.rate)},aformat=sample_rates=48000:channel_layouts=stereo[spa${i}]`); });
       fc.push(`${segs.map((_, i) => `[spa${i}]`).join('')}concat=n=${segs.length}:v=0:a=1[aout]`);
     } else fc.push(`[amx]${retimed ? atempoChain(segs[0].rate) : 'anull'}[aout]`);
     aOut = '[aout]';
+    // the sound effects, each where it was put (moved along with any speed change before it)
+    if (sfx.length) {
+      fc.push('[aout]aformat=sample_rates=48000:channel_layouts=stereo[aoutf]');
+      sfx.forEach((x, i) => { const ms = Math.round(retimeMap(segs, x.x) * 1000), S0 = SFX[x.kind]; fc.push(`aevalsrc='${S0.e}':s=48000:c=stereo:d=${S0.d}${S0.f || ''},volume=${f3(Math.min(2, Math.max(0.1, Number(x.vol) || 1)))},adelay=${ms}:all=1[fx${i}]`); });
+      fc.push(`[aoutf]${sfx.map((_, i) => `[fx${i}]`).join('')}amix=inputs=${sfx.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[aoutx]`);
+      aOut = '[aoutx]';
+    }
   }
   if (fc.length) args.push('-filter_complex', fc.join(';'));
   args.push('-map', v === '[0:v]' ? '0:v:0' : v);
@@ -625,12 +678,14 @@ async function exportEdit(file, opts, onProgress) {
   const at = (t) => { let acc = 0; for (const [a, b] of ranges) { if (t < a) return acc; if (t <= b) return acc + (t - a); acc += b - a; } return acc; };
   const span = (s, e) => { const ns = at(s), ne = at(e); return ne - ns > 0.04 ? [ns, ne] : null; };
   const moveAll = (list, ks = 'start', ke = 'end') => (list || []).map((x) => { const sp = span(x[ks] ?? 0, x[ke] ?? 1e9); return sp ? { ...x, [ks]: sp[0], [ke]: sp[1] } : null; }).filter(Boolean);
+  const kept = (t) => ranges.some(([a, b]) => t >= a - 0.01 && t <= b + 0.01);
+  const movePts = (list) => (list || []).filter((x) => kept(x.at)).map((x) => ({ ...x, at: at(x.at) }));
   const cut = await cutJoin(file, ranges, opts.encoder, (p) => onProgress && onProgress(p * 0.5));
   try {
     const sl = opts.slow ? span(opts.slow.from, opts.slow.to) : null;
     const speeds = (opts.speeds || []).map((r) => { const sp = span(r.from, r.to); return sp ? { ...r, from: sp[0], to: sp[1] } : null; }).filter(Boolean);
     return await exportClip(cut.file, { ...opts, ranges: null, start: 0, end: cut.total, out: opts.out || file.replace(/\.mp4$/i, ` (edit ${Date.now().toString(36)}).mp4`),
-      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), captions: moveAll(opts.captions), overlays: moveAll(opts.overlays), speeds, slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
+      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), captions: moveAll(opts.captions), overlays: moveAll(opts.overlays), speeds, punches: movePts(opts.punches), freezes: movePts(opts.freezes), sfx: movePts(opts.sfx), slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
   } finally { try { fs.unlinkSync(cut.file); } catch {} }
 }
 function cleanErr(e) { const l = String(e || '').trim().split(/\r?\n/).filter(Boolean); return (l[l.length - 1] || 'failed').slice(0, 160); }

@@ -158,10 +158,11 @@ const EdLayers = {
     host.innerHTML = `<div class="ol-chips">${EL_RATES.map((r) => `<button type="button" class="ol-chip ${r < 1 ? 'slow' : 'fast'}" data-spadd="${r}">${r}×</button>`).join('')}</div>
       <div class="hint" style="margin:4px 0 8px">${t('sp_hint')}</div>
       ${ed.speeds.map((x) => `<div class="sp-row ${s === x ? 'on' : ''}" data-spsel="${x.id}"><span class="num" dir="ltr">${fmtTime(x.from)} → ${fmtTime(x.to)}</span><span class="grow"></span>
-        <select data-sprate="${x.id}">${EL_RATES.map((r) => `<option value="${r}" ${r === x.rate ? 'selected' : ''}>${r}×</option>`).join('')}</select><button class="btn sm ghost" data-spdel="${x.id}">✕</button></div>`).join('')}`;
+        <button type="button" class="ol-chip sp-ramp ${x.ramp ? 'on' : ''}" data-spramp="${x.id}" title="${t('sp_ramp_t')}">∿ ${t('sp_ramp')}</button><select data-sprate="${x.id}">${EL_RATES.map((r) => `<option value="${r}" ${r === x.rate ? 'selected' : ''}>${r}×</option>`).join('')}</select><button class="btn sm ghost" data-spdel="${x.id}">✕</button></div>`).join('')}`;
     $$('[data-spadd]', host).forEach((b) => (b.onclick = () => this.addSp(ed, Number(b.dataset.spadd))));
     $$('[data-spsel]', host).forEach((r) => (r.onclick = (e) => { if (e.target.closest('select,button')) return; const x = ed.speeds.find((q) => q.id === Number(r.dataset.spsel)); if (x) { $('#ed-video').currentTime = x.from; this.select(ed, 'sp', x.id); } }));
     $$('[data-sprate]', host).forEach((sl) => (sl.onchange = () => { const x = ed.speeds.find((q) => q.id === Number(sl.dataset.sprate)); if (x) { x.rate = Number(sl.value); this.lanes(ed); } }));
+    $$('[data-spramp]', host).forEach((b) => (b.onclick = () => { const x = ed.speeds.find((q) => q.id === Number(b.dataset.spramp)); if (x) { x.ramp = !x.ramp; this.spSide(ed); this.lanes(ed); } }));
     $$('[data-spdel]', host).forEach((b) => (b.onclick = () => { ed.speeds = ed.speeds.filter((q) => q.id !== Number(b.dataset.spdel)); if (ed.lsel && ed.lsel.id === Number(b.dataset.spdel)) ed.lsel = null; this.drawAll(ed); }));
   },
 
@@ -175,7 +176,7 @@ const EdLayers = {
     hov.closest('.lane').style.setProperty('--rows', nR);
     const lab = (o) => (o.kind === 'emoji' ? o.text : esc((o.text || '').split('\n')[0] || t('ol_text')));
     hov.innerHTML = ed.ovs.map((o) => `<div class="xb xo ${o.kind} ${this.sel(ed, 'ov') === o ? 'sel' : ''}" data-xb="ov:${o.id}" style="left:${pc(o.from)};width:${pc(o.to - o.from)};top:calc(${Math.min(3, rowOf.get(o.id))} * var(--rh))"><i class="h l"></i><span dir="auto">${lab(o)}</span><i class="h r"></i></div>`).join('');
-    hsp.innerHTML = ed.speeds.map((s) => `<div class="xb sp ${s.rate < 1 ? 'slow' : 'fast'} ${this.sel(ed, 'sp') === s ? 'sel' : ''}" data-xb="sp:${s.id}" style="left:${pc(s.from)};width:${pc(s.to - s.from)}"><i class="h l"></i><span>${s.rate}×</span><i class="h r"></i></div>`).join('');
+    hsp.innerHTML = ed.speeds.map((s) => `<div class="xb sp ${s.rate < 1 ? 'slow' : 'fast'} ${s.ramp ? 'ramp' : ''} ${this.sel(ed, 'sp') === s ? 'sel' : ''}" data-xb="sp:${s.id}" style="left:${pc(s.from)};width:${pc(s.to - s.from)}"><i class="h l"></i><span>${s.ramp ? '∿ ' : ''}${s.rate}×</span><i class="h r"></i></div>`).join('') + (typeof EdFx !== 'undefined' ? EdFx.marks(ed, pc) : '');
     $$('.xb', hov.parentElement.parentElement.parentElement).forEach((b) => (b.onmousedown = (e) => this.drag(ed, e, b)));
     [hov, hsp].forEach((h) => (h.onmousedown = (e) => { if (e.target === h) { const r = h.getBoundingClientRect(); $('#ed-video').currentTime = elClip((e.clientX - r.left) / r.width) * D; this.select(ed, null, null); } }));
   },

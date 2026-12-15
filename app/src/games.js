@@ -181,4 +181,12 @@ async function local() {
 
 /** Names of the games played on this PC (for the games row: yours first). */
 const names = () => [...new Set(Object.entries(load()).filter(([k, g]) => g.name && g.game && g.user !== false && !APP_EXE.test(k) && !GENERIC.test(g.name)).map(([, g]) => g.name))].slice(0, 30);
-module.exports = { LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
+/** A picture for each game this PC knows (its own .exe icon, or its Steam art) — for the library's game filters. */
+async function art() {
+  await libraryReady().catch(() => {});
+  const out = [], { pathToFileURL } = require('url');
+  for (const g of Object.values(load())) if (g.name && (g.icon || g.appid)) out.push({ name: g.name, icon: g.icon && fs.existsSync(g.icon) ? pathToFileURL(g.icon).href : '', cover: g.appid ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` : '' });
+  for (const g of LIB) if (g.appid) out.push({ name: g.name, icon: '', cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` });
+  return out;
+}
+module.exports = { art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
