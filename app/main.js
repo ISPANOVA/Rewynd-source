@@ -364,16 +364,23 @@ function sessionRecap() {
 // leaves a clip when it closes, and that clip never reaches back past the moment the game opened (no desktop, no launcher).
 const MIN_PLAY = 90e3, GONE_CHECKS = 4, CHECK_EVERY = 5000;
 let play = null, playTimer = null, lastFgGame = null; // lastFgGame: the last game window seen in front (exe), for a quick restart
-function startPlay(exe, byGame) {
-  play = { exe, names: new Map([[exe.toLowerCase(), exe]]), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
+// the other programs that live in the game's own folder (the game next to its loading screen / launcher)
+function folderExes(dirs) {
+  const out = new Map();
+  for (const d of dirs) { try { for (const f of fs.readdirSync(d)) { const m = /^(.+)\.exe$/i.exec(f); if (m && !games.NOT_GAME_EXE.test(m[1])) out.set(m[1].toLowerCase(), m[1]); } } catch {} }
+  return out;
+}
+function startPlay(exe, byGame, exePath) {
+  play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
   session.exe = exe; session.clips = 0; session.since = play.since;
   clearInterval(playTimer); playTimer = setInterval(checkPlay, CHECK_EVERY);
   recorder.emit('log', `game ${exe} -> session (${byGame ? 'records for it' : 'replay already on'})`);
 }
 function endPlay() { play = null; clearInterval(playTimer); playTimer = null; }
 // another game window in front while a session runs: the session moves to it (launcher -> game, or a game restarting itself)
-function followPlay(exe) {
+function followPlay(exe, exePath) {
   const k = exe.toLowerCase();
+  if (exePath) play.dirs.add(path.dirname(exePath));
   if (play.exe.toLowerCase() !== k) { recorder.emit('log', `game ${play.exe} -> ${exe} (same session)`); play.curSince = Date.now(); }
   play.names.set(k, exe); play.exe = exe; play.missing = 0; play.goneAt = 0;
   if (gameRun) gameRun = exe;
@@ -388,8 +395,15 @@ async function checkPlay() {
     if (!play || !run) return; // Windows could not answer this time: try again, never treat it as a close
     if (run.has(play.exe.toLowerCase())) { play.missing = 0; play.goneAt = 0; return; }
     // the game in front is gone, but another program of this session still runs (the game after its own launcher): follow it
-    const other = [...play.names.keys()].find((k) => run.has(k));
-    if (other && Date.now() - play.curSince < 120e3) { followPlay(play.names.get(other)); return; } // only right after a hand-over
+    // (only right after a hand-over: a helper that stays open later must never keep a finished game "running")
+    if (Date.now() - play.curSince < 120e3) {
+      const other = [...play.names.keys()].find((k) => run.has(k));
+      if (other) { followPlay(play.names.get(other)); return; }
+      // the game was started by its loading screen and is not in front yet: a program from the same folder took over
+      const sib = folderExes(play.dirs); for (const k of play.names.keys()) sib.delete(k);
+      const next = [...sib.keys()].find((k) => run.has(k));
+      if (next) { play.names.set(next, sib.get(next)); followPlay(sib.get(next)); return; }
+    }
     if (!play.goneAt) play.goneAt = Date.now();
     if (++play.missing < GONE_CHECKS || recorder.rec || recorder.saving) return; // a moment of grace; never cut a long recording or a save
     await closePlay();
@@ -422,14 +436,14 @@ function gameInFront(w) {
   const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
   recorder.aimGame(`${enc(w.title)}:${enc(w.cls)}:${enc(w.exe)}.exe`); // game only: aim the capture at this window
   recorder.lastGame = w.exe; recorder.lastGameAt = Date.now();
-  if (play) { followPlay(w.exe); return; }
-  if (gamesOnly() && !recorder.running) { onGameSeen(w.exe); return; }
-  if (recorder.running) startPlay(w.exe, false); // the replay already rolls (whole screen, or on by hand): only watch for the close
+  if (play) { followPlay(w.exe, w.path); return; }
+  if (gamesOnly() && !recorder.running) { onGameSeen(w.exe, w.path); return; }
+  if (recorder.running) startPlay(w.exe, false, w.path); // the replay already rolls (whole screen, or on by hand): only watch for the close
 }
-async function onGameSeen(exe) {
+async function onGameSeen(exe, exePath) {
   if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
   gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
-  if (!play) startPlay(exe, true); else { play.byGame = true; followPlay(exe); }
+  if (!play) startPlay(exe, true, exePath); else { play.byGame = true; followPlay(exe, exePath); }
   if (onBattery()) { pausedForBattery = true; recorder.emit('log', 'on battery -> replay waits for the charger'); return; }
   ovUsed = Date.now(); setTimeout(() => { try { warmOverlay(); } catch {} }, 3000); // the menu is ready while the game runs
   try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
