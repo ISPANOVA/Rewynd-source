@@ -70,8 +70,11 @@ function inLibrary(exePath) {
 // folders where launchers put their games (a program there, filling most of the screen, is a game)
 const GAME_DIR = /\\(steamapps\\common|epic games|gog games|gog galaxy\\games|riot games|rockstar games|ubisoft game launcher\\games|ubisoft\\ubisoft game launcher\\games|ea games|origin games|electronic arts|xboxgames|battle\.net|blizzard|games)\\/i;
 // helpers that live next to games but are not the game
-const NOT_GAME_EXE = /crash|report|unins|setup|redist|dxsetup|easyanticheat|^eac|battleye|^be(service|launcher)|anticheat|updater|webhelper|cefprocess|subprocess|bootstrap|prereq|launcher$/i;
-const inGameFolder = (exePath) => !!exePath && GAME_DIR.test(exePath);
+const NOT_GAME_EXE = /crash|report|unins|setup|redist|dxsetup|easyanticheat|^eac|battleye|^be(service|launcher)|anticheat|updater|webhelper|cefprocess|cefsubprocess|browsersubprocess|subprocess|bootstrap|prereq|launcher$|launchhelper|splash|overlay|^igo\d*$|^eagep|installer|patcher|^vc_?redist|^ue4prereq|^dotnet|^unitycrashhandler/i;
+// the launchers' own folders (Steam, EA app, Epic, Battle.net, Riot Client, Ubisoft Connect, GOG, Rockstar): their windows,
+// web views, splash and overlay helpers are never the game, even when they fill the screen while a game is starting
+const LAUNCHER_PATH = /\\(ea desktop|origin|epic games\\launcher|epic online services|battle\.net|riot client|ubisoft connect|rockstar games\\launcher|rockstar games\\social club|overwolf|nvidia corporation|amd\\cnext|xbox game bar)\\|\\ubisoft game launcher\\(?!games\\)|\\gog galaxy\\(?!games\\)|\\steam\\(?!steamapps\\)/i;
+const inGameFolder = (exePath) => !!exePath && GAME_DIR.test(exePath) && !LAUNCHER_PATH.test(exePath);
 /** Seen as a game before (full screen once): it counts in a window too. */
 // ---- what is a game, and what is just an app ----
 // Apps that are never games, even full screen (browsers, chat, video players, launchers, editors, Windows itself…)
@@ -104,7 +107,7 @@ function isGameWindow({ exe, full, big, title, cls, path: exePath, product }) {
   if (APP_EXE.test(exe) || NOT_GAME_EXE.test(exe)) return false;
   if (cls && APP_CLASS.test(cls)) return false;
   if (product && APP_PRODUCT.test(product)) return false;
-  if (exePath && SYSTEM_PATH.test(exePath)) return false;
+  if (exePath && (SYSTEM_PATH.test(exePath) || LAUNCHER_PATH.test(exePath))) return false;
   // strict: a real sign of a game is needed — a launcher library / game folder, a game engine window, a known game,
   // or a full-screen window whose folder or product says "game". Full screen on its own is not enough (videos, browsers).
   const strong = !!inLibrary(exePath) || inGameFolder(exePath) || (cls && GAME_CLASS.test(cls)) || !!(SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase()));
@@ -113,8 +116,8 @@ function isGameWindow({ exe, full, big, title, cls, path: exePath, product }) {
   return full && GAME_HINT.test(`${exePath || ''} ${product || ''}`);
 }
 // a game seen before counts only when it came from a game folder / a launcher library / an engine window (or the player said so)
-const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game && g.user !== false && (g.strong || g.user === true || inLibrary(g.path) || inGameFolder(g.path))); };
-const strongGame = ({ exe, cls, path: exePath }) => !!inLibrary(exePath) || inGameFolder(exePath) || !!(cls && GAME_CLASS.test(cls)) || !!(exe && (SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase())));
+const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game && g.user !== false && !NOT_GAME_EXE.test(exe) && !(g.path && LAUNCHER_PATH.test(g.path)) && (g.strong || g.user === true || inLibrary(g.path) || inGameFolder(g.path))); };
+const strongGame = ({ exe, cls, path: exePath }) => !(exePath && LAUNCHER_PATH.test(exePath)) && (!!inLibrary(exePath) || inGameFolder(exePath) || !!(cls && GAME_CLASS.test(cls)) || !!(exe && (SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase()))));
 /** The player's own word: this .exe is a game (true), is not a game (false), or let Qumrh decide (null). */
 function setUserGame(exe, v) {
   if (!exe) return; const k = exe.toLowerCase(), d = load(); d[k] = d[k] || { name: '', tried: 0 };
@@ -172,4 +175,4 @@ async function local() {
 
 /** Names of the games played on this PC (for the games row: yours first). */
 const names = () => [...new Set(Object.entries(load()).filter(([k, g]) => g.name && g.game && g.user !== false && !APP_EXE.test(k) && !GENERIC.test(g.name)).map(([, g]) => g.name))].slice(0, 30);
-module.exports = { learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
+module.exports = { LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };

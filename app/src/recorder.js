@@ -542,8 +542,16 @@ class Recorder extends EventEmitter {
   }
 
   /** monitor: 'all' or a screen index (0, 1, ...) -> save only that screen. */
-  async saveClip(seconds, source = 'hotkey', monitor = 'all') {
+  /** Seconds of picture the replay holds right now (leaving out the last `skipEnd` seconds). */
+  bufferedSeconds(skipEnd = 0) {
+    if (!this.running || !this.tags || !this.tags.length) return 0;
+    const n = this.segments(this.tags[0]).length - Math.ceil((skipEnd || 0) / SEG);
+    return Math.max(0, n * SEG);
+  }
+
+  async saveClip(seconds, source = 'hotkey', monitor = 'all', opts = {}) {
     if (!this.running) throw new Error('buffer not running');
+    const drop = Math.ceil(Math.max(0, Number(opts.skipEnd) || 0) / SEG); // pieces recorded after the moment that matters (a game that closed 20 s ago)
     const s = settings.load(), endAt = Date.now();
     this.saving++;
     try {
@@ -556,7 +564,8 @@ class Recorder extends EventEmitter {
       const only = monitor === 'all' || monitor === undefined || monitor === null ? null : `m${monitor}`;
       const tags = only && this.tags.includes(only) ? [only] : this.tags;
       for (const tag of tags) {
-        let segs = this.segments(tag).slice(-n);
+        const all = drop ? this.segments(tag).slice(0, -drop) : this.segments(tag);
+        let segs = all.slice(-n);
         // "don't overlap": start right after the previous clip of this session
         if (s.noOverlap && this.lastSaved[tag] && this.lastSaved[tag].session === this.session) segs = segs.filter((x) => x.i > this.lastSaved[tag].i);
         if (!segs.length) continue;
@@ -565,7 +574,7 @@ class Recorder extends EventEmitter {
         const out = path.join(s.clipsDir, `${base}${suffix}.mp4`);
         if (segs.length < 2 && s.noOverlap) continue; // nothing new since the previous clip
         // other screens have no audio of their own: borrow the same moment's sound from the main screen
-        const whole = segs.length === Math.min(n, this.segments(tag).length); // not shortened by "don't overlap"
+        const whole = segs.length === Math.min(n, all.length); // not shortened by "don't overlap"
         await this.joinSegments(segs, out, tag, whole ? seconds : 0);
         files.push(out);
         this.emit('clip', { file: out, game, seconds, source, endAt, tracks: this.tracks.map((t) => this.trackName(t)) });

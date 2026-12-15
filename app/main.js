@@ -121,7 +121,7 @@ const fmtDur = (sec) => L(arDur(Number(sec) || 0), enDur(Number(sec) || 0));
 
 // The same trigger fired again quickly (phrase said twice, key held) = one clip only.
 let lastTrigger = { key: '', at: 0 }, voiceBusyUntil = 0;
-async function saveClip(seconds, source, phrase, monitor = 'all') {
+async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
   const key = source + ':' + (phrase || seconds) + ':' + monitor;
   const cool = Math.max(6, settings.load().cooldownSeconds || 6) * 1000;
   const now = Date.now();
@@ -131,10 +131,12 @@ async function saveClip(seconds, source, phrase, monitor = 'all') {
   lastTrigger = { key, at: now };
   if (source === 'voice') voiceBusyUntil = now + 600000;             // blocked until this save is done (+ cooldown below)
   // The moment is already safe on disk, so say so at once; the file is put together quietly in the background.
-  toast(L('تم التقاط اللقطة', 'Clip captured'), `${fmtDur(seconds)}${phrase ? ` · «${phrase}»` : ''}`, 'ok', 'clip');
+  // the length the clip will really have: never more than the replay holds (a replay that started 40 s ago gives 40 s, not "5 minutes")
+  const shown = Math.max(1, Math.min(seconds, recorder.bufferedSeconds(opts.skipEnd || 0) || seconds));
+  toast(L('تم التقاط اللقطة', 'Clip captured'), `${fmtDur(shown)}${phrase ? ` · «${phrase}»` : ''}`, 'ok', 'clip');
   try {
-    const files = await recorder.saveClip(seconds, source, monitor);
-    if (files.length && gameRun) session.clips += files.length; // counted for the recap when the game closes
+    const files = await recorder.saveClip(seconds, source, monitor, opts);
+    if (files.length && play) session.clips += files.length; // counted for the recap when the game closes
     if (files.length && win && !win.isDestroyed() && !win.isFocused()) { win.flashFrame(true); setTimeout(() => { try { win.flashFrame(false); } catch {} }, 1800); } // the taskbar icon lights up for a moment
     if (!files.length) toast(L('لا جديد منذ آخر لقطة', 'Nothing new since the last clip'), '', 'ok', false);
     return files;
@@ -325,13 +327,20 @@ function showOverlay(d) {
 // ---- record only while a game runs (default): no game = nothing captured, nothing encoded, ~0% GPU ----
 let gameRun = null;      // exe of the game we started recording for
 let manualOn = false;    // the person started the replay by hand: never stop it on our own
-let gameCheck = null;
 // the source picker decides it: "Game only" waits for a game, "Whole screen" / a window keep the replay rolling all the time
 const gamesOnly = () => (settings.load().captureMode || 'game') === 'game';
 // Qumrh needs an account: nothing records until the person signs in
 const signedIn = () => !!settings.load().socialToken;
 function exeAlive(exe) {
-  return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
+  return new Promise((res) => require('child_process').execFile('tasklist', ['/FI', `IMAGENAME eq ${exe}.exe`, '/NH', '/FO', 'CSV'], { windowsHide: true, timeout: 10000 }, (e, out) => res(!e && new RegExp('"' + exe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.exe"', 'i').test(out || ''))));
+}
+// every program running now (lower-case names, no ".exe"), or null when Windows could not say: never read as "the game closed"
+function runningExes() {
+  return new Promise((res) => require('child_process').execFile('tasklist', ['/NH', '/FO', 'CSV'], { windowsHide: true, timeout: 10000, maxBuffer: 16 << 20 }, (e, out) => {
+    if (e || !out) return res(null);
+    const set = new Set(); for (const m of String(out).matchAll(/^"([^"]+?)(?:\.exe)?",/gim)) set.add(m[1].toLowerCase());
+    res(set.size > 10 ? set : null); // a list with almost nothing in it is a failed answer, not "everything closed"
+  }));
 }
 let pausedForBattery = false; // instant replay rests because the laptop is unplugged (setting "pause on battery")
 const onBattery = () => { try { return !!settings.load().pauseOnBattery && powerMonitor.isOnBatteryPower(); } catch { return false; } };
@@ -347,49 +356,83 @@ function sessionRecap() {
   nt.on('click', () => { createWindow(); const go = () => send('open-library', { game: name }); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); });
   nt.show();
 }
+
+// ---- the game being played: which .exe, since when, and did it really close ----
+// A game often starts with a launcher or a loading window of its own (a splash, an anti-cheat screen, the game restarting itself),
+// then the real game window takes over. All of that is ONE play session: the session follows the newest game window in front,
+// and "the game closed" means: nothing of it has run for 20 seconds. Only a session that was really played (90 s or more)
+// leaves a clip when it closes, and that clip never reaches back past the moment the game opened (no desktop, no launcher).
+const MIN_PLAY = 90e3, GONE_CHECKS = 4, CHECK_EVERY = 5000;
+let play = null, playTimer = null, lastFgGame = null; // lastFgGame: the last game window seen in front (exe), for a quick restart
+function startPlay(exe, byGame) {
+  play = { exe, names: new Map([[exe.toLowerCase(), exe]]), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
+  session.exe = exe; session.clips = 0; session.since = play.since;
+  clearInterval(playTimer); playTimer = setInterval(checkPlay, CHECK_EVERY);
+  recorder.emit('log', `game ${exe} -> session (${byGame ? 'records for it' : 'replay already on'})`);
+}
+function endPlay() { play = null; clearInterval(playTimer); playTimer = null; }
+// another game window in front while a session runs: the session moves to it (launcher -> game, or a game restarting itself)
+function followPlay(exe) {
+  const k = exe.toLowerCase();
+  if (play.exe.toLowerCase() !== k) { recorder.emit('log', `game ${play.exe} -> ${exe} (same session)`); play.curSince = Date.now(); }
+  play.names.set(k, exe); play.exe = exe; play.missing = 0; play.goneAt = 0;
+  if (gameRun) gameRun = exe;
+  session.exe = exe;
+}
+async function checkPlay() {
+  if (!play || play.checking) return;
+  if (!recorder.running && !pausedForBattery) { endPlay(); return; } // the replay was turned off by hand: nothing to watch
+  play.checking = true;
+  try {
+    const run = await runningExes();
+    if (!play || !run) return; // Windows could not answer this time: try again, never treat it as a close
+    if (run.has(play.exe.toLowerCase())) { play.missing = 0; play.goneAt = 0; return; }
+    // the game in front is gone, but another program of this session still runs (the game after its own launcher): follow it
+    const other = [...play.names.keys()].find((k) => run.has(k));
+    if (other && Date.now() - play.curSince < 120e3) { followPlay(play.names.get(other)); return; } // only right after a hand-over
+    if (!play.goneAt) play.goneAt = Date.now();
+    if (++play.missing < GONE_CHECKS || recorder.rec || recorder.saving) return; // a moment of grace; never cut a long recording or a save
+    await closePlay();
+  } finally { if (play) play.checking = false; }
+}
+async function closePlay() {
+  const p = play; endPlay();
+  const closed = p.exe, played = (p.goneAt || Date.now()) - p.since, tail = Math.max(0, Math.round((Date.now() - (p.goneAt || Date.now())) / 1000));
+  const keep = Number(settings.load().closeSave ?? 300);
+  recorder.emit('log', `game ${closed} closed after ${Math.round(played / 1000)}s`);
+  // the game closed — by you, by itself or in a crash: its last minutes are kept (only when it was really played)
+  if (keep > 0 && played >= MIN_PLAY && recorder.running && !recorder.saving) {
+    const secs = Math.max(10, Math.min(keep, Math.floor(played / 1000)));
+    try { const f = await saveClip(secs, 'gameclose', L('أُغلقت اللعبة', 'Game closed'), 'all', { skipEnd: tail }); if (f && f.length) session.clips += f.length; } catch {}
+  } else if (keep > 0) recorder.emit('log', `game ${closed}: open only ${Math.round(played / 1000)}s (a launcher or a loading screen) -> no clip`);
+  if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
+  recorder.aimGame(''); // capture nothing until the next game
+  sessionRecap();
+  if (p.byGame) {
+    gameRun = null;
+    if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
+  }
+  // a game window already in front (it opened while the other was closing): start for it now, no need to click it again
+  const next = lastFgGame && lastFgGame.exe;
+  if (next && !p.names.has(next.toLowerCase())) { const run = await runningExes(); if (run && run.has(next.toLowerCase())) gameInFront(lastFgGame); }
+}
+// a game window came to the front
+function gameInFront(w) {
+  lastFgGame = w;
+  const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
+  recorder.aimGame(`${enc(w.title)}:${enc(w.cls)}:${enc(w.exe)}.exe`); // game only: aim the capture at this window
+  recorder.lastGame = w.exe; recorder.lastGameAt = Date.now();
+  if (play) { followPlay(w.exe); return; }
+  if (gamesOnly() && !recorder.running) { onGameSeen(w.exe); return; }
+  if (recorder.running) startPlay(w.exe, false); // the replay already rolls (whole screen, or on by hand): only watch for the close
+}
 async function onGameSeen(exe) {
   if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
   gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
-  session.exe = exe; session.clips = 0; session.since = Date.now();
+  if (!play) startPlay(exe, true); else { play.byGame = true; followPlay(exe); }
   if (onBattery()) { pausedForBattery = true; recorder.emit('log', 'on battery -> replay waits for the charger'); return; }
   ovUsed = Date.now(); setTimeout(() => { try { warmOverlay(); } catch {} }, 3000); // the menu is ready while the game runs
   try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
-  clearInterval(gameCheck);
-  let missing = 0;
-  gameCheck = setInterval(async () => {
-    if (!gameRun) { clearInterval(gameCheck); return; }
-    if (await exeAlive(gameRun)) { missing = 0; return; }
-    if (++missing < 2 || recorder.rec || recorder.saving) return; // a moment of grace, and never cut a long recording or a save
-    const closed = gameRun;
-    recorder.emit('log', 'game ' + closed + ' closed -> stop'); gameRun = null; clearInterval(gameCheck);
-    // the game closed — by you, by itself or in a crash: its last minutes are kept before the replay stops
-    const keep = Number(settings.load().closeSave ?? 300);
-    if (keep > 0 && recorder.running && !recorder.saving) {
-      try { const f = await saveClip(keep, 'gameclose', L('أُغلقت اللعبة', 'Game closed')); if (f && f.length) session.clips += f.length; } catch {}
-    }
-    if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
-    recorder.aimGame(''); // capture nothing until the next game
-    sessionRecap();
-    if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
-  }, 5000);
-}
-
-// replay turned on by hand (not "game only"): still keep the last minutes when the game closes or crashes
-let closeWatch = null, closeExe = null;
-function watchClose(exe) {
-  if (gameRun || !recorder.running || closeExe === exe) return; // game-only mode has its own watcher
-  closeExe = exe; clearInterval(closeWatch); let missing = 0;
-  closeWatch = setInterval(async () => {
-    if (!closeExe || gameRun || !recorder.running) { clearInterval(closeWatch); closeExe = null; return; }
-    if (await exeAlive(closeExe)) { missing = 0; return; }
-    if (++missing < 2 || recorder.rec || recorder.saving) return;
-    const closed = closeExe; closeExe = null; clearInterval(closeWatch);
-    const keep = Number(settings.load().closeSave ?? 300);
-    recorder.emit('log', 'game ' + closed + ' closed (manual replay) -> keep ' + keep + 's');
-    if (keep > 0) { try { await saveClip(keep, 'gameclose', L('أُغلقت اللعبة', 'Game closed')); } catch {} }
-    if (recorder.lastGame === closed) recorder.lastGame = null;
-    recorder.aimGame(''); // the game is gone: capture nothing until the next game (never whatever is full screen)
-  }, 5000);
 }
 
 // ---- when a game opens: a short reminder of the shortcuts (once per game, per run) ----
@@ -412,11 +455,8 @@ function startFgWatch() {
       const isGame = !NOT_GAMES.test(exe) && games.isGameWindow(win);
       // game only: aim the capture at the game's own window (like hooking a game by name), works when Qumrh starts after the game too
       if (isGame) {
-        const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
-        recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
-        recorder.lastGame = exe; recorder.lastGameAt = Date.now(); games.learn(exe, { path: exePath, product, game: true, strong: games.strongGame(win) }).catch(() => {});
-        onGameSeen(exe);
-        watchClose(exe);
+        games.learn(exe, { path: exePath, product, game: true, strong: games.strongGame(win) }).catch(() => {});
+        gameInFront(win);
       }
       if (!isGame || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
       hinted.add(exe.toLowerCase());
@@ -474,7 +514,7 @@ function buildTray() {
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
     ...(recorder.liveScreen != null && recorder.displays().length > 1 ? [{ label: L('الشاشة المسجّلة', 'Recorded screen'), submenu: recorder.displays().map((d) => ({ label: `${L('شاشة', 'Screen')} ${d.index + 1}${d.primary ? L(' (الرئيسية)', ' (main)') : ''}`, type: 'radio', checked: recorder.liveScreen === d.index, click: () => switchScreen(d.index) })) }] : []),
     { label: recorder.running ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
-      click: async () => { if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
+      click: async () => { if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
     { type: 'separator' },
     { label: L('إغلاق البرنامج', 'Quit'), click: () => { app.isQuitting = true; app.quit(); } }
   ]));
@@ -514,7 +554,7 @@ async function applySettings(patch) {
 }
 async function toggleBuffer() {
   if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); }
-  if (recorder.running) { manualOn = false; gameRun = null; await recorder.stop(); } else { manualOn = true; await recorder.start(); }
+  if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else { manualOn = true; await recorder.start(); }
   buildTray(); send('status', recorder.status()); return recorder.status();
 }
 function ipc() {
@@ -634,7 +674,7 @@ function ipc() {
   // after signing in through the browser, bring Qumrh back to the front so the way in plays where the person can see it
   h('cm:signIn', async (prov) => { const r = await community.signIn(prov); try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch {} return r; });
   h('cm:cancelSignIn', () => community.cancelSignIn());
-  h('cm:signOut', async () => { await community.signOut(); manualOn = false; gameRun = null; if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
+  h('cm:signOut', async () => { await community.signOut(); manualOn = false; gameRun = null; endPlay(); if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
   h('cm:local', (kind, body) => community.local(kind, body));
   // just signed in: start recording the way the chosen source asks
   h('cm:ready', async () => {
@@ -652,9 +692,12 @@ function ipc() {
     // "not a game": forget it right away (no clip when it closes, and game-only recording stops if it started for it)
     if (v === false) {
       const same = (x) => x && x.toLowerCase() === exe.toLowerCase();
-      if (same(closeExe)) { clearInterval(closeWatch); closeExe = null; }
       if (same(recorder.lastGame)) recorder.lastGame = null;
-      if (same(gameRun)) { gameRun = null; clearInterval(gameCheck); if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } }
+      if (same(lastFgGame && lastFgGame.exe)) lastFgGame = null;
+      if (play && play.names.has(exe.toLowerCase())) {
+        const byGame = play.byGame; endPlay(); session.exe = ''; session.clips = 0;
+        if (byGame) { gameRun = null; if (!manualOn && gamesOnly() && recorder.running) { recorder.aimGame(''); await recorder.stop(); buildTray(); send('status', recorder.status()); } }
+      }
     }
     return games.detected();
   });
@@ -999,7 +1042,7 @@ app.whenReady().then(async () => {
     if (!pausedForBattery) return; pausedForBattery = false;
     if (recorder.running || !signedIn()) return;
     // "Game only": the game still open starts it again (with its close watch); otherwise the next game will
-    if (gamesOnly()) { if (gameRun) { const g = gameRun; gameRun = null; onGameSeen(g); } return; }
+    if (gamesOnly()) { if (play && play.byGame) { await recorder.start().catch(() => {}); buildTray(); send('status', recorder.status()); } return; }
     await recorder.start().catch(() => {}); buildTray(); send('status', recorder.status());
   });
   startFgWatch();
