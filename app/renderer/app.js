@@ -461,7 +461,7 @@ function renderHome(full) {
       <div class="hx-bar">
         <span class="hx-lab">${esc(t('hx_save'))}</span>
         <div class="save-buttons hr-save" style="--n:${Math.max(1, s.hotkeys.length)}">
-          ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}>
+          ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}><i class="sv-ic">${icon('i-refresh')}</i>
               <span class="t">${durTxt(h.seconds)}</span>${h.monitor !== undefined && h.monitor !== 'all' ? `<span class="scr-tag">${t('screen_n')} ${Number(h.monitor) + 1}</span>` : ''}${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}
         </div>
         <div class="hr-acts">
