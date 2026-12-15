@@ -463,7 +463,7 @@ class Recorder extends EventEmitter {
       const { exe } = await this.foreground();
       const known = exe && games.byExe(exe);
       // only a program recognised as a game (1.3.1: marked when detected); Windows' own programs never name a clip
-      if (known && known.name && known.game === true && known.user !== false && !/^(discord|steam|vlc|chrome|msedge|firefox|brave|opera|spotify|telegram|explorer)$/i.test(exe)) return known.name;
+      if (known && known.name && games.knownGame(exe)) return known.name;
       // the game is behind (Discord, the desktop or Qumrh in front): the game played in the last half hour
       const g = this.lastGame && Date.now() - (this.lastGameAt || 0) < 30 * 60e3 && games.byExe(this.lastGame);
       return (g && g.name) || 'Desktop';

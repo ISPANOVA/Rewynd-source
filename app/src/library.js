@@ -167,6 +167,10 @@ function disk() {
   try { const st = fs.statfsSync(settings.load().clipsDir); return { free: st.bavail * st.bsize, total: st.blocks * st.bsize }; } catch { return null; }
 }
 
+// clips that older versions named after a window or a Windows part ("brave", "chatting - Discord", "Microsoft Windows Operating
+// System"…) are shown as Desktop: the game filters and "top game" only list real games (the files keep their names)
+const NOT_A_GAME_NAME = /operating system|^microsoftr? windowsr?$|^(brave|chrome|google chrome|microsoft edge|msedge|firefox|opera( gx)?|discord|steam|explorer|file explorer|spotify|telegram|whatsapp|vlc|youtube|netflix|twitch|qumrh|rewynd|electron|task manager|settings|notepad|visual studio code|code)$| - (discord|brave|google chrome|microsoft edge|mozilla firefox|opera|youtube|visual studio code|file explorer)$/i;
+const cleanGame = (g) => (g && NOT_A_GAME_NAME.test(String(g).trim()) ? 'Desktop' : g);
 async function list() {
   const s = settings.load();
   const files = [];
@@ -185,7 +189,7 @@ async function list() {
     let st; try { st = fs.statSync(file); } catch { continue; }
     const m = d[n] || {};
     out.push({
-      name: n, file, size: st.size, created: m.created || st.mtimeMs, game: m.game || n.replace(/ \d{4}-\d\d-\d\d.*$/, ''),
+      name: n, file, size: st.size, created: m.created || st.mtimeMs, game: cleanGame(m.game || n.replace(/ \d{4}-\d\d-\d\d.*$/, '')),
       duration: m.duration || 0, tracks: m.tracks || [], thumb: m.thumb && bin.has(m.thumb) ? m.thumb : '',
       favorite: !!m.favorite, markers: m.markers || [], share: m.share || null, facecam: m.facecam || null, folder: path.dirname(file) === path.resolve(s.clipsDir) ? '' : path.basename(path.dirname(file)), type: /\.png$/i.test(n) ? 'image' : 'video'
     });

@@ -116,7 +116,13 @@ function isGameWindow({ exe, full, big, title, cls, path: exePath, product }) {
   return full && GAME_HINT.test(`${exePath || ''} ${product || ''}`);
 }
 // a game seen before counts only when it came from a game folder / a launcher library / an engine window (or the player said so)
-const knownGame = (exe) => { const g = exe && load()[exe.toLowerCase()]; return !!(g && g.game && g.user !== false && !NOT_GAME_EXE.test(exe) && !(g.path && LAUNCHER_PATH.test(g.path)) && (g.strong || g.user === true || inLibrary(g.path) || inGameFolder(g.path))); };
+const knownGame = (exe) => {
+  const g = exe && load()[exe.toLowerCase()]; if (!g || !g.game || g.user === false) return false;
+  if (g.user === true) return true;
+  // apps that an older Qumrh took for a game (Windows parts, launchers, browsers…) never count again
+  if (APP_EXE.test(exe) || NOT_GAME_EXE.test(exe) || (g.path && (LAUNCHER_PATH.test(g.path) || SYSTEM_PATH.test(g.path))) || (g.name && (APP_PRODUCT.test(g.name) || GENERIC.test(g.name)))) return false;
+  return !!(g.strong || inLibrary(g.path) || inGameFolder(g.path));
+};
 const strongGame = ({ exe, cls, path: exePath }) => !(exePath && LAUNCHER_PATH.test(exePath)) && (!!inLibrary(exePath) || inGameFolder(exePath) || !!(cls && GAME_CLASS.test(cls)) || !!(exe && (SPECIAL[exe.toLowerCase()] || byPattern(exe.toLowerCase()))));
 /** The player's own word: this .exe is a game (true), is not a game (false), or let Qumrh decide (null). */
 function setUserGame(exe, v) {
