@@ -4086,3 +4086,8 @@ html .hrec.hx .save-btn:disabled kbd { color: var(--muted); opacity: .7; }
 html .hx .hr-acts { gap: 8px; } html .hx .hr-acts .btn { height: 52px; border-radius: 14px; } html .hx .hr-acts .btn.ic { width: 52px; }
 html .hx-bar { align-items: center; gap: 14px; }
 html .hx-bar .hx-lab { font-size: 12px; font-weight: 700; color: var(--text-2); }
+html .hrec.hx .save-btn.btn { justify-content: start; text-align: start; }
+html .hrec.hx .save-btn .t, html .hrec.hx .save-btn kbd { justify-self: start; align-self: end; }
+html .hrec.hx .save-btn kbd { align-self: start; }
+html .hrec.hx .save-btn:not(:disabled) .t { color: #17120a !important; }
+html .hrec.hx .save-btn:disabled .t { color: var(--text-2) !important; }
