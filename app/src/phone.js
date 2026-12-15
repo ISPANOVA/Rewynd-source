@@ -61,7 +61,7 @@ async function handle(req, res) {
       const st = hooks.status ? hooks.status() : {};
       const clips = (canLib && hooks.list ? await hooks.list() : []).sort((a, b) => b.created - a.created).slice(0, 1000).map((c) => ({ name: c.name, game: c.game, type: c.type, duration: c.duration, created: c.created, size: c.size, thumb: !!c.thumb, fav: !!c.favorite }));
       return json(res, 200, { v: version, lang: s.language, theme: s.theme || 'rewynd', running: !!st.running, rec: !!st.recording, recSince: st.recording ? st.recording.since : 0, saving: !!st.saving,
-        hotkeys: s.hotkeys.map((h) => h.seconds), buffer: s.bufferSeconds, mic: !!(s.audio && s.audio.mic), mode: s.captureMode || 'game', device: !!s.captureDevice,
+        hotkeys: s.hotkeys.map((h) => h.seconds), buffer: s.bufferSeconds, mic: !!(s.audio && s.audio.mic), mode: s.captureMode || 'game', win: s.captureWindow || '', device: !!s.captureDevice,
         screen: st.screen, screens: st.screens || 1, control: canCtl, library: canLib, clips });
     }
     if (req.method === 'POST' && /^\/api\//.test(u.pathname) && !canCtl) return json(res, 403, { error: 'control off' });
@@ -70,6 +70,8 @@ async function handle(req, res) {
     if (req.method === 'POST' && u.pathname === '/api/screen') { hooks.screen && hooks.screen(Number(u.searchParams.get('i')) || 0); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/mic') { hooks.set && await hooks.set({ audio: { ...s.audio, mic: !s.audio.mic } }); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/mode') { const m = u.searchParams.get('m'); if (['screen', 'game', 'window', 'device'].includes(m) && hooks.set) await hooks.set({ captureMode: m }); return json(res, 200, { ok: true }); }
+    if (u.pathname === '/api/windows') { if (!canCtl) return json(res, 403, { error: 'control off' }); return json(res, 200, hooks.windows ? await hooks.windows().catch(() => []) : []); }
+    if (req.method === 'POST' && u.pathname === '/api/window') { const v = String(u.searchParams.get('v') || '').slice(0, 600); if (v && hooks.set) await hooks.set({ captureMode: 'window', captureWindow: v }); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/save') { const sec = Math.max(5, Math.min(3600, Number(u.searchParams.get('s')) || 60)); hooks.save && hooks.save(sec); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/shot') { hooks.shot && hooks.shot(); return json(res, 200, { ok: true }); }
     if (req.method === 'POST' && u.pathname === '/api/rec') { hooks.rec && hooks.rec(); return json(res, 200, { ok: true }); }

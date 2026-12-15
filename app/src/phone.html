@@ -37,6 +37,24 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .hero small{font-size:12.5px;color:var(--muted);margin-top:2px;text-align:center}
 .durs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:18px -16px 0;padding:0 16px;justify-content:safe center}
 .durs::-webkit-scrollbar{display:none}
+.qs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin-top:20px}
+.qs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 6px 12px;border-radius:18px;background:linear-gradient(180deg,rgba(var(--accent-rgb),.14),rgba(var(--accent-rgb),.04));box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.38);color:var(--text);transition:transform .12s var(--ease)}
+.qs button:active{transform:scale(.95)}
+.qs button small{font-size:11.5px;color:var(--text-2);font-weight:600}
+.qs button b{font-size:22px;font-weight:800;color:var(--gold-hi);line-height:1.15}
+.qs button em{font-style:normal;font-size:11px;color:var(--muted)}
+.qs button:disabled{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line);opacity:.55}
+.qs button:disabled b{color:var(--muted)}
+.qs button.go{animation:go .6s var(--ease)}
+.wins{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wins button{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:14px;background:var(--surface);border:1px solid var(--line);text-align:start;color:var(--text);min-width:0}
+.wins button.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(var(--accent-rgb),.25)}
+.wins button i{display:block;aspect-ratio:16/9;border-radius:9px;background:#000 center/cover no-repeat}
+.wins button span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;min-width:0}
+.wins button span img{width:16px;height:16px;flex:none}
+.wins button span b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.wins .wr{grid-column:1/-1;flex-direction:row;justify-content:center;align-items:center;padding:11px;color:var(--text-2);font-size:12.5px}
+.wins .wl{grid-column:1/-1;text-align:center;color:var(--muted);font-size:12.5px;padding:14px}
 .durs button{flex:none;padding:9px 15px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--line-2);color:var(--text-2);font-size:13.5px;font-weight:600;white-space:nowrap}
 .durs button.on{background:rgba(var(--accent-rgb),.12);color:var(--gold-hi);box-shadow:inset 0 0 0 1.5px rgba(var(--accent-rgb),.5)}
 .sec{margin-top:26px}
@@ -137,9 +155,10 @@ h2{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em}
 
 <main id="tab-ctl">
   <section class="hero"><button class="shutter" id="save"><svg class="i"><use href="#i-back"/></svg></button><b id="save-t"></b><small id="save-s"></small>
-    <div class="durs" id="durs"></div></section>
+    <div class="durs" id="durs" hidden></div><div class="qs" id="qs"></div></section>
   <section class="sec"><h3 id="h-quick"></h3><div class="tiles" id="tiles"></div></section>
   <section class="sec" id="sec-mode"><h3 id="h-mode"></h3><div class="seg" id="modes"></div></section>
+  <section class="sec" id="sec-win" hidden><h3 id="h-win"></h3><div class="wins" id="wins"></div></section>
   <section class="sec" id="sec-scr" hidden><h3 id="h-scr"></h3><div class="seg" id="scrs"></div></section>
 </main>
 <div class="off-note" id="ctl-off" hidden></div>
@@ -162,12 +181,12 @@ const K=__KEY__;let L='ar',S=null,last='',filter='all',query='',shown=24,tab=loc
 const $=(id)=>document.getElementById(id);
 const T={ar:{save:'احفظ آخر',shot:'لقطة شاشة',shot_d:'صورة للشاشة الآن',rec:'التسجيل',rec_d:'ابدأ تسجيلًا طويلًا',stop:'اضغط للإيقاف',replay:'الإعادة الفورية',r_on:'مُفعّلة',r_off:'متوقفة — اضغط للتشغيل',
   mic:'الميكروفون',mic_on:'يعمل',mic_off:'مكتوم',lib:'المكتبة',ctl:'التحكم',on:'يسجّل في الخلفية',off:'متوقف',recording:'يسجّل الآن',sent:'جاري حفظ اللقطة…',shot_ok:'اتاخدت صورة للشاشة',done:'تم',err:'تعذّر الوصول إلى الكمبيوتر',
-  quick:'تحكم سريع',mode:'ما يُسجَّل',m_screen:'الشاشة',m_game:'اللعبة',m_window:'نافذة',m_device:'كارت',scr:'الشاشة المسجّلة',screen:'شاشة',need:'شغّل الإعادة الفورية أولًا',hint:'يحفظ آخر لحظات اللعب على الكمبيوتر',
+  quick:'تحكم سريع',qs_t:'احفظ آخر',qs_big:'أكبر من مدة الحفظ',win_h:'النافذة اللي بتتسجّل',win_rf:'تحديث القايمة',win_ld:'جاري جلب النوافذ…',win_none:'مفيش نوافذ مفتوحة',win_ok:'اتختارت النافذة',mode:'ما يُسجَّل',m_screen:'الشاشة',m_game:'اللعبة',m_window:'نافذة',m_device:'كارت',scr:'الشاشة المسجّلة',screen:'شاشة',need:'شغّل الإعادة الفورية أولًا',hint:'يحفظ آخر لحظات اللعب على الكمبيوتر',
   ctl_off:'أزرار التحكم مغلقة من إعدادات Qumrh على الكمبيوتر.',lib_off:'عرض اللقطات مغلق من إعدادات Qumrh على الكمبيوتر.',
   all:'الكل',fav:'المفضلة',videos:'فيديوهات',shots:'صور',search:'ابحث في اللقطات',dl:'تحميل',dling:'جاري التحميل…',none:'لا توجد لقطات هنا بعد',more:'عرض المزيد',items:(n)=>n===1?'لقطة واحدة':n===2?'لقطتان':n<=10?n+' لقطات':n+' لقطة'},
  en:{save:'Save last',shot:'Screenshot',shot_d:'Picture of the screen now',rec:'Record',rec_d:'Start a long recording',stop:'Tap to stop',replay:'Instant replay',r_on:'On',r_off:'Off — tap to turn on',
   mic:'Microphone',mic_on:'On',mic_off:'Muted',lib:'Library',ctl:'Control',on:'Instant replay on',off:'Paused',recording:'Recording',sent:'Saving the clip…',shot_ok:'Screenshot taken',done:'Done',err:'PC not reachable',
-  quick:'Quick controls',mode:'Capturing',m_screen:'Screen',m_game:'Game',m_window:'Window',m_device:'Card',scr:'Recorded screen',screen:'Screen',need:'Turn on instant replay first',hint:'Keeps the last moments of play on the PC',
+  quick:'Quick controls',qs_t:'Save last',qs_big:'Longer than the buffer',win_h:'Window being recorded',win_rf:'Refresh the list',win_ld:'Finding windows…',win_none:'No open windows',win_ok:'Window picked',mode:'Capturing',m_screen:'Screen',m_game:'Game',m_window:'Window',m_device:'Card',scr:'Recorded screen',screen:'Screen',need:'Turn on instant replay first',hint:'Keeps the last moments of play on the PC',
   ctl_off:'Control buttons are turned off in Qumrh on the PC.',lib_off:'Clip viewing is turned off in Qumrh on the PC.',
   all:'All',fav:'Favorites',videos:'Videos',shots:'Pictures',search:'Search clips',dl:'Download',dling:'Downloading…',none:'Nothing here yet',more:'Show more',items:(n)=>n+(n===1?' item':' items')}};
 const t=(x)=>T[L][x];const q=(p)=>p+(p.includes('?')?'&':'?')+'k='+K;
@@ -197,6 +216,10 @@ function controls(){
   const durs=[...new Set([...(s.hotkeys||[]),30,60,300].map(Number))].filter(x=>x>0&&x<=(s.buffer||600)).sort((a,b)=>a-b);
   if(!pick||!durs.includes(pick))pick=(s.hotkeys&&s.hotkeys[0])||durs[0]||60;
   put('durs',durs.map(x=>'<button class="'+(x===pick?'on':'')+'" data-d="'+x+'">'+dur(x)+'</button>').join(''));
+  // one tap = saved: the last minute, 5 minutes, 10 minutes (only what the buffer holds)
+  const qd=[60,300,600],buf=s.buffer||600;
+  put('qs',qd.map(x=>'<button data-q="'+x+'" '+(!s.running||x>buf?'disabled':'')+'><small>'+t('qs_t')+'</small><b>'+dur(x)+'</b>'+(x>buf?'<em>'+t('qs_big')+'</em>':'')+'</button>').join(''));
+  const isWin=s.mode==='window';$('sec-win').hidden=!isWin;if(isWin&&!wins&&!winLoading)loadWins();else if(isWin)drawWins();
   $('save').disabled=!s.running;$('save-t').textContent=t('save')+' '+dur(pick);$('save-s').textContent=s.running?t('hint'):t('need');
   const tile=(id,cls,ic,b,sp)=>'<button class="tile '+cls+'" id="'+id+'"><span class="ic">'+icon(ic)+'</span><span><b>'+b+'</b><span'+(id==='t-rec'?' id="rec-t"':'')+'>'+sp+'</span></span></button>';
   put('tiles',tile('t-replay',s.running?'on':'','i-power',t('replay'),s.running?t('r_on')+' · '+dur(s.buffer||600):t('r_off'))+
@@ -219,6 +242,16 @@ $('tiles').onclick=(e)=>{const b=e.target.closest('.tile');if(!b||b.disabled)ret
   else if(b.id==='t-mic'){S.mic=!S.mic;controls();post('/api/mic');}};
 $('modes').onclick=(e)=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===S.mode)return;S.mode=b.dataset.m;controls();post('/api/mode?m='+b.dataset.m);};
 $('scrs').onclick=(e)=>{const b=e.target.closest('[data-s]');if(!b)return;S.screen=Number(b.dataset.s);controls();post('/api/screen?i='+b.dataset.s);};
+$('qs').onclick=(e)=>{const b=e.target.closest('[data-q]');if(!b||b.disabled)return;b.classList.remove('go');void b.offsetWidth;b.classList.add('go');post('/api/save?s='+b.dataset.q,t('sent'));};
+// "a window": which one — every open window with a small picture, like on the PC
+let wins=null,winLoading=false;
+async function loadWins(){winLoading=true;drawWins();try{const r=await fetch(q('/api/windows'),{cache:'no-store'});wins=r.ok?await r.json():[];}catch{wins=[];}winLoading=false;drawWins();}
+function drawWins(){
+  if(winLoading&&!wins)return put('wins','<div class="wl">'+t('win_ld')+'</div>');
+  const cur=S.win||'',L0=wins||[];
+  put('wins',(L0.length?L0.map((w,i)=>'<button data-w="'+i+'" class="'+(w.value===cur?'on':'')+'"><i style="'+(w.thumb?'background-image:url('+w.thumb+')':'')+'"></i><span>'+(w.icon?'<img src="'+w.icon+'" alt="">':'')+'<b>'+esc(w.title)+'</b></span></button>').join(''):'<div class="wl">'+t('win_none')+'</div>')+'<button class="wr" data-wr="1">'+icon('i-back')+t('win_rf')+'</button>');
+}
+$('wins').onclick=(e)=>{if(e.target.closest('[data-wr]')){wins=null;loadWins();return;}const b=e.target.closest('[data-w]');if(!b)return;const w=wins[Number(b.dataset.w)];S.win=w.value;drawWins();post('/api/window?v='+encodeURIComponent(w.value),t('win_ok'));};
 $('save').onclick=()=>{$('save').classList.remove('go');void $('save').offsetWidth;$('save').classList.add('go');post('/api/save?s='+pick,t('sent'));};
 
 function list(){
@@ -265,7 +298,7 @@ addEventListener('popstate',closeView);
 function render(s){
   const first=!S;S=s;const nl=s.lang==='en'?'en':'ar';
   if(nl!==L||!last){L=nl;document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';$('lt').textContent=t('lib');$('q').placeholder=t('search');
-    $('h-quick').textContent=t('quick');$('h-mode').textContent=t('mode');$('h-scr').textContent=t('scr');$('tb-ctl').textContent=t('ctl');$('tb-lib').textContent=t('lib');last='';}
+    $('h-quick').textContent=t('quick');$('h-mode').textContent=t('mode');$('h-scr').textContent=t('scr');$('h-win').textContent=t('win_h');$('tb-ctl').textContent=t('ctl');$('tb-lib').textContent=t('lib');last='';}
   if(first){if(!s.control&&s.library)tab='lib';if(!s.library)tab='ctl';}
   setTab(tab);controls();
   const key=L+s.library+JSON.stringify(s.clips.map(c=>c.name+c.thumb+c.fav));if(key===last)return;last=key;

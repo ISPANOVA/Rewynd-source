@@ -994,6 +994,19 @@ phone.init({
   list: () => library.list(), status: () => recorder.status(),
   save: (sec) => saveClip(sec, 'phone'), shot: () => takeShot(), rec: () => toggleRecording(),
   replay: () => toggleBuffer(), screen: (i) => switchScreen(i),
+  // the phone's window picker: every open window with a small picture (smaller than the PC's, it goes over Wi-Fi)
+  windows: async () => {
+    const [list, src] = await Promise.all([
+      bin.run(bin.audioHelper(), ['windows'], { timeout: 8000 }).then((r) => JSON.parse(r.stdout.trim() || '[]')).catch(() => []),
+      desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: true }).catch(() => []),
+    ]);
+    const used = new Set();
+    return list.slice(0, 30).map((w) => {
+      const m = src.find((x) => !used.has(x.id) && x.name === w.title) || src.find((x) => !used.has(x.id) && w.title && (x.name.includes(w.title) || w.title.includes(x.name)) && x.name.length > 2);
+      if (m) used.add(m.id);
+      return { title: w.title, exe: w.exe, value: w.value, thumb: m && !m.thumbnail.isEmpty() ? 'data:image/jpeg;base64,' + m.thumbnail.toJPEG(60).toString('base64') : '', icon: m && m.appIcon && !m.appIcon.isEmpty() ? m.appIcon.resize({ width: 32 }).toDataURL() : '' };
+    });
+  },
   set: (patch) => applySettings(patch).then(() => send('settings-changed', true)), // only the few keys phone.js lets through
   log: (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} },
 });
