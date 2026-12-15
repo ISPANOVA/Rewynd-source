@@ -79,7 +79,8 @@ async function renderHelp() {
   };
   if (CM.me) call('cm:api', 'GET', '/api/s/tickets').then((r) => {
     const n = r.tickets.filter((x) => x.status === 'answered').length, el = $('#hp-mine-s'), b = $('#hp-mine-n');
-    if (el && r.tickets.length) el.textContent = n ? HL(`${n} تذكرة بها رد جديد`, `${n} ticket(s) with a new reply`) : HL(`${r.tickets.length} تذكرة`, `${r.tickets.length} ticket(s)`);
+    const arN = (k) => (k === 1 ? 'تذكرة واحدة' : k === 2 ? 'تذكرتان' : k <= 10 ? `${k} تذاكر` : `${k} تذكرة`), enN = (k) => `${k} ticket${k === 1 ? '' : 's'}`;
+    if (el && r.tickets.length) el.textContent = n ? HL(`${arN(n)} بها رد جديد`, `${enN(n)} with a new reply`) : HL(arN(r.tickets.length), enN(r.tickets.length));
     if (b && n) { b.hidden = false; b.textContent = n; }
   }).catch(() => {});
 }

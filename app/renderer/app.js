@@ -675,10 +675,14 @@ function statsHtml() {
   const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
   const used = S.clips.reduce((a, c) => a + (c.size || 0), 0), dk = S.disk;
   const low = dk && S.settings.diskWarnGB && dk.free < S.settings.diskWarnGB * 1024 ** 3;
+  // "1 clip", "2 clips" / «لقطة واحدة»، «لقطتان»، «3 لقطات»، «11 لقطة»
+  const en = S.settings.language === 'en';
+  const nClips = (n) => (en ? `${n} clip${n === 1 ? '' : 's'}` : n === 1 ? 'لقطة واحدة' : n === 2 ? 'لقطتان' : n <= 10 ? `${n} لقطات` : `${n} لقطة`);
+  const nFiles = (n) => (en ? `${n} file${n === 1 ? '' : 's'}` : n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? `${n} ملفات` : `${n} ملفًا`);
   return `<div class="lstats">
     <div class="ls"><i>${t('st_week')}</i><b>${week}</b></div>
-    <div class="ls"><i>${t('st_top')}</i><b>${top ? esc(top[0]) : '—'}</b>${top ? `<span>${top[1]} ${t('st_clips')}</span>` : ''}</div>
-    <div class="ls"><i>${t('st_used')}</i><b dir="ltr">${fmtSize(used)}</b><span>${S.clips.length} ${t('st_files')}</span></div>
+    <div class="ls"><i>${t('st_top')}</i><b>${top ? esc(top[0]) : '—'}</b>${top ? `<span>${nClips(top[1])}</span>` : ''}</div>
+    <div class="ls"><i>${t('st_used')}</i><b dir="ltr">${fmtSize(used)}</b><span>${nFiles(S.clips.length)}</span></div>
     <div class="ls ${low ? 'low' : ''}"><i>${t('st_free')}</i><b dir="ltr">${dk ? fmtSize(dk.free) : '—'}</b>${dk ? `<div class="bar"><div style="width:${(100 - dk.free / dk.total * 100).toFixed(1)}%"></div></div>` : ''}
       ${low ? `<button class="btn sm danger" id="ls-free">${t('free_space')}</button>` : ''}</div>
   </div>`;
