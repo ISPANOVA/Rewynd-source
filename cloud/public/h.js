@@ -1,5 +1,6 @@
 // Qumrh home: Arabic / English text, the jog wheel, the pinned chapters, the download link and the FAQ.
 'use strict';
+window.__h = 1; // the page script runs (index.html shows everything after a while if it did not)
 const T = {
   ar: {
     skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_dl: 'تحميل',
@@ -65,12 +66,20 @@ const T = {
 const GAMES = ['VALORANT', 'Counter-Strike 2', 'EA SPORTS FC 26', 'Fortnite', 'Minecraft', 'Grand Theft Auto V', 'Rocket League', 'Apex Legends', 'League of Legends', 'Call of Duty: Warzone', 'Roblox', 'Rust', 'Dota 2', 'ELDEN RING', 'Marvel Rivals', 'PUBG: BATTLEGROUNDS', 'Overwatch 2', 'Rainbow Six Siege', 'FiveM', 'eFootball'];
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 let lang = document.documentElement.lang === 'en' ? 'en' : 'ar', latest = null;
-const L = (k) => T[lang][k] ?? T.en[k] ?? '';
+const L = (k) => (T[lang][k] != null ? T[lang][k] : T.en[k] != null ? T.en[k] : ''); // no ?? : older browsers could not read the whole file
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const tcode = (s) => { s = Math.max(0, Math.floor(s)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
 // without the graphics card the page drops the moving streaks
 const lite = (() => { try { const c = document.createElement('canvas'), gl = c.getContext('webgl'); if (!gl) return true; const d = gl.getExtension('WEBGL_debug_renderer_info'), r = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r); } catch (e) { return true; } })();
+// …and the page itself goes light (no grain, no glass): drawn on the processor these are what makes it stutter and smear
+if (lite) document.documentElement.classList.add('lite');
+(function fps() { // a real check too: fewer than ~24 frames a second while the page settles → light
+  let n = 0, t0 = 0;
+  const tick = (t) => { if (document.hidden) { t0 = 0; n = 0; return setTimeout(() => requestAnimationFrame(tick), 500); } if (!t0) t0 = t; n++;
+    if (t - t0 < 2000) requestAnimationFrame(tick); else if (n / ((t - t0) / 1000) < 24) document.documentElement.classList.add('lite'); };
+  setTimeout(() => requestAnimationFrame(tick), 1500);
+})();
 
 function render() {
   const de = document.documentElement; de.lang = lang; de.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -137,7 +146,7 @@ function bindFaq() {
   size(); addEventListener('resize', size); list = Array.from({ length: 34 }, () => make(true));
   new IntersectionObserver(([e]) => { run = e.isIntersecting; if (run) requestAnimationFrame(draw); }).observe(cv);
   function draw(t) {
-    if (!run) return; const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t; g.clearRect(0, 0, W, H);
+    if (!run) return; if (document.documentElement.classList.contains('lite')) { g.clearRect(0, 0, W, H); return; } const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t; g.clearRect(0, 0, W, H);
     const dir = lang === 'ar' ? 1 : -1;
     for (let i = 0; i < list.length; i++) {
       const s = list[i]; s.x += dir * s.s * dt;
