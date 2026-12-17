@@ -545,8 +545,12 @@ class Recorder extends EventEmitter {
   /** Seconds of picture the replay holds right now (leaving out the last `skipEnd` seconds). */
   bufferedSeconds(skipEnd = 0) {
     if (!this.running || !this.tags || !this.tags.length) return 0;
-    const n = this.segments(this.tags[0]).length - Math.ceil((skipEnd || 0) / SEG);
-    return Math.max(0, n * SEG);
+    const tag = this.tags[0], drop = Math.ceil((skipEnd || 0) / SEG);
+    let segs = this.segments(tag); if (drop) segs = segs.slice(0, -drop);
+    // "don't overlap" on: only what came after the previous clip counts (so the message says the clip's real length)
+    const ls = this.lastSaved && this.lastSaved[tag];
+    if (settings.load().noOverlap && ls && ls.session === this.session) segs = segs.filter((x) => x.i > ls.i);
+    return Math.max(0, segs.length * SEG);
   }
 
   async saveClip(seconds, source = 'hotkey', monitor = 'all', opts = {}) {
