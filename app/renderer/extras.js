@@ -152,7 +152,7 @@ async function vertExport(c) {
       let captions = [];
       if (st.caps) { say(X('v_st_caps')); captions = await call('lib:captions', c.file, { start, end, lang: st.lang }); }
       phase = 'exp'; say(X('v_st_make'));
-      const out = await call('lib:export', c.file, { start, end, volumes: null, vertical: { mode: st.layout, facecam: c.facecam, px: st.layout === 'blur' ? undefined : st.px }, captions, out: c.file.replace(/\.mp4$/i, ' (vertical).mp4') });
+      const out = await call('lib:export', c.file, { start, end, volumes: null, vertical: { mode: st.layout, facecam: c.facecam, px: st.layout === 'blur' ? undefined : st.px }, game: c.game, captions, out: c.file.replace(/\.mp4$/i, ' (vertical).mp4') });
       off(); m.close(); await refreshClips(true); vertDone(out);
     } catch (er) { off(); b.disabled = false; say(t('error') + ': ' + friendly(er.message)); }
   };
