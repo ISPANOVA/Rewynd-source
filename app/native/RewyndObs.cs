@@ -175,7 +175,7 @@ namespace Smrh
             if (gameSrc == IntPtr.Zero || win == gameWin) return;
             gameWin = win; O.obs_source_update(gameSrc, GameData(win));
             Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
-            if (gameFallback) SetFallback(false); // a new game: the hook gets its chance first
+            SetFallback(win.Length > 0); // from the first second the game's window is underneath; the hook covers it as soon as it works
         }
         // 1.3.8: when the game hook gives no picture (the game runs as administrator, an anti-cheat blocks the hook, an unusual
         // graphics mode...), the game's window is captured the Windows way instead — never a black video with only sound.
@@ -187,7 +187,7 @@ namespace Smrh
             IntPtr d = Data("window", w, "priority", 2L /*same exe*/, "method", 2L /*Windows capture*/, "cursor", GetI("cursor", 1) == 1, "client_area", true);
             O.obs_source_update(gameWinSrc, d); O.obs_data_release(d);
             gameFallback = on && w.Length > 0;
-            Out(on ? "LOG game hook gives no picture -> window capture of the game" : "LOG game hook works -> window capture off");
+            Out(on ? "LOG game window capture on (until the game hook gives a picture)" : "LOG game hook works -> window capture off");
         }
         static void GameWatch()
         {
@@ -197,8 +197,8 @@ namespace Smrh
                 Thread.Sleep(1000);
                 bool hooked = O.obs_source_get_width(gameSrc) > 0;
                 if (string.IsNullOrEmpty(gameWin)) { noPic = 0; continue; }
-                if (hooked) { noPic = 0; if (gameFallback) SetFallback(false); continue; }
-                if (!gameFallback && ++noPic >= 4) { noPic = 0; SetFallback(true); }
+                if (hooked) { noPic = 0; if (gameFallback) SetFallback(false); continue; } // the hook's picture: the window capture rests
+                if (!gameFallback && ++noPic >= 2) { noPic = 0; SetFallback(true); } // the hook lost the picture (game restarted its graphics...)
             }
         }
         // the capture card must give a picture: if none comes (the card was still busy for a moment, or it doesn't like its own
