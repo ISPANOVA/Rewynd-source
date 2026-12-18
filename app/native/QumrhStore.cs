@@ -9,6 +9,8 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using Windows.Foundation;
 using Windows.Services.Store;
 
 [ComImport, Guid("3E68D4BD-7135-4D10-8018-9FB6D9F33FA1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -28,6 +30,8 @@ static class QumrhStore
         }
         return b.Append('"').ToString();
     }
+    // waits for one of the Store's answers (without the SDK's task helpers, so it builds with what Windows itself has)
+    static T Wait<T>(IAsyncOperation<T> op) { while (op.Status == AsyncStatus.Started) Thread.Sleep(30); return op.GetResults(); }
     static void Out(string json) { Console.OutputEncoding = Encoding.UTF8; Console.WriteLine(json); }
 
     [MTAThread] // waits for the Store's answers without blocking a window thread
@@ -41,7 +45,7 @@ static class QumrhStore
             {
                 case "license":
                 {
-                    StoreAppLicense lic = ctx.GetAppLicenseAsync().AsTask().GetAwaiter().GetResult();
+                    StoreAppLicense lic = Wait(ctx.GetAppLicenseAsync());
                     var items = new List<string>();
                     foreach (var kv in lic.AddOnLicenses)
                     {
@@ -55,7 +59,7 @@ static class QumrhStore
                 case "products":
                 {
                     var ids = new List<string>((a.Length > 1 ? a[1] : "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
-                    StoreProductQueryResult r = ctx.GetStoreProductsAsync(new[] { "Durable" }, ids) /* subscriptions are durable add-ons */.AsTask().GetAwaiter().GetResult();
+                    StoreProductQueryResult r = Wait(ctx.GetStoreProductsAsync(new[] { "Durable" }, ids)); // subscriptions are durable add-ons
                     if (r.ExtendedError != null) { Out("{\"error\":" + Q(r.ExtendedError.Message) + "}"); return 1; }
                     var items = new List<string>();
                     foreach (var kv in r.Products)
@@ -73,14 +77,14 @@ static class QumrhStore
                     if (a.Length < 3) { Out("{\"error\":\"buy needs a store id and a window\"}"); return 2; }
                     // the Store's payment window opens over Qumrh's own window (a desktop app has to say which one)
                     ((IInitializeWithWindow)(object)ctx).Initialize(new IntPtr(long.Parse(a[2])));
-                    StorePurchaseResult r = ctx.RequestPurchaseAsync(a[1]).AsTask().GetAwaiter().GetResult();
+                    StorePurchaseResult r = Wait(ctx.RequestPurchaseAsync(a[1]));
                     Out("{\"status\":" + Q(r.Status.ToString()) + (r.ExtendedError != null ? ",\"error\":" + Q(r.ExtendedError.Message) : "") + "}");
                     return 0;
                 }
                 case "key":
                 {
                     if (a.Length < 3) { Out("{\"error\":\"key needs a ticket and a user\"}"); return 2; }
-                    string k = ctx.GetCustomerPurchaseIdAsync(a[1], a[2]).AsTask().GetAwaiter().GetResult();
+                    string k = Wait(ctx.GetCustomerPurchaseIdAsync(a[1], a[2]));
                     Out("{\"key\":" + Q(k) + "}");
                     return 0;
                 }
