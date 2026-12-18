@@ -40,6 +40,7 @@ const community = require('./src/community');
 const voice = require('./src/voice');
 const updater = require('./src/updater');
 const phone = require('./src/phone');
+const move = require('./src/move'); // 1.3.9 the move to the Microsoft Store version
 // Microsoft Store build: the Store signs, installs and updates the app, so Qumrh's own updater stays off there
 const STORE = !!process.windowsStore;
 
@@ -1003,10 +1004,10 @@ function ipc() {
     } finally { if (marked !== file) try { fs.unlinkSync(marked); } catch {} }
   });
   // 1.3.8 Qumrh Pro
-  h('pro:state', async (force) => { await loadCloudCfg(force); await pro.refresh(!!force).catch(() => {}); return { ...pro.state(), free: pro.FREE, storeId: cloudCfg.storeId || '', plans: { month: cloudCfg.proMonth || '', year: cloudCfg.proYear || '' } }; });
+  h('pro:state', async (force) => { await loadCloudCfg(force); await pro.refresh(!!force).catch(() => {}); return { ...pro.state(), free: pro.FREE, storeId: (STORE || cloudCfg.storeLive) ? (cloudCfg.storeId || '') : '', plans: { month: cloudCfg.proMonth || '', year: cloudCfg.proYear || '' } }; });
   h('pro:products', async () => { await loadCloudCfg(); return pro.products(); });
   h('pro:buy', async (plan) => { await loadCloudCfg(true); const id = plan === 'year' ? cloudCfg.proYear : cloudCfg.proMonth; if (!id) return { status: 'NotReady' }; return pro.buy(id, win); });
-  h('pro:storePage', async () => { await loadCloudCfg(); if (!cloudCfg.storeId) return false; shell.openExternal(`ms-windows-store://pdp/?productid=${cloudCfg.storeId}`); return true; });
+  h('pro:storePage', async () => { await loadCloudCfg(); if (!cloudCfg.storeId || !(STORE || cloudCfg.storeLive)) return false; return move.openPage(); });
   h('pro:manage', () => shell.openExternal('https://account.microsoft.com/services'));
   h('cloud:list', () => community.api('GET', '/api/s/cloud'));
   h('cloud:delete', (id) => community.api('DELETE', '/api/s/cloud/' + encodeURIComponent(id)));
@@ -1019,11 +1020,25 @@ function ipc() {
   h('sys:open', (url) => openSafe(url));
   h('sys:cloud', () => share.cloud());
 
-  h('upd:check', async () => (STORE ? null : (pendingUpdate = await updater.check())));
+  h('upd:check', async () => {
+    if (STORE) { const n = await pro.storeUpdates().catch(() => 0); return (pendingUpdate = n ? { store: true, version: '', notes: null } : null); }
+    const u = await updater.check(); if (u) { await loadCloudCfg(true).catch(() => {}); if (cloudCfg.storeLive) u.store = true; }
+    return (pendingUpdate = u);
+  });
+  // 1.3.9 moving to the Microsoft Store version
+  h('move:state', async () => { await loadCloudCfg(true).catch(() => {}); return move.state(); });
+  h('move:open', () => move.openPage());
+  h('move:installed', () => move.installed());
+  h('move:finish', () => move.finish(() => { try { recorder.stop(); } catch {} }));
+  h('move:old', () => move.oldCopy());
+  h('move:apps', () => move.openInstalledApps());
   h('sys:store', () => STORE);
   h('upd:get', () => pendingUpdate);
   h('upd:install', async () => {
-    const u = pendingUpdate; const L0 = settings.load().language === 'en' ? 'en' : 'ar'; const n = (u && u.notes && (u.notes[L0] || u.notes.ar || u.notes.en)) || '';
+    const u = pendingUpdate;
+    if (STORE) return pro.storeUpdate(win); // the Store downloads it and shows its progress
+    if (u && u.store) return { store: true, opened: move.openPage() }; // from 1.3.9 updates come from the Microsoft Store
+    const L0 = settings.load().language === 'en' ? 'en' : 'ar'; const n = (u && u.notes && (u.notes[L0] || u.notes.ar || u.notes.en)) || '';
     if (u) settings.save({ whatsNew: { version: u.version, notes: String(n).trim() } });
     // the update shows in its own window (the setup's look); Qumrh's window steps aside until it is done
     const uw = updateWindow(L0, u);
@@ -1117,7 +1132,11 @@ phone.init({
   log: (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} },
 });
 
-app.on('second-instance', (_e, argv) => { if (!runCommand(argv)) createWindow(); });
+app.on('second-instance', (_e, argv) => {
+  // 1.3.9 the Store version was opened while this (website) version runs: finish the move to it
+  if (!STORE && move.isStoreExe(argv)) { createWindow(); const go = () => send('store-move', { arrived: true }); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); return; }
+  if (!runCommand(argv)) createWindow();
+});
 app.on('window-all-closed', () => { /* stay in tray */ });
 app.on('will-quit', () => { phone.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
 
@@ -1147,7 +1166,8 @@ async function startupUpdate(hidden) {
   const t0 = Date.now();
   const say = (js) => { if (sp && !sp.isDestroyed()) sp.webContents.executeJavaScript(js).catch(() => {}); };
   const u = STORE ? null : await Promise.race([updater.check().catch(() => { startCheckFailed = true; return null; }), new Promise((r) => setTimeout(() => { startCheckFailed = true; r(null); }, 6000))]);
-  if (u) {
+  if (u) { await loadCloudCfg(true).catch(() => {}); if (cloudCfg.storeLive) { u.store = true; pendingUpdate = u; } }
+  if (u && !u.store) {
     // the update gets the setup's look: the small loading screen gives way to the update window
     if (sp && !sp.isDestroyed()) sp.destroy();
     sp = null;
@@ -1257,6 +1277,7 @@ app.whenReady().then(async () => {
     const s = settings.load(); // the recorder uses more than the free limit only with Pro: restart it when that changes what it records
     if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate)) recorder.restart(500);
   } });
+  move.init(() => cloudCfg);
   setTimeout(() => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {}), 6000);
   setInterval(() => pro.refresh(true).catch(() => {}), 6 * 3600e3);
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
@@ -1290,6 +1311,9 @@ app.whenReady().then(async () => {
   // every 6 hours; if the site could not be reached, try again every 30 minutes until it answers
   if (!STORE) { let nextAt = Date.now() + (startCheckFailed ? 30 * 60e3 : 6 * 3600e3);
     setInterval(async () => { if (Date.now() < nextAt) return;
-      try { const u = await updater.check(); if (u) { pendingUpdate = u; send('update', u); } nextAt = Date.now() + 6 * 3600e3; }
+      try { const u = await updater.check(); if (u) { await loadCloudCfg(true).catch(() => {}); if (cloudCfg.storeLive) u.store = true; pendingUpdate = u; send('update', u); } nextAt = Date.now() + 6 * 3600e3; }
       catch { nextAt = Date.now() + 30 * 60e3; } }, 60e3); } // installed on the next start
+  // 1.3.9 the Store version: Windows updates it by itself; Qumrh also says so when the Store has a newer one
+  if (STORE) { const ask = async () => { const n = await pro.storeUpdates().catch(() => 0); if (n) { pendingUpdate = { store: true, version: '', notes: null }; send('update', pendingUpdate); } };
+    setTimeout(ask, 45e3); setInterval(ask, 6 * 3600e3); }
 });

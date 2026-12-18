@@ -1,5 +1,6 @@
 {
-  "identityName": "PUT-Package/Identity/Name-HERE",
-  "publisher": "PUT-Package/Identity/Publisher-HERE",
-  "publisherDisplayName": "PUT-Package/Properties/PublisherDisplayName-HERE"
+  "identityName": "SMRH.Qumrh",
+  "publisher": "CN=8977C17C-71C3-462E-AF6B-83F32B2B0DD1",
+  "publisherDisplayName": "SMRH",
+  "storeId": "9PMR8SSR3MMV"
 }

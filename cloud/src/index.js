@@ -1,4 +1,4 @@
-import { social, socialPage, isOwnerReq, warmGames, inboundEmail } from './social.js';
+import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive } from './social.js';
 // Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
@@ -216,7 +216,8 @@ async function handle(req, env, ctx) {
       if (p === '/api/latest') {
         const u = await getSetting(env, 'update', null);
         const site = await getSetting(env, 'site', {});
-        return json({ version: u?.version || '', url: site.downloadUrl || u?.url || '', notes: u?.notes || null, date: u?.date || null });
+        const live = await storeLive(env).catch(() => false);
+        return json({ version: u?.version || '', url: site.downloadUrl || u?.url || '', notes: u?.notes || null, date: u?.date || null, store: live ? { id: env.MS_STORE_ID, url: `https://apps.microsoft.com/detail/${env.MS_STORE_ID}?mode=direct` } : null });
       }
 
       if (p === '/api/upload' && req.method === 'PUT') {

@@ -42,7 +42,7 @@ async function proOpen(why) {
       box.innerHTML = `<p class="hint">${s.storeId ? PL('Pro بيتشترى من Qumrh على Microsoft Store (الدفع من خلال مايكروسوفت). نزّله من هناك، ولقطاتك وإعداداتك هتفضل زي ما هي.', 'Pro is bought in Qumrh from the Microsoft Store (Microsoft handles the payment). Get it there — your clips and settings stay as they are.')
         : PL('Pro جاي قريب على Microsoft Store.', 'Pro is coming soon on the Microsoft Store.')}</p>
         <div class="row"><span class="grow"></span>${s.storeId ? `<button class="btn brass" id="pro-store">${PL('افتح Microsoft Store', 'Open Microsoft Store')}</button>` : ''}</div>`;
-      if ($('#pro-store', box)) $('#pro-store', box).onclick = () => call('pro:storePage');
+      if ($('#pro-store', box)) $('#pro-store', box).onclick = () => { m.close(); if (typeof moveOpen === 'function') moveOpen('pro'); else call('pro:storePage'); };
       return;
     }
     const pr = await call('pro:products').catch(() => ({}));

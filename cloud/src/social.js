@@ -777,6 +777,24 @@ async function cloudUsed(env, uid) {
 }
 
 // ---------------- API ----------------
+// 1.3.9 is Qumrh on the Microsoft Store yet? (Microsoft's own catalogue answers 404 until the listing is published.)
+// Asked at most every 20 minutes; once it is live it stays live. Until then the site and the app keep the direct download.
+export async function storeLive(env) {
+  if (!env.MS_STORE_ID) return false;
+  if (env.MS_STORE_LIVE === '1') return true;
+  const row = await env.DB.prepare('SELECT value FROM kv WHERE key = ?').bind('storeLive').first().catch(() => null);
+  let s = null; try { s = row ? JSON.parse(row.value) : null; } catch {}
+  if (s && s.live) return true;
+  if (s && Date.now() - (s.at || 0) < 20 * 60e3) return false;
+  let live = false;
+  try {
+    const r = await fetch(`https://storeedgefd.dsx.mp.microsoft.com/v9.0/products/${encodeURIComponent(env.MS_STORE_ID)}?market=US&locale=en-US&deviceFamily=Windows.Desktop`, { headers: { 'user-agent': 'Qumrh' }, signal: AbortSignal.timeout(6000) });
+    live = r.status === 200;
+  } catch {}
+  await env.DB.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('storeLive', JSON.stringify({ live, at: Date.now() })).run().catch(() => {});
+  return live;
+}
+
 export async function social(req, env, url, ctx) {
   const p = url.pathname, origin = url.origin, M = req.method;
   { const t = /^\/api\/t\/([A-Za-z0-9]{4,16})$/.exec(p); if (t) return mailApi(req, env, url, t[1]); } // a support e-mail's own page
@@ -796,7 +814,7 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
   if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
-  if (p === '/api/s/config') return J({ storeId: env.MS_STORE_ID || '', proMonth: env.MS_PRO_MONTH || '', proYear: env.MS_PRO_YEAR || '', proCloudGB: Number(env.PRO_CLOUD_GB || 100), discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) });
+  if (p === '/api/s/config') return J({ storeId: env.MS_STORE_ID || '', storeLive: await storeLive(env), storePfn: env.MS_STORE_PFN || '', proMonth: env.MS_PRO_MONTH || '', proYear: env.MS_PRO_YEAR || '', proCloudGB: Number(env.PRO_CLOUD_GB || 100), discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) });
   if (p === '/api/s/crash' && M === 'POST') return crashIn(env, req);
   if ((m = /^\/auth\/(yt|tiktok)\/(start|callback)$/.exec(p))) return m[2] === 'start' ? linkStart(env, m[1], url) : linkCallback(env, m[1], url);
   if (p === '/auth/link/poll') return linkPoll(env, url);

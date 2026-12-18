@@ -1446,7 +1446,7 @@ async function renderAbout() {
       <h2 style="font-size:48px;margin-top:14px;font-weight:800;letter-spacing:-.05em">Qumrh</h2>
       <div class="muted">${t('tagline')}</div><div class="spacer"></div>
       <div>${t('version')} <b class="mono">${ver}</b></div><div class="spacer"></div>
-      <div class="row" style="justify-content:center">${store ? '' : `<button class="btn" id="ab-check">${t('check_upd')}</button>`}
+      <div class="row" style="justify-content:center"><button class="btn" id="ab-check">${t('check_upd')}</button>
       ${S.cloud ? `<button class="btn" id="ab-site">${t('website')} ↗</button>` : ''}</div>
       <div class="spacer"></div><div class="muted" id="ab-msg">${store ? t('upd_store') : ''}</div>
     </div>`;
@@ -1462,15 +1462,17 @@ async function renderAbout() {
 function showUpdate(u) {
   const ab = $('#rail [data-view="about"]'); if (ab) ab.classList.add('has-dot');
   if (!u || document.querySelector('.upd-modal')) return;
+  // 1.3.9 the version from the website: updates now come from the Microsoft Store
+  if (u.store && u.version && typeof moveOpen === 'function') { moveOpen('update'); return; }
   const notes = (u.notes && (u.notes[S.settings.language] || u.notes.en || u.notes.ar)) || '';
-  const m = modal(`<div class="upd-modal"><h2>${t('upd_title')}</h2><div class="hint">${t('version')} <b class="mono">${esc(u.version)}</b></div>
+  const m = modal(`<div class="upd-modal"><h2>${t('upd_title')}</h2>${u.version ? `<div class="hint">${t('version')} <b class="mono">${esc(u.version)}</b></div>` : `<div class="hint">${t('upd_store')}</div>`}
     ${u.mandatory ? `<div class="badge" style="color:var(--oxblood);border-color:var(--oxblood)">${t('upd_mand')}</div><div class="spacer"></div>` : ''}
     ${notes ? `<div class="notes">${esc(notes)}</div>` : ''}<div class="spacer"></div>
     <div class="progress hidden" id="up-prog"><div></div></div><div class="hint" id="up-msg"></div>
     <div class="row end">${u.mandatory ? '' : `<button class="btn sm ghost" id="up-skip">${t('upd_skip')}</button><button class="btn sm" id="up-later">${t('upd_later')}</button>`}<button class="btn sm brass" id="up-now">${t('upd_now')}</button></div></div>`, { locked: !!u.mandatory, small: true });
   const el = m.el;
   const off = window.smrh.on('progress', ({ kind, p }) => { if (kind !== 'update') return; $('#up-prog', el).classList.remove('hidden'); $('#up-prog div', el).style.width = (p * 100).toFixed(0) + '%'; $('#up-msg', el).textContent = t('upd_dl') + ' ' + Math.round(p * 100) + '%'; });
-  $('#up-now', el).onclick = async (e) => { e.target.disabled = true; try { await call('upd:install'); } catch (er) { flash(t('error') + ': ' + er.message, 5000); e.target.disabled = false; } };
+  $('#up-now', el).onclick = async (e) => { e.target.disabled = true; try { const r = await call('upd:install'); if (u.store) { off(); m.close(); if (r && r.status && !/Completed|None/.test(r.status)) flash(t('error') + ': ' + r.status, 4000); } } catch (er) { flash(t('error') + ': ' + er.message, 5000); e.target.disabled = false; } };
   if (!u.mandatory) { $('#up-later', el).onclick = () => { off(); m.close(); }; $('#up-skip', el).onclick = () => { call('upd:skip', u.version); off(); m.close(); }; }
 }
 

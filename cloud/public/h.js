@@ -6,7 +6,7 @@ const T = {
     skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_dl: 'تحميل',
     pill: 'مجاني للويندوز 10 و11', h1a: 'الدقيقة اللي فاتت؟', h1b: 'لسه معاك.',
     lead: 'Qumrh بيسجّل في الخلفية طول ما انت بتلعب. حصل حاجة تستاهل؟ اضغط Alt+F10 أو قول «ريويند»، وآخر دقيقة تتحفظ فورًا.',
-    dl: 'تحميل للويندوز', how: 'شوف إزاي', hf1: 'بلا إعلانات ولا علامة مائية', hf2: 'بالعربي بالكامل', hf3: 'خفيف على الجهاز', jog: 'لفّ العجلة لورا', soon: 'الرابط قريبًا',
+    dl: 'تحميل للويندوز', how: 'شوف إزاي', hf1: 'بلا إعلانات', hf2: 'بالعربي بالكامل', hf3: 'خفيف على الجهاز', jog: 'لفّ العجلة لورا', soon: 'الرابط قريبًا',
     c1: 'الحفظ', s_t: 'حصل حاجة؟<br><em>اضغط، واتحفظت.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'VALORANT · 1:00',
     w1_b: 'اختصار', w1_s: 'Alt+F10 لآخر دقيقة، وتقدر تغيّره لأي زرار.', w2_b: 'كلمة تقولها', w2_s: 'قول «ريويند» بأي صوت، حتى وانت بتتكلم. من غير إنترنت.', w3_b: 'من موبايلك', w3_s: 'افتح صفحة Qumrh على موبايلك واضغط حفظ.',
     c2: 'المحرّر', e_t: 'كل صوت<br><em>في مساره.</em>', ed_name: 'لقطة VALORANT', ed_save: 'حفظ الفيديو', ed_cap: 'ريويند!!', ed_s1: 'الأصوات', ln1: 'اللعبة', ln3: 'المايك', ln4: 'المتصفح', lv: 'الفيديو', muted: 'مكتوم',
@@ -20,10 +20,11 @@ const T = {
     mo3_t: 'موبايلك ريموت', mo3_b: 'حفظ', mo3_p: 'افتح صفحة Qumrh على موبايلك في نفس الواي فاي، واحفظ من غير ما تسيب اللعبة.',
     c5: 'المكتبة', lb_t: 'مكتبتك<br><em>مترتبة لوحدها.</em>', lb_p: 'كل لقطة مترتبة حسب اللعبة واليوم، ومعاها صور الشاشة. افتح أي لقطة تعدّلها أو تنشرها.',
     u_s: 'ث', sp1: 'بضغطة واحدة', sp2: 'مسارات صوت', sp3: 'نشر مجاني', sp4: 'إعلانات',
-    c6: 'أسئلة', faq_t: 'عندك<br><em>سؤال؟</em>', d_t: 'آخر دقيقة من لعبك<br><em>مستنياك.</em>', d_c: 'مجاني بالكامل · بلا إعلانات · بلا علامة مائية',
+    c6: 'أسئلة', faq_t: 'عندك<br><em>سؤال؟</em>', d_t: 'آخر دقيقة من لعبك<br><em>مستنياك.</em>', d_c: 'مجاني · بلا إعلانات · Qumrh Pro اختياري', dl_ms: 'حمّله من Microsoft Store', ms_v: 'على Microsoft Store',
     foot: 'مجاني للويندوز', f_priv: 'الخصوصية', f_terms: 'شروط الاستخدام',
     faq: [
-      ['هل هو مجاني فعلًا؟', 'أيوه، مجاني بالكامل. مفيش اشتراك ولا نسخة مدفوعة ولا إعلانات ولا علامة مائية.'],
+      ['هل هو مجاني فعلًا؟', 'أيوه. كل اللي في الصفحة دي مجاني ومن غير إعلانات. وفيه Qumrh Pro اختياري لو حبيت: من غير علامة Qumrh على الفيديوهات اللي بتبعتها، وسحابة خاصة تفضل فيها لقطاتك لحد ما تمسحها، وآخر ساعة كاملة، وعلامة PRO.'],
+      ['ليه من Microsoft Store؟', 'عشان Qumrh يبقى موقّع من مايكروسوفت وموثوق، ويتحدّث لوحده من غير ما تنزّل حاجة. ودفع Pro بيتم من خلال حساب مايكروسوفت بتاعك، Qumrh مابيشوفش الكارت.'],
       ['هيبطّأ اللعبة؟', 'لا. التسجيل والترميز على كارت الشاشة، والتخزين المؤقت على الهارد مش على الرامات.'],
       ['الأمر الصوتي بيفهم عربي؟', 'أيوه. قول «ريويند» أو Rewind بأي صوت، حتى في وسط الكلام، واللقطة تتحفظ. بيشتغل على جهازك من غير إنترنت.'],
       ['الأصوات بتتفصل إزاي؟', 'كل برنامج بيطلع صوت بياخد مسار باسمه لوحده، لحد ستة مسارات في اللقطة، والباقي في مسار «أصوات أخرى».'],
@@ -36,7 +37,7 @@ const T = {
     skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_dl: 'Download',
     pill: 'Free for Windows 10 & 11', h1a: 'Missed that minute?', h1b: 'You still have it.',
     lead: 'Qumrh records in the background while you play. Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
-    dl: 'Download for Windows', how: 'See how', hf1: 'No ads, no watermark', hf2: 'Fully in Arabic too', hf3: 'Light on your PC', jog: 'Turn the wheel back', soon: 'Link coming soon',
+    dl: 'Download for Windows', how: 'See how', hf1: 'No ads', hf2: 'Fully in Arabic too', hf3: 'Light on your PC', jog: 'Turn the wheel back', soon: 'Link coming soon',
     c1: 'Saving', s_t: 'Something happened?<br><em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'VALORANT · 1:00',
     w1_b: 'A shortcut', w1_s: 'Alt+F10 for the last minute. Set it to any key.', w2_b: 'A word you say', w2_s: 'Say “Rewind” in any voice, even mid-sentence. Offline.', w3_b: 'Your phone', w3_s: 'Open the Qumrh page on your phone and tap save.',
     c2: 'Editor', e_t: 'Every sound<br><em>on its own track.</em>', ed_name: 'VALORANT clip', ed_save: 'Save video', ed_cap: 'Rewind!!', ed_s1: 'Sound', ln1: 'Game', ln3: 'Mic', ln4: 'Browser', lv: 'Video', muted: 'Muted',
@@ -50,10 +51,11 @@ const T = {
     mo3_t: 'Your phone is a remote', mo3_b: 'Save', mo3_p: 'Open the Qumrh page on your phone on the same Wi-Fi and save without leaving the game.',
     c5: 'Library', lb_t: 'Your library<br><em>sorts itself.</em>', lb_p: 'Every clip sorted by game and day, with your screenshots. Open any clip to edit it or post it.',
     u_s: 's', sp1: 'in one press', sp2: 'sound tracks', sp3: 'free posting', sp4: 'ads',
-    c6: 'FAQ', faq_t: 'Got a<br><em>question?</em>', d_t: 'The last minute of your game<br><em>is waiting.</em>', d_c: 'Completely free · no ads · no watermark',
+    c6: 'FAQ', faq_t: 'Got a<br><em>question?</em>', d_t: 'The last minute of your game<br><em>is waiting.</em>', d_c: 'Free · no ads · Qumrh Pro optional', dl_ms: 'Get it from Microsoft Store', ms_v: 'on the Microsoft Store',
     foot: 'Free for Windows', f_priv: 'Privacy', f_terms: 'Terms of use',
     faq: [
-      ['Is it really free?', 'Yes, completely. No subscription, no paid tier, no ads, no watermark.'],
+      ['Is it really free?', 'Yes. Everything on this page is free, with no ads. There is an optional Qumrh Pro too: no Qumrh mark on the videos you send, a private cloud that keeps your clips until you delete them, the last full hour, and a PRO badge.'],
+      ['Why the Microsoft Store?', 'So Qumrh is signed by Microsoft and trusted, and updates by itself. Pro is paid through your Microsoft account; Qumrh never sees your card.'],
       ['Will it slow my game?', 'No. Capture and encoding run on the graphics card, and the buffer is on disk, not RAM.'],
       ['Does the voice command understand Arabic?', 'Yes. Say “Rewind” in English or Arabic, in any voice, even mid-sentence, and the clip is saved. It works offline on your PC.'],
       ['How are sounds separated?', 'Every app that plays sound gets a track with its name, up to six per clip; the rest go on “Other sounds”.'],
@@ -102,8 +104,13 @@ $$('#sheet a').forEach((a) => (a.onclick = () => setNav(false)));
 async function download() { try { latest = await (await fetch('/api/latest')).json(); } catch (e) { latest = {}; } showVersion(); }
 function showVersion() {
   const ok = latest && latest.url;
-  $$('[data-dl]').forEach((b) => { if (ok) { b.href = latest.url; b.classList.remove('disabled'); } else if (latest) { b.removeAttribute('href'); b.classList.add('disabled'); } });
-  $$('[data-ver]').forEach((v) => (v.textContent = ok ? 'v' + latest.version : latest ? L('soon') : ''));
+  // 1.3.9 once Qumrh is live on the Microsoft Store, every download button goes there (signed by Microsoft, updates by itself)
+  const ms = latest && latest.store && latest.store.url;
+  $$('[data-dl]').forEach((b) => {
+    if (ms) { b.href = ms; b.rel = 'noopener'; b.classList.remove('disabled'); b.classList.add('ms'); const t = b.querySelector('[data-t="dl"]'); if (t) { t.dataset.t = 'dl_ms'; t.textContent = L('dl_ms'); } }
+    else if (ok) { b.href = latest.url; b.classList.remove('disabled'); } else if (latest) { b.removeAttribute('href'); b.classList.add('disabled'); }
+  });
+  $$('[data-ver]').forEach((v) => (v.textContent = ok ? 'v' + latest.version + (ms ? ' · ' + L('ms_v') : '') : ms ? L('ms_v') : latest ? L('soon') : ''));
 }
 function bindFaq() {
   $$('#faqs details').forEach((d) => { $('summary', d).onclick = (e) => { e.preventDefault(); const on = !d.classList.contains('on'); if (on) d.open = true; requestAnimationFrame(() => d.classList.toggle('on', on)); if (!on) setTimeout(() => (d.open = false), 340); }; });

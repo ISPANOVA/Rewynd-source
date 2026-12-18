@@ -92,4 +92,11 @@ async function buy(storeId, win) {
 
 function init(opts) { community = opts.community; cfg = opts.cfg || cfg; onChange = opts.onChange || onChange; } // nothing kept in a file: a file could be edited
 
-module.exports = { init, refresh, active, cap, buy, products, linkAccount, state: () => state, FREE };
+// 1.3.9 the Store's updates for Qumrh itself (the Store version only)
+async function storeUpdates() { const r = await storeCall(['updates'], 30000); return r && typeof r.count === 'number' ? r.count : 0; }
+async function storeUpdate(win) {
+  const h = win && !win.isDestroyed() ? win.getNativeWindowHandle() : null;
+  const hwnd = h ? (h.length >= 8 ? h.readBigUInt64LE(0).toString() : String(h.readUInt32LE(0))) : '0';
+  return storeCall(['update', hwnd], 30 * 60e3);
+}
+module.exports = { init, refresh, active, cap, buy, products, linkAccount, storeUpdates, storeUpdate, state: () => state, FREE };

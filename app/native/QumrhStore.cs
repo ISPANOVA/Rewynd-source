@@ -4,6 +4,7 @@
 //   qumrh-store products <id,id>           -> name and local price of each Pro plan (as the Store shows it in this country)
 //   qumrh-store buy <storeId> <hwnd>       -> opens the Store's own payment window over the Qumrh window
 //   qumrh-store key <ticket> <userId>      -> a short-lived key qumrh.com uses to ask Microsoft what this player owns
+//   qumrh-store updates | update <hwnd>    -> 1.3.9: a newer Qumrh in the Store? / install it (the Store shows its progress)
 // No card or password ever passes through Qumrh: the Store window handles the payment.
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,7 @@ static class QumrhStore
     }
     // waits for one of the Store's answers (without the SDK's task helpers, so it builds with what Windows itself has)
     static T Wait<T>(IAsyncOperation<T> op) { while (op.Status == AsyncStatus.Started) Thread.Sleep(30); return op.GetResults(); }
+    static T WaitP<T, P>(IAsyncOperationWithProgress<T, P> op) { while (op.Status == AsyncStatus.Started) Thread.Sleep(50); return op.GetResults(); }
     static void Out(string json) { Console.OutputEncoding = Encoding.UTF8; Console.WriteLine(json); }
 
     [MTAThread] // waits for the Store's answers without blocking a window thread
@@ -79,6 +81,22 @@ static class QumrhStore
                     ((IInitializeWithWindow)(object)ctx).Initialize(new IntPtr(long.Parse(a[2])));
                     StorePurchaseResult r = Wait(ctx.RequestPurchaseAsync(a[1]));
                     Out("{\"status\":" + Q(r.Status.ToString()) + (r.ExtendedError != null ? ",\"error\":" + Q(r.ExtendedError.Message) : "") + "}");
+                    return 0;
+                }
+                case "updates": // 1.3.9: does the Store have a newer Qumrh? (Windows updates it by itself too; this lets Qumrh say so)
+                {
+                    var ups = Wait(ctx.GetAppAndOptionalStorePackageUpdatesAsync());
+                    Out("{\"count\":" + ups.Count + "}");
+                    return 0;
+                }
+                case "update": // downloads and installs the Store's update; the Store's own window asks and shows the progress
+                {
+                    if (a.Length < 2) { Out("{\"error\":\"update needs a window\"}"); return 2; }
+                    ((IInitializeWithWindow)(object)ctx).Initialize(new IntPtr(long.Parse(a[1])));
+                    var ups = Wait(ctx.GetAppAndOptionalStorePackageUpdatesAsync());
+                    if (ups.Count == 0) { Out("{\"status\":\"None\"}"); return 0; }
+                    StorePackageUpdateResult r = WaitP(ctx.RequestDownloadAndInstallStorePackageUpdatesAsync(ups));
+                    Out("{\"status\":" + Q(r.OverallState.ToString()) + "}");
                     return 0;
                 }
                 case "key":

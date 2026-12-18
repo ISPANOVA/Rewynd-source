@@ -20,6 +20,12 @@ SITE_URL = "https://qumrh.com"
 OAUTH_ORIGIN = "https://rewynd.z7fxgamer.workers.dev"
 MAX_MB = "95"
 STORAGE_CAP_GB = "9"
+# 1.3.9 Microsoft Store: the app, its package family and the two Qumrh Pro subscriptions (Store IDs from Partner Center)
+MS_STORE_ID = "9PMR8SSR3MMV"
+MS_STORE_PFN = "SMRH.Qumrh_gp2cr9wxan5k6"
+MS_PRO_MONTH = "9PC0WBP26LCJ"
+MS_PRO_YEAR = "9PGVZ10RK6JQ"
+MS_PRO_IDS = "9PC0WBP26LCJ,9PGVZ10RK6JQ"
 
 [triggers]
 crons = ["17 */6 * * *"]
