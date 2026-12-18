@@ -99,7 +99,9 @@
       ],
       "addAutoLaunchExtension": true,
       "showNameOnTiles": false,
-      "artifactName": "Qumrh-${version}.${ext}"
+      "artifactName": "Qumrh-${version}.${ext}",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0"
     },
     "electronLanguages": [
       "ar",
