@@ -79,7 +79,7 @@ function sharePage(c, origin) {
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
 <meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
-<meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-6.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-7.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#09090b"><link rel="icon" href="/icon.png?v=6">
 <style>${PAGE_CSS}
@@ -268,7 +268,7 @@ async function handle(req, env, ctx) {
       m = p.match(/^\/t\/([A-Za-z0-9]+)\.jpg$/);
       if (m && env.CLIPS) {
         const obj = await env.CLIPS.get(`thumbs/${m[1]}.jpg`);
-        if (!obj) return Response.redirect(`${origin}/og-6.png`, 302);
+        if (!obj) return Response.redirect(`${origin}/og-7.png`, 302);
         return new Response(obj.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
       }
 
