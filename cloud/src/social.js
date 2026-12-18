@@ -77,6 +77,7 @@ export const ACH = [
   ['likes_100', 'silver', 'likes', 100], ['likes_1000', 'gold', 'likes', 1000], ['views_1000', 'silver', 'views', 1000], ['views_10000', 'gold', 'views', 10000],
   ['games_5', 'silver', 'games', 5], ['fans_10', 'bronze', 'followers', 10], ['fans_100', 'gold', 'followers', 100], ['talk_25', 'bronze', 'comments', 25],
   ['montage', 'bronze', 'act_montage', 1], ['vertical', 'bronze', 'act_vertical', 1], ['editor', 'bronze', 'act_edit', 1], ['streak_7', 'gold', 'streak', 7], ['streak_30', 'legend', 'streak', 30],
+  ['invite_1', 'silver', 'invites', 1], ['invite_10', 'legend', 'invites', 10], ['invited', 'bronze', 'invited', 1],
 ].map(([id, tier, k, n]) => ({ id, tier, k, n }));
 export const ACT_KINDS = ['play', 'montage', 'vertical', 'edit'];
 // weekly challenges: three a week, picked from this list the same way for everyone; done = points (XP) once
@@ -92,7 +93,7 @@ function weekChallenges(ws) { const keys = Object.keys(CHAL); let h = Math.floor
 // the numbers an account's achievements and challenges are measured on
 async function achStats(env, uid) {
   const ws = weekStart(), q = (sql, ...b) => env.DB.prepare(sql).bind(...b).first().catch(() => null);
-  const [po, fo, co, acts, days, wPost, wLikes, wCom, wRx, wTag, wPlay, wEdit, wViews] = await Promise.all([
+  const [po, fo, co, acts, days, wPost, wLikes, wCom, wRx, wTag, wPlay, wEdit, wViews, inv] = await Promise.all([
     q("SELECT COUNT(*) n, COALESCE(SUM(likes),0) l, COALESCE(SUM(views),0) v, COUNT(DISTINCT CASE WHEN COALESCE(game,'') <> '' THEN lower(game) END) g FROM posts WHERE uid = ?", uid),
     q('SELECT COUNT(*) n FROM follows WHERE b = ?', uid), q('SELECT COUNT(*) n FROM comments WHERE uid = ?', uid),
     env.DB.prepare('SELECT kind, COUNT(*) n FROM acts WHERE uid = ? GROUP BY kind').bind(uid).all().catch(() => ({ results: [] })),
@@ -103,12 +104,13 @@ async function achStats(env, uid) {
     q("SELECT COUNT(*) n FROM posts WHERE uid = ? AND created >= ? AND title LIKE '%#%'", uid, ws),
     q("SELECT COUNT(*) n FROM acts WHERE uid = ? AND kind = 'play' AND day >= ?", uid, dayOf(ws)), q("SELECT COUNT(*) n FROM acts WHERE uid = ? AND kind = 'edit' AND day >= ?", uid, dayOf(ws)),
     q('SELECT COUNT(*) n FROM views v JOIN posts p ON p.id = v.pid WHERE p.uid = ? AND v.created >= ?', uid, ws),
+    q("SELECT (SELECT COUNT(*) FROM users WHERE invited_by = ?) n, (SELECT CASE WHEN COALESCE(invited_by, '') <> '' THEN 1 ELSE 0 END FROM users WHERE id = ?) me", uid, uid),
   ]);
   const act = {}; for (const r of (acts && acts.results) || []) act[r.kind] = r.n;
   // the longest run of days in a row with a game played
   let best = 0, run = 0, prev = 0; for (const r of (days && days.results) || []) { const t = Date.parse(r.day + 'T00:00:00Z'); run = prev && t - prev === 864e5 ? run + 1 : 1; prev = t; best = Math.max(best, run); }
   return { posts: po ? po.n : 0, likes: po ? po.l : 0, views: po ? po.v : 0, games: po ? po.g : 0, followers: fo ? fo.n : 0, comments: co ? co.n : 0, streak: best,
-    act_montage: act.montage || 0, act_vertical: act.vertical || 0, act_edit: act.edit || 0,
+    act_montage: act.montage || 0, act_vertical: act.vertical || 0, act_edit: act.edit || 0, invites: inv ? inv.n : 0, invited: inv ? inv.me : 0,
     week: { post3: wPost ? wPost.n : 0, likes20: wLikes ? wLikes.n : 0, comment5: wCom ? wCom.n : 0, react10: wRx ? wRx.n : 0, tag1: wTag ? wTag.n : 0, play3: wPlay ? wPlay.n : 0, edit1: wEdit ? wEdit.n : 0, views100: wViews ? wViews.n : 0 } };
 }
 // how many players have each achievement (kept a few minutes: it changes slowly)
@@ -203,7 +205,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.7-a';
+const SCHEMA_V = '1.3.7-b';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -280,6 +282,13 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS chal (uid TEXT, week TEXT, id TEXT, at INTEGER, PRIMARY KEY (uid, week, id))'])
     await env.DB.prepare(q).run().catch(() => {});
   for (const c of ["users ADD COLUMN showcase TEXT DEFAULT ''", "users ADD COLUMN nfx TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  // 1.3.7: invites (each account's code, who invited whom), crash reports the player agreed to send, YouTube / TikTok connections waiting for the app
+  for (const c of ["users ADD COLUMN invite TEXT DEFAULT ''", "users ADD COLUMN invited_by TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  for (const q of ['CREATE INDEX IF NOT EXISTS users_invite ON users (invite)', 'CREATE INDEX IF NOT EXISTS users_invby ON users (invited_by)',
+    "CREATE TABLE IF NOT EXISTS crashes (id TEXT PRIMARY KEY, created INTEGER, version TEXT, kind TEXT, msg TEXT, sig TEXT, info TEXT, log TEXT, uid TEXT DEFAULT '', ip TEXT DEFAULT '', status TEXT DEFAULT 'new')",
+    'CREATE INDEX IF NOT EXISTS crashes_c ON crashes (created)', 'CREATE INDEX IF NOT EXISTS crashes_s ON crashes (sig)',
+    'CREATE TABLE IF NOT EXISTS link_states (state TEXT PRIMARY KEY, created INTEGER, kind TEXT, data TEXT)'])
+    await env.DB.prepare(q).run().catch(() => {});
   // hashtags: one row per clip and tag (from the clip's title)
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS post_tags (pid TEXT, tag TEXT, created INTEGER, PRIMARY KEY (pid, tag))').run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS post_tags_t ON post_tags (tag, created)').run().catch(() => {});
@@ -662,6 +671,76 @@ async function login(env, req, origin) {
   return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
 }
 
+// ---------------- 1.3.7: crash reports (only what the player agreed to send) ----------------
+const INVITE_XP = 150;
+const crashHits = new Map();
+async function crashIn(env, req) {
+  const ip = req.headers.get('cf-connecting-ip') || '', t = now();
+  const h = crashHits.get(ip) || []; const recent = h.filter((x) => t - x < 3600e3); if (recent.length >= 12) return J({ error: 'slow down' }, 429); recent.push(t); crashHits.set(ip, recent);
+  const b = await req.json().catch(() => ({}));
+  const kind = ['crash', 'engine', 'save', 'export', 'renderer', 'other'].includes(b.kind) ? b.kind : 'other';
+  const msg = clean(b.msg, 400), version = clean(b.version, 20), log = String(b.log || '').slice(-60000);
+  const sig = clean(`${kind}:${String(b.msg || '').replace(/[0-9a-f]{6,}|\d+/gi, '#').slice(0, 120)}`, 160);
+  const uid = await who(env, req).catch(() => '');
+  const id = rnd(10);
+  await env.DB.prepare('INSERT INTO crashes (id, created, version, kind, msg, sig, info, log, uid, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, t, version, kind, msg, sig, clean(JSON.stringify(b.info || {}), 2000), log, uid || '', ip ? ip.replace(/\.\d+$/, '.x').replace(/:[0-9a-f]*$/i, ':x') : '').run();
+  // the table keeps the last 3000 reports
+  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM crashes WHERE id NOT IN (SELECT id FROM crashes ORDER BY created DESC LIMIT 3000)').run().catch(() => {});
+  return J({ id });
+}
+
+// ---------------- 1.3.7: YouTube and TikTok — the app sends clips there itself after the player connects once ----------------
+// The keys that must stay secret live here; the app gets the long-lived token once (to keep on the PC) and asks here for fresh ones.
+const LINKS = {
+  yt: { on: (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
+    q: (env, red, state) => ({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: red, response_type: 'code', scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', state, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' }),
+    ex: (env, red, code) => ({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: red }),
+    rf: (env, rt) => ({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, grant_type: 'refresh_token', refresh_token: rt }) },
+  tiktok: { on: (env) => !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET), auth: 'https://www.tiktok.com/v2/auth/authorize/', token: 'https://open.tiktokapis.com/v2/oauth/token/',
+    q: (env, red, state) => ({ client_key: env.TIKTOK_CLIENT_KEY, redirect_uri: red, response_type: 'code', scope: 'user.info.basic,video.upload', state }),
+    ex: (env, red, code) => ({ client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: red }),
+    rf: (env, rt) => ({ client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, grant_type: 'refresh_token', refresh_token: rt }) },
+};
+const linkRed = (env, url, k) => `${env.OAUTH_ORIGIN || url.origin}/auth/${k}/callback`;
+async function linkStart(env, k, url) {
+  const L0 = LINKS[k]; if (!L0.on(env)) return donePage(false, k === 'yt' ? 'YouTube is not ready in Qumrh yet.' : 'TikTok is not ready in Qumrh yet.');
+  const state = clean(url.searchParams.get('s'), 64); if (!/^[A-Za-z0-9]{24,64}$/.test(state)) return J({ error: 'bad state' }, 400);
+  await env.DB.prepare('INSERT OR REPLACE INTO link_states (state, created, kind, data) VALUES (?, ?, ?, NULL)').bind(state, now(), k).run();
+  return Response.redirect(`${L0.auth}?${new URLSearchParams(L0.q(env, linkRed(env, url, k), state))}`, 302);
+}
+async function linkCallback(env, k, url) {
+  const L0 = LINKS[k], state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
+  const st = await env.DB.prepare('SELECT created FROM link_states WHERE state = ? AND kind = ?').bind(state, k).first();
+  if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This link expired. Try again from Qumrh.');
+  const tr = await fetch(L0.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(L0.ex(env, linkRed(env, url, k), code)) });
+  const tj = await tr.json().catch(() => ({})), tok = tj.data || tj;
+  if (!tok.access_token) return donePage(false, 'The connection was not accepted.');
+  let name = '';
+  try {
+    if (k === 'yt') { const r = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { authorization: 'Bearer ' + tok.access_token } }).then((x) => x.json()); name = (r.items && r.items[0] && r.items[0].snippet.title) || ''; }
+    else { const r = await fetch('https://open.tiktokapis.com/v2/user/info/?fields=display_name', { headers: { authorization: 'Bearer ' + tok.access_token } }).then((x) => x.json()); name = (r.data && r.data.user && r.data.user.display_name) || ''; }
+  } catch {}
+  await env.DB.prepare('UPDATE link_states SET data = ? WHERE state = ?').bind(JSON.stringify({ access: tok.access_token, refresh: tok.refresh_token || '', expires: now() + (Number(tok.expires_in) || 3600) * 1000, name, openid: tok.open_id || '' }), state).run();
+  return donePage(true, k === 'yt' ? 'YouTube is connected to Qumrh. You can go back to the app.' : 'TikTok is connected to Qumrh. You can go back to the app.');
+}
+async function linkPoll(env, url) {
+  const state = url.searchParams.get('s') || '';
+  const r = await env.DB.prepare('SELECT data, created FROM link_states WHERE state = ?').bind(state).first();
+  if (!r || now() - r.created > 20 * 60e3) return J({ error: 'expired' }, 404);
+  if (!r.data) return J({ waiting: true });
+  await env.DB.prepare('DELETE FROM link_states WHERE state = ?').bind(state).run();
+  return J(JSON.parse(r.data));
+}
+async function linkRefresh(env, req, k) {
+  const L0 = LINKS[k]; if (!L0.on(env)) return J({ error: 'off' }, 400);
+  const b = await req.json().catch(() => ({})); if (!b.refresh) return J({ error: 'no token' }, 400);
+  const tr = await fetch(L0.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(L0.rf(env, String(b.refresh).slice(0, 2000))) });
+  const tj = await tr.json().catch(() => ({})), tok = tj.data || tj;
+  if (!tok.access_token) return J({ error: 'refused' }, 401);
+  return J({ access: tok.access_token, refresh: tok.refresh_token || b.refresh, expires: now() + (Number(tok.expires_in) || 3600) * 1000 });
+}
+
 // ---------------- API ----------------
 export async function social(req, env, url, ctx) {
   const p = url.pathname, origin = url.origin, M = req.method;
@@ -682,9 +761,45 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
   if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
+  if (p === '/api/s/config') return J({ discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) });
+  if (p === '/api/s/crash' && M === 'POST') return crashIn(env, req);
+  if ((m = /^\/auth\/(yt|tiktok)\/(start|callback)$/.exec(p))) return m[2] === 'start' ? linkStart(env, m[1], url) : linkCallback(env, m[1], url);
+  if (p === '/auth/link/poll') return linkPoll(env, url);
+  if (p === '/api/s/yt/token' && M === 'POST') return linkRefresh(env, req, 'yt');
+  if (p === '/api/s/tiktok/token' && M === 'POST') return linkRefresh(env, req, 'tiktok');
+  if ((m = /^\/api\/s\/invite\/([A-Za-z0-9]{4,12})$/.exec(p)) && M === 'GET') {
+    const u = await env.DB.prepare('SELECT handle, name, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(m[1].toUpperCase()).first();
+    return u ? J({ handle: u.handle, name: u.name, avatar: u.avatar ? media(origin, u.avatar) : '' }) : J({ error: 'not found' }, 404);
+  }
   if (p.startsWith('/api/s/admin/')) return admin(req, env, url);
   const uid = await who(env, req);
   const need = () => J({ error: 'sign in first' }, 401);
+
+  // 1.3.7: invite a friend — every account has a short code; a new account (first 7 days) can enter one: both get points and a badge
+  if (p === '/api/s/me/invite' && M === 'GET') {
+    if (!uid) return need();
+    let r = await env.DB.prepare("SELECT invite, invited_by, created FROM users WHERE id = ?").bind(uid).first();
+    if (!r.invite) { for (let i = 0; i < 5; i++) { const c = rnd(6).toUpperCase(); const ok = await env.DB.prepare("UPDATE users SET invite = ? WHERE id = ? AND COALESCE(invite, '') = '' AND NOT EXISTS (SELECT 1 FROM users WHERE invite = ?)").bind(c, uid, c).run().catch(() => null); if (ok && ok.meta && ok.meta.changes) break; } r = await env.DB.prepare('SELECT invite, invited_by, created FROM users WHERE id = ?').bind(uid).first(); }
+    const n = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE invited_by = ?').bind(uid).first();
+    const by = r.invited_by ? await env.DB.prepare('SELECT handle, name FROM users WHERE id = ?').bind(r.invited_by).first() : null;
+    return J({ code: r.invite, link: `${env.SITE_URL || origin}/i/${r.invite}`, count: n ? n.n : 0, xp: INVITE_XP, canEnter: !r.invited_by && now() - r.created < 7 * 864e5, invitedBy: by ? { handle: by.handle, name: by.name } : null });
+  }
+  if (p === '/api/s/me/invite' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})), code = String(b.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    const me = await env.DB.prepare('SELECT invited_by, created FROM users WHERE id = ?').bind(uid).first();
+    if (me.invited_by) return J({ error: 'already' }, 409);
+    if (now() - me.created > 7 * 864e5) return J({ error: 'too late' }, 409);
+    const from = await env.DB.prepare('SELECT id, handle, name FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
+    if (!from) return J({ error: 'no such code' }, 404);
+    if (from.id === uid) return J({ error: 'own code' }, 400);
+    const ch = await env.DB.prepare("UPDATE users SET invited_by = ? WHERE id = ? AND COALESCE(invited_by, '') = ''").bind(from.id, uid).run();
+    if (!ch.meta || !ch.meta.changes) return J({ error: 'already' }, 409);
+    await Promise.all([addXp(env, uid, INVITE_XP), addXp(env, from.id, INVITE_XP),
+      env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), from.id, uid, 'invite', '', String(INVITE_XP), now()).run().catch(() => {})]);
+    await Promise.all([achCheck(env, uid), achCheck(env, from.id)]);
+    return J({ ok: true, from: { handle: from.handle, name: from.name }, xp: INVITE_XP });
+  }
 
   // 1.3.7: what the app did today (a game played, a montage, a vertical video, an edit) → achievements and challenges
   if (p === '/api/s/me/act' && M === 'POST') {
@@ -1283,6 +1398,29 @@ export async function social(req, env, url, ctx) {
   return J({ error: 'not found' }, 404);
 }
 
+// qumrh.com/i/<code>: "<name> invited you" — download Qumrh, make an account, enter the code (both get points and a badge)
+async function invitePage(env, url, code) {
+  await schema(env);
+  const u = await env.DB.prepare('SELECT name, handle, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
+  const name = u ? u.name : 'Qumrh', av = u && u.avatar ? media(url.origin, u.avatar) : `${url.origin}/icon.png`;
+  const t = { ar: [`${u ? esc(u.name) : 'صاحبك'} بيدعوك لـ Qumrh`, 'سجّل أحلى لحظاتك في الألعاب ببلاش. اعمل حساب في البرنامج وحط الكود ده خلال أسبوع، وانتو الاتنين هتاخدوا نقاط وشارة.', 'حمّل Qumrh ببلاش', 'كود الدعوة', 'انسخ', 'اتنسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صاحبك» ← حط الكود'],
+    en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
+<meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png">
+<style>@font-face{font-family:Q;src:url(/fonts/alexandria.woff) format('woff');font-display:swap}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(80% 60% at 50% 0%,rgba(255,201,60,.16),transparent 60%),#0b0b0d;color:#f4f4f5;font-family:Q,system-ui,sans-serif;padding:24px}
+.c{width:min(460px,100%);text-align:center;padding:34px 26px;border-radius:24px;background:#141417;border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.av{width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px #ffc93c,0 0 40px rgba(255,201,60,.35)}h1{font-size:24px;margin:18px 0 8px}p{color:#a1a1aa;line-height:1.7;margin:0 0 22px}
+.k{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 18px}.k b{font:800 30px ui-monospace,monospace;letter-spacing:.18em;color:#ffc93c;direction:ltr}.k button{border:1px solid rgba(255,255,255,.15);background:none;color:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit}
+.d{display:inline-flex;align-items:center;gap:8px;padding:14px 26px;border-radius:14px;background:linear-gradient(180deg,#ffd34d,#f2b61a);color:#17120a;font-weight:800;text-decoration:none}.h{font-size:12.5px;color:#71717a;margin-top:18px}.lg{position:fixed;top:14px;inset-inline-end:14px;background:none;border:1px solid rgba(255,255,255,.15);color:#ccc;border-radius:99px;padding:5px 12px;cursor:pointer}</style></head>
+<body><button class="lg" id="lg">English</button><div class="c"><img class="av" src="${esc(av)}" alt=""><h1 id="t0"></h1><p id="t1"></p><small id="t3" style="color:#71717a"></small><div class="k"><b>${esc(code)}</b><button id="cp"></button></div><a class="d" id="t2" href="/#get"></a><div class="h" id="t6"></div></div>
+<script>const T=${JSON.stringify(t)};let L=navigator.language&&!/^ar/i.test(navigator.language)?'en':'ar';try{const q=localStorage.getItem('lang');if(q==='ar'||q==='en')L=q}catch(e){}
+function paint(){document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';['t0','t1','t2','t3','t6'].forEach(function(k){document.getElementById(k).textContent=T[L][Number(k.slice(1))]});document.getElementById('cp').textContent=T[L][4];document.getElementById('lg').textContent=L==='ar'?'English':'العربية'}
+document.getElementById('lg').onclick=function(){L=L==='ar'?'en':'ar';try{localStorage.setItem('lang',L)}catch(e){}paint()};
+document.getElementById('cp').onclick=function(){try{navigator.clipboard.writeText(${JSON.stringify(code)});this.textContent=T[L][5]}catch(e){}};
+try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint();</script></body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
 export async function socialPage(req, env, url) {
   const p = url.pathname; let m;
@@ -1310,7 +1448,9 @@ export async function socialPage(req, env, url) {
       thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-6.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
+  if ((m = /^\/i\/([A-Za-z0-9]{4,12})$/.exec(p)) && req.method === 'GET') return invitePage(env, url, m[1].toUpperCase());
   if (p === '/explore') m = ['', 'x', 'explore'];
+  else if ((m = /^\/@([^/]{1,120})$/.exec(p))) m = ['', 'u', m[1]]; // qumrh.com/@handle: a player's page, the short way
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
@@ -1653,6 +1793,18 @@ async function admin(req, env, url) {
     }
   }
   // the log (owner, and accounts allowed to read it)
+  // 1.3.7: crash reports players agreed to send — grouped by what went wrong, newest first
+  if (p === 'crashes' && M === 'GET') {
+    const since = now() - 30 * 864e5;
+    const [groups, list] = await Promise.all([
+      env.DB.prepare("SELECT sig, kind, MAX(msg) msg, COUNT(*) n, COUNT(DISTINCT ip) people, MAX(created) last, MAX(version) version FROM crashes WHERE created > ? AND status != 'done' GROUP BY sig ORDER BY n DESC LIMIT 60").bind(since).all(),
+      env.DB.prepare('SELECT id, created, version, kind, msg, sig, status FROM crashes ORDER BY created DESC LIMIT 80').all()]);
+    return J({ groups: groups.results || [], list: list.results || [] });
+  }
+  if ((m = /^crashes\/([A-Za-z0-9]+)$/.exec(p))) {
+    if (M === 'GET') { const r = await env.DB.prepare('SELECT * FROM crashes WHERE id = ?').bind(m[1]).first(); return r ? J({ crash: r }) : J({ error: 'not found' }, 404); }
+    if (M === 'POST') { const b = await req.json().catch(() => ({})); const r = await env.DB.prepare('SELECT sig FROM crashes WHERE id = ?').bind(m[1]).first(); if (r) await env.DB.prepare('UPDATE crashes SET status = ? WHERE sig = ?').bind(b.status === 'done' ? 'done' : 'new', r.sig).run(); return J({ ok: true }); }
+  }
   if (p === 'logs' && M === 'GET') {
     const q = clean(url.searchParams.get('q'), 60).toLowerCase(), before = Number(url.searchParams.get('before')) || now() + 1, act = clean(url.searchParams.get('action'), 30);
     const where = ['a.at < ?'], args = [before];

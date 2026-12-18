@@ -26,6 +26,11 @@ function bufDir(s) {
   return dir;
 }
 
+// which graphics card family an encoder id belongs to, and the ids for each format
+const encFamily = (id) => { const x = String(id || ''); return /nvenc/.test(x) ? 'nvenc' : /amf/.test(x) ? 'amf' : /qsv/.test(x) ? 'qsv' : /x264/.test(x) ? 'x264' : ''; };
+const FMT_IDS = { hevc: { nvenc: 'obs_nvenc_hevc_tex', amf: 'h265_texture_amf', qsv: 'obs_qsv11_hevc' }, av1: { nvenc: 'obs_nvenc_av1_tex', amf: 'av1_texture_amf', qsv: 'obs_qsv11_av1' } };
+const FMT_RATE = { hevc: 0.65, av1: 0.55 }; // the same picture quality needs less data: clips come out that much smaller
+
 class Recorder extends EventEmitter {
   constructor() {
     super();
@@ -299,8 +304,8 @@ class Recorder extends EventEmitter {
       `work=${path.join(require('electron').app.getPath('userData'))}`, `dir=${bufDir(s)}`,
       `window=${s.captureWindow || ''}`, `pics=${pics.length}`, ...pics.map((p, i) => `pic.${i}=${p.line}`), `fps=${s.fps}`, `kbps=${s.bitrate * 1000}`,
       `cursor=${s.showCursor ? 1 : 0}`, `noise=${s.audio.noiseSuppression ? 1 : 0}`,
-      `encoder=${({ h264_nvenc: 'obs_nvenc_h264_tex', h264_amf: 'h264_texture_amf', h264_qsv: 'obs_qsv11_v2', libx264: 'obs_x264' })[s.encoder] || 'auto'}`,
-      `gpu=${this.forceAutoGpu ? 'auto' : (({ h264_nvenc: 'nvenc', h264_amf: 'amf', h264_qsv: 'qsv', libx264: 'x264', obs_nvenc_h264_tex: 'nvenc', h264_texture_amf: 'amf', obs_qsv11_v2: 'qsv', obs_x264: 'x264' })[s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)] || 'auto')}`,
+      `encoder=${this.encoderId(s)}`, `kbps_fmt=${Math.round(s.bitrate * 1000 * (FMT_RATE[this.fmtWanted(s)] || 1))}`,
+      `gpu=${this.forceAutoGpu ? 'auto' : (encFamily(s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)) || 'auto')}`,
     ];
     for (const a of audioInputs) {
       if (a.mode === 'silence') continue;
@@ -367,6 +372,7 @@ class Recorder extends EventEmitter {
     } else if (/ddagrab|DXGI|Desktop Duplication/i.test(err) && this.capture === 'ddagrab') {
       this.capture = 'gdigrab';
     }
+    if (this.retries === 2) this.emit('problem', { kind: 'engine', msg: `${this.engine === 'obs' ? 'capture engine' : 'ffmpeg'} stopped 3 times (${code}): ${String(err || '').slice(-300)}`, info: { capture: this.capture || '', perApp: !!this.perApp } });
     this.restart(this.retries++ < 5 ? 1500 : 15000);
   }
 
@@ -396,12 +402,21 @@ class Recorder extends EventEmitter {
   }
 
   /** The FFmpeg name of the GPU encoder in use (for exporting / compressing in the editor). */
-  ffEncoder() { return ({ obs_nvenc_h264_tex: 'h264_nvenc', h264_texture_amf: 'h264_amf', obs_qsv11_v2: 'h264_qsv', obs_x264: 'libx264' })[this.encoder] || this.encoder; }
+  // exports and shares are always H.264 (plays everywhere), on the same graphics card that records
+  ffEncoder() { return ({ nvenc: 'h264_nvenc', amf: 'h264_amf', qsv: 'h264_qsv', x264: 'libx264' })[encFamily(this.encoder)] || this.encoder || 'libx264'; }
+  // 1.3.7: H.264, HEVC or AV1. A card that can't do the chosen format records H.264 by itself (the engine tries it next).
+  fmtWanted(s) { return ['hevc', 'av1'].includes(s.videoFormat) && !this.fmtFailed ? s.videoFormat : 'h264'; }
+  encoderId(s) {
+    const fam = encFamily(s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)), f = this.fmtWanted(s);
+    if (f !== 'h264' && FMT_IDS[f][fam]) return FMT_IDS[f][fam];
+    return ({ h264_nvenc: 'obs_nvenc_h264_tex', h264_amf: 'h264_texture_amf', h264_qsv: 'obs_qsv11_v2', libx264: 'obs_x264' })[s.encoder] || 'auto';
+  }
+  get format() { return /hevc|h265/.test(this.encoder || '') ? 'hevc' : /av1/.test(this.encoder || '') ? 'av1' : 'h264'; }
 
   status() {
     return { running: this.running, engine: this.engine || 'ffmpeg', encoder: this.encoder, capture: this.capture, tracks: this.tracks.map((t) => this.trackName(t)), voiceName: this.voiceName || '',
       recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid,
-      screen: this.running && this.liveScreen != null ? this.liveScreen : null, screens: this.displays().length };
+      screen: this.running && this.liveScreen != null ? this.liveScreen : null, screens: this.displays().length, format: this.format, formatWanted: this.fmtWanted(settings.load()) };
   }
 
   /** capture card: let it go for the app's live preview (on = hold off), or take it back. */
@@ -506,7 +521,7 @@ class Recorder extends EventEmitter {
       const want = []; for (const v of segs) for (const j of [v.i + D, v.i + D + 1]) if (have.has(j) && !want.includes(have.get(j))) want.push(have.get(j));
       if (want.length) aList = mk(want); else ss = 0;
     }
-    const meta = ['-metadata:s:v:0', 'handler_name=Video'];
+    const meta = ['-metadata:s:v:0', 'handler_name=Video', ...(this.format === 'hevc' ? ['-tag:v', 'hvc1'] : [])]; // hvc1: the tag Windows and browsers play
     const inputs = ['-f', 'concat', '-safe', '0', '-i', vList];
     let maps = ['-map', '0:v'];
     if (!this.audioTag && this.tracks.length) { // main engine: sound is inside the same pieces, already in sync

@@ -49,7 +49,7 @@ const I = {
 };
 const vb = (u) => u && u.verified ? '<svg class="vb" viewBox="0 0 24 24" width="17" height="17"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>' : '';
 const rb = (u) => u && u.role === 'dev' ? '<span class="rb dev" title="Qumrh developer"><svg viewBox="0 0 24 24" width="11" height="11"><path d="m9 8-4 4 4 4M15 8l4 4-4 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : u && u.role === 'team' ? '<span class="rb team">Qumrh team</span>' : '';
-const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}`;
+const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}`;
 const FR = ['ember', 'gold', 'neon', 'rewind', 'aurora', 'royal', 'inferno', 'legend', 'staff', 'founder', 'og'];
 const av = (u) => (u && FR.includes(u.frame) ? `<span class="avf fr-${u.frame}">${av0(u)}</span>` : av0(u));
 const RX = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
@@ -135,7 +135,9 @@ const GID = { riot: 'Riot ID', steam: 'Steam', epic: 'Epic Games', psn: 'PlaySta
 // #hashtags in titles and comments open the hashtag's page
 const tagL = (h) => h.replace(/(^|[^\p{L}\p{N}_&])#([\p{L}\p{N}_]{2,30})/gu, (a, pre, t) => `${pre}<a class="tagl" href="/t/${encodeURIComponent(t)}"><bdi>#${t}</bdi></a>`);
 const tile = (p) => `<a class="tile" href="/p/${e(p.id)}"><div class="th">${p.thumb ? `<img src="${e(p.thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${p.dur ? `<span class="d">${dur(p.dur)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="lk">${p.vis === 'unlisted' ? I.link : p.vis === 'followers' ? I.users : I.lock}</span>` : ''}</div><b dir="auto">${e(p.title || p.game || '—')}</b><span>${n(p.views)} ${L('views')} · ${ago(p.created)}</span></a>`;
-const [, kind, rawId] = location.pathname.split('/');
+// qumrh.com/@handle is the same page as /u/handle (the short link players put in their bio)
+let [, kind, rawId] = location.pathname.split('/');
+if (kind && kind[0] === '@') { rawId = kind.slice(1); kind = 'u'; }
 const id = (() => { try { return decodeURIComponent(rawId || ''); } catch (x) { return rawId || ''; } })();
 
 function followBtn(uid, on, onChange) {
@@ -224,6 +226,23 @@ function trList(u) {
   const close = () => d.remove(); $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); };
   document.addEventListener('keydown', function k(ev) { if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
 }
+// ---------- achievements on the profile (the same medals as in the app) ----------
+const ACHN = { first_post: ['أول بوست', 'First post'], posts_10: ['صانع محتوى', 'Creator'], posts_50: ['ماكينة لقطات', 'Clip machine'], posts_200: ['أسطورة الأرشيف', 'Archive legend'], likes_100: ['محبوب', 'Loved'], likes_1000: ['نجم المجتمع', 'Community star'],
+  views_1000: ['متشاف', 'Getting seen'], views_10000: ['ترند', 'Trending'], games_5: ['متعدد المواهب', 'All-rounder'], fans_10: ['أول جمهور', 'First fans'], fans_100: ['مؤثر', 'Influencer'], talk_25: ['اجتماعي', 'Social'], montage: ['المخرج', 'Director'],
+  vertical: ['تيك توكر', 'Shorts maker'], editor: ['المونتير', 'Editor'], streak_7: ['أسبوع نار', 'Week on fire'], streak_30: ['مدمن', 'No days off'], invite_1: ['جاب صاحبه', 'Brought a friend'], invite_10: ['قائد الشلة', 'Squad leader'], invited: ['جه بدعوة', 'Invited'] };
+const TIERC = { bronze: '#d08a4e', silver: '#c3ccd8', gold: '#ffc93c', legend: '#b98aff' };
+const achNm = (id) => (/^s\d{4}q\d$/.test(id) ? (lang === 'ar' ? 'الموسم ' : 'Season ') + ((Number(id.slice(1, 5)) - 2026) * 4 + Number(id.slice(6)) - 3) : (ACHN[id] || [id, id])[lang === 'ar' ? 0 : 1]);
+const medal = (id, tier) => { const c = TIERC[/^s\d{4}q\d$/.test(id) ? 'legend' : tier] || TIERC.bronze; return `<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29z" fill="${c}" stroke="rgba(255,255,255,.45)" stroke-width="2"/><path d="M32 11 50 21.5v21L32 53 14 42.5v-21z" fill="rgba(8,8,10,.35)"/><path d="m32 21 3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L32 37.5l-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1z" fill="#fff"/></svg>`; };
+function showcase(u) {
+  const a = u.ach; if (!a) return '';
+  const all = [...(a.list || []), ...(a.seasons || [])];
+  const pick = ((a.showcase && a.showcase.ach) || []).map((id) => all.find((x) => x.id === id) || { id });
+  const post = a.showcase && a.showcase.post;
+  const rest = all.filter((x) => !pick.some((y) => y.id === x.id)).slice(0, 12);
+  if (!pick.length && !post && !all.length) return '';
+  return `<div class="shc">${pick.length || post ? `<div class="shc-top">${pick.map((x) => `<div class="shc-m">${medal(x.id, x.tier)}<b>${e(achNm(x.id))}</b></div>`).join('')}${post ? `<a class="shc-f" href="/p/${e(post.id)}">${post.thumb ? `<img src="${e(post.thumb)}" alt="" loading="lazy">` : ''}<span>★ ${lang === 'ar' ? 'لقطة مميزة' : 'Featured clip'}</span><b dir="auto">${e(post.title || '')}</b></a>` : ''}</div>` : ''}
+    ${rest.length ? `<div class="shc-all"><em>${lang === 'ar' ? 'الإنجازات' : 'Achievements'} <i>${n(all.length)}</i></em>${rest.map((x) => `<span title="${e(achNm(x.id))}">${medal(x.id, x.tier)}</span>`).join('')}</div>` : ''}</div>`;
+}
 async function pageUser() {
   let r; try { r = await api('GET', '/api/s/u/' + encodeURIComponent(id)); } catch (x) { $m.innerHTML = `<div class="empty"><h2>${L('nf_u')}</h2></div>${promo()}`; return; }
   const u = r.user;
@@ -232,6 +251,7 @@ async function pageUser() {
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); });
   $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<span class="lvc" title="${e(L('lv_left').replace('{n}', n(u.level.to - u.level.xp)).replace('{l}', u.level.level + 1))}">Lv ${u.level.level}</span>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
     <div class="st"><div><b>${n(u.posts)}</b><span>${L('clips')}</span></div>${u.followersLabel && !u.isMe ? `<div><b class="fl-lab" dir="auto">${e(u.followersLabel)}</b><span>${L('followers')}</span></div>` : u.followers === null ? '' : `<div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div>`}<div><b>${n(u.following)}</b><span>${L('following2')}</span></div><div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div></div>
+    ${showcase(u)}
     ${u.isMe ? `<div class="ptabs"><button type="button" class="on" data-pt="c">${L('t_clips')}</button><button type="button" data-pt="s">${L('t_saved')}</button></div>` : ''}
     <div class="pgrid"><div class="grid" id="pgrid">${r.posts.map(tile).join('') || `<p class="empty">${L('no_clips')}</p>`}</div></div>${promo()}`;
   fb.bind($m);

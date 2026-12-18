@@ -21,6 +21,9 @@ const ACH_META = {
   editor: ['المونتير', 'Editor', 'عدّل لقطة واحفظها', 'Edit and save a clip', 'cut'],
   streak_7: ['أسبوع نار', 'Week on fire', 'العب {n} أيام ورا بعض', 'Play {n} days in a row', 'flame'],
   streak_30: ['مدمن', 'No days off', 'العب {n} يوم ورا بعض', 'Play {n} days in a row', 'flame'],
+  invite_1: ['جاب صاحبه', 'Brought a friend', 'ادعُ صاحب يعمل حساب بكودك', 'Invite a friend who signs up with your code', 'gift'],
+  invite_10: ['قائد الشلة', 'Squad leader', 'ادعُ {n} أصحاب', 'Invite {n} friends', 'gift'],
+  invited: ['جه بدعوة', 'Invited', 'ادخل بكود دعوة من صاحبك', 'Join with a friend’s invite code', 'gift'],
 };
 const CHAL_META = {
   post3: ['انشر {n} لقطات الأسبوع ده', 'Post {n} clips this week'], likes20: ['اجمع {n} لايك الأسبوع ده', 'Get {n} likes this week'], comment5: ['اكتب {n} تعليقات', 'Write {n} comments'],
@@ -39,13 +42,14 @@ const GLYPH = {
   phone: '<rect x="26" y="21" width="12" height="22" rx="2.8" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M30.5 39h3" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
   cut: '<circle cx="25" cy="25" r="3.6" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="25" cy="39" r="3.6" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M42 23 28 34M34.5 33.5 42 41" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
   flame: '<path d="M32 20c1 5 7 7.5 7 14a7 7 0 0 1-14 0c0-3 1.4-5 3-6.4.3 2.4 1.4 3.7 2.8 4.1C30.4 28 31 24.5 32 20z" fill="#fff"/>',
+  gift: '<rect x="21" y="29" width="22" height="13" rx="2" fill="#fff"/><rect x="19.5" y="24.5" width="25" height="5.5" rx="1.5" fill="#fff"/><path d="M32 24.5V42" stroke="rgba(0,0,0,.35)" stroke-width="2.6"/><path d="M32 24.5c-2-4.5-8-5-8-1.5 0 2 4 1.5 8 1.5zm0 0c2-4.5 8-5 8-1.5 0 2-4 1.5-8 1.5z" fill="#fff"/>',
   star: '<path d="m32 21 3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L32 37.5l-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1z" fill="#fff"/>',
 };
 const achIsSeason = (id) => /^s\d{4}q\d$/.test(id);
 const achSeasonN = (id) => (Number(id.slice(1, 5)) - 2026) * 4 + Number(id.slice(6)) - 3;
 const achName = (id) => (achIsSeason(id) ? AL(`الموسم ${achSeasonN(id)}`, `Season ${achSeasonN(id)}`) : ACH_META[id] ? AL(ACH_META[id][0], ACH_META[id][1]) : id);
 const achDesc = (id, n) => (achIsSeason(id) ? AL('أكمل 6 تحديات أسبوعية في الموسم', 'Finish 6 weekly challenges in the season') : ACH_META[id] ? AL(ACH_META[id][2], ACH_META[id][3]).replace('{n}', nfmt(n || 0)) : '');
-const ACH_TIERS = { first_post: 'bronze', posts_10: 'silver', posts_50: 'gold', posts_200: 'legend', likes_100: 'silver', likes_1000: 'gold', views_1000: 'silver', views_10000: 'gold', games_5: 'silver', fans_10: 'bronze', fans_100: 'gold', talk_25: 'bronze', montage: 'bronze', vertical: 'bronze', editor: 'bronze', streak_7: 'gold', streak_30: 'legend' };
+const ACH_TIERS = { first_post: 'bronze', posts_10: 'silver', posts_50: 'gold', posts_200: 'legend', likes_100: 'silver', likes_1000: 'gold', views_1000: 'silver', views_10000: 'gold', games_5: 'silver', fans_10: 'bronze', fans_100: 'gold', talk_25: 'bronze', montage: 'bronze', vertical: 'bronze', editor: 'bronze', streak_7: 'gold', streak_30: 'legend', invite_1: 'silver', invite_10: 'legend', invited: 'bronze' };
 const achTier = (id, tier) => (achIsSeason(id) ? 'legend' : tier || ACH_TIERS[id] || 'bronze');
 /** The medal: a hexagon in the tier's colour with the achievement's picture (grey when still locked). */
 function achMedal(id, tier, size = 56, locked = false) {
@@ -81,10 +85,47 @@ async function achInto(grid, u) {
         <span>${a.season.got ? AL('أخدت شارة الموسم ده', 'You earned this season’s badge') : AL(`أكمل ${a.season.need} تحديات أسبوعية قبل ما الموسم يخلص عشان شارته`, `Finish ${a.season.need} weekly challenges before the season ends for its badge`)}</span>
         <div class="ach-pb"><i style="width:${Math.max(3, Math.round((Math.min(a.season.done, a.season.need) / a.season.need) * 100))}%"></i></div><em class="num">${Math.min(a.season.done, a.season.need)} / ${a.season.need} · ${ends(a.season.ends)}</em></div></section>
     </div>` : ''}
+    ${u.isMe ? '<div id="ach-inv"></div>' : ''}
     <header class="ach-h"><b>${AL('الإنجازات', 'Achievements')}</b><span class="num">${got} / ${all + (a.seasons || []).length}</span>${u.isMe ? `<button class="btn sm" id="ach-sc">${AL('اختار اللي يظهر في بروفايلك', 'Pick your showcase')}</button>` : ''}</header>
     ${(a.seasons || []).length ? `<div class="ach-seasons">${a.seasons.map((x) => `<div class="ach-sb">${achMedal(x.id, 'legend', 40)}<span>${esc(achName(x.id))}</span></div>`).join('')}</div>` : ''}
     <div class="ach-list">${list.map(card).join('') || `<div class="cm-empty wide"><h3>${AL('لسه مفيش إنجازات', 'No achievements yet')}</h3></div>`}</div></div>`;
   if ($('#ach-sc', grid)) $('#ach-sc', grid).onclick = () => achShowcaseEdit(u, a);
+  if ($('#ach-inv', grid)) achInvite($('#ach-inv', grid));
+}
+
+// ---------- invite a friend: your code and link; a new account can enter a friend's code in its first week ----------
+async function achInvite(box) {
+  let r; try { r = await call('cm:api', 'GET', '/api/s/me/invite'); } catch (e) { box.remove(); return; }
+  const paint = () => {
+    box.className = 'inv-card';
+    box.innerHTML = `<div class="inv-ic">${achMedal('invite_1', 'silver', 54)}</div>
+      <div class="inv-main"><b>${AL('ادعُ صاحبك', 'Invite a friend')}</b>
+        <span>${AL(`ابعتله اللينك. لما يعمل حساب ويحط كودك، انتو الاتنين هتاخدوا ${r.xp} نقطة وشارة.`, `Send them the link. When they sign up and enter your code, you both get ${r.xp} points and a badge.`)}</span>
+        <div class="inv-row"><code class="inv-code" dir="ltr">${esc(r.code)}</code><input class="inv-link" dir="ltr" readonly value="${esc(r.link)}"><button class="btn sm brass" id="inv-copy">${AL('انسخ اللينك', 'Copy link')}</button></div>
+        <em class="inv-n">${r.count ? AL(`دعيت <b class="num">${nfmt(r.count)}</b> ${r.count === 1 ? 'صاحب' : 'أصحاب'}`, `You invited <b class="num">${nfmt(r.count)}</b> ${r.count === 1 ? 'friend' : 'friends'}`) : AL('لسه مدعيتش حد', 'You haven’t invited anyone yet')}${r.invitedBy ? ` · ${AL('انت جيت بدعوة من', 'You were invited by')} <b dir="auto">${esc(r.invitedBy.name)}</b>` : ''}</em>
+        ${r.canEnter ? `<div class="inv-enter"><span>${AL('صاحبك دعاك؟ حط كوده:', 'A friend invited you? Enter their code:')}</span><input id="inv-in" dir="ltr" maxlength="12" placeholder="ABC123" autocomplete="off" spellcheck="false"><button class="btn sm" id="inv-go">${AL('تأكيد', 'Confirm')}</button></div>` : ''}
+      </div>`;
+    $('#inv-copy', box).onclick = async () => { await call('share:copyText', r.link).catch(() => {}); flash(AL('اتنسخ اللينك، ابعته لصاحبك', 'Link copied — send it to your friend'), 2200); };
+    const inp = $('#inv-in', box);
+    if (inp) {
+      inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      const go = async () => {
+        const code = inp.value.trim(); if (code.length < 4) return inp.focus();
+        $('#inv-go', box).disabled = true;
+        try {
+          const x = await call('cm:api', 'POST', '/api/s/me/invite', { code });
+          flash(AL(`تمام! انت و${x.from.name} خدتوا ${x.xp} نقطة`, `Done! You and ${x.from.name} got ${x.xp} points`), 3500);
+          r = await call('cm:api', 'GET', '/api/s/me/invite'); paint(); if (typeof achPoll === 'function') achPoll();
+        } catch (e) {
+          const m = String(e.message || '');
+          flash(/no such/.test(m) ? AL('الكود ده مش موجود', 'That code doesn’t exist') : /own/.test(m) ? AL('ده كودك انت 🙂', 'That’s your own code 🙂') : /late/.test(m) ? AL('الكود بيتحط في أول أسبوع من الحساب بس', 'Codes can only be entered in an account’s first week') : /already/.test(m) ? AL('انت حاطط كود قبل كده', 'You already entered a code') : friendly(m), 3500, { kind: 'err' });
+          $('#inv-go', box).disabled = false;
+        }
+      };
+      $('#inv-go', box).onclick = go; inp.onkeydown = (ev) => { if (ev.key === 'Enter') go(); };
+    }
+  };
+  paint();
 }
 
 // ---------- showcase: three medals and a clip at the top of the profile ----------

@@ -73,6 +73,9 @@ function defaults() {
     soundCue: true,
     uiSounds: true,            // interface sounds (the tape rewind of the sign-in, the logo turn)
     closeSave: 300,              // when a game closes (or crashes): keep its last N seconds (0 = off)
+    discordStatus: true,
+  videoFormat: 'h264', // 'h264' | 'hevc' | 'av1' (1.3.7)
+  crashReports: 'ask', // 'ask' | 'always' | 'never'         // "Playing FC 27 · Clipping with Qumrh" on the player's Discord profile while a game is played
     autoKills: true,             // a clip by itself for kills in Counter-Strike 2 and League of Legends
     pauseOnBattery: false,       // laptops: instant replay stops while unplugged and comes back when plugged in
     noOverlap: true,             // a new clip never repeats footage already in the previous one

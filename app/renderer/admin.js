@@ -29,6 +29,7 @@ const ICA = {
   community: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="M18 11v2M18 19v2M22.3 13.5l-1.7 1M15.4 17.5l-1.7 1M22.3 18.5l-1.7-1M15.4 14.5l-1.7-1"/></svg>',
   tickets: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1a2 2 0 0 1 0-4 2 2 0 0 1 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M14 5v14" stroke-dasharray="2 2.5"/></svg>',
   links: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  crashes: '<svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
   logs: '<svg viewBox="0 0 24 24"><path d="M8 4h11v16H8zM5 7v13M8 9h8M8 13h8M8 17h5"/></svg>',
   verify: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.4 1.8-1 2.8 1 2.8-2.4 1.8-.9 2.9-3-.2L12 21.5l-2.4-1.8-3 .2-.9-2.9-2.4-1.8 1-2.8-1-2.8 2.4-1.8.9-2.9 3 .2z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>',
   key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l2 2M15 7l2 2"/></svg>',
@@ -41,7 +42,7 @@ const USER_PERMS = ['edit_users', 'change_handles', 'verify_users', 'ban_users',
 const TAB_PERM = { verify: 'verify_users', overview: 'view_stats', tickets: 'manage_tickets', reports: 'manage_reports', clips: 'manage_posts', bans: 'ban_users', logs: 'view_logs', community: 'manage_settings' };
 const tabOk = (k) => adOwner() || (k === 'users' ? USER_PERMS.some(adCan) : TAB_PERM[k] ? adCan(TAB_PERM[k]) : false);
 const TABS = () => ALL_TABS().filter(([k]) => tabOk(k));
-const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['crashes', A('الأعطال', 'Crashes')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
 // the rail item: the owner and the Qumrh Team
 function adRail() {
@@ -54,8 +55,8 @@ function adRail() {
 function adNavGroups() {
   const all = TABS(), by = (keys) => all.filter(([k]) => keys.includes(k));
   return [['', by(['overview'])], [A('الدعم', 'Support'), by(['tickets'])], [A('الإشراف', 'Moderation'), by(['reports', 'verify', 'clips', 'bans'])],
-    [A('المجتمع', 'Community'), by(['users', 'community'])], [A('النظام', 'System'), by(['logs', 'updates', 'links'])],
-    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'community', 'logs', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
+    [A('المجتمع', 'Community'), by(['users', 'community'])], [A('النظام', 'System'), by(['logs', 'crashes', 'updates', 'links'])],
+    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'community', 'logs', 'crashes', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
 }
 async function renderAdmin() {
   const root = $('#view-admin');
@@ -86,7 +87,7 @@ async function adShow() {
   // the late answer lands in a box that is no longer shown (it never covers the page you picked)
   const el = document.createElement('div'); el.className = 'ad-box'; el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
   main.replaceChildren(el);
-  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, verify: adVerify })[AD.tab](el); }
+  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, crashes: adCrashes, verify: adVerify })[AD.tab](el); }
   catch (e) { if (!el.isConnected) return; el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   if (el.isConnected) pop(el);
 }
@@ -303,6 +304,26 @@ async function adVerify(el) {
 // ---------- the log ----------
 const LOG_N = () => ({ 'verify.ask': A('طلب توثيق', 'Asked for verification'), 'admin.comment.delete': A('حذف تعليق (إشراف)', 'Deleted a comment (moderation)'), login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
   'account.delete': A('حذف حسابه', 'Deleted own account'), 'admin.post': A('إجراء من اللوحة', 'Panel action'), 'admin.patch': A('تعديل من اللوحة', 'Panel edit'), 'admin.put': A('تعديل من اللوحة', 'Panel change'), 'admin.delete': A('حذف من اللوحة', 'Panel removal') });
+// 1.3.7: crash reports players agreed to send — the same problem grouped, with how many people hit it
+async function adCrashes(el) {
+  const K = { crash: A('البرنامج وقف', 'App stopped'), engine: A('محرك التسجيل', 'Recording engine'), save: A('حفظ لقطة', 'Saving a clip'), export: A('تصدير', 'Export'), renderer: A('الشاشة', 'Window'), other: A('أخرى', 'Other') };
+  const r = await sapi('crashes');
+  el.innerHTML = adHead(A('الأعطال', 'Crashes'), A('تقارير الأعطال اللي اللاعبين وافقوا يبعتوها (آخر 30 يوم)، متجمعة حسب المشكلة. «اتصلحت» بتخفي المشكلة دي من القائمة.', 'Crash reports players agreed to send (last 30 days), grouped by problem. “Fixed” hides that problem from the list.'))
+    + `<div class="ad-card ad-table">${r.groups.length ? r.groups.map((g) => `<div class="ad-row cr-row"><span class="lg-sys">${ICA.crashes}</span>
+      <div class="ad-u"><b><span class="lg-a">${esc(K[g.kind] || g.kind)}</span> <span class="num">×${g.n}</span> · ${A(`${g.people} شخص`, `${g.people} people`)} · v${esc(g.version || '?')}</b><span dir="ltr" class="cr-msg">${esc(String(g.msg || '').split('\n')[0].slice(0, 200))}</span></div>
+      <div class="ad-u2"><span>${adDate(g.last, true)}</span><button class="btn ghost sm" data-cr-open="${esc(g.sig)}">${A('تفاصيل', 'Details')}</button><button class="btn sm" data-cr-done="${esc(g.sig)}">${A('اتصلحت', 'Fixed')}</button></div></div>`).join('')
+      : adEmpty(ICA.crashes, A('مفيش أعطال 🎉', 'No crashes 🎉'))}</div>`;
+  const latest = (sig) => r.list.find((x) => x.sig === sig);
+  $$('[data-cr-open]', el).forEach((b) => (b.onclick = async () => {
+    const x = latest(b.dataset.crOpen); if (!x) return;
+    try { const d = (await sapi('crashes/' + x.id)).crash; let info = {}; try { info = JSON.parse(d.info || '{}'); } catch {}
+      modal(`<div class="crp"><h3>${esc(K[d.kind] || d.kind)} · v${esc(d.version)}</h3><p class="hint">${adDate(d.created, true)}${d.ip ? ` · <span dir="ltr">${esc(d.ip)}</span>` : ''}</p>
+        <pre class="cr-pre" dir="ltr">${esc(d.msg)}\n\n${esc(Object.entries(info).map(([k, v]) => `${k}: ${v}`).join('\n'))}</pre><h4>Log</h4><pre class="cr-pre" dir="ltr">${esc(d.log || '')}</pre>
+        <div class="row"><span class="grow"></span><button class="btn" data-close>${A('إغلاق', 'Close')}</button></div></div>`).el.classList.add('crp-modal');
+    } catch (e) { flash(friendly(e.message), 3000, { kind: 'err' }); }
+  }));
+  $$('[data-cr-done]', el).forEach((b) => (b.onclick = async () => { const x = latest(b.dataset.crDone); if (!x) return; await sapi('crashes/' + x.id, 'POST', { status: 'done' }).catch(() => {}); adCrashes(el); }));
+}
 async function adAuditLog(el) {
   AD.lq = AD.lq || ''; AD.la = AD.la || '';
   const F = [['', A('الكل', 'All')], ['login', A('الدخول', 'Sign-ins')], ['signup', A('حسابات جديدة', 'New accounts')], ['admin', A('اللوحة', 'Panel')], ['post', A('النشر', 'Posts')]];

@@ -425,9 +425,20 @@ async function loadSrcPic() {
   }
 }
 const keysHtml = (accel) => accel ? `<span class="keys">${String(accel).split('+').map((k) => `<kbd>${esc(k)}</kbd>`).join('<i>+</i>')}</span>` : '<span class="keys none">—</span>';
+// 1.3.7: can this PC play the format back (the library, the editor)? A format it can't play isn't offered.
+function vfmtPlays(k) {
+  if (k === 'h264') return true;
+  try { const v = document.createElement('video'); return !!v.canPlayType(k === 'hevc' ? 'video/mp4; codecs="hvc1.1.6.L150.90"' : 'video/mp4; codecs="av01.0.12M.08"'); } catch { return false; }
+}
+function vfmtNote() {
+  const s = S.settings, st = S.status || {}, w = s.videoFormat || 'h264';
+  if (w !== 'h264' && !vfmtPlays(w)) return t('vf_noplay');
+  if (w !== 'h264' && st.running && st.format && st.format !== w) return t('vf_nocard');
+  return t('vf_d_' + w);
+}
 function renderHome(full) {
   const s = S.settings, st = S.status || {};
-  const enc = { h264_nvenc: 'NVIDIA NVENC', obs_nvenc_h264_tex: 'NVIDIA NVENC', jim_nvenc: 'NVIDIA NVENC', h264_amf: 'AMD AMF', h264_texture_amf: 'AMD AMF', h264_qsv: 'Intel QuickSync', obs_qsv11_v2: 'Intel QuickSync', libx264: 'CPU x264', obs_x264: 'CPU x264' }[st.encoder] || '—';
+  const ef = String(st.encoder || ''), enc = !ef ? '—' : (/nvenc/.test(ef) ? 'NVIDIA NVENC' : /amf/.test(ef) ? 'AMD AMF' : /qsv/.test(ef) ? 'Intel QuickSync' : /x264/.test(ef) ? 'CPU x264' : ef) + (st.format === 'hevc' ? ' · HEVC' : st.format === 'av1' ? ' · AV1' : '');
   const tracks = st.tracks || [];
   const mode = s.captureMode || 'screen';
   const spec = [
@@ -511,10 +522,11 @@ function clipCard(c) {
   return `<div class="clip ${selN || del ? 'picked' : ''}" data-file="${esc(c.file)}">${S.selecting && c.type === 'video' ? `<span class="pick">${selN || ''}</span>` : ''}${!S.selecting ? `<span class="pick chk ${S.delSel ? 'show' : ''}" data-act="pick" title="${t('sel_many')}">${del ? '✓' : ''}</span>` : ''}
     <div class="thumb">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" loading="lazy">` : `<div class="prep"><i></i><span>${t('preparing')}</span></div>`}${isImg ? '' : '<div class="sprockets top"></div><div class="sprockets bot"></div>'}
       ${isImg ? `<span class="dur img">${icon('i-cam')}</span>` : d ? `<span class="dur">${d}</span>` : ''}${c.share && c.share.url ? `<span class="shared">${t('shared')}</span>` : ''}</div>
-    ${c.favorite ? '<span class="fav">★</span>' : ''}
+    ${c.favorite ? '<span class="fav">★</span>' : ''}${orgCardHtml(c)}
     <div class="acts">
       ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button><button class="btn" data-act="vert" title="${t('x_v_h')}">${icon('i-vert')}</button>`}<button class="btn" data-act="dc" title="${t('x_dc_send')}">${icon('i-discord')}</button><button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
       <button class="btn" data-act="fav" title="${t('fav')}">${icon('i-star')}</button>
+      <button class="btn" data-act="org" title="${t('org_btn')}">${icon('i-tag')}</button>
       <button class="btn" data-act="reveal" title="${t('reveal')}">${icon('i-folder')}</button>
       <button class="btn" data-act="ren" title="${t('rename')}">${icon('i-edit')}</button>
       <button class="btn" data-act="del" title="${t('del')}">${icon('i-trash')}</button>
@@ -553,6 +565,8 @@ function bindClipCards(root) {
       if (act === 'vert') return vertExport(c);
       if (act === 'dc') return dcSend(c);
       if (act === 'fav') { const was = c.favorite; return call('lib:favorite', c.name, !was).then(refreshClips).then(() => flash(was ? t('fav_off') : t('fav_on'), 2600, { action: { label: t('undo'), run: () => call('lib:favorite', c.name, was).then(refreshClips) } })); }
+      if (act === 'org') return orgOpen([c]);
+      if (e.target.closest('[data-tagf]')) { S.filter = 'tag:' + e.target.closest('[data-tagf]').dataset.tagf; return renderLibrary(); }
       if (act === 'reveal') return call('lib:reveal', c.file);
       if (act === 'ren') return renameClip(c);
       if (act === 'del') return askDelete(c, el);
@@ -732,8 +746,11 @@ function renderLibrary() {
   if (S.filter === 'fav') list = list.filter((c) => c.favorite);
   else if (S.filter === 'videos') list = list.filter((c) => c.type === 'video');
   else if (S.filter === 'shots') list = list.filter((c) => c.type === 'image');
+  else if (S.filter.startsWith('col:')) list = list.filter((c) => (c.cols || []).includes(S.filter.slice(4)));
+  else if (S.filter.startsWith('tag:')) { const tg = S.filter.slice(4).toLowerCase(); list = list.filter((c) => (c.tags || []).some((x) => x.toLowerCase() === tg)); }
   else if (S.filter !== 'all') list = list.filter((c) => c.game === S.filter);
-  if (S.search) { const q = S.search.toLowerCase(); list = list.filter((c) => c.name.toLowerCase().includes(q) || String(c.game || '').toLowerCase().includes(q)); }
+  if (S.search) { const q = S.search.toLowerCase().replace(/^#/, ''); list = list.filter((c) => c.name.toLowerCase().includes(q) || String(c.game || '').toLowerCase().includes(q) || (c.tags || []).some((x) => x.toLowerCase().includes(q))); }
+  if (!S.cols) { S.cols = []; call('lib:cols').then((l) => { S.cols = l || []; if (S.view === 'library' && S.cols.length) renderLibrary(); }).catch(() => {}); }
   const dur = S.libDur || 'all', sort = S.libSort || 'new';
   if (dur === 'short') list = list.filter((c) => c.type === 'video' && c.duration < 60); else if (dur === 'mid') list = list.filter((c) => c.type === 'video' && c.duration >= 60 && c.duration <= 300); else if (dur === 'long') list = list.filter((c) => c.type === 'video' && c.duration > 300);
   list = [...list].sort(sort === 'old' ? (a, b) => a.created - b.created : sort === 'big' ? (a, b) => b.size - a.size : sort === 'long' ? (a, b) => (b.duration || 0) - (a.duration || 0) : (a, b) => b.created - a.created);
@@ -765,11 +782,13 @@ function renderLibrary() {
       <span class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
       ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span class="chip gchip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${gameChipArt(g)}${esc(g)}<em class="num">${S.clips.filter((c) => c.game === g).length}</em></span>`).join('')}
     </div>
+    ${S.clips.length ? orgChipsHtml() : ''}
     ${S.delSel ? `<div class="selbar"><b>${t('sel_n')}: ${S.delSel.size}</b><span class="grow"></span>
       <button class="btn sm" id="sel-all">${t('sel_all')}</button>
       <button class="btn sm" data-bulk="link" ${S.delSel.size ? '' : 'disabled'}>${icon('i-link')} ${t('uq_links')}</button>
       <button class="btn sm" data-bulk="discord" ${S.delSel.size ? '' : 'disabled'}>${icon('i-discord')} ${t('dc_small')}</button>
       <button class="btn sm" data-bulk="montage" ${[...S.delSel].filter((f) => (S.clips.find((c) => c.file === f) || {}).type === 'video').length > 1 ? '' : 'disabled'}>${icon('i-film')} ${t('montage')}</button>
+      <button class="btn sm" data-bulk="org" ${S.delSel.size ? '' : 'disabled'}>${icon('i-tag')} ${t('org_btn')}</button>
       <button class="btn sm" data-bulk="copy" ${S.delSel.size ? '' : 'disabled'}>${icon('i-copy')} ${t('copy_to')}</button>
       <button class="btn sm" data-bulk="move" ${S.delSel.size ? '' : 'disabled'}>${icon('i-folder')} ${t('move_to')}</button>
       <button class="btn sm danger" id="sel-del" ${S.delSel.size ? '' : 'disabled'}>${icon('i-trash')} ${t('del')} (${S.delSel.size})</button></div>` : ''}
@@ -779,7 +798,8 @@ function renderLibrary() {
       <div class="progress hidden" id="mt-prog" style="flex-basis:100%"><div></div></div></div>` : ''}
     ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : S.libView === 'compact' ? 'as-compact' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
       : emptyHtml('library')}`;
-  $$('.chip', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
+  $$('.chip[data-f]', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
+  orgBind($('#view-library'));
   loadGameArt();
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
@@ -797,6 +817,7 @@ function renderLibrary() {
   if (!S._diskAt || Date.now() - S._diskAt > 60000) { S._diskAt = Date.now(); call('lib:disk').then((d) => { const was = JSON.stringify(S.disk); S.disk = d; const st = $('#view-library .lstats'); if (S.view === 'library' && JSON.stringify(d) !== was && st && S.clips.length) st.outerHTML = statsHtml(); }).catch(() => {}); }
   $$('[data-bulk]').forEach((b) => (b.onclick = async () => {
     const files = [...S.delSel], kind = b.dataset.bulk;
+    if (kind === 'org') return orgOpen(files.map((f) => S.clips.find((c) => c.file === f)).filter(Boolean));
     if (kind === 'montage') { S.selecting = true; S.picked = files.filter((f) => (S.clips.find((c) => c.file === f) || {}).type === 'video').sort((a, b2) => (S.clips.find((c) => c.file === a).created - S.clips.find((c) => c.file === b2).created)); S.delSel = null; return renderLibrary(); }
     if (kind === 'copy' || kind === 'move') {
       const n = await call('lib:copyTo', files, kind === 'move').catch((e) => { flash(t('error') + ': ' + e.message); return -1; });
@@ -833,7 +854,7 @@ async function refreshClips(force) {
   const before = new Map((S.clips || []).map((c) => [c.file, c]));
   S.clips = await call('lib:list');
   // redraw only when the list really changed (a clip that is still being finished must not make the page flicker)
-  const key = (c) => c.file + '|' + c.duration + '|' + (c.thumbUrl ? 1 : 0) + '|' + c.favorite + '|' + (c.share ? 1 : 0) + '|' + c.name;
+  const key = (c) => c.file + '|' + c.duration + '|' + (c.thumbUrl ? 1 : 0) + '|' + c.favorite + '|' + (c.share ? 1 : 0) + '|' + c.name + '|' + (c.tags || []).join(',') + '|' + (c.cols || []).join(',');
   const sig = S.clips.map(key).join('\n'), files = S.clips.map((c) => c.file).join('\n');
   if (!force && sig === S._clipSig) return;
   const sameFiles = files === S._clipFiles; S._clipSig = sig; S._clipFiles = files;
@@ -930,6 +951,7 @@ async function openShare(c) {
     <button class="btn brass" id="sh-dopen" style="width:100%;${c.type === 'video' ? 'display:none' : ''}">${icon('i-discord')} ${t('discord_open')}</button>
     <div class="hint" style="margin-top:6px">${t('discord_open_d')}</div>
     <div class="row" style="margin-top:10px;gap:8px"><button class="btn grow" id="sh-mydc">${icon('i-discord')} ${dcList().length ? t('x_dc_send') : t('x_dc_setup')}</button><button class="btn ghost" id="sh-dcm" title="${t('x_dc_manage')}">${icon('i-gear')}</button></div>
+    ${dirSectionHtml(c)}
     <h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${t('sh_social')}</h3>
     <div class="share-grid">
       ${[['x', 'i-x', 'X'], ['facebook', 'i-fb', 'Facebook'], ['whatsapp', 'i-wa', 'WhatsApp'], ['telegram', 'i-tg', 'Telegram'], ['reddit', 'i-rd', 'Reddit'], ['tiktok', 'i-tt', 'TikTok'], ['youtube', 'i-yt', 'YouTube'], ['instagram', 'i-ig', 'Instagram']]
@@ -1011,6 +1033,7 @@ async function openShare(c) {
     const url = await ensureLink().catch(() => null); if (url) call('share:social', net, url, c.name.replace(/\.mp4$/i, ''));
   }));
   $('#sh-copyfile', el).onclick = async () => { await call('share:copyFile', c.file); flash(t('file_copied')); };
+  dirBind(el, c, () => m.close());
   $('#sh-reveal', el).onclick = () => call('lib:reveal', c.file);
 }
 const linkBox = (url) => `<div class="linkbox"><input type="text" readonly value="${esc(url)}"><button class="btn" id="sh-copy">${icon('i-copy')} ${t('copy')}</button>
@@ -1240,6 +1263,7 @@ async function renderSettings() {
       ${setting(t('s_buffer'), t('s_buffer_d'), `<select id="s-buf">${[30, 60, 120, 300, 600, 900, 1200].map((x) => opt(x, s.bufferSeconds, durTxt(x))).join('')}</select>`)}
       ${setting(t('s_fps'), `<span id="fps-warn" class="${Number(s.fps) >= 60 ? 'warn' : ''}">${Number(s.fps) >= 60 ? t('fps_warn') : t('fps_d')}</span>`, `<select id="s-fps">${[30, 60, 120, 144, 240].map((x) => opt(x, s.fps, x)).join('')}</select>`)}
       ${setting(t('s_res'), '', `<select id="s-res">${opt('native', s.resolution, t('native'))}${['1440', '1080', '720'].map((x) => opt(x, s.resolution, x + 'p')).join('')}</select>`)}
+      ${setting(t('s_vfmt'), `<span id="vfmt-note">${vfmtNote()}</span>`, `<select id="s-vfmt">${['h264', 'hevc', 'av1'].map((k) => `<option value="${k}" ${(s.videoFormat || 'h264') === k ? 'selected' : ''} ${vfmtPlays(k) ? '' : 'disabled'}>${t('vf_' + k)}</option>`).join('')}</select>`)}
       ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
     </div>
@@ -1291,8 +1315,10 @@ async function renderSettings() {
       ${setting(t('s_minimized'), '', sw('g-min', s.startMinimized))}
       ${setting(t('s_autobuf'), '', sw('g-auto', s.autoStartBuffer))}
       ${setting(t('s_sound'), '', sw('g-sound', s.soundCue))}
+      ${setting(t('s_crash'), t('s_crash_d'), sw('g-crash', s.crashReports === 'always'))}
       ${setting(t('s_closesave'), t('s_closesave_d'), `<select id="g-closesave">${[0, 60, 120, 300, 600].map((v) => `<option value="${v}" ${Number(s.closeSave ?? 300) === v ? 'selected' : ''}>${v ? durTxt(v) : t('off')}</option>`).join('')}</select>`)}
       ${setting(t('s_kills'), t('s_kills_d'), sw('g-kills', s.autoKills !== false))}
+      ${setting(t('s_dcs'), t('s_dcs_d'), sw('g-dcstatus', s.discordStatus !== false))}
       ${setting(t('s_battery'), t('s_battery_d'), sw('g-battery', !!s.pauseOnBattery))}
     </div>
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
@@ -1320,7 +1346,7 @@ async function renderSettings() {
     fill(); $('#s-winr').onclick = fill;
     $('#s-win').onchange = (e) => saveSettings({ captureWindow: e.target.value });
   }
-  bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
+  bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); bindSel('s-vfmt', 'videoFormat'); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
   if ($('#s-redetect')) $('#s-redetect').onclick = async () => { S.status = await call('rec:redetect'); renderStatus(); renderSettings(); };
   $('#s-cursor').onchange = (e) => saveSettings({ showCursor: e.target.checked });
   $('#s-clipsdir').onclick = async () => { const p = await call('sys:pickFolder', s.clipsDir); if (p) { await saveSettings({ clipsDir: p }); await refreshClips(); renderSettings(); } };
@@ -1396,8 +1422,10 @@ async function renderSettings() {
   $('#g-imp').onclick = () => importFlow(false);
   $('#g-motion').onchange = (e) => { const m = e.target.checked ? 'on' : 'off'; applyMotion(m); saveSettings({ motion: m }); };
   $('#g-sound').onchange = (e) => saveSettings({ soundCue: e.target.checked });
+  $('#g-crash').onchange = (e) => saveSettings({ crashReports: e.target.checked ? 'always' : 'ask' });
   $('#g-battery').onchange = (e) => saveSettings({ pauseOnBattery: e.target.checked });
   $('#g-kills').onchange = (e) => saveSettings({ autoKills: e.target.checked });
+  $('#g-dcstatus').onchange = (e) => saveSettings({ discordStatus: e.target.checked });
   $('#g-closesave').onchange = (e) => saveSettings({ closeSave: Number(e.target.value) });
 }
 
@@ -1580,11 +1608,11 @@ function pop(root) {
 /** settings search: every matching row from every section, the rest hidden */
 // settings are shown in small labelled groups (what belongs together sits together); rarely touched ones fold away
 const SET_GROUPS = [
-  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-br', '#s-cursor'], true]],
+  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor'], true]],
   [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
   [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
   null, null, [['ph_can', ['#ph-ctl', '#ph-lib']]],
-  [['sg_look', ['.themes3', '#g-motion', '#g-lang']], ['sg_start', ['#g-start', '#g-min', '#g-auto', '#g-battery']], ['sg_notes', ['#g-dnotes', '#g-hint', '#g-sound']], ['sg_clips', ['#g-closesave', '#g-kills', '#g-dc', '#g-imp']]],
+  [['sg_look', ['.themes3', '#g-motion', '#g-lang']], ['sg_start', ['#g-start', '#g-min', '#g-auto', '#g-battery']], ['sg_notes', ['#g-dnotes', '#g-hint', '#g-sound', '#g-crash']], ['sg_clips', ['#g-closesave', '#g-kills', '#g-dcstatus', '#g-dc', '#g-imp']]],
 ];
 function groupSettings() {
   const v = $('#view-settings'); if (!v) return;

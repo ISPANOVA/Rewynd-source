@@ -20,6 +20,37 @@ function loadDb() {
 function saveDb() { fs.mkdirSync(metaDir(), { recursive: true }); fs.writeFileSync(metaFile(), JSON.stringify(loadDb(), null, 1)); }
 function update(name, patch) { const d = loadDb(); d[name] = { ...(d[name] || {}), ...patch }; saveDb(); return d[name]; }
 
+// 1.3.7: collections (named groups a clip can be in, several at once) and tags (#clutch, #funny…), kept next to the clips
+const colFile = () => path.join(metaDir(), 'collections.json');
+function cols() { try { const x = JSON.parse(fs.readFileSync(colFile(), 'utf8')); return Array.isArray(x) ? x : []; } catch { return []; } }
+function colsSave(list) {
+  const seen = new Set();
+  const clean = (Array.isArray(list) ? list : []).slice(0, 60).map((c) => ({ id: String(c.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 16) || Math.random().toString(36).slice(2, 10), name: String(c.name || '').trim().slice(0, 40), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#ffc93c' }))
+    .filter((c) => c.name && !seen.has(c.id) && seen.add(c.id));
+  fs.mkdirSync(metaDir(), { recursive: true }); fs.writeFileSync(colFile(), JSON.stringify(clean, null, 1));
+  const ids = new Set(clean.map((c) => c.id)), d = loadDb(); let ch = false; // a deleted collection leaves no trace on clips (the clips stay)
+  for (const k of Object.keys(d)) if (Array.isArray(d[k].cols) && d[k].cols.some((x) => !ids.has(x))) { d[k].cols = d[k].cols.filter((x) => ids.has(x)); ch = true; }
+  if (ch) saveDb();
+  return clean;
+}
+const tagClean = (t) => String(t || '').replace(/^#+/, '').replace(/[\s,#]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+/** Change several clips at once: { tags } replaces, { addTags, removeTags, addCol, removeCol } adjust. */
+function meta(names, patch) {
+  const d = loadDb(), p = patch || {};
+  for (const n of (Array.isArray(names) ? names : [names]).slice(0, 2000)) {
+    const e = d[n] = { ...(d[n] || {}) };
+    let tags = Array.isArray(p.tags) ? p.tags.map(tagClean) : [...(e.tags || [])];
+    if (p.addTags) tags.push(...p.addTags.map(tagClean));
+    if (p.removeTags) { const r = new Set(p.removeTags.map((x) => tagClean(x).toLowerCase())); tags = tags.filter((x) => !r.has(x.toLowerCase())); }
+    const seenT = new Set(); e.tags = tags.filter((x) => x && !seenT.has(x.toLowerCase()) && seenT.add(x.toLowerCase())).slice(0, 20);
+    let cs = Array.isArray(p.cols) ? p.cols.map(String) : [...(e.cols || [])];
+    if (p.addCol && !cs.includes(String(p.addCol))) cs.push(String(p.addCol));
+    if (p.removeCol) cs = cs.filter((x) => x !== String(p.removeCol));
+    e.cols = [...new Set(cs)].slice(0, 30);
+  }
+  saveDb(); return true;
+}
+
 /** What a video holds (length, picture size, frame rate, its sound tracks and their names), read from ffmpeg's own
  *  description of the file (Qumrh no longer ships a second, separate program just for this). */
 function parseInfo(txt) {
@@ -193,7 +224,7 @@ async function list() {
     out.push({
       name: n, file, size: st.size, created: m.created || st.mtimeMs, game: cleanGame(m.game || n.replace(/ \d{4}-\d\d-\d\d.*$/, '')),
       duration: m.duration || 0, tracks: m.tracks || [], thumb: m.thumb && bin.has(m.thumb) ? m.thumb : '',
-      favorite: !!m.favorite, markers: m.markers || [], share: m.share || null, facecam: m.facecam || null, folder: path.dirname(file) === path.resolve(s.clipsDir) ? '' : path.basename(path.dirname(file)), type: /\.png$/i.test(n) ? 'image' : 'video'
+      favorite: !!m.favorite, tags: m.tags || [], cols: m.cols || [], markers: m.markers || [], share: m.share || null, facecam: m.facecam || null, folder: path.dirname(file) === path.resolve(s.clipsDir) ? '' : path.basename(path.dirname(file)), type: /\.png$/i.test(n) ? 'image' : 'video'
     });
   }
   // missing thumbnails are made in the background; the list returns instantly
@@ -865,4 +896,4 @@ async function importClips(items, _opts, onProgress) {
 
 // a file inside the clips folder (the only files Qumrh hands out by drag or sends anywhere)
 function isOwnFile(f) { try { const root = path.resolve(settings.load().clipsDir).toLowerCase() + path.sep; return path.resolve(String(f)).toLowerCase().startsWith(root); } catch { return false; } }
-module.exports = { isOwnFile, parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+module.exports = { cols, colsSave, meta, isOwnFile, parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };

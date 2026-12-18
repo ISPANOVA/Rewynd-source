@@ -31,6 +31,8 @@ const settings = require('./src/settings');
 const recorder = require('./src/recorder');
 const games = require('./src/games');
 const kills = require('./src/kills');
+const presence = require('./src/presence');
+const direct = require('./src/direct');
 const library = require('./src/library');
 const share = require('./src/share');
 const community = require('./src/community');
@@ -141,7 +143,7 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
     if (files.length && win && !win.isDestroyed() && !win.isFocused()) { win.flashFrame(true); setTimeout(() => { try { win.flashFrame(false); } catch {} }, 1800); } // the taskbar icon lights up for a moment
     if (!files.length) toast(L('لا جديد منذ آخر لقطة', 'Nothing new since the last clip'), '', 'ok', false);
     return files;
-  } catch (e) { toast(L('تعذّر الحفظ', 'Could not save'), String(e.message || e).slice(0, 60), 'err'); }
+  } catch (e) { toast(L('تعذّر الحفظ', 'Could not save'), String(e.message || e).slice(0, 60), 'err'); crashNote('save', (e && e.message) || e); }
   finally { lastTrigger.at = Date.now(); if (source === 'voice') voiceBusyUntil = Date.now() + Math.max(cool, 10000); }
 }
 
@@ -416,14 +418,77 @@ function reportAct(kind) {
   actSent.set(kind, day);
   community.api('POST', '/api/s/me/act', { kind }).then((r) => { if (r && r.fresh && r.fresh.length) send('ach-fresh', r.fresh); }).catch(() => actSent.delete(kind));
 }
+// ---- 1.3.7: crash reports — nothing leaves the PC unless the player agrees (or chose "always send") ----
+// What is sent: the version, Windows / CPU / RAM / graphics card, what went wrong and the last lines of the engine log
+// (with the Windows user name and any token, key or link hidden). No clips, no settings with personal data.
+const crashFile = () => path.join(app.getPath('userData'), 'crash-pending.json');
+const crashRead = () => { try { const x = JSON.parse(fs.readFileSync(crashFile(), 'utf8')); return Array.isArray(x) ? x : []; } catch { return []; } };
+const crashWrite = (l) => { try { fs.writeFileSync(crashFile(), JSON.stringify(l.slice(-8))); } catch {} };
+function scrub(t) {
+  const os = require('os'); let u = ''; try { u = os.userInfo().username; } catch {}
+  let x = String(t || '');
+  if (u && u.length > 1) x = x.split(u).join('<user>');
+  return x.replace(/(token|key|secret|password|webhook)([^\n]{0,4}[:=]\s*)\S+/gi, '$1$2[hidden]').replace(/https:\/\/(discord(app)?\.com)\/api\/webhooks\/\S+/gi, 'https://$1/api/webhooks/[hidden]')
+    .replace(/[A-Za-z0-9_-]{32,}/g, '[hidden]');
+}
+function crashLogTail() {
+  try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf), n = Math.min(st.size, 40000), fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); return scrub(b.toString('utf8').split(/\r?\n/).slice(-150).join('\n')); } catch { return ''; }
+}
+let crashAsk = 0;
+function crashNote(kind, msg, extra) {
+  try {
+    const s = settings.load(); if (s.crashReports === 'never') return;
+    const os = require('os');
+    const r = { kind, msg: scrub(String(msg || '').slice(0, 400)), version: app.getVersion(), at: Date.now(), log: crashLogTail(),
+      info: { windows: `${os.release()} ${os.arch()}`, cpu: (os.cpus()[0] || {}).model || '', cores: os.cpus().length, ram: Math.round(os.totalmem() / 1073741824), encoder: recorder.encoder || '', engine: recorder.engine || '', ...(extra || {}) } };
+    const l = crashRead();
+    if (l.some((x) => x.kind === r.kind && x.msg === r.msg)) return; // the same problem is waiting already
+    l.push(r); crashWrite(l);
+    recorder.emit('log', `problem noted (${kind}): ${r.msg.slice(0, 120)}`);
+    if (s.crashReports === 'always') { crashSend(); return; }
+    clearTimeout(crashAsk); crashAsk = setTimeout(() => send('crash-pending', crashRead().length), 2500);
+  } catch {}
+}
+async function crashSend() {
+  const l = crashRead(); if (!l.length) return 0; let n = 0;
+  for (const r of l) { try { await community.api('POST', '/api/s/crash', r); n++; } catch { break; } }
+  crashWrite(l.slice(n)); return n;
+}
+process.on('uncaughtException', (e) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] uncaught ${e && e.stack}\n`); } catch {} crashNote('crash', (e && e.stack) || e); });
+process.on('unhandledRejection', (e) => { const m = String((e && e.stack) || e); if (/net::|ENOTFOUND|ECONNRESET|ETIMEDOUT|fetch failed|aborted/i.test(m)) return; try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] unhandled ${m}\n`); } catch {} });
+app.on('render-process-gone', (ev, wc, d) => { if (d && !['clean-exit', 'killed'].includes(d.reason)) crashNote('renderer', `window stopped: ${d.reason} (${d.exitCode})`); });
+app.on('child-process-gone', (ev, d) => { if (d && d.type === 'GPU' && !['clean-exit', 'killed'].includes(d.reason)) crashNote('renderer', `graphics process stopped: ${d.reason} (${d.exitCode})`); });
+recorder.on('problem', (p) => crashNote(p.kind || 'engine', p.msg, p.info));
+
+// ---- Qumrh on the player's Discord profile while a game is played ("Playing FC 27 · Clipping with Qumrh") ----
+let cloudCfg = { discordApp: '' }, cfgAt = 0, meHandle = '', meAt = 0;
+async function loadCloudCfg(fresh) {
+  if (Date.now() - cfgAt < (fresh ? 120e3 : 6 * 3600e3) && cfgAt) return cloudCfg;
+  try { cloudCfg = { ...cloudCfg, ...(await community.api('GET', '/api/s/config')) }; cfgAt = Date.now(); } catch {}
+  if (Date.now() - meAt > 3600e3) { meAt = Date.now(); try { const m = await community.api('GET', '/api/s/me'); meHandle = (m && (m.handle || (m.me && m.me.handle))) || ''; } catch { meHandle = ''; } }
+  return cloudCfg;
+}
+presence.on('log', (m) => recorder.emit('log', m));
+async function updatePresence() {
+  const s = settings.load();
+  if (s.discordStatus === false) { presence.stop(); return; }
+  const cfg = await loadCloudCfg(); if (!cfg.discordApp) return;
+  presence.start(cfg.discordApp);
+  const g = play ? ((games.byExe(play.exe) || {}).name || play.exe) : '';
+  if (!g && !recorder.rec) { presence.set(null); return; } // only while playing (or recording): never a stale status
+  const buttons = [{ label: L('حمّل Qumrh ببلاش', 'Get Qumrh — free'), url: 'https://qumrh.com' }];
+  if (meHandle) buttons.push({ label: L('لقطاتي', 'My clips'), url: `https://qumrh.com/@${encodeURIComponent(meHandle)}` });
+  presence.set({ details: g ? L(`بيلعب ${g}`, `Playing ${g}`) : L('بيسجّل فيديو', 'Recording a video'), state: recorder.running ? L('بيصوّر لقطاته بـ Qumrh', 'Clipping with Qumrh') : '', start: play ? play.since : (recorder.rec && recorder.rec.since) || Date.now(), buttons });
+}
 function startPlay(exe, byGame, exePath) {
   setTimeout(() => reportAct('play'), 60e3); // a minute in: a real game, not a flash
   play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
   session.exe = exe; session.clips = 0; session.since = play.since;
+  setTimeout(() => updatePresence().catch(() => {}), 50);
   clearInterval(playTimer); playTimer = setInterval(checkPlay, CHECK_EVERY);
   recorder.emit('log', `game ${exe} -> session (${byGame ? 'records for it' : 'replay already on'})`);
 }
-function endPlay() { play = null; clearInterval(playTimer); playTimer = null; }
+function endPlay() { play = null; clearInterval(playTimer); playTimer = null; setTimeout(() => updatePresence().catch(() => {}), 50); }
 // another game window in front while a session runs: the session moves to it (launcher -> game, or a game restarting itself)
 function followPlay(exe, exePath) {
   const k = exe.toLowerCase();
@@ -549,7 +614,7 @@ async function toggleRecording(want) {
   if (want === 'start' && recorder.rec) return; if (want === 'stop' && !recorder.rec) return;
   if (recorder.rec) { toast(L('جاري إنهاء التسجيل…', 'Finishing recording…'), '', 'busy', false); await recorder.recordStop(); toast(L('تم حفظ التسجيل', 'Recording saved'), '', 'ok'); }
   else { if (!recorder.running) { toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), '', 'err'); return; } recorder.recordStart(); toast(L('بدأ التسجيل', 'Recording started'), '', 'rec', 'rec'); }
-  buildTray();
+  buildTray(); updatePresence().catch(() => {});
 }
 
 // ---- tray ----
@@ -583,7 +648,7 @@ function buildTray() {
 
 // ---- IPC ----
 const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size, thumbUrl: c.thumb ? pathToFileURL(c.thumb).href + '?v=' + c.size : '' });
-const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
+const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'videoFormat', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
 
 try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf); if (st.size > 6e6) { const n = 2e6, fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); fs.writeFileSync(lf, b); } } catch {}
 async function applySettings(patch) {
@@ -602,6 +667,7 @@ async function applySettings(patch) {
   if ('cleanupDays' in patch || 'cleanupMinFreeGB' in patch) library.cleanup().then((n) => n && send('thumbs', true)).catch(() => {});
   if ('startWithWindows' in patch) { if (STORE) shell.openExternal('ms-settings:startupapps'); else app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] }); }
   if ('voice' in patch || 'audio' in patch) voice.start();
+  if ('discordStatus' in patch) updatePresence().catch(() => {});
   if ('autoKills' in patch) { if (s.autoKills === false) kills.stop(); else startKills(); }
   const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
   if (modeCh) manualOn = false;
@@ -647,6 +713,9 @@ function ipc() {
     const out = await library.compress(file, { targetMB: 9.5, height, encoder: recorder.ffEncoder(), out: file.replace(/\.mp4$/i, ' (Discord).mp4') }, (x) => send('progress', { kind: 'compress', p: x }));
     await library.register({ file: out, game: (library.list && (await library.list()).find((c) => c.file === file) || {}).game, source: 'compress' }); return out; });
   h('lib:favorite', (name, v) => library.update(name, { favorite: !!v }));
+  h('lib:cols', () => library.cols());
+  h('lib:colsSave', (l) => library.colsSave(l));
+  h('lib:meta', (names, patch) => { library.meta(names, patch); phone.changed(); return true; });
   h('lib:reveal', (file) => shell.showItemInFolder(file));
   h('lib:openFolder', () => shell.openPath(settings.load().clipsDir));
   h('lib:proxy', async (file) => { const f = await library.proxy(file); return f ? pathToFileURL(f).href : ''; });
@@ -908,6 +977,26 @@ function ipc() {
     if (recorder.running) await recorder.restart(); else if (signedIn() && !gamesOnly()) await recorder.start().catch(() => {});
     return recorder.status();
   });
+  // 1.3.7: straight to YouTube / TikTok (the clip gets Qumrh's mark first, like every video that leaves the app)
+  h('up:state', async () => { const cfg = await loadCloudCfg(true); return { on: { yt: !!cfg.youtube, tiktok: !!cfg.tiktok }, links: direct.state() }; });
+  h('up:connect', (kind) => direct.connect(kind));
+  h('up:cancelConnect', () => direct.cancelConnect());
+  h('up:disconnect', (kind) => direct.disconnect(kind));
+  h('up:cancel', () => { direct.cancel(); share.cancel(); return true; });
+  h('up:send', async (kind, file, opts) => {
+    share.begin();
+    send('progress', { kind: 'direct', stage: 'prepare', p: 0 });
+    const marked = await library.withMark(file, recorder.ffEncoder(), (p) => send('progress', { kind: 'direct', stage: 'prepare', p }));
+    if (share.isCancelled()) { if (marked !== file) try { fs.unlinkSync(marked); } catch {} throw new Error('CANCELLED'); }
+    try {
+      const prog = (p) => send('progress', { kind: 'direct', stage: 'upload', p });
+      return kind === 'yt' ? await direct.youtube(marked, opts || {}, prog) : await direct.tiktok(marked, prog);
+    } finally { if (marked !== file) try { fs.unlinkSync(marked); } catch {} }
+  });
+  h('crash:pending', () => crashRead().map((r) => ({ kind: r.kind, msg: r.msg, version: r.version, at: r.at, info: r.info, log: r.log })));
+  h('crash:send', async (always) => { if (always) settings.save({ crashReports: 'always' }); return crashSend(); });
+  h('crash:drop', (never) => { crashWrite([]); if (never) settings.save({ crashReports: 'never' }); return true; });
+  h('crash:ui', (msg) => crashNote('renderer', msg));
   h('sys:log', (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ui ${String(m).slice(0, 2000)}\n`); } catch {} });
   h('sys:testSound', async (name) => { const t = toastWindow(); await toastReady; if (!t.isDestroyed()) t.webContents.executeJavaScript(`window.rwPlay(${JSON.stringify(String(name))})`).catch(() => {}); return true; });
   h('sys:open', (url) => openSafe(url));
@@ -1144,6 +1233,7 @@ app.whenReady().then(async () => {
   phone.start();
   games.library(); // read the Steam/Epic games once in the background (game detection and the game picker use it)
   startKills();
+  setTimeout(() => updatePresence().catch(() => {}), 8000);
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
   powerMonitor.on('on-battery', async () => {
     if (!settings.load().pauseOnBattery || !recorder.running || recorder.rec || recorder.saving) return;
