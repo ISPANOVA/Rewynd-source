@@ -12,7 +12,19 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { screen } = require('electron');
 const bin = require('./bin');
-const settings = require('./settings');
+const settingsAll = require('./settings');
+// 1.3.9 what the recorder records with: without Qumrh Pro the picture is at most 1080p tall (1440p, 4K and "native" on a
+// taller screen are made 1080p). The saved setting itself is left as the person picked it.
+function freeHeight(s) {
+  if (!s || require('./pro').active()) return s;
+  const lim = require('./pro').FREE.height;
+  if (s.resolution === 'native') {
+    let tall = 0; try { const { screen: scr } = require('electron'); tall = Math.max(0, ...scr.getAllDisplays().map((d) => Math.round(d.size.height * d.scaleFactor))); } catch {}
+    return tall > lim ? { ...s, resolution: String(lim) } : s;
+  }
+  return Number(s.resolution) > lim ? { ...s, resolution: String(lim) } : s;
+}
+const settings = { ...settingsAll, load: (...a) => freeHeight(settingsAll.load(...a)) };
 
 const SEG = 2; // seconds per segment
 const APP_LABELS = { 'microsoft.mediaplayer': 'Media Player', 'microsoft.media.player': 'Media Player', 'zunemusic': 'Media Player', chrome: 'Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', brave: 'Brave', opera: 'Opera', spotify: 'Spotify', vlc: 'VLC', steam: 'Steam', obs64: 'OBS', telegram: 'Telegram', whatsapp: 'WhatsApp', zoom: 'Zoom', teams: 'Teams' };

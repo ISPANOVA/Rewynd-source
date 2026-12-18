@@ -7,7 +7,7 @@ const fs = require('fs');
 
 const bin = require('./bin');
 
-const FREE = { bufferSeconds: 1200, bitrate: 60 }; // what stays free (everything Qumrh had before Pro)
+const FREE = { bufferSeconds: 1200, bitrate: 60, height: 1080 }; // what stays free (1.3.9: pictures taller than 1080p are Pro)
 let state = { active: false, until: 0, src: '', plan: '', local: false, store: !!process.windowsStore };
 let community = null, cfg = () => ({}), onChange = () => {};
 let lastRefresh = 0, busy = null, lastRev = -1;

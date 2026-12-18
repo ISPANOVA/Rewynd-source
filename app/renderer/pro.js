@@ -4,20 +4,38 @@ const PL = (ar, en) => (S.settings && S.settings.language === 'en' ? en : ar);
 const PRO_PERKS = () => [
   ['wm', PL('من غير علامة Qumrh', 'No Qumrh watermark'), PL('كل فيديو تبعته أو تنشره يطلع نضيف.', 'Every video you send or post comes out clean.')],
   ['cloud', PL('سحابتك الخاصة', 'Your own cloud'), PL('اللينكات ما بتتمسحش بعد 7 أيام: لقطاتك تفضل محفوظة بجودتها الأصلية لحد ما تمسحها انت.', 'Links never expire after 7 days: your clips stay, in full quality, until you delete them.')],
-  ['len', PL('آخر ساعة كاملة', 'Up to the last hour'), PL('احفظ آخر 30 أو 45 أو 60 دقيقة بدل 20، وجودة لحد 100 Mbps.', 'Keep the last 30, 45 or 60 minutes instead of 20, and quality up to 100 Mbps.')],
+  ['q', PL('جودة أعلى', 'Higher quality'), PL('تصوير 1440p و4K (المجاني لحد 1080p)، وبيانات لحد 100 Mbps بدل 60.', 'Record in 1440p and 4K (free goes up to 1080p), and up to 100 Mbps instead of 60.')],
+  ['len', PL('آخر ساعة كاملة', 'Up to the last hour'), PL('احفظ آخر 30 أو 45 أو 60 دقيقة بدل 20.', 'Keep the last 30, 45 or 60 minutes instead of 20.')],
   ['star', PL('مميزات في المجتمع', 'Community perks'), PL('علامة PRO جنب اسمك، وكل تأثيرات الاسم وكل إطارات الصورة مفتوحة.', 'A PRO mark next to your name, and every name effect and avatar frame unlocked.')],
 ];
 const PRO_IC = {
   wm: '<svg viewBox="0 0 24 24"><path d="M4 4l16 16M9.5 5h9a1.5 1.5 0 0 1 1.5 1.5v9M18 19H5.5A1.5 1.5 0 0 1 4 17.5V7"/></svg>',
   cloud: '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/><path d="m9.5 13.5 2.5-2.5 2.5 2.5M12 11v5"/></svg>',
   len: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
+  q: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M7 15V9l2.5 3L12 9v6M15 9h1.6a2 2 0 0 1 0 4H15V9zM15 13v2"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/></svg>',
 };
+const PRO_WHY = { bufferSeconds: 'len', bitrate: 'q', resolution: 'q' }; // a locked setting → the perk it belongs to
+/** 1.3.9 the Pro panel at the top of Settings: every perk, open (✓) or locked (🔒), each opens the Pro window */
+function proStrip() {
+  const el = $('#pro-strip'); if (!el) return;
+  const s = S.pro || {}, on = !!s.active;
+  const lock = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const tick = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  el.className = 'pro-strip' + (on ? ' on' : '');
+  el.innerHTML = `<div class="ps-hd"><span class="pro-logo">PRO</span><div class="ps-t"><b>Qumrh Pro</b><span>${on ? PL(`مفعّل${s.until ? ' لحد ' + proDate(s.until) : ''} — كل المميزات دي مفتوحة ليك.`, `On${s.until ? ' until ' + proDate(s.until) : ''} — all of these are yours.`)
+      : s.off ? PL('Pro متوقف على حسابك.', 'Pro is switched off for your account.') : PL('انت على النسخة المجانية. المميزات المقفولة 🔒 بتتفتح مع Pro.', 'You are on the free version. The locked 🔒 extras open with Pro.')}</span></div>
+    <button class="btn sm ${on ? 'ghost' : 'brass'}" id="ps-go">${on ? PL('تفاصيل اشتراكي', 'My subscription') : PL('افتح Pro', 'Get Pro')}</button></div>
+    <div class="ps-grid">${PRO_PERKS().map(([k, a, b]) => `<button type="button" class="ps-p ${on ? 'open' : ''}" data-pk="${k}" title="${esc(b)}"><i>${PRO_IC[k]}</i><span><b>${a}</b><em>${esc(b)}</em></span><u>${on ? tick : lock}</u></button>`).join('')}</div>`;
+  $('#ps-go', el).onclick = () => proOpen();
+  $$('[data-pk]', el).forEach((b) => (b.onclick = () => (on && b.dataset.pk === 'cloud' && typeof cloudOpen === 'function' ? cloudOpen() : proOpen(on ? undefined : b.dataset.pk))));
+}
 async function proLoad(force) { try { const seen = S.pro && S.pro.lastSeen; S.pro = await call('pro:state', !!force); if (seen) S.pro.lastSeen = seen; } catch { S.pro = S.pro || { active: false }; } proChip(); return S.pro; }
 function proChip() {
   let b = $('#tb-pro');
   if (!b) { const me = $('#tb-me'); if (!me) return; b = document.createElement('button'); b.id = 'tb-pro'; b.type = 'button'; b.className = 'tb-pro'; me.parentNode.insertBefore(b, me); b.onclick = () => proOpen(); }
   const on = S.pro && S.pro.active;
+  proStrip();
   b.classList.toggle('on', !!on); b.textContent = on ? 'PRO' : PL('جرّب Pro', 'Get Pro'); b.title = 'Qumrh Pro';
 }
 const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -25,7 +43,7 @@ const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.l
 async function proOpen(why) {
   await proLoad(true);
   const m = modal(`<div class="pro-w"><div class="pro-hd"><span class="pro-logo">PRO</span><div><h3>Qumrh Pro</h3><p>${why ? PL('الاختيار ده من مميزات Pro.', 'That option is part of Pro.') : PL('كل اللي في Qumrh ببلاش هيفضل ببلاش. Pro بيزوّد عليه.', 'Everything free in Qumrh stays free. Pro adds to it.')}</p></div></div>
-    <ul class="pro-perks">${PRO_PERKS().map(([k, a, b]) => `<li class="${why && ((why === 'bufferSeconds' || why === 'bitrate') ? k === 'len' : k === why) ? 'hot' : ''}"><i>${PRO_IC[k]}</i><div><b>${a}</b><span>${b}</span></div></li>`).join('')}</ul>
+    <ul class="pro-perks">${PRO_PERKS().map(([k, a, b]) => `<li class="${why && (PRO_WHY[why] || why) === k ? 'hot' : ''}"><i>${PRO_IC[k]}</i><div><b>${a}</b><span>${b}</span></div></li>`).join('')}</ul>
     <div class="pro-buy" id="pro-buy"><div class="spin"></div></div></div>`);
   m.el.classList.add('pro-modal');
   const box = $('#pro-buy', m.el);
@@ -106,5 +124,6 @@ window.smrh.on('pro', (st) => {
   // the owner gave or took Pro (or a code / the Store did): say so right away
   if (S.pro.lastSeen !== undefined && was !== !!S.pro.active) flash(S.pro.active ? PL('Qumrh Pro اتفعّل على حسابك ✨', 'Qumrh Pro is on for your account ✨') : PL('Qumrh Pro اتوقف على حسابك', 'Qumrh Pro is off for your account'), 3500);
   S.pro.lastSeen = Date.now();
+  if (was !== !!S.pro.active && S.view === 'settings' && typeof renderSettings === 'function') renderSettings().then(() => { if (typeof oneSection === 'function') oneSection(); }).catch(() => {}); // the 🔒 marks follow
 });
 setTimeout(() => proLoad(false), 2500);

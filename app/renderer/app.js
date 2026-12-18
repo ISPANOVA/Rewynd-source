@@ -1246,6 +1246,9 @@ function themeSwap(k, e) {
   setTimeout(() => { applyTheme(k); o.classList.add('out'); }, 620);
   setTimeout(() => o.remove(), 1250);
 }
+// 1.3.9 Qumrh Pro in Settings: locked choices say so, and the Pro panel sits on top
+const proOn = () => !!(S.pro && S.pro.active);
+const proTxt = (x) => (proOn() ? x : x + ' · 🔒 Pro');
 async function renderSettings() {
   const s = S.settings, a = s.audio;
   const fetchDM = () => Promise.all([call('sys:displays').catch(() => []), call('sys:mics').catch(() => [])]).then((r) => (S.dm = r));
@@ -1254,7 +1257,7 @@ async function renderSettings() {
   if (had) fetchDM(); // refreshed quietly for next time
   $('#view-settings').innerHTML = `
     <div class="page-head"><div><h1>${t('s_title')}</h1></div></div><div class="rule"></div>
-    <div class="card"><h2>${t('s_capture')}</h2>
+    <div class="card"><h2>${t('s_capture')}</h2><div id="pro-strip"></div>
       <div class="setting" style="display:block"><div class="txt"><b>${t('q_title')}</b><span>${t('q_d')}</span></div>
         <div class="qpre">${QPRE.map((q) => `<button class="qp ${q.match(s) ? 'on' : ''}" data-qp="${q.id}"><b>${t('q_' + q.id)}</b><span>${t('q_' + q.id + '_d')}</span><i class="num">${q.label}</i></button>`).join('')}</div></div>
       <div class="setting" style="display:block"><div class="txt"><b>${t('s_screens')}</b><span>${t('s_screens_d')}</span></div><div class="spacer"></div>
@@ -1262,11 +1265,11 @@ async function renderSettings() {
           ${d.index + 1} — ${d.width}×${d.height}${d.primary ? ' ★' : ''}</div>`).join('')}</div></div>
       ${setting(t('s_what'), t('s_what_d'), `<button class="h-src" id="s-what">${icon(SRC[s.captureMode || 'screen'])}<span><b>${esc(srcLabel())}</b></span><em>${t('hm_change')}</em></button>`)}
       ${setting(t('s_mode'), '', `<select id="s-mode">${opt('separate', s.monitorMode, t('s_mode_sep'))}${opt('combined', s.monitorMode, t('s_mode_comb'))}</select>`)}
-      ${setting(t('s_buffer'), t('s_buffer_d'), `<select id="s-buf">${[30, 60, 120, 300, 600, 900, 1200].map((x) => opt(x, s.bufferSeconds, durTxt(x))).join('')}${[1800, 2700, 3600].map((x) => opt(x, s.bufferSeconds, durTxt(x) + ' · Pro')).join('')}</select>`)}
+      ${setting(t('s_buffer'), t('s_buffer_d'), `<select id="s-buf">${[30, 60, 120, 300, 600, 900, 1200].map((x) => opt(x, s.bufferSeconds, durTxt(x))).join('')}${[1800, 2700, 3600].map((x) => opt(x, s.bufferSeconds, proTxt(durTxt(x)))).join('')}</select>`)}
       ${setting(t('s_fps'), `<span id="fps-warn" class="${Number(s.fps) >= 60 ? 'warn' : ''}">${Number(s.fps) >= 60 ? t('fps_warn') : t('fps_d')}</span>`, `<select id="s-fps">${[30, 60, 120, 144, 240].map((x) => opt(x, s.fps, x)).join('')}</select>`)}
-      ${setting(t('s_res'), '', `<select id="s-res">${opt('native', s.resolution, t('native'))}${['1440', '1080', '720'].map((x) => opt(x, s.resolution, x + 'p')).join('')}</select>`)}
+      ${setting(t('s_res'), proOn() ? '' : `<span class="pro-note">${S.settings.language === 'en' ? 'Free: up to 1080p (a taller screen is recorded at 1080p). 1440p and 4K come with Pro.' : 'المجاني لحد 1080p (الشاشة الأعلى بتتسجل 1080p). 1440p و4K مع Pro.'}</span>`, `<select id="s-res">${opt('native', s.resolution, t('native'))}${opt('1440', s.resolution, proTxt('1440p'))}${['1080', '720'].map((x) => opt(x, s.resolution, x + 'p')).join('')}</select>`)}
       ${setting(t('s_vfmt'), `<span id="vfmt-note">${vfmtNote()}</span>`, `<select id="s-vfmt">${['h264', 'hevc', 'av1'].map((k) => `<option value="${k}" ${(s.videoFormat || 'h264') === k ? 'selected' : ''} ${vfmtPlays(k) ? '' : 'disabled'}>${t('vf_' + k)}</option>`).join('')}</select>`)}
-      ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, x + ' Mbps · Pro')).join('')}</select>`)}
+      ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, proTxt(x + ' Mbps'))).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
     </div>
     <div class="card"><h2>${t('s_audio')}</h2>
@@ -1326,6 +1329,7 @@ async function renderSettings() {
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
   if (typeof renderAccount === 'function') renderAccount();
   groupSettings();
+  if (typeof proStrip === 'function') proStrip();
 
   // monitors
   $$('[data-prev]').forEach(async (ph) => { const u = await call('sys:screenPreview', Number(ph.dataset.prev), 640).catch(() => '') || await call('sys:monitorPreview', Number(ph.dataset.prev)).catch(() => ''); if (u) ph.outerHTML = `<img src="${u}">`; });
@@ -1338,7 +1342,7 @@ async function renderSettings() {
   const PRO_OVER = { bufferSeconds: 1200, bitrate: 60 }; // 1.3.8: above these, Qumrh Pro
   const bindSel = (id, key, num) => { const el = $('#' + id); if (el) el.onchange = (e) => {
     const v = num ? Number(e.target.value) : e.target.value;
-    if (PRO_OVER[key] && v > PRO_OVER[key] && !(S.pro && S.pro.active)) { e.target.value = String(S.settings[key]); proOpen(key); return; }
+    if (!proOn() && ((PRO_OVER[key] && v > PRO_OVER[key]) || (key === 'resolution' && v === '1440'))) { e.target.value = String(S.settings[key]); proOpen(key); return; }
     saveSettings({ [key]: v });
   }; };
   $('#s-what').onclick = openSource;
