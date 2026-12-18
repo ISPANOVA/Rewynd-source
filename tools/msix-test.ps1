@@ -17,8 +17,23 @@ try {
   $cer = Join-Path $env:TEMP 'qumrh-test.cer'; Export-Certificate -Cert $cert -FilePath $cer | Out-Null
   Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
   Write-Host "[2] Signing a test copy" -ForegroundColor Yellow
-  $signtool = Get-ChildItem "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*x64*' } | Select-Object -First 1
-  if (-not $signtool) { $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*x64*' } | Select-Object -First 1 }
+  # a new enough signtool: the Windows SDK's, or Microsoft's own build-tools package (downloaded once); the old one that
+  # comes with the app builder can't sign this kind of package on Windows 11 ("A required function is not present")
+  $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*\x64\*' } | Sort-Object FullName -Descending | Select-Object -First 1
+  if (-not $signtool) {
+    $sdk = Join-Path $env:LOCALAPPDATA 'qumrh-sdk'
+    $signtool = Get-ChildItem $sdk -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*\x64\*' } | Select-Object -First 1
+    if (-not $signtool) {
+      Write-Host "    getting Microsoft's signing tool (Windows SDK build tools, once)..." -ForegroundColor DarkGray
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      $vers = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/index.json').versions | Where-Object { $_ -notmatch '-' }
+      $v = $vers[-1]; $zip = Join-Path $env:TEMP 'qumrh-sdk.zip'
+      Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/$v/microsoft.windows.sdk.buildtools.$v.nupkg" -OutFile $zip -UseBasicParsing
+      if (Test-Path $sdk) { Remove-Item $sdk -Recurse -Force }
+      Expand-Archive $zip $sdk -Force; Remove-Item $zip -Force
+      $signtool = Get-ChildItem $sdk -Recurse -Filter signtool.exe | Where-Object { $_.FullName -like '*\x64\*' } | Select-Object -First 1
+    }
+  }
   if (-not $signtool) { throw 'signtool.exe not found' }
   $signed = Join-Path $pkg.DirectoryName ($pkg.BaseName + '-signed.msix'); Copy-Item $pkg.FullName $signed -Force
   & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My $signed
