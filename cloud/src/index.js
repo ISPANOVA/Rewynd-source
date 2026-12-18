@@ -213,6 +213,16 @@ async function handle(req, env, ctx) {
         return new Response(fl.readable, { status: part ? 206 : 200, headers: h });
       }
 
+      // 1.3.9 the Store package and pictures, handed to the Partner Center page for upload (PUSH-STORE.bat puts them in R2
+      // under a random folder; only that page may read them from a browser)
+      if (p.startsWith('/pkg/') && env.CLIPS) {
+        const key = 'pkg/' + p.slice(5).replace(/\.\.+/g, '');
+        const cors = { 'access-control-allow-origin': 'https://partner.microsoft.com', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' };
+        if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET' } });
+        if (!/^pkg\/[A-Za-z0-9]{16,}\/[A-Za-z0-9._-]+$/.test(key)) return new Response('not found', { status: 404 });
+        const o = await env.CLIPS.get(key); if (!o) return new Response('not found', { status: 404, headers: cors });
+        return new Response(o.body, { headers: { ...cors, 'content-type': 'application/octet-stream', 'content-length': String(o.size) } });
+      }
       if (p === '/api/latest') {
         const u = await getSetting(env, 'update', null);
         const site = await getSetting(env, 'site', {});
