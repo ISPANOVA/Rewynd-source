@@ -10,7 +10,7 @@ const bin = require('./bin');
 const FREE = { bufferSeconds: 1200, bitrate: 60 }; // what stays free (everything Qumrh had before Pro)
 let state = { active: false, until: 0, src: '', plan: '', local: false, store: !!process.windowsStore };
 let community = null, cfg = () => ({}), onChange = () => {};
-let lastRefresh = 0, busy = null;
+let lastRefresh = 0, busy = null, lastRev = -1;
 
 const helper = () => path.join(bin.binDir(), 'qumrh-store.exe');
 function storeCall(args, ms = 15000) {
@@ -30,7 +30,8 @@ function cap(key, v) { const lim = FREE[key]; return lim && !state.active ? Math
 
 function set(next) {
   const was = JSON.stringify(state); state = { ...state, ...next };
-  state.active = !!(state.local || (state.until && state.until > Date.now()));
+  // the owner can switch Pro off for an account (off): then not even a Store licence on this PC counts
+  state.active = !state.off && !!(state.local || (state.until && state.until > Date.now()));
   if (JSON.stringify(state) !== was) onChange(state);
 }
 
@@ -53,10 +54,11 @@ async function refresh(force) {
     // 2) the account
     if (community && community.signedIn && community.signedIn()) {
       let me = null; try { me = (await community.api('GET', '/api/s/me')).me; } catch {}
-      if (me && me.proInfo) set({ until: me.proInfo.until || 0, src: me.proInfo.src || '', plan: me.proInfo.plan || '' });
+      if (me && me.proInfo) { set({ until: me.proInfo.until || 0, src: me.proInfo.src || '', plan: me.proInfo.plan || '', off: !!me.proInfo.off }); lastRev = Number(me.proInfo.rev || 0); }
+      if (me && me.proInfo && me.proInfo.off) return state;
       // the Store says Pro but the account doesn't (or not for as long): let qumrh.com check it with Microsoft
       if (state.store && state.local && (!me || !me.proInfo || !me.proInfo.active || me.proInfo.until < (state.localUntil || 0) - 864e5)) await linkAccount().catch(() => {});
-    }
+    } else set({ until: 0, src: '', plan: '', off: false }); // signed out: only this PC's Store licence counts
     return state;
   })().finally(() => { busy = null; });
   return busy;
@@ -99,4 +101,17 @@ async function storeUpdate(win) {
   const hwnd = h ? (h.length >= 8 ? h.readBigUInt64LE(0).toString() : String(h.readUInt32LE(0))) : '0';
   return storeCall(['update', hwnd], 30 * 60e3);
 }
-module.exports = { init, refresh, active, cap, buy, products, linkAccount, storeUpdates, storeUpdate, state: () => state, FREE };
+// 1.3.9 a gift, a code or a removal by the owner shows within seconds: a tiny check of the account's Pro version
+async function ping() {
+  if (!community || !community.signedIn || !community.signedIn()) return;
+  const r = await community.api('GET', '/api/s/pro/ping').catch(() => null);
+  if (!r || typeof r.rev !== 'number') return;
+  if (lastRev < 0) { lastRev = r.rev; if (!!r.active === state.active || state.local) return; }
+  if (r.rev !== lastRev || (!!r.active !== state.active && !state.local)) { lastRev = r.rev; await refresh(true); }
+}
+/** A Pro code from the owner: the account gets its days at once. */
+async function redeem(code) {
+  const r = await community.api('POST', '/api/s/pro/redeem', { code: String(code || '').trim() });
+  await refresh(true); return r;
+}
+module.exports = { init, ping, redeem, refresh, active, cap, buy, products, linkAccount, storeUpdates, storeUpdate, state: () => state, FREE };

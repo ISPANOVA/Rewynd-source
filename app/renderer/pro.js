@@ -13,7 +13,7 @@ const PRO_IC = {
   len: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/></svg>',
 };
-async function proLoad(force) { try { S.pro = await call('pro:state', !!force); } catch { S.pro = S.pro || { active: false }; } proChip(); return S.pro; }
+async function proLoad(force) { try { const seen = S.pro && S.pro.lastSeen; S.pro = await call('pro:state', !!force); if (seen) S.pro.lastSeen = seen; } catch { S.pro = S.pro || { active: false }; } proChip(); return S.pro; }
 function proChip() {
   let b = $('#tb-pro');
   if (!b) { const me = $('#tb-me'); if (!me) return; b = document.createElement('button'); b.id = 'tb-pro'; b.type = 'button'; b.className = 'tb-pro'; me.parentNode.insertBefore(b, me); b.onclick = () => proOpen(); }
@@ -38,19 +38,22 @@ async function proOpen(why) {
       $('#pro-cloud', box).onclick = () => { m.close(); cloudOpen(); };
       return;
     }
+    if (s.off) { box.innerHTML = `<p class="hint">${PL('Pro متوقف على حسابك. لو ده غلط كلّم الدعم.', 'Pro is switched off for your account. If that is a mistake, contact support.')}</p>`; return; }
     if (!s.store) { // the version from the website: Pro is bought in the Microsoft Store version
       box.innerHTML = `<p class="hint">${s.storeId ? PL('Pro بيتشترى من Qumrh على Microsoft Store (الدفع من خلال مايكروسوفت). نزّله من هناك، ولقطاتك وإعداداتك هتفضل زي ما هي.', 'Pro is bought in Qumrh from the Microsoft Store (Microsoft handles the payment). Get it there — your clips and settings stay as they are.')
         : PL('Pro جاي قريب على Microsoft Store.', 'Pro is coming soon on the Microsoft Store.')}</p>
         <div class="row"><span class="grow"></span>${s.storeId ? `<button class="btn brass" id="pro-store">${PL('افتح Microsoft Store', 'Open Microsoft Store')}</button>` : ''}</div>`;
       if ($('#pro-store', box)) $('#pro-store', box).onclick = () => { m.close(); if (typeof moveOpen === 'function') moveOpen('pro'); else call('pro:storePage'); };
+      proCodeRow(box, paint);
       return;
     }
     const pr = await call('pro:products').catch(() => ({}));
     const list = (pr && pr.products) || [], pick = (id) => list.find((x) => String(x.id).toUpperCase() === String(id || '').toUpperCase());
     const mo = pick(pr.month), yr = pick(pr.year);
-    if (!mo && !yr) { box.innerHTML = `<p class="hint">${PL('الاشتراك لسه بيتجهز في المتجر، قريب جدًا.', 'Subscriptions are still being set up in the Store — very soon.')}</p>`; return; }
+    if (!mo && !yr) { box.innerHTML = `<p class="hint">${PL('الاشتراك لسه بيتجهز في المتجر، قريب جدًا.', 'Subscriptions are still being set up in the Store — very soon.')}</p>`; proCodeRow(box, paint); return; }
     const card = (x, k) => x ? `<button class="pro-plan ${k === 'year' ? 'best' : ''}" data-plan="${k}">${k === 'year' ? `<em>${PL('الأوفر', 'Best value')}</em>` : ''}<b>${k === 'year' ? PL('سنوي', 'Yearly') : PL('شهري', 'Monthly')}</b><span class="num">${esc(x.price || '')}</span>${/trial/.test(x.period || '') ? `<small>${PL('بتجربة ببلاش الأول', 'Starts with a free trial')}</small>` : ''}</button>` : '';
     box.innerHTML = `<div class="pro-plans">${card(mo, 'month')}${card(yr, 'year')}</div><p class="hint pro-fine">${PL('الدفع والإلغاء من Microsoft Store. تقدر تلغي في أي وقت من حساب مايكروسوفت.', 'Payment and cancelling are handled by the Microsoft Store. Cancel any time from your Microsoft account.')}</p>`;
+    proCodeRow(box, paint);
     $$('[data-plan]', box).forEach((b) => (b.onclick = async () => {
       $$('[data-plan]', box).forEach((x) => (x.disabled = true));
       const r = await call('pro:buy', b.dataset.plan).catch((e) => ({ error: e.message }));
@@ -81,5 +84,27 @@ async function cloudOpen() {
   };
   paint();
 }
-window.smrh.on('pro', (st) => { S.pro = { ...(S.pro || {}), ...st }; proChip(); });
+// 1.3.9 "Have a code?": a Pro code from Qumrh (a giveaway, a creator) turns Pro on for its days, for any signed-in account
+function proCodeRow(box, paint) {
+  const w = document.createElement('div'); w.className = 'pro-code';
+  w.innerHTML = `<button class="lnk" type="button">${PL('معاك كود Pro؟', 'Have a Pro code?')}</button><div class="pro-code-f" hidden><input maxlength="32" dir="ltr" spellcheck="false" autocomplete="off" placeholder="QXXXX-XXXX"><button class="btn sm brass" type="button">${PL('فعّل', 'Redeem')}</button></div><span class="pro-code-m"></span>`;
+  box.appendChild(w);
+  const f = $('.pro-code-f', w), inp = $('input', w), go = $('.btn', w), msg = $('.pro-code-m', w);
+  $('.lnk', w).onclick = () => { f.hidden = false; $('.lnk', w).hidden = true; inp.focus(); };
+  const ERR = { 'bad code': PL('الكود ده مش صحيح', 'That code is not valid'), 'code expired': PL('الكود ده انتهى', 'That code has expired'), 'code used up': PL('الكود ده اتستخدم بالكامل', 'That code has been used up'),
+    'already used': PL('انت استخدمت الكود ده قبل كده', 'You already used this code'), 'pro blocked': PL('Pro متوقف على حسابك', 'Pro is switched off for your account'), 'store subscription active': PL('عندك اشتراك شغال من المتجر', 'You already have a Store subscription'), 'sign in': PL('اعمل تسجيل دخول الأول', 'Sign in first') };
+  const run = async () => {
+    const v = inp.value.trim(); if (v.length < 6) { inp.focus(); return; }
+    go.disabled = true; msg.textContent = '';
+    try { const r = await call('pro:redeem', v); S.pro = { ...(S.pro || {}), ...(r.state || {}) }; proChip(); flash(PL(`تمام! Qumrh Pro اتفعّل لحد ${proDate(r.until)} ✨`, `Done! Qumrh Pro is on until ${proDate(r.until)} ✨`), 3500); paint(); }
+    catch (e) { const k = Object.keys(ERR).find((x) => String(e.message).includes(x)) || (/401|not signed|need/i.test(e.message) ? 'sign in' : ''); msg.textContent = k ? ERR[k] : esc(e.message); go.disabled = false; }
+  };
+  go.onclick = run; inp.onkeydown = (e) => { if (e.key === 'Enter') run(); };
+}
+window.smrh.on('pro', (st) => {
+  const was = !!(S.pro && S.pro.active); S.pro = { ...(S.pro || {}), ...st }; proChip();
+  // the owner gave or took Pro (or a code / the Store did): say so right away
+  if (S.pro.lastSeen !== undefined && was !== !!S.pro.active) flash(S.pro.active ? PL('Qumrh Pro اتفعّل على حسابك ✨', 'Qumrh Pro is on for your account ✨') : PL('Qumrh Pro اتوقف على حسابك', 'Qumrh Pro is off for your account'), 3500);
+  S.pro.lastSeen = Date.now();
+});
 setTimeout(() => proLoad(false), 2500);

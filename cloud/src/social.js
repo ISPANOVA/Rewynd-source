@@ -208,7 +208,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.8-a';
+const SCHEMA_V = '1.3.9-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -289,6 +289,11 @@ async function schema(env) {
   for (const c of ["users ADD COLUMN pro_until INTEGER DEFAULT 0", "users ADD COLUMN pro_src TEXT DEFAULT ''", "users ADD COLUMN pro_plan TEXT DEFAULT ''",
     "clips ADD COLUMN uid TEXT DEFAULT ''", "clips ADD COLUMN keep INTEGER DEFAULT 0", "clips ADD COLUMN pend TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS clips_uid ON clips (uid, keep)').run().catch(() => {});
+  // 1.3.9: the owner can switch Pro off for anyone (pro_off) and every change bumps pro_rev so the app hears it within seconds;
+  // Pro codes the owner makes (how many days, how many accounts may use each) and who used which
+  for (const c of ["users ADD COLUMN pro_off INTEGER DEFAULT 0", "users ADD COLUMN pro_rev INTEGER DEFAULT 0"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_codes (code TEXT PRIMARY KEY, days REAL NOT NULL, uses INTEGER DEFAULT 1, used INTEGER DEFAULT 0, expires INTEGER DEFAULT 0, note TEXT DEFAULT \'\', created INTEGER, active INTEGER DEFAULT 1)').run().catch(() => {});
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_redeems (code TEXT, uid TEXT, created INTEGER, PRIMARY KEY (code, uid))').run().catch(() => {});
   // 1.3.7: invites (each account's code, who invited whom), crash reports the player agreed to send, YouTube / TikTok connections waiting for the app
   for (const c of ["users ADD COLUMN invite TEXT DEFAULT ''", "users ADD COLUMN invited_by TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
   for (const q of ['CREATE INDEX IF NOT EXISTS users_invite ON users (invite)', 'CREATE INDEX IF NOT EXISTS users_invby ON users (invited_by)',
@@ -478,13 +483,13 @@ async function canned(env) {
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label, nfx, pro_until, pro_src, pro_plan FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label, nfx, pro_until, pro_off, pro_rev, pro_src, pro_plan FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
   const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
-  return { ...userOut(u, origin), nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until), proInfo: { active: isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '' }, level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0) }, level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level, pro: isPro(u.pro_until) };
@@ -837,6 +842,33 @@ export async function social(req, env, url, ctx) {
     const t = await msToken(env, 'https://onestore.microsoft.com/b2b/keys/create/purchase');
     return t ? J({ ticket: t, user: uid }) : J({ error: 'microsoft refused' }, 502);
   }
+  // 1.3.9 the app asks every ~30 s whether this account's Pro changed (one indexed row), so a gift, a code or a removal shows at once
+  if (p === '/api/s/pro/ping' && M === 'GET') {
+    if (!uid) return J({ rev: 0, active: false });
+    const u = await env.DB.prepare('SELECT pro_until, pro_off, pro_rev FROM users WHERE id = ?').bind(uid).first();
+    return J({ rev: Number((u && u.pro_rev) || 0), active: !!(u && !u.pro_off && isPro(u.pro_until)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off) });
+  }
+  // 1.3.9 a Pro code from the owner: any signed-in account may use it once, while it has uses left and has not expired
+  if (p === '/api/s/pro/redeem' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})); const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
+    if (code.length < 6) return J({ error: 'bad code' }, 400);
+    const c = await env.DB.prepare('SELECT * FROM pro_codes WHERE code = ?').bind(code).first();
+    if (!c || !c.active) return J({ error: 'bad code' }, 404);
+    if (c.expires && c.expires < now()) return J({ error: 'code expired' }, 410);
+    if (c.uses > 0 && c.used >= c.uses) return J({ error: 'code used up' }, 410);
+    const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_off FROM users WHERE id = ?').bind(uid).first();
+    if (!u) return need();
+    if (u.pro_off) return J({ error: 'pro blocked' }, 403);
+    if (u.pro_src === 'store' && isPro(u.pro_until)) return J({ error: 'store subscription active' }, 409);
+    const ins = await env.DB.prepare('INSERT OR IGNORE INTO pro_redeems (code, uid, created) VALUES (?, ?, ?)').bind(code, uid, now()).run();
+    if (!ins.meta || !ins.meta.changes) return J({ error: 'already used' }, 409);
+    const upd = await env.DB.prepare('UPDATE pro_codes SET used = used + 1 WHERE code = ? AND active = 1 AND (uses <= 0 OR used < uses)').bind(code).run();
+    if (!upd.meta || !upd.meta.changes) { await env.DB.prepare('DELETE FROM pro_redeems WHERE code = ? AND uid = ?').bind(code, uid).run(); return J({ error: 'code used up' }, 410); }
+    const until = Math.max(now(), Number(u.pro_until || 0)) + Math.round(Number(c.days) * 864e5);
+    await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'code', pro_plan = 'code', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(until, uid).run();
+    return J({ ok: true, until, days: Number(c.days) });
+  }
   if (p === '/api/s/pro/verify' && M === 'POST') {
     if (!uid) return need();
     if (!msOn(env)) return J({ error: 'store check not set up' }, 503);
@@ -845,11 +877,12 @@ export async function social(req, env, url, ctx) {
     const ids = String(env.MS_PRO_IDS || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
     const live = r.filter((x) => (!ids.length || ids.includes(String(x.productId || '').toUpperCase())) && ['Active', 'Canceled', 'InDunning'].includes(x.recurrenceState) && Date.parse(x.expirationTime) > now());
     const best = live.sort((a, c) => Date.parse(c.expirationTime) - Date.parse(a.expirationTime))[0];
-    const u = await env.DB.prepare('SELECT pro_until, pro_src FROM users WHERE id = ?').bind(uid).first();
+    const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_off FROM users WHERE id = ?').bind(uid).first();
+    if (u && u.pro_off) return J({ pro: false, off: true }); // the owner switched Pro off for this account
     if (best) {
       const until = Date.parse(best.expirationTime) + 2 * 864e5; // two days of grace while the Store renews
       const plan = String(best.productId || '').toUpperCase() === String(env.MS_PRO_YEAR || '').toUpperCase() ? 'year' : 'month';
-      await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'store', pro_plan = ? WHERE id = ?").bind(Math.max(until, u.pro_src === 'gift' ? Number(u.pro_until || 0) : 0), plan, uid).run();
+      await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'store', pro_plan = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(Math.max(until, ['gift', 'code'].includes(u.pro_src) ? Number(u.pro_until || 0) : 0), plan, uid).run();
       return J({ pro: true, until, plan, autoRenew: !!best.autoRenew });
     }
     if (u && u.pro_src === 'store') await env.DB.prepare("UPDATE users SET pro_until = ? WHERE id = ?").bind(Math.min(Number(u.pro_until || 0), now()), uid).run();
@@ -1912,19 +1945,57 @@ async function admin(req, env, url) {
       teamCache = null; return J({ perms: list });
     }
   }
-  // 1.3.8: the owner gives Pro for some days (a gift, a giveaway, testing) or takes a gift back; a Store subscription is not touched
+  // the owner gives Pro for any time (days, or until a date), or switches it off for anyone at any time — even a Store subscriber.
+  // pro_rev goes up on every change, so the player's app picks it up within seconds
   if ((m = /^users\/([A-Za-z0-9]+)\/pro$/.exec(p))) {
-    const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_plan FROM users WHERE id = ?').bind(m[1]).first(); if (!u) return J({ error: 'not found' }, 404);
-    if (M === 'GET') return J({ active: isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '' });
+    if (!isOwner) return no();
+    const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_plan, pro_off FROM users WHERE id = ?').bind(m[1]).first(); if (!u) return J({ error: 'not found' }, 404);
+    if (M === 'GET') return J({ active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off });
     if (M === 'POST') {
-      const b = await req.json().catch(() => ({})), days = Math.floor(Number(b.days) || 0);
-      if (days < 0 || days > 3650) return J({ error: 'bad days' }, 400);
-      if (u.pro_src === 'store' && isPro(u.pro_until)) return J({ error: 'store subscription active' }, 409);
-      const until = days ? Math.max(now(), Number(u.pro_until || 0)) + days * 864e5 : now();
-      await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ? WHERE id = ?").bind(until, days ? 'gift' : '', days ? 'gift' : '', m[1]).run();
-      if (days) await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), m[1], OWNER_ID, 'pro', '', String(days), now()).run().catch(() => {});
-      return J({ active: !!days, until });
+      const b = await req.json().catch(() => ({}));
+      if (b.off) { // switch Pro off now (and keep it off: Store checks and codes don't bring it back until the owner gives it again)
+        await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 1, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
+        return J({ active: false, off: true, until: 0 });
+      }
+      const days = Number(b.days) || 0, at = Math.floor(Number(b.until) || 0);
+      if (!(days > 0 && days <= 3650) && !(at > now() && at < now() + 3650 * 864e5)) return J({ error: 'bad days' }, 400);
+      const until = at || Math.max(now(), u.pro_off ? 0 : Number(u.pro_until || 0)) + Math.round(days * 864e5);
+      await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'gift', pro_plan = 'gift', pro_off = 0, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(until, m[1]).run();
+      const label = days ? String(Math.round(days * 10) / 10) : String(Math.max(1, Math.round((until - now()) / 864e5)));
+      await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), m[1], OWNER_ID, 'pro', '', label, now()).run().catch(() => {});
+      return J({ active: true, until, off: false });
     }
+  }
+  // Pro codes (owner): make some (days each, uses each, an optional end date and note), list them, switch one off
+  if (p === 'pro/codes') {
+    if (!isOwner) return no();
+    if (M === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM pro_codes ORDER BY created DESC LIMIT 500').all();
+      const pros = await env.DB.prepare("SELECT COUNT(*) n, SUM(CASE WHEN pro_src = 'store' THEN 1 ELSE 0 END) s, SUM(CASE WHEN pro_src = 'gift' THEN 1 ELSE 0 END) g, SUM(CASE WHEN pro_src = 'code' THEN 1 ELSE 0 END) c FROM users WHERE pro_until > ? AND COALESCE(pro_off, 0) = 0").bind(now()).first();
+      return J({ codes: results || [], pro: { all: pros.n || 0, store: pros.s || 0, gift: pros.g || 0, code: pros.c || 0 } });
+    }
+    if (M === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const days = Number(b.days), uses = b.uses === undefined || b.uses === '' ? 1 : Math.max(0, Math.min(100000, Math.floor(Number(b.uses) || 0))) /* 0 = no limit */, count = Math.max(1, Math.min(200, Math.floor(Number(b.count) || 1)));
+      const expires = Math.floor(Number(b.expires) || 0), note = clean(b.note, 80);
+      if (!(days > 0 && days <= 3650)) return J({ error: 'bad days' }, 400);
+      let custom = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24);
+      if (custom && (custom.length < 6 || count > 1)) return J({ error: 'bad code' }, 400);
+      const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', made = [];
+      for (let i = 0; i < count; i++) {
+        let code = custom;
+        if (!code) { const r = crypto.getRandomValues(new Uint8Array(12)); code = 'Q' + Array.from(r, (x) => ABC[x % ABC.length]).join(''); }
+        const ins = await env.DB.prepare('INSERT OR IGNORE INTO pro_codes (code, days, uses, used, expires, note, created, active) VALUES (?, ?, ?, 0, ?, ?, ?, 1)').bind(code, days, uses, expires > now() ? expires : 0, note, now()).run();
+        if (!ins.meta || !ins.meta.changes) { if (custom) return J({ error: 'code exists' }, 409); i--; continue; }
+        made.push(code);
+      }
+      return J({ codes: made });
+    }
+  }
+  if ((m = /^pro\/codes\/([A-Z0-9]+)$/.exec(p))) {
+    if (!isOwner) return no();
+    if (M === 'DELETE') { await env.DB.prepare('UPDATE pro_codes SET active = 0 WHERE code = ?').bind(m[1]).run(); return J({ ok: true }); }
+    if (M === 'GET') { const { results } = await env.DB.prepare('SELECT r.uid, r.created, u.handle, u.name, u.avatar FROM pro_redeems r LEFT JOIN users u ON u.id = r.uid WHERE r.code = ? ORDER BY r.created DESC LIMIT 200').bind(m[1]).all(); return J({ users: (results || []).map((x) => ({ ...x, avatar: media(origin, x.avatar) })) }); }
   }
   if ((m = /^users\/([A-Za-z0-9]+)\/perms$/.exec(p))) {
     if (m[1] === OWNER_ID) return no();

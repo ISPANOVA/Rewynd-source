@@ -1009,6 +1009,7 @@ function ipc() {
   h('pro:buy', async (plan) => { await loadCloudCfg(true); const id = plan === 'year' ? cloudCfg.proYear : cloudCfg.proMonth; if (!id) return { status: 'NotReady' }; return pro.buy(id, win); });
   h('pro:storePage', async () => { await loadCloudCfg(); if (!cloudCfg.storeId || !(STORE || cloudCfg.storeLive)) return false; return move.openPage(); });
   h('pro:manage', () => shell.openExternal('https://account.microsoft.com/services'));
+  h('pro:redeem', async (code) => { const r = await pro.redeem(code); return { ...r, state: pro.state() }; }); // 1.3.9 a Pro code from the owner
   h('cloud:list', () => community.api('GET', '/api/s/cloud'));
   h('cloud:delete', (id) => community.api('DELETE', '/api/s/cloud/' + encodeURIComponent(id)));
   h('crash:pending', () => crashRead().map((r) => ({ kind: r.kind, msg: r.msg, version: r.version, at: r.at, info: r.info, log: r.log })));
@@ -1280,6 +1281,7 @@ app.whenReady().then(async () => {
   move.init(() => cloudCfg);
   setTimeout(() => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {}), 6000);
   setInterval(() => pro.refresh(true).catch(() => {}), 6 * 3600e3);
+  setInterval(() => pro.ping().catch(() => {}), 30e3); // 1.3.9 the owner's gifts, codes and removals show within seconds
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
   powerMonitor.on('on-battery', async () => {
     if (!settings.load().pauseOnBattery || !recorder.running || recorder.rec || recorder.saving) return;

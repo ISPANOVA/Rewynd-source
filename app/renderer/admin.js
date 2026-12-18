@@ -33,6 +33,7 @@ const ICA = {
   logs: '<svg viewBox="0 0 24 24"><path d="M8 4h11v16H8zM5 7v13M8 9h8M8 13h8M8 17h5"/></svg>',
   verify: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.4 1.8-1 2.8 1 2.8-2.4 1.8-.9 2.9-3-.2L12 21.5l-2.4-1.8-3 .2-.9-2.9-2.4-1.8 1-2.8-1-2.8 2.4-1.8.9-2.9 3 .2z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>',
   key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M17 5l2 2M15 7l2 2"/></svg>',
+  pro: '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z"/><path d="M5 19h14"/></svg>',
 };
 const adOwner = () => !!(CM.me && CM.me.owner);
 const adStaff = () => !!(CM.me && (CM.me.owner || CM.me.staff === 'team'));
@@ -42,7 +43,7 @@ const USER_PERMS = ['edit_users', 'change_handles', 'verify_users', 'ban_users',
 const TAB_PERM = { verify: 'verify_users', overview: 'view_stats', tickets: 'manage_tickets', reports: 'manage_reports', clips: 'manage_posts', bans: 'ban_users', logs: 'view_logs', community: 'manage_settings' };
 const tabOk = (k) => adOwner() || (k === 'users' ? USER_PERMS.some(adCan) : TAB_PERM[k] ? adCan(TAB_PERM[k]) : false);
 const TABS = () => ALL_TABS().filter(([k]) => tabOk(k));
-const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['crashes', A('الأعطال', 'Crashes')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['pro', 'Qumrh Pro'], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['crashes', A('الأعطال', 'Crashes')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
 // the rail item: the owner and the Qumrh Team
 function adRail() {
@@ -55,8 +56,8 @@ function adRail() {
 function adNavGroups() {
   const all = TABS(), by = (keys) => all.filter(([k]) => keys.includes(k));
   return [['', by(['overview'])], [A('الدعم', 'Support'), by(['tickets'])], [A('الإشراف', 'Moderation'), by(['reports', 'verify', 'clips', 'bans'])],
-    [A('المجتمع', 'Community'), by(['users', 'community'])], [A('النظام', 'System'), by(['logs', 'crashes', 'updates', 'links'])],
-    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'community', 'logs', 'crashes', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
+    [A('المجتمع', 'Community'), by(['users', 'pro', 'community'])], [A('النظام', 'System'), by(['logs', 'crashes', 'updates', 'links'])],
+    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'pro', 'community', 'logs', 'crashes', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
 }
 async function renderAdmin() {
   const root = $('#view-admin');
@@ -87,7 +88,7 @@ async function adShow() {
   // the late answer lands in a box that is no longer shown (it never covers the page you picked)
   const el = document.createElement('div'); el.className = 'ad-box'; el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
   main.replaceChildren(el);
-  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, crashes: adCrashes, verify: adVerify })[AD.tab](el); }
+  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, pro: adPro, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, crashes: adCrashes, verify: adVerify })[AD.tab](el); }
   catch (e) { if (!el.isConnected) return; el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   if (el.isConnected) pop(el);
 }
@@ -197,18 +198,87 @@ function adMenu(anchor, u) {
     if (a === 'del') { if (await adConfirm(A(`حذف حساب @${u.handle} نهائيًا مع كل فيديوهاته وتعليقاته؟`, `Delete @${u.handle} with all their clips and comments?`), A('حذف', 'Delete'))) { await sapi('users/' + u.id, 'DELETE'); flash(A('حُذف الحساب', 'Account deleted')); adUserList(); } }
   }));
 }
-// 1.3.8: the owner gives Qumrh Pro for some days (a giveaway, a creator, testing) or takes a gift back
-async function adGiftPro(u) {
+// 1.3.9: the owner gives Qumrh Pro for any time, or switches it off for anyone (even a Store subscriber) — the player's app
+// hears it within seconds
+async function adGiftPro(u, after) {
   let cur = {}; try { cur = await sapi(`users/${u.id}/pro`); } catch {}
   const when = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
-  const m = modal(`<div><h3>${A('Qumrh Pro هدية لـ', 'Gift Qumrh Pro to')} @${esc(u.handle)}</h3>
-    <p class="hint">${cur.active ? A(`عنده Pro لحد ${when(cur.until)}`, `Has Pro until ${when(cur.until)}`) + (cur.src === 'store' ? A(' (اشتراك من المتجر)', ' (Store subscription)') : cur.src === 'gift' ? A(' (هدية)', ' (gift)') : '') : A('مش Pro دلوقتي.', 'Not Pro right now.')}</p>
-    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${[7, 30, 90, 365].map((d) => `<button class="btn" data-d="${d}">+${d} ${A('يوم', 'days')}</button>`).join('')}</div>
-    <div class="row" style="margin-top:14px"><span class="grow"></span>${cur.active && cur.src === 'gift' ? `<button class="btn ghost danger" data-d="0">${A('شيل الهدية', 'Take the gift back')}</button>` : ''}<button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div></div>`, { small: true });
-  $$('[data-d]', m.el).forEach((b) => (b.onclick = async () => {
-    try { const r = await sapi(`users/${u.id}/pro`, 'POST', { days: Number(b.dataset.d) }); m.close(); flash(r.active ? A(`تمام: Pro لحد ${when(r.until)}`, `Done: Pro until ${when(r.until)}`) : A('اتشالت الهدية', 'Gift taken back'), 3000); }
-    catch (e) { flash(/store subscription/.test(e.message) ? A('عنده اشتراك من المتجر شغال', 'They have an active Store subscription') : friendly(e.message), 3000, { kind: 'err' }); }
-  }));
+  const SRC = { store: A('اشتراك من المتجر', 'Store subscription'), gift: A('هدية', 'gift'), code: A('كود', 'code') };
+  const m = modal(`<div class="adp-gift"><h3>Qumrh Pro · @${esc(u.handle)}</h3>
+    <p class="hint">${cur.off ? A('Pro متوقف على الحساب ده (بإيدك).', 'Pro is switched off for this account (by you).') : cur.active ? A(`عنده Pro لحد ${when(cur.until)}`, `Has Pro until ${when(cur.until)}`) + (SRC[cur.src] ? ` · ${SRC[cur.src]}` : '') : A('مش Pro دلوقتي.', 'Not Pro right now.')}</p>
+    <div class="adp-lbl">${A('زوّد', 'Add')}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${[1, 7, 30, 90, 365].map((d) => `<button class="btn sm" data-d="${d}">+${d} ${A(d === 1 ? 'يوم' : 'يوم', d === 1 ? 'day' : 'days')}</button>`).join('')}</div>
+    <div class="adp-lbl">${A('أو مدة بإيدك', 'Or your own length')}</div>
+    <div class="row" style="gap:6px"><input class="adp-in" id="gp-n" type="number" min="1" max="3650" value="14"><select class="adp-in" id="gp-u"><option value="1">${A('يوم', 'days')}</option><option value="0.0416667">${A('ساعة', 'hours')}</option><option value="30">${A('شهر', 'months')}</option></select><button class="btn sm brass" id="gp-go">${A('فعّل', 'Give')}</button></div>
+    <div class="row" style="margin-top:16px"><button class="btn ghost danger" id="gp-off">${A('اقفل Pro على الحساب ده', 'Switch Pro off for this account')}</button><span class="grow"></span><button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div>
+    <p class="hint" style="margin-top:8px">${A('القفل بيشيل Pro فورًا حتى لو عنده اشتراك من المتجر، ومش بيرجع بكود ولا بالمتجر لحد ما تديله Pro تاني بنفسك.', 'Switching off removes Pro at once even from a Store subscriber, and neither a code nor the Store brings it back until you give Pro again yourself.')}</p></div>`, { small: true });
+  const done = (r) => { m.close(); flash(r.active ? A(`تمام: Pro لحد ${when(r.until)}`, `Done: Pro until ${when(r.until)}`) : A('اتقفل Pro على الحساب', 'Pro switched off'), 3000); if (after) after(); };
+  const fail = (e) => flash(friendly(e.message), 3000, { kind: 'err' });
+  $$('[data-d]', m.el).forEach((b) => (b.onclick = () => sapi(`users/${u.id}/pro`, 'POST', { days: Number(b.dataset.d) }).then(done, fail)));
+  $('#gp-go', m.el).onclick = () => { const d = Number($('#gp-n', m.el).value) * Number($('#gp-u', m.el).value); if (!(d > 0)) return; sapi(`users/${u.id}/pro`, 'POST', { days: Math.round(d * 1000) / 1000 }).then(done, fail); };
+  $('#gp-off', m.el).onclick = async () => { if (await adConfirm(A(`تقفل Pro على @${u.handle} دلوقتي؟`, `Switch Pro off for @${u.handle} now?`), A('اقفل', 'Switch off'))) sapi(`users/${u.id}/pro`, 'POST', { off: true }).then(done, fail); };
+}
+
+// ---------- Qumrh Pro (owner): who has it, give / take it, and codes ----------
+async function adPro(el) {
+  el.innerHTML = adHead('Qumrh Pro', A('ادّي Pro لأي حساب أو اقفله في أي وقت، واعمل أكواد بالمدة اللي تحددها. أي تغيير بيوصل لتطبيق الشخص خلال ثواني.', 'Give Pro to any account or switch it off at any time, and make codes for any length. Every change reaches the player\'s app within seconds.'))
+    + `<div class="adp-stats" id="adp-st"></div>
+    <div class="adp-grid">
+      <section class="ad-card"><h3>${A('ادّي أو اقفل Pro لحساب', 'Give or switch off Pro for an account')}</h3>
+        <div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="adp-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}"></div>
+        <div id="adp-users" class="adp-users"><p class="hint">${A('دوّر على الحساب.', 'Search for the account.')}</p></div></section>
+      <section class="ad-card"><h3>${A('اعمل أكواد', 'Make codes')}</h3>
+        <div class="adp-form">
+          <label><span>${A('مدة Pro', 'Pro length')}</span><div class="row" style="gap:6px"><input class="adp-in" id="pc-n" type="number" min="1" value="30"><select class="adp-in" id="pc-u"><option value="1">${A('يوم', 'days')}</option><option value="0.0416667">${A('ساعة', 'hours')}</option><option value="30">${A('شهر', 'months')}</option><option value="365">${A('سنة', 'years')}</option></select></div></label>
+          <label><span>${A('كل كود يتفعّل كام مرة', 'Uses per code')}</span><input class="adp-in" id="pc-uses" type="number" min="0" value="1"><em>${A('0 = من غير حد', '0 = no limit')}</em></label>
+          <label><span>${A('عدد الأكواد', 'How many codes')}</span><input class="adp-in" id="pc-c" type="number" min="1" max="200" value="1"></label>
+          <label><span>${A('آخر يوم ينفع فيه (اختياري)', 'Usable until (optional)')}</span><input class="adp-in" id="pc-exp" type="date"></label>
+          <label><span>${A('كود بإيدك (اختياري)', 'Your own code (optional)')}</span><input class="adp-in mono" id="pc-code" maxlength="24" placeholder="QUMRH2026" dir="ltr"><em>${A('حروف وأرقام بس، لكود واحد', 'Letters and numbers, one code')}</em></label>
+          <label><span>${A('ملاحظة (ليك انت بس)', 'Note (only for you)')}</span><input class="adp-in" id="pc-note" maxlength="80" placeholder="${A('مثلًا: جيف أواي ديسكورد', 'e.g. Discord giveaway')}"></label>
+        </div>
+        <div class="row"><span class="grow"></span><button class="btn brass" id="pc-make">${A('اعمل الأكواد', 'Make codes')}</button></div>
+        <div id="pc-made"></div></section>
+    </div>
+    <section class="ad-card ad-table" style="margin-top:14px"><h3 style="padding:0 0 6px">${A('الأكواد', 'Codes')}</h3><div id="pc-list"><div class="cm-load sm"><div class="spin"></div></div></div></section>`;
+  const days = (n, u) => Math.round(Number(n) * Number(u) * 1000) / 1000;
+  const dur = (d) => d < 1 ? `${Math.round(d * 24)} ${A('ساعة', 'h')}` : `${Math.round(d * 10) / 10} ${A('يوم', 'days')}`;
+  const paintList = async () => {
+    const box = $('#pc-list'); if (!box) return;
+    let r; try { r = await sapi('pro/codes'); } catch (e) { box.innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
+    $('#adp-st').innerHTML = [[A('مشتركين Pro دلوقتي', 'Pro right now'), r.pro.all], [A('من المتجر', 'From the Store'), r.pro.store], [A('هدايا', 'Gifts'), r.pro.gift], [A('بأكواد', 'By codes'), r.pro.code]].map(([l, n]) => `<div class="ad-card adp-st"><b class="num">${n}</b><span>${l}</span></div>`).join('');
+    box.innerHTML = r.codes.length ? `<div class="adp-tr adp-th"><span>${A('الكود', 'Code')}</span><span>${A('المدة', 'Length')}</span><span>${A('اتفعّل', 'Used')}</span><span>${A('ينفع لحد', 'Until')}</span><span>${A('ملاحظة', 'Note')}</span><span></span></div>` + r.codes.map((c) => {
+      const left = !c.active ? A('متوقف', 'Off') : c.expires && c.expires < Date.now() ? A('انتهى', 'Expired') : c.uses > 0 && c.used >= c.uses ? A('خلص', 'Used up') : '';
+      return `<div class="adp-tr ${left ? 'dead' : ''}"><span class="mono adp-code" dir="ltr">${esc(c.code)}</span><span>${dur(c.days)}</span><span class="num">${c.used} / ${c.uses > 0 ? c.uses : '∞'}</span><span>${c.expires ? adDate(c.expires) : '—'}</span><span dir="auto">${esc(c.note || '')}${left ? ` <i class="ad-tag">${left}</i>` : ''}</span>
+        <span class="adp-acts"><button class="btn sm ghost" data-cc="${esc(c.code)}">${A('انسخ', 'Copy')}</button>${c.used ? `<button class="btn sm ghost" data-cw="${esc(c.code)}">${A('مين استخدمه', 'Who used it')}</button>` : ''}${c.active ? `<button class="btn sm ghost danger" data-cx="${esc(c.code)}">${A('وقّفه', 'Switch off')}</button>` : ''}</span></div>`;
+    }).join('') : adEmpty(ICA.pro, A('لسه مفيش أكواد', 'No codes yet'));
+    $$('[data-cc]', box).forEach((b) => (b.onclick = () => { call('share:copyText', b.dataset.cc); flash(A('اتنسخ', 'Copied'), 1500); }));
+    $$('[data-cx]', box).forEach((b) => (b.onclick = async () => { if (await adConfirm(A(`توقّف الكود ${b.dataset.cx}؟ اللي فعّلوه قبل كده يفضلوا Pro.`, `Switch off ${b.dataset.cx}? People who already used it keep their Pro.`), A('وقّفه', 'Switch off'))) { await sapi('pro/codes/' + b.dataset.cx, 'DELETE'); paintList(); } }));
+    $$('[data-cw]', box).forEach((b) => (b.onclick = async () => {
+      const w = await sapi('pro/codes/' + b.dataset.cw).catch(() => ({ users: [] }));
+      const mm = modal(`<div><h3 dir="ltr" class="mono">${esc(b.dataset.cw)}</h3><div class="adp-who">${w.users.map((u) => `<div class="adp-u">${avatarHtml(u, 32)}<div><b>${esc(u.name || u.handle || '?')}</b><span><bdi>@${esc(u.handle || '')}</bdi> · ${adDate(u.created, true)}</span></div></div>`).join('') || `<p class="hint">—</p>`}</div><div class="row"><span class="grow"></span><button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div></div>`, { small: true });
+      void mm;
+    }));
+  };
+  $('#pc-make').onclick = async (e) => {
+    const b = e.currentTarget, exp = $('#pc-exp').value ? new Date($('#pc-exp').value + 'T23:59:59').getTime() : 0;
+    const body = { days: days($('#pc-n').value, $('#pc-u').value), uses: Number($('#pc-uses').value), count: Number($('#pc-c').value) || 1, expires: exp, note: $('#pc-note').value.trim(), code: $('#pc-code').value.trim() };
+    if (!(body.days > 0)) return flash(A('اكتب المدة', 'Enter the length'), 2000, { kind: 'err' });
+    b.disabled = true;
+    try {
+      const r = await sapi('pro/codes', 'POST', body);
+      $('#pc-made').innerHTML = `<div class="adp-made"><div class="adp-made-h"><b>${A(`اتعمل ${r.codes.length} كود`, `${r.codes.length} code(s) made`)}</b><button class="btn sm" id="pc-all">${A('انسخهم كلهم', 'Copy all')}</button></div><pre dir="ltr">${r.codes.map(esc).join('\n')}</pre></div>`;
+      $('#pc-all').onclick = () => { call('share:copyText', r.codes.join('\n')); flash(A('اتنسخوا', 'Copied'), 1500); };
+      $('#pc-code').value = ''; paintList();
+    } catch (er) { flash(/code exists/.test(er.message) ? A('الكود ده موجود قبل كده', 'That code already exists') : /bad code/.test(er.message) ? A('الكود لازم 6 حروف/أرقام على الأقل، ولكود واحد بس', 'A code needs at least 6 letters/numbers, and only for one code') : friendly(er.message), 3000, { kind: 'err' }); }
+    b.disabled = false;
+  };
+  let tm; $('#adp-q').oninput = (e) => { clearTimeout(tm); const q = e.target.value.trim(); tm = setTimeout(async () => {
+    const box = $('#adp-users'); if (!box) return; if (!q) { box.innerHTML = ''; return; }
+    const r = await sapi('users?q=' + encodeURIComponent(q)).catch(() => ({ users: [] }));
+    box.innerHTML = r.users.slice(0, 8).map((u) => `<div class="adp-u">${avatarHtml(u, 34)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi></span></div><span class="grow"></span><button class="btn sm" data-gp="${u.id}">Pro…</button></div>`).join('') || `<p class="hint">${A('مفيش حساب بالاسم ده', 'No account matches')}</p>`;
+    $$('[data-gp]', box).forEach((b) => (b.onclick = () => adGiftPro(r.users.find((x) => x.id === b.dataset.gp), paintList)));
+  }, 250); };
+  paintList();
 }
 function adEdit(u) {
   const RN = ROLE_N(), d = new Date(u.created), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
