@@ -456,8 +456,12 @@ async function crashSend() {
 }
 process.on('uncaughtException', (e) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] uncaught ${e && e.stack}\n`); } catch {} crashNote('crash', (e && e.stack) || e); });
 process.on('unhandledRejection', (e) => { const m = String((e && e.stack) || e); if (/net::|ENOTFOUND|ECONNRESET|ETIMEDOUT|fetch failed|aborted/i.test(m)) return; try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] unhandled ${m}\n`); } catch {} });
-app.on('render-process-gone', (ev, wc, d) => { if (d && !['clean-exit', 'killed'].includes(d.reason)) crashNote('renderer', `window stopped: ${d.reason} (${d.exitCode})`); });
-app.on('child-process-gone', (ev, d) => { if (d && d.type === 'GPU' && !['clean-exit', 'killed'].includes(d.reason)) crashNote('renderer', `graphics process stopped: ${d.reason} (${d.exitCode})`); });
+// a window that stops is reported only if Qumrh itself is still running a few seconds later: an update or a forced close
+// ends every Qumrh process at once (the windows first), and that is not a crash
+let crashQuitting = false; app.on('before-quit', () => { crashQuitting = true; });
+const crashLater = (fn) => setTimeout(() => { if (!crashQuitting) fn(); }, 5000);
+app.on('render-process-gone', (ev, wc, d) => { if (d && !['clean-exit', 'killed'].includes(d.reason)) crashLater(() => crashNote('renderer', `window stopped: ${d.reason} (${d.exitCode})`)); });
+app.on('child-process-gone', (ev, d) => { if (d && d.type === 'GPU' && !['clean-exit', 'killed'].includes(d.reason)) crashLater(() => crashNote('renderer', `graphics process stopped: ${d.reason} (${d.exitCode})`)); });
 recorder.on('problem', (p) => crashNote(p.kind || 'engine', p.msg, p.info));
 
 // ---- Qumrh on the player's Discord profile while a game is played ("Playing FC 27 · Clipping with Qumrh") ----
