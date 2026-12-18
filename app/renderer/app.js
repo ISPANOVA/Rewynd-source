@@ -1346,7 +1346,7 @@ async function renderSettings() {
     fill(); $('#s-winr').onclick = fill;
     $('#s-win').onchange = (e) => saveSettings({ captureWindow: e.target.value });
   }
-  bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); bindSel('s-vfmt', 'videoFormat'); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
+  bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); bindSel('s-vfmt', 'videoFormat'); $('#s-vfmt').addEventListener('change', () => setTimeout(() => { const vn = $('#vfmt-note'); if (vn) vn.textContent = vfmtNote(); }, 300)); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
   if ($('#s-redetect')) $('#s-redetect').onclick = async () => { S.status = await call('rec:redetect'); renderStatus(); renderSettings(); };
   $('#s-cursor').onchange = (e) => saveSettings({ showCursor: e.target.checked });
   $('#s-clipsdir').onclick = async () => { const p = await call('sys:pickFolder', s.clipsDir); if (p) { await saveSettings({ clipsDir: p }); await refreshClips(); renderSettings(); } };
@@ -1719,7 +1719,7 @@ addEventListener('error', (e) => { try { call('sys:log', 'error: ' + (e.error &&
 addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection: ' + (e.reason && e.reason.stack || e.reason)).catch(() => {}); } catch {} });
 (async function init() {
   // listen first: a status sent while the page was still loading (engine just started) is never missed
-  window.smrh.on('status', (st) => { S.status = st; if (S.settings) renderStatus(); });
+  window.smrh.on('status', (st) => { S.status = st; if (S.settings) renderStatus(); const vn = document.getElementById('vfmt-note'); if (vn && S.settings) vn.textContent = vfmtNote(); });
   S.settings = await call('settings:get');
   if (S.settings.encoder && S.settings.encoder !== 'auto') { const r0 = await call('settings:set', { encoder: 'auto' }).catch(() => null); if (r0 && r0.settings) S.settings = r0.settings; }
   applyTheme(S.settings.theme); applyMotion(S.settings.motion || 'on');

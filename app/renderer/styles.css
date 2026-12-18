@@ -4172,3 +4172,5 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .dr-done{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:10px 0}
 .dr-done>i{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:26px;background:rgba(63,209,139,.15);color:#3fd18b}
 .dr-done .linkbox{width:100%}
+.dr-row .dr-b{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:8px;min-height:40px}
+.dr-row .dr-b svg{width:18px;height:18px;flex:none;margin:0}
