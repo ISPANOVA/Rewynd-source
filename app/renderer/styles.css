@@ -218,7 +218,7 @@ html[dir=rtl] .day-head::after { background: linear-gradient(270deg, var(--line-
 .stage { background: #000; border-radius: var(--r-lg); position: relative; overflow: hidden; border: 1px solid var(--line-2); box-shadow: 0 40px 90px -40px rgba(0,0,0,.95); }
 .stage video { width: 100%; display: block; max-height: 60vh; background: #000; }
 .stage:fullscreen { border-radius: 0; } .stage:fullscreen video { max-height: 100vh; height: 100vh; }
-.stage .crop-guide { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); aspect-ratio: 9/16; box-shadow: 0 0 0 9999px rgba(0,0,0,.6); outline: 2px solid var(--gold); pointer-events: none; }
+.stage .crop-guide { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.6); outline: 2px solid var(--gold); pointer-events: auto; cursor: move; z-index: 5; }
 .stage .overlay-controls { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; display: flex; gap: 8px; background: linear-gradient(transparent, rgba(0,0,0,.75)); opacity: 0; transition: .3s; direction: ltr; }
 .stage:hover .overlay-controls, .stage:fullscreen .overlay-controls { opacity: 1; }
 .transport { display: flex; gap: 8px; align-items: center; margin: 16px 0 12px; direction: ltr; flex-wrap: wrap; }
@@ -4179,3 +4179,31 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .dr-row .dr-b.soon svg{opacity:.45}
 .dr-row .dr-b.soon:hover{border-color:rgba(255,255,255,.12)}
 .dr-soon{font-size:10.5px;font-weight:800;letter-spacing:.03em;padding:2px 8px;border-radius:99px;background:rgba(255,201,60,.14);color:#ffc93c;margin-inline-start:4px}
+
+/* 1.3.8: the vertical frame — drag it anywhere on the picture, pull a corner to zoom in */
+.stage .crop-guide i { position: absolute; width: 16px; height: 16px; background: var(--gold, #ffc93c); border-radius: 4px; box-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.stage .crop-guide i[data-vh=nw] { left: -8px; top: -8px; cursor: nwse-resize; } .stage .crop-guide i[data-vh=ne] { right: -8px; top: -8px; cursor: nesw-resize; }
+.stage .crop-guide i[data-vh=sw] { left: -8px; bottom: -8px; cursor: nesw-resize; } .stage .crop-guide i[data-vh=se] { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.stage .crop-guide .vw-tag { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,.65); color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.stage:hover .crop-guide .vw-tag { opacity: 1; }
+/* 1.3.8: landscape — handles on the picture's edges (shown when the mouse is over the video); drag one to cut that side */
+.stage .edges { position: absolute; z-index: 5; pointer-events: none; }
+.stage .edges i { position: absolute; pointer-events: auto; background: #fff; border-radius: 4px; box-shadow: 0 1px 6px rgba(0,0,0,.55); opacity: 0; transition: opacity .15s, transform .15s; }
+.stage:hover .edges i { opacity: .92; }
+.stage .edges i:hover { transform: scale(1.15); opacity: 1; }
+.stage .edges i[data-e=nw], .stage .edges i[data-e=ne], .stage .edges i[data-e=sw], .stage .edges i[data-e=se] { width: 18px; height: 18px; }
+.stage .edges i[data-e=nw] { left: 2px; top: 2px; cursor: nwse-resize; } .stage .edges i[data-e=ne] { right: 2px; top: 2px; cursor: nesw-resize; }
+.stage .edges i[data-e=sw] { left: 2px; bottom: 2px; cursor: nesw-resize; } .stage .edges i[data-e=se] { right: 2px; bottom: 2px; cursor: nwse-resize; }
+.stage .edges i[data-e=n] { left: calc(50% - 20px); top: 2px; width: 40px; height: 8px; cursor: ns-resize; } .stage .edges i[data-e=s] { left: calc(50% - 20px); bottom: 2px; width: 40px; height: 8px; cursor: ns-resize; }
+.stage .edges i[data-e=w] { top: calc(50% - 20px); left: 2px; width: 8px; height: 40px; cursor: ew-resize; } .stage .edges i[data-e=e] { top: calc(50% - 20px); right: 2px; width: 8px; height: 40px; cursor: ew-resize; }
+.stage.drawing .edges, .stage.drawing .crop-guide, .stage.cropping .edges { display: none; }
+.cropbox .cb-bar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+.cropbox .cb-bar button { cursor: pointer; border: 0; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 700; background: rgba(0,0,0,.72); color: #fff; white-space: nowrap; }
+.cropbox .cb-bar button.ok { background: var(--gold, #ffc93c); color: #17120a; }
+
+/* 1.3.8: quick vertical window — drag the picture right / left inside the phone */
+.vx-phone.movable .vx-game { cursor: grab; transition: none; }
+.vx-phone.movable.dragging .vx-game { cursor: grabbing; }
+.vx-drag { left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 11px; border-radius: 99px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; }
+.vx-phone.movable .vx-drag { opacity: 1; }
+.vx-phone.movable.dragging .vx-drag, .vx-phone.caps .vx-drag { opacity: 0; }

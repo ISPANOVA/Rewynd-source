@@ -52,13 +52,13 @@ addEventListener('resize', () => { if (S.view === 'editor') requestAnimationFram
 /* Qumrh — editor: frame-accurate trim, separate audio tracks, 9:16 crop, speed, compress, share */
 const Editor = {
   clip: null, info: null, start: 0, end: 0, vols: [], muted: [], speed: 1, crop: false, keepTracks: true, strip: '', audios: [], syncTimer: null,
-  vmode: 'none', camCorner: 'br', camSize: 24, slow: null, slowRate: 0.5, texts: [], blurs: [], caps: [], burnCaps: true, capLang: 'auto', drawing: false, tab: 'audio', offs: [], cuts: [], removed: [], selSeg: null, hist: [], cropRect: null, cropEdit: false,
+  vmode: 'none', camCorner: 'br', camSize: 24, slow: null, slowRate: 0.5, texts: [], blurs: [], caps: [], burnCaps: true, capLang: 'auto', drawing: false, tab: 'audio', offs: [], cuts: [], removed: [], selSeg: null, hist: [], cropRect: null, cropEdit: false, vwin: { x: 0.5, y: 0.5, h: 1 },
 
   async open(clip) {
     this.pause();
     this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
-    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.fut = []; this.rmMode = false; this.cropRect = null; this.cropEdit = false; this.solo = null;
+    this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.fut = []; this.rmMode = false; this.cropRect = null; this.cropEdit = false; this.vwin = { x: 0.5, y: 0.5, h: 1 }; this.solo = null;
     EdLayers.reset(this);
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
@@ -127,8 +127,10 @@ const Editor = {
         <div class="ed3-view ed2-view" id="ed-viewbox">
           <div class="stage" id="ed-stage">
             <video id="ed-video" src="${esc(c.url)}" preload="auto"></video>
-            <div class="crop-guide ${this.vmode !== 'none' ? '' : 'hidden'}" id="ed-crop"></div>
-            <div class="cropbox hidden" id="ed-cropbox">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-h="${h}"></i>`).join('')}<span class="cb-size num" id="ed-cbsize"></span></div>
+            <div class="crop-guide hidden" id="ed-crop" title="${t('vw_tip')}">${['nw', 'ne', 'se', 'sw'].map((h) => `<i data-vh="${h}"></i>`).join('')}<span class="vw-tag">${t('vw_tag')}</span></div>
+            <div class="edges hidden" id="ed-edges">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-e="${h}" title="${t('edge_tip')}"></i>`).join('')}</div>
+            <div class="cropbox hidden" id="ed-cropbox">${['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((h) => `<i data-h="${h}"></i>`).join('')}<span class="cb-size num" id="ed-cbsize"></span>
+              <div class="cb-bar"><button type="button" data-cb="reset">↺ ${t('cb_all')}</button><button type="button" data-cb="done" class="ok">✓ ${t('cb_done')}</button></div></div>
             <div class="boxes" id="ed-boxes"></div><div class="ovl" id="ed-ovl"></div><div class="guides" id="ed-guides"></div>
             <div class="overlay-controls"><button class="btn sm" id="ed-play2">${icon('i-play')}</button><span class="grow"></span><button class="btn sm" id="ed-fs2">${icon('i-full')}</button></div>
           </div>
@@ -405,7 +407,7 @@ const Editor = {
       else if (k === 't' || k === 'T') { e.preventDefault(); EdLayers.addOv(this, { kind: 'text', text: '' }); }
       else if ((k === 'z' || k === 'Z') && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); $('#ed-undo').click(); }
       else if (k === 'c' || k === 'C') $('#ed-cropbtn').click();
-      else if (k === 'Escape' && this.cropEdit) $('#ed-cropbtn').click();
+      else if ((k === 'Escape' || k === 'Enter') && this.cropEdit) { e.preventDefault(); $('#ed-cropbtn').click(); }
     };
 
     $('#ed-mark').onclick = () => { const x = +v.currentTime.toFixed(2); if (!this.marks.some((m) => Math.abs(m - x) < 0.3)) { this.marks.push(x); this.marks.sort((a, b) => a - b); call('lib:markers', this.clip.name, this.marks).catch(() => {}); } this.drawMarks(); };
@@ -437,9 +439,10 @@ const Editor = {
     $('#ed-undo').onclick = () => { const h = this.hist.pop(); if (!h) return; this.fut.push(this.state()); this.setState(h); };
     $('#ed-redo').onclick = () => { const h = this.fut.pop(); if (!h) return; this.hist.push(this.state()); this.setState(h); };
     // crop: draw the part of the picture to keep, right on the video
-    $('#ed-cropbtn').onclick = () => { this.cropEdit = !this.cropEdit; if (this.cropEdit) { this._cropBefore = this.state(); if (!this.cropRect) this.cropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }; } else if (this._cropBefore && JSON.stringify(this._cropBefore.cropRect) !== JSON.stringify(this.cropRect)) { this.hist.push(this._cropBefore); this.fut = []; } this.applyCrop(); this.drawSegs(); };
+    $('#ed-cropbtn').onclick = () => { this.cropEdit = !this.cropEdit; if (this.cropEdit) { this._cropBefore = this.state(); if (!this.cropRect) this.cropRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }; } else { if (this.cropRect && this.cropRect.w >= 0.995 && this.cropRect.h >= 0.995) this.cropRect = null; if (this._cropBefore && JSON.stringify(this._cropBefore.cropRect) !== JSON.stringify(this.cropRect)) { this.hist.push(this._cropBefore); this.fut = []; } } this.applyCrop(); this.drawSegs(); };
     this.bindCrop(v);
-    new ResizeObserver(() => { if (this.cropEdit) this.placeCrop(); }).observe($('#ed-stage'));
+    new ResizeObserver(() => { if (this.cropEdit) this.placeCrop(); this.placeFrames(); }).observe($('#ed-stage'));
+    v.addEventListener('loadedmetadata', () => this.placeFrames());
     this.applyCrop(); this.drawSegs();
     this.updateTl();
   },
@@ -524,6 +527,7 @@ const Editor = {
     box.classList.toggle('hidden', !this.cropEdit);
     $('#ed-stage').classList.toggle('cropping', this.cropEdit);
     if (this.cropEdit) this.placeCrop();
+    this.placeFrames();
   },
   placeCrop() {
     const box = $('#ed-cropbox'), stage = $('#ed-stage'); if (!box || !stage || !this.cropRect) return;
@@ -533,32 +537,84 @@ const Editor = {
     const W = this.info.width || 1920, H = this.info.height || 1080;
     $('#ed-cbsize').textContent = `${Math.round(r.w * W / 2) * 2}×${Math.round(r.h * H / 2) * 2}`;
   },
+  /** drag one handle (or the whole box) of the crop rectangle */
+  cropDrag(h, e) {
+    const vr = this.videoRect(), r0 = { ...this.cropRect }, x0 = e.clientX, y0 = e.clientY, MIN = 0.08;
+    const mv = (ev) => {
+      const dx = (ev.clientX - x0) / vr.width, dy = (ev.clientY - y0) / vr.height; let { x, y, w, h: hh } = r0;
+      if (h === 'move') { x = Math.min(1 - w, Math.max(0, x + dx)); y = Math.min(1 - hh, Math.max(0, y + dy)); }
+      else {
+        if (h.includes('w')) { const nx = Math.min(x + w - MIN, Math.max(0, x + dx)); w += x - nx; x = nx; }
+        if (h.includes('e')) w = Math.min(1 - x, Math.max(MIN, w + dx));
+        if (h.includes('n')) { const ny = Math.min(y + hh - MIN, Math.max(0, y + dy)); hh += y - ny; y = ny; }
+        if (h.includes('s')) hh = Math.min(1 - y, Math.max(MIN, hh + dy));
+      }
+      this.cropRect = { x, y, w, h: hh }; this.placeCrop();
+    };
+    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+  },
   bindCrop(v) {
     const box = $('#ed-cropbox'); if (!box) return;
     box.onmousedown = (e) => {
-      if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
-      const h = e.target.dataset.h || 'move', vr = this.videoRect(), r0 = { ...this.cropRect }, x0 = e.clientX, y0 = e.clientY, MIN = 0.08;
+      if (e.button !== 0 || e.target.closest('.cb-bar')) return; e.preventDefault(); e.stopPropagation();
+      this.cropDrag(e.target.dataset.h || 'move', e);
+    };
+    // double-click: the whole picture again
+    box.ondblclick = (e) => { if (e.target.closest('.cb-bar')) return; this.cropRect = { x: 0, y: 0, w: 1, h: 1 }; this.placeCrop(); };
+    $$('[data-cb]', box).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (b.dataset.cb === 'reset') { this.cropRect = { x: 0, y: 0, w: 1, h: 1 }; this.placeCrop(); } else $('#ed-cropbtn').click(); }));
+    // 1.3.8: landscape — handles on the picture's edges: drag one inwards to cut that side off (no button needed)
+    const edges = $('#ed-edges');
+    if (edges) edges.onmousedown = (e) => {
+      const hd = e.target.dataset.e; if (e.button !== 0 || !hd) return; e.preventDefault(); e.stopPropagation(); v.pause();
+      this._cropBefore = this.state(); if (!this.cropRect) this.cropRect = { x: 0, y: 0, w: 1, h: 1 };
+      this.cropEdit = true; this.applyCrop(); this.drawSegs(); this.cropDrag(hd, e);
+    };
+    // 1.3.8: vertical — the 9:16 frame can be moved anywhere on the picture and made smaller (zoom in) from its corners
+    const g = $('#ed-crop');
+    if (g) g.onmousedown = (e) => {
+      if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); v.pause();
+      const sr = this.shownRect(), w0 = { ...this.vwin }, x0 = e.clientX, y0 = e.clientY, hd = e.target.dataset.vh || 'move', f0 = this.vframe();
       const mv = (ev) => {
-        const dx = (ev.clientX - x0) / vr.width, dy = (ev.clientY - y0) / vr.height; let { x, y, w, h: hh } = r0;
-        if (h === 'move') { x = Math.min(1 - w, Math.max(0, x + dx)); y = Math.min(1 - hh, Math.max(0, y + dy)); }
-        else {
-          if (h.includes('w')) { const nx = Math.min(x + w - MIN, Math.max(0, x + dx)); w += x - nx; x = nx; }
-          if (h.includes('e')) w = Math.min(1 - x, Math.max(MIN, w + dx));
-          if (h.includes('n')) { const ny = Math.min(y + hh - MIN, Math.max(0, y + dy)); hh += y - ny; y = ny; }
-          if (h.includes('s')) hh = Math.min(1 - y, Math.max(MIN, hh + dy));
-        }
-        this.cropRect = { x, y, w, h: hh }; this.placeCrop();
+        const dx = (ev.clientX - x0) / sr.width, dy = (ev.clientY - y0) / sr.height;
+        if (hd === 'move') this.vwin = { ...w0, x: w0.x + dx, y: w0.y + dy };
+        else { const sy = hd.includes('n') ? -1 : 1, sx = hd.includes('w') ? -1 : 1; const grow = Math.max(sy * dy, sx * dx * (f0.h / f0.w)); /* the frame keeps its shape */ this.vwin = { ...w0, h: Math.min(1, Math.max(0.3, w0.h + 2 * grow)) }; }
+        this.placeFrames();
       };
       const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); };
       window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
     };
-    // double-click: the whole picture again
-    box.ondblclick = () => { this.cropRect = { x: 0, y: 0, w: 1, h: 1 }; this.placeCrop(); };
+    if (g) g.ondblclick = () => { this.vwin = { x: 0.5, y: 0.5, h: 1 }; this.placeFrames(); };
+  },
+  /** where the picture is on screen right now (the cut part, when a crop is applied) */
+  shownRect() {
+    const v = $('#ed-video'), b = v.getBoundingClientRect(), r = this.cropRect && !this.cropEdit ? this.cropRect : { x: 0, y: 0, w: 1, h: 1 };
+    const vw = (v.videoWidth || 16) * r.w, vh = (v.videoHeight || 9) * r.h, k = Math.min(b.width / vw, b.height / vh);
+    return { left: b.left + (b.width - vw * k) / 2, top: b.top + (b.height - vh * k) / 2, width: vw * k, height: vh * k, pw: vw, ph: vh };
+  },
+  /** the vertical frame as parts of the shown picture: { x, y, w, h } (top-left and size, 0–1); vwin is kept inside the picture */
+  vframe() {
+    const sr = this.shownRect(), A = this.vmode === 'cam' ? 1080 / 1280 : 9 / 16;
+    let h = Math.min(1, Math.max(0.3, this.vwin.h || 1)), w = h * sr.ph * A / sr.pw;
+    if (w > 1) { w = 1; h = sr.pw / (A * sr.ph); }
+    const x = Math.min(1 - w / 2, Math.max(w / 2, this.vwin.x)), y = Math.min(1 - h / 2, Math.max(h / 2, this.vwin.y));
+    this.vwin = { x, y, h };
+    return { x: x - w / 2, y: y - h / 2, w, h };
+  },
+  placeFrames() {
+    const stage = $('#ed-stage'), g = $('#ed-crop'), edges = $('#ed-edges'); if (!stage || !g) return;
+    const sb = stage.getBoundingClientRect(), sr = this.shownRect();
+    const showV = (this.vmode === 'center' || this.vmode === 'cam') && !this.cropEdit;
+    g.classList.toggle('hidden', !showV);
+    if (showV) { const f = this.vframe(); Object.assign(g.style, { left: (sr.left - sb.left + f.x * sr.width) + 'px', top: (sr.top - sb.top + f.y * sr.height) + 'px', width: (f.w * sr.width) + 'px', height: (f.h * sr.height) + 'px' }); }
+    const showE = this.vmode === 'none' && !this.cropEdit;
+    edges.classList.toggle('hidden', !showE);
+    if (showE) Object.assign(edges.style, { left: (sr.left - sb.left) + 'px', top: (sr.top - sb.top) + 'px', width: sr.width + 'px', height: sr.height + 'px' });
   },
 
   // ---------------- tools: vertical, slow part, text, blur, captions ----------------
   bindTools(v) {
-    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; $('#ed-crop').classList.toggle('hidden', this.vmode === 'none'); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode === 'none' ? 'none' : 'v'; };
+    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; this.placeFrames(); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode === 'none' ? 'none' : 'v'; };
     $('#ed-camc').onchange = (e) => (this.camCorner = e.target.value);
     $('#ed-cams').onchange = (e) => (this.camSize = Number(e.target.value));
     const sel = () => ({ start: this.start, end: this.end });
@@ -680,7 +736,7 @@ const Editor = {
     try {
       const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
       const overlays = await EdLayers.forExport(this);
-      const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null };
+      const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null };
       const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
         overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, ...EdFx.preset(this, vertical) });
       ov.set(1);

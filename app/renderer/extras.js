@@ -103,10 +103,10 @@ async function vertExport(c) {
   if (!c || c.type !== 'video') return;
   const wh = await call('lib:whisper').catch(() => ({ cli: false }));
   const dur = c.duration || 0, cam = !!(c.facecam && c.facecam.corner);
-  const st = { layout: cam ? 'cam' : 'blur', caps: !!wh.cli, lang: S.settings.language === 'en' ? 'en' : 'ar', len: dur > 60 ? 60 : 0, from: 0 };
+  const st = { px: 0.5, layout: cam ? 'cam' : 'blur', caps: !!wh.cli, lang: S.settings.language === 'en' ? 'en' : 'ar', len: dur > 60 ? 60 : 0, from: 0 };
   const LAY = [['cam', X('v_cam'), X('v_cam_d')], ['blur', X('v_blur'), X('v_blur_d')], ['center', X('v_center'), X('v_center_d')]];
   const m = modal(`<div class="vx">
-    <div class="vx-prev"><div class="vx-phone" id="vx-ph"><div class="vx-bg" style="background-image:url('${esc(c.thumbUrl || '')}')"></div><div class="vx-cam"></div><div class="vx-game" style="background-image:url('${esc(c.thumbUrl || '')}')"></div><div class="vx-cap">${X('v_cap_sample')}</div></div></div>
+    <div class="vx-prev"><div class="vx-phone" id="vx-ph"><div class="vx-bg" style="background-image:url('${esc(c.thumbUrl || '')}')"></div><div class="vx-cam"></div><div class="vx-game" style="background-image:url('${esc(c.thumbUrl || '')}')"></div><div class="vx-cap">${X('v_cap_sample')}</div><div class="vx-drag" id="vx-drag">⇆ ${X('v_drag')}</div></div></div>
     <div class="vx-side">
       <h3>${X('v_h')}</h3><p class="hint">${X('v_d')}</p>
       <div class="vx-sec"><span>${X('v_layout')}</span><div class="vx-lay">${LAY.map(([k, n, d]) => `<button class="vx-o ${st.layout === k ? 'on' : ''}" data-lay="${k}" ${k === 'cam' && !cam ? 'disabled title="' + esc(X('v_cam_none')) + '"' : ''}><i class="vx-ic l-${k}"><b></b><u></u></i><span><b>${n}</b><em>${d}</em></span></button>`).join('')}</div></div>
@@ -120,12 +120,23 @@ async function vertExport(c) {
   m.el.classList.add('vx-modal');
   const ph = $('#vx-ph', m.el);
   const paint = () => {
-    ph.className = 'vx-phone l-' + st.layout + (st.caps ? ' caps' : '');
+    ph.className = 'vx-phone l-' + st.layout + (st.caps ? ' caps' : '') + (st.layout !== 'blur' ? ' movable' : '');
+    $('.vx-game', m.el).style.backgroundPosition = st.layout === 'blur' ? '' : `${(st.px * 100).toFixed(2)}% center`;
     $$('[data-lay]', m.el).forEach((b) => b.classList.toggle('on', b.dataset.lay === st.layout));
     const r = $('.vx-range', m.el); if (r) { r.hidden = !st.len; const inp = $('#vx-from', m.el); inp.max = Math.max(0, Math.floor(dur - (st.len || dur))); st.from = Math.min(st.from, +inp.max); inp.value = st.from; $('#vx-t', m.el).textContent = fmtTime(st.from) + ' – ' + fmtTime(st.from + (st.len || dur)); }
   };
   paint();
   $$('[data-lay]', m.el).forEach((b) => (b.onclick = () => { st.layout = b.dataset.lay; paint(); }));
+  // 1.3.8: the part of the picture that shows is not stuck in the middle: drag it right / left in the phone
+  let thumbAR = 16 / 9; if (c.thumbUrl) { const im = new Image(); im.onload = () => { if (im.naturalWidth) thumbAR = im.naturalWidth / im.naturalHeight; }; im.src = c.thumbUrl; }
+  const game = $('.vx-game', m.el);
+  game.onpointerdown = (e) => {
+    if (st.layout === 'blur') return; e.preventDefault(); game.setPointerCapture(e.pointerId); ph.classList.add('dragging');
+    const r = game.getBoundingClientRect(), free = Math.max(1, r.height * thumbAR - r.width), x0 = e.clientX, p0 = st.px;
+    game.onpointermove = (ev) => { st.px = Math.min(1, Math.max(0, p0 - (ev.clientX - x0) / free)); game.style.backgroundPosition = `${(st.px * 100).toFixed(2)}% center`; };
+    game.onpointerup = () => { game.onpointermove = null; ph.classList.remove('dragging'); };
+  };
+  game.ondblclick = () => { st.px = 0.5; paint(); };
   $('#vx-caps', m.el).onchange = (e) => { st.caps = e.target.checked; $('.vx-lang', m.el).hidden = !st.caps; paint(); };
   $$('[data-lang]', m.el).forEach((b) => (b.onclick = () => { st.lang = b.dataset.lang; $$('[data-lang]', m.el).forEach((x) => x.classList.toggle('on', x === b)); }));
   $$('[data-len]', m.el).forEach((b) => (b.onclick = () => { st.len = +b.dataset.len; $$('[data-len]', m.el).forEach((x) => x.classList.toggle('on', x === b)); paint(); }));
@@ -141,7 +152,7 @@ async function vertExport(c) {
       let captions = [];
       if (st.caps) { say(X('v_st_caps')); captions = await call('lib:captions', c.file, { start, end, lang: st.lang }); }
       phase = 'exp'; say(X('v_st_make'));
-      const out = await call('lib:export', c.file, { start, end, volumes: null, vertical: { mode: st.layout, facecam: c.facecam }, captions, out: c.file.replace(/\.mp4$/i, ' (vertical).mp4') });
+      const out = await call('lib:export', c.file, { start, end, volumes: null, vertical: { mode: st.layout, facecam: c.facecam, px: st.layout === 'blur' ? undefined : st.px }, captions, out: c.file.replace(/\.mp4$/i, ' (vertical).mp4') });
       off(); m.close(); await refreshClips(true); vertDone(out);
     } catch (er) { off(); b.disabled = false; say(t('error') + ': ' + friendly(er.message)); }
   };

@@ -603,14 +603,25 @@ async function exportClip(file, opts, onProgress) {
   // 4) vertical 9:16 (1080x1920): center crop / whole picture on a blurred background / camera on top + game below
   if (vertical) {
     const o = next();
+    // 1.3.8: the frame the player placed in the editor (a part of the picture; anywhere, and smaller = zoomed in)
+    const win = vertical.win && vertical.win.w > 0 && vertical.win.h > 0 ? vertical.win : null;
+    const winCrop = (A) => { // A = width / height of the result
+      // the quick vertical window: the full height, slid right / left (px 0 = left edge, 1 = right edge)
+      if (!win && Number.isFinite(Number(vertical.px))) { const cw = Math.max(16, Math.floor(Math.min(W, H * A) / 2) * 2); return `crop=${cw}:${Math.floor(H / 2) * 2}:${Math.round((W - cw) * Math.min(1, Math.max(0, Number(vertical.px))))}:0`; }
+      if (!win) return `crop='min(iw,ih*${A.toFixed(5)})':ih`;
+      let ch = Math.max(16, win.h * H), cw = ch * A; if (cw > W) { cw = W; ch = cw / A; } ch = Math.min(H, ch);
+      const ev = (x) => Math.max(16, Math.floor(x / 2) * 2); cw = ev(Math.min(W, cw)); ch = ev(Math.min(H, ch));
+      const cx = Math.round(Math.min(W - cw, Math.max(0, win.x * W + (win.w * W - cw) / 2))), cy = Math.round(Math.min(H - ch, Math.max(0, win.y * H + (win.h * H - ch) / 2)));
+      return `crop=${cw}:${ch}:${cx}:${cy}`;
+    };
     if (vertical.mode === 'cam' && vertical.facecam) {
       const r = camRect(vertical.facecam, W, H), camH = 640, gameH = 1920 - camH;
       fc.push(`${v}split[vc][vg]`, `[vc]crop=${r.w}:${r.h}:${r.x}:${r.y},scale=1080:${camH}:force_original_aspect_ratio=increase,crop=1080:${camH}[vct]`,
-        `[vg]crop='min(iw,ih*1080/${gameH})':ih,scale=1080:${gameH}[vgb]`, `[vct][vgb]vstack${o}`);
+        `[vg]${winCrop(1080 / gameH)},scale=1080:${gameH}[vgb]`, `[vct][vgb]vstack${o}`);
     } else if (vertical.mode === 'blur') {
       fc.push(`${v}split[vb][vf]`, `[vb]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:3,eq=brightness=-0.08[vbb]`,
         `[vf]scale=1080:-2[vff]`, `[vbb][vff]overlay=0:(H-h)/2${o}`);
-    } else fc.push(`${v}crop='min(iw,ih*9/16)':ih,scale=1080:1920${o}`);
+    } else fc.push(`${v}${winCrop(9 / 16)},scale=1080:1920${o}`);
     v = o;
   }
   if (opts.height && !vertical) { const o = next(); fc.push(`${v}scale=-2:${opts.height}${o}`); v = o; }
