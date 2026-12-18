@@ -1,4 +1,4 @@
-# Rewynd - install the Store package on THIS PC to try it before uploading (needs admin once, for the test certificate).
+# Qumrh - install the Store package on THIS PC to try it before uploading (needs admin once, for the test certificate).
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Start-Transcript -Path (Join-Path $Root 'msix-test-log.txt') -Force | Out-Null
@@ -13,8 +13,8 @@ try {
   $pub = $m.Package.Identity.Publisher
   Write-Host "[1] Test certificate for $pub" -ForegroundColor Yellow
   $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $pub -and $_.HasPrivateKey } | Select-Object -First 1
-  if (-not $cert) { $cert = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -FriendlyName 'Rewynd test' -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') }
-  $cer = Join-Path $env:TEMP 'rewynd-test.cer'; Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+  if (-not $cert) { $cert = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -FriendlyName 'Qumrh test' -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') }
+  $cer = Join-Path $env:TEMP 'qumrh-test.cer'; Export-Certificate -Cert $cert -FilePath $cer | Out-Null
   Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
   Write-Host "[2] Signing a test copy" -ForegroundColor Yellow
   $signtool = Get-ChildItem "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*x64*' } | Select-Object -First 1
@@ -24,10 +24,10 @@ try {
   & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My $signed
   if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
   Write-Host "[3] Installing" -ForegroundColor Yellow
-  Get-Process -Name 'Rewynd' -ErrorAction SilentlyContinue | Stop-Process -Force
+  Get-Process -Name 'Qumrh' -ErrorAction SilentlyContinue | Stop-Process -Force
   Get-AppxPackage -Name $m.Package.Identity.Name | Remove-AppxPackage -ErrorAction SilentlyContinue
   Add-AppxPackage -Path $signed
-  Write-Host "    OK  installed - open Rewynd from the Start menu (the Store version)" -ForegroundColor Green
+  Write-Host "    OK  installed - open Qumrh from the Start menu (the Store version)" -ForegroundColor Green
 } catch { Write-Host "    !!  $($_.Exception.Message)" -ForegroundColor Red }
 Stop-Transcript | Out-Null
 Start-Sleep 15

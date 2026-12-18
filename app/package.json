@@ -87,11 +87,11 @@
       "node_modules/onnxruntime-node/**"
     ],
     "appx": {
-      "applicationId": "Rewynd",
-      "displayName": "Rewynd",
-      "identityName": "Rewynd.Test",
-      "publisher": "CN=RewyndTest",
-      "publisherDisplayName": "Rewynd",
+      "applicationId": "Qumrh",
+      "displayName": "Qumrh",
+      "identityName": "Qumrh.Test",
+      "publisher": "CN=QumrhTest",
+      "publisherDisplayName": "Qumrh",
       "backgroundColor": "#12151a",
       "languages": [
         "ar",
@@ -99,7 +99,7 @@
       ],
       "addAutoLaunchExtension": true,
       "showNameOnTiles": false,
-      "artifactName": "Rewynd-${version}.${ext}"
+      "artifactName": "Qumrh-${version}.${ext}"
     },
     "electronLanguages": [
       "ar",
