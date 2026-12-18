@@ -4,12 +4,17 @@ const DIR_N = { yt: 'YouTube', tiktok: 'TikTok' };
 function dirSectionHtml(c) {
   if (c.type !== 'video') return '';
   return `<h3 class="caps" style="color:var(--oxblood);margin:16px 0 8px">${icon('i-up')} ${t('dr_title')}</h3>
-    <div class="dr-row"><button class="btn dr-b yt" data-dir="yt">${icon('i-yt')} YouTube<em id="dr-yt-n"></em></button><button class="btn dr-b tt" data-dir="tiktok">${icon('i-tt')} TikTok<em id="dr-tiktok-n"></em></button></div>`;
+    <div class="dr-row">${[['yt', 'i-yt', 'YouTube'], ['tiktok', 'i-tt', 'TikTok']].map(([k, ic, n]) => `<button class="btn dr-b ${k === 'yt' ? 'yt' : 'tt'} soon" data-dir="${k}" disabled title="${t('dr_soon_t')}">${icon(ic)} ${n}<em id="dr-${k}-n"></em><span class="dr-soon">🔒 ${t('dr_soon_b')}</span></button>`).join('')}</div>`;
 }
 async function dirBind(el, c, closeShare) {
   if (!$('[data-dir]', el)) return;
   let st = null; try { st = await call('up:state'); } catch {}
-  for (const k of ['yt', 'tiktok']) { const n = $(`#dr-${k}-n`, el); if (n && st && st.links[k]) n.textContent = '· ' + st.links[k].name; }
+  // locked with "Soon" until the upload is switched on at qumrh.com; then the button opens by itself
+  for (const k of ['yt', 'tiktok']) {
+    const b = $(`[data-dir="${k}"]`, el); if (!b || !st || !st.on[k]) continue;
+    b.disabled = false; b.classList.remove('soon'); b.removeAttribute('title'); const sb = $('.dr-soon', b); if (sb) sb.remove();
+    const n = $(`#dr-${k}-n`, el); if (n && st.links[k]) n.textContent = '· ' + st.links[k].name;
+  }
   $$('[data-dir]', el).forEach((b) => (b.onclick = () => { closeShare(); dirOpen(c, b.dataset.dir); }));
 }
 async function dirOpen(c, kind) {

@@ -4174,3 +4174,8 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .dr-done .linkbox{width:100%}
 .dr-row .dr-b{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:8px;min-height:40px}
 .dr-row .dr-b svg{width:18px;height:18px;flex:none;margin:0}
+
+.dr-row .dr-b.soon{opacity:1;cursor:not-allowed;color:var(--muted,#8b8b94);border-style:dashed}
+.dr-row .dr-b.soon svg{opacity:.45}
+.dr-row .dr-b.soon:hover{border-color:rgba(255,255,255,.12)}
+.dr-soon{font-size:10.5px;font-weight:800;letter-spacing:.03em;padding:2px 8px;border-radius:99px;background:rgba(255,201,60,.14);color:#ffc93c;margin-inline-start:4px}
