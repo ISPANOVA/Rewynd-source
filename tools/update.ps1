@@ -97,6 +97,13 @@ if (-not (Test-Path (Join-Path $Obs 'obs-plugins\64bit\obs-outputs.dll'))) {
 foreach ($o in @((Join-Path $Obs 'bin\64bit\rewynd-obs.exe'), (Join-Path $Obs 'bin\64bit\rewynd-record.exe'), (Join-Path $Bin 'rewynd-audio.exe'), (Join-Path $Bin 'rewynd-voice.exe'))) { Remove-Item $o -Force -ErrorAction SilentlyContinue }
 & $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Obs\bin\64bit\qumrh-record.exe" "$native\Wasapi.cs" "$native\RewyndObs.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'record engine built' } else { Warn 'record engine build failed' }
+# 1.3.8: the Microsoft Store bridge for Qumrh Pro, built against the Store parts every Windows 10/11 has (WinMetadata)
+$wm = Join-Path $env:WINDIR 'System32\WinMetadata'; $fw = [Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()
+$gac = Join-Path $env:WINDIR 'Microsoft.NET\assembly\GAC_MSIL'
+$refs = @((Join-Path $wm 'Windows.Foundation.winmd'), (Join-Path $wm 'Windows.Services.winmd'), (Join-Path $fw 'System.Runtime.WindowsRuntime.dll'))
+foreach ($n in 'System.Runtime', 'System.Threading.Tasks', 'System.Runtime.InteropServices.WindowsRuntime') { $f = Get-ChildItem (Join-Path $gac $n) -Recurse -Filter "$n.dll" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { $refs += $f.FullName } }
+& $csc /nologo /optimize+ /platform:x64 /target:exe "/out:$Bin\qumrh-store.exe" ($refs | ForEach-Object { "/r:$_" }) "$native\QumrhStore.cs"
+if ($LASTEXITCODE -eq 0) { Ok 'store bridge built' } else { Warn 'store bridge build failed' }
 # every bundled program shows as "Qumrh" (with its icon) in Task Manager
 $rc = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'electron-builder\Cache\winCodeSign') -Recurse -Filter 'rcedit-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($rc) {

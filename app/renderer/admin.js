@@ -180,7 +180,7 @@ function adMenu(anchor, u) {
   $('#ad-menu')?.remove();
   const m = document.createElement('div'); m.id = 'ad-menu'; m.className = 'ad-menu';
   const own = u.owner && !adOwner();
-  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
+  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="rb pro" style="margin-inline-end:8px">PRO</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
     ${own ? '' : `<hr>${adCan('ban_users') ? (u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`) : ''}${adCan('delete_users') ? `<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>` : ''}`}`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.bottom + 6) + 'px'; m.style.left = Math.max(10, Math.min(innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth)) + 'px';
@@ -189,11 +189,25 @@ function adMenu(anchor, u) {
   $$('[data-a]', m).forEach((b) => (b.onclick = async () => {
     m.remove(); const a = b.dataset.a;
     if (a === 'clips') return adUserClips(u);
+    if (a === 'pro') return adGiftPro(u);
     if (a === 'prof') return cmProfile(u.handle);
     if (a === 'out') { if (await adConfirm(A(`إخراج @${u.handle} من كل الأجهزة؟`, `Sign @${u.handle} out everywhere?`))) { await sapi(`users/${u.id}/signout`, 'POST'); flash(A('تم', 'Done')); } return; }
     if (a === 'ban') return adBan(u, adUserList);
     if (a === 'unban') { await sapi(`users/${u.id}/ban`, 'DELETE'); flash(A('أُلغي الحظر', 'Unbanned')); return adUserList(); }
     if (a === 'del') { if (await adConfirm(A(`حذف حساب @${u.handle} نهائيًا مع كل فيديوهاته وتعليقاته؟`, `Delete @${u.handle} with all their clips and comments?`), A('حذف', 'Delete'))) { await sapi('users/' + u.id, 'DELETE'); flash(A('حُذف الحساب', 'Account deleted')); adUserList(); } }
+  }));
+}
+// 1.3.8: the owner gives Qumrh Pro for some days (a giveaway, a creator, testing) or takes a gift back
+async function adGiftPro(u) {
+  let cur = {}; try { cur = await sapi(`users/${u.id}/pro`); } catch {}
+  const when = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+  const m = modal(`<div><h3>${A('Qumrh Pro هدية لـ', 'Gift Qumrh Pro to')} @${esc(u.handle)}</h3>
+    <p class="hint">${cur.active ? A(`عنده Pro لحد ${when(cur.until)}`, `Has Pro until ${when(cur.until)}`) + (cur.src === 'store' ? A(' (اشتراك من المتجر)', ' (Store subscription)') : cur.src === 'gift' ? A(' (هدية)', ' (gift)') : '') : A('مش Pro دلوقتي.', 'Not Pro right now.')}</p>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${[7, 30, 90, 365].map((d) => `<button class="btn" data-d="${d}">+${d} ${A('يوم', 'days')}</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><span class="grow"></span>${cur.active && cur.src === 'gift' ? `<button class="btn ghost danger" data-d="0">${A('شيل الهدية', 'Take the gift back')}</button>` : ''}<button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div></div>`, { small: true });
+  $$('[data-d]', m.el).forEach((b) => (b.onclick = async () => {
+    try { const r = await sapi(`users/${u.id}/pro`, 'POST', { days: Number(b.dataset.d) }); m.close(); flash(r.active ? A(`تمام: Pro لحد ${when(r.until)}`, `Done: Pro until ${when(r.until)}`) : A('اتشالت الهدية', 'Gift taken back'), 3000); }
+    catch (e) { flash(/store subscription/.test(e.message) ? A('عنده اشتراك من المتجر شغال', 'They have an active Store subscription') : friendly(e.message), 3000, { kind: 'err' }); }
   }));
 }
 function adEdit(u) {

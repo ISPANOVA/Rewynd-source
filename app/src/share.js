@@ -123,8 +123,40 @@ async function uploadExternal(file, onProgress) {
 }
 
 /** Upload a clip and get a public share link. Big clips are compressed first so they fit the free limits. */
+// 1.3.8 Qumrh Pro: the clip goes to the player's own cloud — the original quality, no mark, kept until they delete it.
+// Big files go up in pieces (the server takes up to ~100 MB per request).
+async function cloudUpload(file, { title, onProgress, onStage } = {}) {
+  const community = require('./community');
+  const meta = await library.probe(file).catch(() => ({}));
+  const size = fs.statSync(file).size, name = title || path.basename(file, '.mp4');
+  const auth = { authorization: 'Bearer ' + community.token() };
+  onStage && onStage('upload');
+  let r = await request(`${CLOUD}/api/s/cloud/start`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ size, title: name, w: meta.width || 0, h: meta.height || 0, dur: Math.round(meta.duration || 0) }) });
+  const st = r.json(); if (r.status !== 200 || !st || !st.id) throw new Error((st && st.error) || `cloud ${r.status}`);
+  const parts = [], fd = fs.openSync(file, 'r');
+  try {
+    for (let n = 1, at = 0; at < size; n++) {
+      if (cancelled) throw new Error('CANCELLED');
+      const len = Math.min(st.partSize, size - at), buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, at);
+      let tries = 0, pr;
+      for (;;) { // a short drop: the same piece again
+        try { pr = await request(`${CLOUD}/api/s/cloud/${st.id}/part/${n}`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/octet-stream' }, stream: buf, size: len, onProgress: (f) => onProgress && onProgress((at + f * len) / size) }); if (pr.status === 200) break; } catch (e) { if (cancelled) throw e; }
+        if (++tries > 4) throw new Error(`cloud part ${n} failed`); await new Promise((x) => setTimeout(x, 1500 * tries));
+      }
+      parts.push(pr.json()); at += len;
+    }
+  } catch (e) { request(`${CLOUD}/api/s/cloud/${st.id}`, { method: 'DELETE', headers: auth }).catch(() => {}); throw e; } finally { fs.closeSync(fd); }
+  r = await request(`${CLOUD}/api/s/cloud/${st.id}/finish`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ parts }) });
+  const fin = r.json(); if (r.status !== 200 || !fin || !fin.url) throw new Error((fin && fin.error) || `cloud ${r.status}`);
+  const result = { ...fin, deleteToken: st.deleteToken, expires: 0, cloud: true };
+  result.poster = await sendPoster(result, file);
+  library.update(path.basename(file), { share: result });
+  return result;
+}
+
 async function upload(file, { title, onProgress, onStage } = {}) {
   cancelled = false;
+  try { const pro = require('./pro'); if (CLOUD && pro.active() && require('./community').signedIn()) return await cloudUpload(file, { title, onProgress, onStage }); } catch (e) { if (/CANCELLED/.test(e.message) || /cloud full/.test(e.message)) throw e; } // Pro: the own cloud (else the usual link)
   const cfg = await config();
   const meta = await library.probe(file);
   let toSend = file;

@@ -26,6 +26,7 @@ function bufDir(s) {
   return dir;
 }
 
+const pro = require('./pro');
 // which graphics card family an encoder id belongs to, and the ids for each format
 const encFamily = (id) => { const x = String(id || ''); return /nvenc/.test(x) ? 'nvenc' : /amf/.test(x) ? 'amf' : /qsv/.test(x) ? 'qsv' : /x264/.test(x) ? 'x264' : ''; };
 const FMT_IDS = { hevc: { nvenc: 'obs_nvenc_hevc_tex', amf: 'h265_texture_amf', qsv: 'obs_qsv11_hevc' }, av1: { nvenc: 'obs_nvenc_av1_tex', amf: 'av1_texture_amf', qsv: 'obs_qsv11_av1' } };
@@ -124,7 +125,7 @@ class Recorder extends EventEmitter {
   }
 
   encoderArgs(s) {
-    const b = `${s.bitrate}M`, b2 = `${s.bitrate * 2}M`, g = String(s.fps * SEG);
+    const br = pro.cap('bitrate', s.bitrate), b = `${br}M`, b2 = `${br * 2}M`, g = String(s.fps * SEG);
     const common = ['-g', g, '-keyint_min', g, '-force_key_frames', `expr:gte(t,n_forced*${SEG})`];
     switch (this.encoder) {
       case 'h264_nvenc': return ['-c:v', 'h264_nvenc', '-preset', 'p3', '-tune', 'll', '-rc', 'cbr', '-b:v', b, '-maxrate', b, '-bufsize', b2, '-bf', '0', ...common];
@@ -302,9 +303,9 @@ class Recorder extends EventEmitter {
     const vol = (k) => (k === 'mic' ? s.audio.micVolume : k === 'voice' ? s.audio.voiceVolume : s.audio.gameVolume) ?? 1;
     const lines = [
       `work=${path.join(require('electron').app.getPath('userData'))}`, `dir=${bufDir(s)}`,
-      `window=${s.captureWindow || ''}`, `pics=${pics.length}`, ...pics.map((p, i) => `pic.${i}=${p.line}`), `fps=${s.fps}`, `kbps=${s.bitrate * 1000}`,
+      `window=${s.captureWindow || ''}`, `pics=${pics.length}`, ...pics.map((p, i) => `pic.${i}=${p.line}`), `fps=${s.fps}`, `kbps=${pro.cap('bitrate', s.bitrate) * 1000}`,
       `cursor=${s.showCursor ? 1 : 0}`, `noise=${s.audio.noiseSuppression ? 1 : 0}`,
-      `encoder=${this.encoderId(s)}`, `kbps_fmt=${Math.round(s.bitrate * 1000 * (FMT_RATE[this.fmtWanted(s)] || 1))}`,
+      `encoder=${this.encoderId(s)}`, `kbps_fmt=${Math.round(pro.cap('bitrate', s.bitrate) * 1000 * (FMT_RATE[this.fmtWanted(s)] || 1))}`,
       `gpu=${this.forceAutoGpu ? 'auto' : (encFamily(s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)) || 'auto')}`,
     ];
     for (const a of audioInputs) {
@@ -460,7 +461,7 @@ class Recorder extends EventEmitter {
     const rm = (n) => { try { fs.unlinkSync(path.join(dir, n)); } catch {} };
     if (all) { names.forEach(rm); return; }
     if (this.saving) return;
-    const keep = Math.ceil(s.bufferSeconds / SEG) + 2;
+    const keep = Math.ceil(pro.cap('bufferSeconds', s.bufferSeconds) / SEG) + 2; // above 20 min: Qumrh Pro
     for (const tag of [...(this.tags || []), ...(this.audioTag ? [this.audioTag] : [])]) {
       const segs = this.segments(tag);
       const minKeep = this.rec ? (tag === this.audioTag ? Math.min(...Object.values(this.rec.start)) + this.audioShift() - 1 : this.rec.start[tag]) : Infinity;

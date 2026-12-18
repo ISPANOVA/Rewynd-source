@@ -33,6 +33,7 @@ const games = require('./src/games');
 const kills = require('./src/kills');
 const presence = require('./src/presence');
 const direct = require('./src/direct');
+const pro = require('./src/pro');
 const library = require('./src/library');
 const share = require('./src/share');
 const community = require('./src/community');
@@ -838,9 +839,9 @@ function ipc() {
   h('cm:signedIn', () => community.signedIn());
   h('cm:kept', (p) => community.keptGet(String(p || '')));
   // after signing in through the browser, bring Qumrh back to the front so the way in plays where the person can see it
-  h('cm:signIn', async (prov) => { const r = await community.signIn(prov); try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch {} return r; });
+  h('cm:signIn', async (prov) => { const r = await community.signIn(prov); setTimeout(() => pro.refresh(true).catch(() => {}), 1500); try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch {} return r; });
   h('cm:cancelSignIn', () => community.cancelSignIn());
-  h('cm:signOut', async () => { await community.signOut(); manualOn = false; gameRun = null; endPlay(); if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
+  h('cm:signOut', async () => { await community.signOut(); setTimeout(() => pro.refresh(true).catch(() => {}), 500); manualOn = false; gameRun = null; endPlay(); if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
   h('cm:local', (kind, body) => community.local(kind, body));
   // just signed in: start recording the way the chosen source asks
   h('cm:ready', async () => {
@@ -1001,6 +1002,14 @@ function ipc() {
       return kind === 'yt' ? await direct.youtube(marked, opts || {}, prog) : await direct.tiktok(marked, prog);
     } finally { if (marked !== file) try { fs.unlinkSync(marked); } catch {} }
   });
+  // 1.3.8 Qumrh Pro
+  h('pro:state', async (force) => { await loadCloudCfg(force); await pro.refresh(!!force).catch(() => {}); return { ...pro.state(), free: pro.FREE, storeId: cloudCfg.storeId || '', plans: { month: cloudCfg.proMonth || '', year: cloudCfg.proYear || '' } }; });
+  h('pro:products', async () => { await loadCloudCfg(); return pro.products(); });
+  h('pro:buy', async (plan) => { await loadCloudCfg(true); const id = plan === 'year' ? cloudCfg.proYear : cloudCfg.proMonth; if (!id) return { status: 'NotReady' }; return pro.buy(id, win); });
+  h('pro:storePage', async () => { await loadCloudCfg(); if (!cloudCfg.storeId) return false; shell.openExternal(`ms-windows-store://pdp/?productid=${cloudCfg.storeId}`); return true; });
+  h('pro:manage', () => shell.openExternal('https://account.microsoft.com/services'));
+  h('cloud:list', () => community.api('GET', '/api/s/cloud'));
+  h('cloud:delete', (id) => community.api('DELETE', '/api/s/cloud/' + encodeURIComponent(id)));
   h('crash:pending', () => crashRead().map((r) => ({ kind: r.kind, msg: r.msg, version: r.version, at: r.at, info: r.info, log: r.log })));
   h('crash:send', async (always) => { if (always) settings.save({ crashReports: 'always' }); return crashSend(); });
   h('crash:drop', (never) => { crashWrite([]); if (never) settings.save({ crashReports: 'never' }); return true; });
@@ -1242,6 +1251,14 @@ app.whenReady().then(async () => {
   games.library(); // read the Steam/Epic games once in the background (game detection and the game picker use it)
   startKills();
   setTimeout(() => updatePresence().catch(() => {}), 8000);
+  // 1.3.8 Qumrh Pro: what this player has (Store licence on this PC + the account), again every 6 hours
+  pro.init({ community, cfg: () => cloudCfg, onChange: (st) => {
+    send('pro', st);
+    const s = settings.load(); // the recorder uses more than the free limit only with Pro: restart it when that changes what it records
+    if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate)) recorder.restart(500);
+  } });
+  setTimeout(() => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {}), 6000);
+  setInterval(() => pro.refresh(true).catch(() => {}), 6 * 3600e3);
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
   powerMonitor.on('on-battery', async () => {
     if (!settings.load().pauseOnBattery || !recorder.running || recorder.rec || recorder.saving) return;

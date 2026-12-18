@@ -764,6 +764,7 @@ function renderLibrary() {
         <button class="btn sm ${S.selecting ? 'brass' : 'ghost'}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
         <button class="btn sm ghost" id="lib-sess">${icon('i-list')} ${t('ss_list')}</button>
         <button class="btn sm ghost lib-rcp" id="lib-recap">✦ ${t('rc_btn')}</button>
+        <button class="btn sm ghost" id="lib-cloud"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg> ${S.settings.language === 'en' ? 'My cloud' : 'سحابتي'}${S.pro && S.pro.active ? '' : ' <span class="pro-tag">PRO</span>'}</button>
         <button class="btn sm ghost" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button>
         <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
       </div></div>
@@ -807,6 +808,7 @@ function renderLibrary() {
   $('#lib-import').onclick = () => importFlow(false);
   $('#lib-sess').onclick = () => openSessions();
   $('#lib-recap').onclick = () => openRecap();
+  $('#lib-cloud').onclick = () => (S.pro && S.pro.active ? cloudOpen() : proOpen('cloud'));
   $('#lib-dur').onchange = (e) => { S.libDur = e.target.value; renderLibrary(); };
   $('#lib-sort').onchange = (e) => { S.libSort = e.target.value; renderLibrary(); };
   $$('[data-vm]').forEach((b) => (b.onclick = () => { S.libView = b.dataset.vm; try { localStorage.setItem('libView', S.libView); } catch {} renderLibrary(); }));
@@ -1260,11 +1262,11 @@ async function renderSettings() {
           ${d.index + 1} — ${d.width}×${d.height}${d.primary ? ' ★' : ''}</div>`).join('')}</div></div>
       ${setting(t('s_what'), t('s_what_d'), `<button class="h-src" id="s-what">${icon(SRC[s.captureMode || 'screen'])}<span><b>${esc(srcLabel())}</b></span><em>${t('hm_change')}</em></button>`)}
       ${setting(t('s_mode'), '', `<select id="s-mode">${opt('separate', s.monitorMode, t('s_mode_sep'))}${opt('combined', s.monitorMode, t('s_mode_comb'))}</select>`)}
-      ${setting(t('s_buffer'), t('s_buffer_d'), `<select id="s-buf">${[30, 60, 120, 300, 600, 900, 1200].map((x) => opt(x, s.bufferSeconds, durTxt(x))).join('')}</select>`)}
+      ${setting(t('s_buffer'), t('s_buffer_d'), `<select id="s-buf">${[30, 60, 120, 300, 600, 900, 1200].map((x) => opt(x, s.bufferSeconds, durTxt(x))).join('')}${[1800, 2700, 3600].map((x) => opt(x, s.bufferSeconds, durTxt(x) + ' · Pro')).join('')}</select>`)}
       ${setting(t('s_fps'), `<span id="fps-warn" class="${Number(s.fps) >= 60 ? 'warn' : ''}">${Number(s.fps) >= 60 ? t('fps_warn') : t('fps_d')}</span>`, `<select id="s-fps">${[30, 60, 120, 144, 240].map((x) => opt(x, s.fps, x)).join('')}</select>`)}
       ${setting(t('s_res'), '', `<select id="s-res">${opt('native', s.resolution, t('native'))}${['1440', '1080', '720'].map((x) => opt(x, s.resolution, x + 'p')).join('')}</select>`)}
       ${setting(t('s_vfmt'), `<span id="vfmt-note">${vfmtNote()}</span>`, `<select id="s-vfmt">${['h264', 'hevc', 'av1'].map((k) => `<option value="${k}" ${(s.videoFormat || 'h264') === k ? 'selected' : ''} ${vfmtPlays(k) ? '' : 'disabled'}>${t('vf_' + k)}</option>`).join('')}</select>`)}
-      ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}</select>`)}
+      ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, x + ' Mbps · Pro')).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
     </div>
     <div class="card"><h2>${t('s_audio')}</h2>
@@ -1333,7 +1335,12 @@ async function renderSettings() {
     if (!mons.length) return;
     m.classList.toggle('on'); saveSettings({ monitors: mons });
   }));
-  const bindSel = (id, key, num) => { const el = $('#' + id); if (el) el.onchange = (e) => saveSettings({ [key]: num ? Number(e.target.value) : e.target.value }); };
+  const PRO_OVER = { bufferSeconds: 1200, bitrate: 60 }; // 1.3.8: above these, Qumrh Pro
+  const bindSel = (id, key, num) => { const el = $('#' + id); if (el) el.onchange = (e) => {
+    const v = num ? Number(e.target.value) : e.target.value;
+    if (PRO_OVER[key] && v > PRO_OVER[key] && !(S.pro && S.pro.active)) { e.target.value = String(S.settings[key]); proOpen(key); return; }
+    saveSettings({ [key]: v });
+  }; };
   $('#s-what').onclick = openSource;
   $$('[data-qp]').forEach((b) => (b.onclick = async () => { const q = QPRE.find((x) => x.id === b.dataset.qp); await saveSettings(q.v); await renderSettings(); oneSection(); }));
   if ($('#s-win')) {

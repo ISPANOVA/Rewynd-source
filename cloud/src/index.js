@@ -44,12 +44,18 @@ async function ipAllowed(env, ip, perDay) {
 }
 
 async function usedBytes(env) {
-  const r = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS s FROM clips WHERE r2key IS NOT NULL').first();
+  // the free share links' space (the Pro cloud has its own quota per account)
+  const r = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS s FROM clips WHERE r2key IS NOT NULL AND COALESCE(uid, '') = ''").first();
   return Number(r ? r.s : 0);
 }
 
 async function cleanup(env) {
   const t = now();
+  // 1.3.8 Pro cloud: when Pro ends (3 days after its date) the clips stay 30 more days, then go like any link;
+  // an upload left unfinished for a day is dropped
+  await env.DB.prepare("UPDATE clips SET keep = 0, expires = ? WHERE keep = 1 AND COALESCE(pend, '') = '' AND uid IN (SELECT id FROM users WHERE COALESCE(pro_until, 0) < ?)").bind(t + 30 * 864e5, t - 3 * 864e5).run().catch(() => {});
+  const stale = await env.DB.prepare("SELECT id, r2key, pend FROM clips WHERE COALESCE(pend, '') != '' AND created < ? LIMIT 100").bind(t - 864e5).all().catch(() => ({ results: [] }));
+  for (const c of stale.results || []) { if (env.CLIPS) await env.CLIPS.resumeMultipartUpload(c.r2key, c.pend).abort().catch(() => {}); await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run(); }
   const { results } = await env.DB.prepare('SELECT id, r2key FROM clips WHERE expires < ? LIMIT 500').bind(t).all();
   for (const c of results || []) {
     if (c.r2key && env.CLIPS) await env.CLIPS.delete(c.r2key).catch(() => {});
@@ -87,7 +93,7 @@ html[lang=ar] h1{letter-spacing:0}
 </style></head><body>
 <header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="ghost" id="lang" type="button">العربية</button><a class="cta hd" href="/#download" data-t="get">Get Qumrh — free</a></header>
 <main><div class="frame"><video src="${esc(src)}"${c.thumb ? ` poster="${origin}/t/${c.id}.jpg"` : ''} controls autoplay playsinline preload="metadata"></video></div>
-<h1 dir="auto">${esc(title)}</h1><div class="meta">${mm ? `<span class="tcx">${mm}</span>` : ''}<span><b>${c.views || 0}</b> <i data-t="views">views</i></span><span><i data-t="exp">Link expires</i> <bdi>${exp}</bdi></span></div>
+<h1 dir="auto">${esc(title)}</h1><div class="meta">${mm ? `<span class="tcx">${mm}</span>` : ''}<span><b>${c.views || 0}</b> <i data-t="views">views</i></span>${c.keep ? '' : `<span><i data-t="exp">Link expires</i> <bdi>${exp}</bdi></span>`}</div>
 ${promoHtml(logo)}
 </main>${LANG_JS}</body></html>`;
 }

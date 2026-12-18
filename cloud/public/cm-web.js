@@ -49,7 +49,7 @@ const I = {
 };
 const vb = (u) => u && u.verified ? '<svg class="vb" viewBox="0 0 24 24" width="17" height="17"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>' : '';
 const rb = (u) => u && u.role === 'dev' ? '<span class="rb dev" title="Qumrh developer"><svg viewBox="0 0 24 24" width="11" height="11"><path d="m9 8-4 4 4 4M15 8l4 4-4 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : u && u.role === 'team' ? '<span class="rb team">Qumrh team</span>' : '';
-const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}`;
+const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}${u.pro ? '<span class="rb-pro" title="Qumrh Pro">PRO</span>' : ''}`;
 const FR = ['ember', 'gold', 'neon', 'rewind', 'aurora', 'royal', 'inferno', 'legend', 'staff', 'founder', 'og'];
 const av = (u) => (u && FR.includes(u.frame) ? `<span class="avf fr-${u.frame}">${av0(u)}</span>` : av0(u));
 const RX = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };

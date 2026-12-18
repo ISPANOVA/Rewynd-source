@@ -245,4 +245,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token() };
+module.exports = { cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };

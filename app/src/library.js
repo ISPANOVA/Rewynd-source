@@ -389,6 +389,7 @@ function jobDir() {
   try { fs.copyFileSync(font, path.join(d, 'font.ttf')); } catch {}
   return d;
 }
+const proOn = () => { try { return require('./pro').active(); } catch { return false; } };
 // files that already carry the watermark (so it is never put on twice)
 const markFile = () => path.join(metaDir(), 'marked.json');
 let MARKED = null;
@@ -398,7 +399,7 @@ function isMarked(f) { return marks().has(mkey(f)); }
 function setMarked(f) { const m = marks(); m.add(mkey(f)); if (m.size > 4000) MARKED = new Set([...m].slice(-3000)); try { fs.mkdirSync(metaDir(), { recursive: true }); fs.writeFileSync(markFile(), JSON.stringify([...MARKED])); } catch {} }
 /** A copy of the clip with the watermark (made on the graphics card), or the clip itself when it already has it. */
 async function withMark(file, encoder, onProgress) {
-  if (/\.png$/i.test(file) || isMarked(file)) return file;
+  if (/\.png$/i.test(file) || isMarked(file) || proOn()) return file; // Qumrh Pro: no mark
   const p = await probe(file);
   return exportClip(file, { start: 0, end: p.duration, encoder, volumes: p.tracks.map(() => 1), keepTracks: false, out: path.join(os.tmpdir(), `qumrh-mark-${Date.now()}.mp4`) }, onProgress);
 }
@@ -553,7 +554,7 @@ async function exportClip(file, opts, onProgress) {
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
   const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0;
-  const had = isMarked(file), wm = opts.watermark !== false && !had; // every video that leaves Qumrh carries its mark (once)
+  const had = isMarked(file), wm = opts.watermark !== false && !had && !proOn(); // every video that leaves Qumrh carries its mark (once) — not with Pro
   const needsEncode = !!(wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
   const outDur = segsLen(segs);
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');

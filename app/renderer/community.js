@@ -42,7 +42,9 @@ const VB = (u) => (u && u.verified ? `<svg class="vb" role="img" aria-label="${c
 const ROLE_B = (u) => (u && u.role === 'dev' ? `<span class="rb dev" title="${cmT('role_dev_t')}" aria-label="${cmT('role_dev_t')}"><svg viewBox="0 0 24 24"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg></span>`
   : u && u.role === 'team' ? `<span class="rb team" title="${cmT('role_team')}" aria-label="${cmT('role_team')}"><svg viewBox="0 0 256 256"><use href="#reel"/></svg></span>` : '');
 // all the badges sit together, right after the name
-const nameHtml = (u) => { const b = VB(u) + ROLE_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
+// 1.3.8: Qumrh Pro members carry a small gold PRO mark
+const PRO_B = (u) => (u && u.pro ? `<span class="rb pro" title="Qumrh Pro" aria-label="Qumrh Pro">PRO</span>` : '');
+const nameHtml = (u) => { const b = VB(u) + ROLE_B(u) + PRO_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
 const LINKS = {
   youtube: ['YouTube', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"/></svg>'],
   twitch: ['Twitch', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4.3 2 3 5.4v13.8h4.7V22h2.6l2.7-2.8h3.9L22 14V2zm16 11.2-2.9 3h-4.7l-2.6 2.6v-2.6H6.2V3.7h14.1zM17.4 7v5h-1.7V7zm-4.7 0v5H11V7z"/></svg>'],
@@ -158,6 +160,7 @@ async function cmNotes() {
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="rb pro">PRO</span></span><span class="nt-tx"><span>${AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${AL(`<b>${nameHtml(n.user)}</b> عمل حساب بكود دعوتك — خدتوا ${esc(n.body)} نقطة انتو الاتنين`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`
