@@ -193,7 +193,7 @@ async function handle(req, env, ctx) {
       if (pm && (req.method === 'GET' || req.method === 'HEAD')) {
         const u = await getSetting(env, 'update', null);
         if (!u || !u.url || u.version !== pm[1]) return json({ error: 'not found' }, 404);
-        const loc = await patchIn(u.url);
+        const loc = await patchIn(u.url, env);
         if (!loc) return json({ error: 'no small update in this setup' }, 404);
         // one byte range of the zip at a time, like a normal file (the app downloads in parts)
         let a = 0, b = loc.len - 1, part = false;
@@ -206,7 +206,8 @@ async function handle(req, env, ctx) {
         const h = { 'content-type': 'application/zip', 'accept-ranges': 'bytes', 'content-length': String(b - a + 1), 'cache-control': 'public, max-age=300' };
         if (part) h['content-range'] = `bytes ${a}-${b}/${loc.len}`;
         if (req.method === 'HEAD') return new Response(null, { status: part ? 206 : 200, headers: h });
-        const up = await fetch(loc.url, { headers: { range: `bytes=${loc.start + a}-${loc.start + b}`, 'user-agent': 'Qumrh' } });
+        const up = loc.r2 ? await env.CLIPS.get(loc.r2, { range: { offset: loc.start + a, length: b - a + 1 } }).then((o) => (o ? { status: 206, body: o.body } : {}))
+          : await fetch(loc.url, { headers: { range: `bytes=${loc.start + a}-${loc.start + b}`, 'user-agent': 'Qumrh' } });
         if (up.status !== 206 || !up.body) return json({ error: 'setup not reachable' }, 502);
         const fl = new FixedLengthStream(b - a + 1);
         ctx.waitUntil(up.body.pipeTo(fl.writable).catch(() => {}));
@@ -222,6 +223,25 @@ async function handle(req, env, ctx) {
         if (!/^pkg\/[A-Za-z0-9]{16,}\/[A-Za-z0-9._-]+$/.test(key)) return new Response('not found', { status: 404 });
         const o = await env.CLIPS.get(key); if (!o) return new Response('not found', { status: 404, headers: cors });
         return new Response(o.body, { headers: { ...cors, 'content-type': 'application/octet-stream', 'content-length': String(o.size) } });
+      }
+      // 1.3.9 the setup kept on our own storage (PUSH-UPDATE.bat): qumrh.com/dl/Qumrh-Setup-x.exe, in parts like any file
+      const dm = /^\/dl\/(Qumrh-Setup-[0-9.]{1,20}\.exe)$/.exec(p);
+      if (dm && env.CLIPS && (req.method === 'GET' || req.method === 'HEAD')) {
+        const key = 'dl/' + dm[1];
+        const head = await env.CLIPS.head(key); if (!head) return new Response('not found', { status: 404 });
+        const len = head.size; let a = 0, b = len - 1, part = false;
+        const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+        if (r && (r[1] || r[2])) {
+          if (r[1]) { a = Number(r[1]); if (r[2]) b = Math.min(b, Number(r[2])); } else { a = Math.max(0, len - Number(r[2])); }
+          if (a > b || a >= len) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${len}` } });
+          part = true;
+        }
+        const h = { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${dm[1]}"`, 'accept-ranges': 'bytes', 'content-length': String(b - a + 1), 'cache-control': 'public, max-age=3600', etag: head.httpEtag };
+        if (part) h['content-range'] = `bytes ${a}-${b}/${len}`;
+        if (req.method === 'HEAD') return new Response(null, { status: part ? 206 : 200, headers: h });
+        const o = await env.CLIPS.get(key, part ? { range: { offset: a, length: b - a + 1 } } : {});
+        if (!o) return new Response('not found', { status: 404 });
+        return new Response(o.body, { status: part ? 206 : 200, headers: h });
       }
       if (p === '/api/latest') {
         const u = await getSetting(env, 'update', null);
@@ -369,10 +389,26 @@ async function handle(req, env, ctx) {
 
 // where the small update sits inside a published setup (GitHub sends the file from another host: follow it once)
 const patchMemo = new Map();
-async function patchIn(setupUrl) {
+async function patchIn(setupUrl, env) {
   const hit = patchMemo.get(setupUrl);
   if (hit && Date.now() - hit.at < 10 * 60e3) return hit.loc;
   let loc = null;
+  // our own copy (qumrh.com/dl/...) is read straight from storage: a worker can't fetch its own address
+  const own = /^https:\/\/(?:www\.)?qumrh\.com\/dl\/(Qumrh-Setup-[0-9.]{1,20}\.exe)$/.exec(setupUrl || '');
+  if (own && env?.CLIPS) {
+    try {
+      const key = 'dl/' + own[1]; const head = await env.CLIPS.head(key);
+      if (head && head.size > 24) {
+        const o = await env.CLIPS.get(key, { range: { offset: head.size - 24, length: 24 } });
+        const v = new DataView(await o.arrayBuffer());
+        const magic = new TextDecoder().decode(new Uint8Array(v.buffer, v.byteLength - 8, 8));
+        const plen = Number(v.getBigInt64(v.byteLength - 16, true));
+        if (magic === 'QUMRHPK2' && plen > 0 && plen < head.size) loc = { r2: key, start: head.size - 24 - plen, len: plen };
+      }
+    } catch { loc = null; }
+    patchMemo.set(setupUrl, { at: Date.now(), loc });
+    return loc;
+  }
   try {
     const t = await fetch(setupUrl, { headers: { range: 'bytes=-24', 'user-agent': 'Qumrh' } });
     const total = Number((/\/(\d+)$/.exec(t.headers.get('content-range') || '') || [])[1] || 0);
