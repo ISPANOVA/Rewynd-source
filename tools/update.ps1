@@ -105,6 +105,21 @@ if ($rc) {
     if ($e.Name -like 'rewynd-*' -or $e.Name -like 'qumrh-*') { continue }
     & $rc.FullName $e.FullName --set-version-string FileDescription 'Qumrh' --set-version-string ProductName 'Qumrh' --set-version-string CompanyName 'Qumrh' --set-icon $ico 2>$null
   }
+  # renaming a signed program leaves its old signature in the middle of the file: that signature is no longer valid, and a
+  # broken one stops the Microsoft Store package from being signed ("bad PE certificate") - so the broken reference is removed
+  $dropped = 0
+  foreach ($e in @(Get-ChildItem $Bin -Recurse -Include '*.exe', '*.dll') + @(Get-ChildItem (Join-Path $Obs 'bin\64bit') -Include '*.exe', '*.dll' -Recurse)) {
+    try {
+      $b = [IO.File]::ReadAllBytes($e.FullName); if ($b.Length -lt 512 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A) { continue }
+      $pe = [BitConverter]::ToInt32($b, 60); $opt = $pe + 24; $magic = [BitConverter]::ToUInt16($b, $opt)
+      $dd = $opt + $(if ($magic -eq 0x10b) { 96 } else { 112 }) + 32
+      $off = [BitConverter]::ToUInt32($b, $dd); $size = [BitConverter]::ToUInt32($b, $dd + 4)
+      if ($size -eq 0 -or ($off + $size) -eq $b.Length) { continue }
+      for ($i = 0; $i -lt 8; $i++) { $b[$dd + $i] = 0 }
+      [IO.File]::WriteAllBytes($e.FullName, $b); $dropped++
+    } catch {}
+  }
+  if ($dropped) { Ok "broken old signatures removed from $dropped renamed programs" }
   Ok 'names set'
 } else { Warn 'name tool not found yet (set on the next build)' }
 
