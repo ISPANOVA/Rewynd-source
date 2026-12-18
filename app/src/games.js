@@ -115,6 +115,14 @@ function isGameWindow({ exe, full, big, title, cls, path: exePath, product }) {
   if (big && knownGame(exe)) return true;
   return full && GAME_HINT.test(`${exePath || ''} ${product || ''}`);
 }
+/** 1.3.8: while "game only" is already recording, a full-screen program that is not a known app (browser, player, chat,
+ *  launcher, Windows…) can be captured even if Qumrh can't tell it is a game — better than a black video. It doesn't name clips. */
+function capturable({ exe, full, title, cls, path: exePath, product }) {
+  if (!exe || !title || !full) return false;
+  if (userSaid(exe) === false || APP_EXE.test(exe) || NOT_GAME_EXE.test(exe)) return false;
+  if ((cls && APP_CLASS.test(cls)) || (product && APP_PRODUCT.test(product))) return false;
+  return !(exePath && (SYSTEM_PATH.test(exePath) || LAUNCHER_PATH.test(exePath)));
+}
 // a game seen before counts only when it came from a game folder / a launcher library / an engine window (or the player said so)
 const knownGame = (exe) => {
   const g = exe && load()[exe.toLowerCase()]; if (!g || !g.game || g.user === false) return false;
@@ -189,4 +197,4 @@ async function art() {
   for (const g of LIB) if (g.appid) out.push({ name: g.name, icon: '', cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` });
   return out;
 }
-module.exports = { art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
+module.exports = { capturable, art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };

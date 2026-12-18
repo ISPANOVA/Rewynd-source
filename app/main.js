@@ -588,6 +588,10 @@ function startFgWatch() {
         games.learn(exe, { path: exePath, product, game: true, strong: games.strongGame(win) }).catch(() => {});
         gameInFront(win);
       }
+      else if (gamesOnly() && recorder.running && games.capturable(win)) { // game only, already recording: a full-screen program we can't name is still captured
+        const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
+        recorder.aimGame(`${enc(title)}:${enc(cls)}:${enc(exe)}.exe`);
+      }
       if (!isGame || !s.gameHint || !recorder.running || (gamesOnly() && !gameRun && !manualOn) || NOT_GAMES.test(exe) || hinted.has(exe.toLowerCase())) continue;
       hinted.add(exe.toLowerCase());
       const first = s.hotkeys[0];

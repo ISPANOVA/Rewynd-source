@@ -151,7 +151,7 @@ namespace Smrh
         // keep delegates alive: libobs holds the function pointers
         static GetNameFn getName; static CreateFn create; static DestroyFn destroy; static IntPtr srcId, srcName;
 
-        static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null; static IntPtr devSrc = IntPtr.Zero; static IntPtr screenSrc = IntPtr.Zero;
+        static IntPtr gameSrc = IntPtr.Zero; static string gameWin = null; static IntPtr gameWinSrc = IntPtr.Zero; static volatile bool gameFallback = false; static IntPtr devSrc = IntPtr.Zero; static IntPtr screenSrc = IntPtr.Zero;
         static IntPtr GameData(string win)
         {
             // 1.3.5: no "any full screen" grabbing — until Qumrh names a real game it captures nothing, so a full-screen
@@ -175,6 +175,31 @@ namespace Smrh
             if (gameSrc == IntPtr.Zero || win == gameWin) return;
             gameWin = win; O.obs_source_update(gameSrc, GameData(win));
             Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
+            if (gameFallback) SetFallback(false); // a new game: the hook gets its chance first
+        }
+        // 1.3.8: when the game hook gives no picture (the game runs as administrator, an anti-cheat blocks the hook, an unusual
+        // graphics mode...), the game's window is captured the Windows way instead — never a black video with only sound.
+        // It sits under the hook's picture and is switched off again as soon as the hook works.
+        static void SetFallback(bool on)
+        {
+            if (gameWinSrc == IntPtr.Zero) return;
+            string w = on ? (gameWin ?? "") : "";
+            IntPtr d = Data("window", w, "priority", 2L /*same exe*/, "method", 2L /*Windows capture*/, "cursor", GetI("cursor", 1) == 1, "client_area", true);
+            O.obs_source_update(gameWinSrc, d); O.obs_data_release(d);
+            gameFallback = on && w.Length > 0;
+            Out(on ? "LOG game hook gives no picture -> window capture of the game" : "LOG game hook works -> window capture off");
+        }
+        static void GameWatch()
+        {
+            int noPic = 0;
+            while (running && gameSrc != IntPtr.Zero)
+            {
+                Thread.Sleep(1000);
+                bool hooked = O.obs_source_get_width(gameSrc) > 0;
+                if (string.IsNullOrEmpty(gameWin)) { noPic = 0; continue; }
+                if (hooked) { noPic = 0; if (gameFallback) SetFallback(false); continue; }
+                if (!gameFallback && ++noPic >= 4) { noPic = 0; SetFallback(true); }
+            }
         }
         // the capture card must give a picture: if none comes (the card was still busy for a moment, or it doesn't like its own
         // default mode), it is opened again, then in common modes — 1080p60, 1080p30, 720p60, 720p30 — until a picture comes.
@@ -303,8 +328,12 @@ namespace Smrh
                 {
                     // game only: aimed at the game's own window once Rewynd sees it (sent as "game <window>" on stdin);
                     // until then any full-screen game. Works with anti-cheat games through the signed compatibility hook.
+                    // underneath: the same game's window, captured the Windows way, used only while the hook gives no picture
+                    gameWinSrc = O.obs_source_create_private(O.U("window_capture"), O.U("Game window"), Data("window", "", "priority", 2L, "method", 2L, "cursor", GetI("cursor", 1) == 1, "client_area", true));
+                    if (gameWinSrc != IntPtr.Zero) place(gameWinSrc, 0, 0, bw, bh);
                     gameSrc = O.obs_source_create_private(O.U("game_capture"), O.U("Game"), GameData(""));
                     place(gameSrc, 0, 0, bw, bh);
+                    new Thread(GameWatch) { IsBackground = true }.Start();
                 }
                 else if (kind == "combined")
                 {
