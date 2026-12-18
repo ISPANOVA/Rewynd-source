@@ -4207,3 +4207,8 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .vx-drag { left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 11px; border-radius: 99px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0; }
 .vx-phone.movable .vx-drag { opacity: 1; }
 .vx-phone.movable.dragging .vx-drag, .vx-phone.caps .vx-drag { opacity: 0; }
+/* 1.3.8: easier to grab — every handle catches the mouse a little around itself */
+.stage .edges i::before, .stage .crop-guide i::before, .cropbox i::before { content: ''; position: absolute; inset: -10px; }
+.stage .edges i[data-e=n], .stage .edges i[data-e=s] { width: 56px; height: 10px; left: calc(50% - 28px); }
+.stage .edges i[data-e=w], .stage .edges i[data-e=e] { width: 10px; height: 56px; top: calc(50% - 28px); }
+.stage .crop-guide .vw-tag { white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 16px); line-height: 1.35; }
