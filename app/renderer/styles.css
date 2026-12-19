@@ -4273,7 +4273,9 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .modal.pb2-m { max-height: calc(100vh - 32px); }
 .pb2 { max-height: calc(100vh - 32px); }
 .pb2-h, .pb2-f, .pb2-media { flex: none; }
-.pb2-media { max-height: 34vh; }
+.pb2-media { aspect-ratio: auto; height: min(34vh, calc(min(620px, 94vw) * 9 / 16)); max-height: none; overflow: hidden; display: block; }
+.pb2-media video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pb2-media .cm-dur { z-index: 1; }
 .pb2-body { min-height: 0; }
 .pb2-q { gap: 8px; cursor: pointer; font-family: var(--font); }
 .pb2-q i { font-style: normal; opacity: .7; display: inline-grid; }
