@@ -62,6 +62,8 @@ async function trophyCheck(env, uid) {
     const total = Math.max(c ? c.n : 0, 0);
     const have = await env.DB.prepare('SELECT level FROM trophies WHERE uid = ?').bind(uid).all();
     const got = new Set((have.results || []).map((x) => x.level));
+    const off = await env.DB.prepare('SELECT tr_off FROM users WHERE id = ?').bind(uid).first().catch(() => null);
+    for (const k of String((off && off.tr_off) || '').split(',').filter(Boolean)) got.add(Number(k)); // taken away by the owner: not given back
     for (const lv of TROPHIES) if (total >= lv && !got.has(lv)) {
       await env.DB.batch([
         env.DB.prepare('INSERT OR IGNORE INTO trophies (uid, level, at) VALUES (?, ?, ?)').bind(uid, lv, now()),
@@ -151,6 +153,7 @@ async function rarity(env) {
 export async function achCheck(env, uid) {
   if (!uid) return { fresh: [] };
   const st = await achStats(env, uid), have = new Set(((await env.DB.prepare('SELECT id FROM ach WHERE uid = ?').bind(uid).all().catch(() => ({ results: [] }))).results || []).map((x) => x.id));
+  { const o = await env.DB.prepare('SELECT ach_off FROM users WHERE id = ?').bind(uid).first().catch(() => null); for (const k of String((o && o.ach_off) || '').split(',').filter(Boolean)) have.add(k); } // taken away by the owner: not given back
   const fresh = [], put = [];
   for (const a of ACH) if ((st[a.k] || 0) >= a.n && !have.has(a.id)) { fresh.push(a.id); put.push(env.DB.prepare('INSERT OR IGNORE INTO ach (uid, id, at) VALUES (?, ?, ?)').bind(uid, a.id, now()), env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), uid, uid, 'ach', '', a.id, now())); }
   const ws = weekStart(), wk = dayOf(ws), done = new Set(((await env.DB.prepare('SELECT id FROM chal WHERE uid = ? AND week = ?').bind(uid, wk).all().catch(() => ({ results: [] }))).results || []).map((x) => x.id));
@@ -223,19 +226,20 @@ async function withRx(env, uid, list) {
   return list;
 }
 async function trophiesOf(env, uid) {
-  const [c, t] = await Promise.all([env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ?').bind(uid).first(), env.DB.prepare('SELECT level, at FROM trophies WHERE uid = ?').bind(uid).all()]);
+  const [c, t, o] = await Promise.all([env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ?').bind(uid).first(), env.DB.prepare('SELECT level, at FROM trophies WHERE uid = ?').bind(uid).all(), env.DB.prepare('SELECT tr_off FROM users WHERE id = ?').bind(uid).first().catch(() => null)]);
+  const off = new Set(String((o && o.tr_off) || '').split(',').filter(Boolean).map(Number));
   const at = new Map((t.results || []).map((x) => [x.level, x.at]));
   const clips = c ? c.n : 0;
   // a trophy stays once earned, even if clips are deleted later
   const own = uid === OWNER_ID && OWNERB.v.trophy ? Number(OWNERB.v.trophy) : 0; // the owner's own pick in the panel
-  return { clips, list: TROPHIES.map((lv) => ({ level: lv, got: own ? lv <= own : at.has(lv) || clips >= lv, at: own && lv <= own ? at.get(lv) || 1 : at.get(lv) || 0 })) };
+  return { clips, list: TROPHIES.map((lv) => ({ level: lv, got: own ? lv <= own : at.has(lv) || (clips >= lv && !off.has(lv)), at: own && lv <= own ? at.get(lv) || 1 : at.get(lv) || 0 })) };
 }
 // handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
 const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\/\\?#%&+@\s<>"'`]/g, '').slice(0, 30);
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.11-b';
+const SCHEMA_V = '1.3.11-c';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -321,7 +325,7 @@ async function schema(env) {
   for (const c of ["users ADD COLUMN pro_off INTEGER DEFAULT 0", "users ADD COLUMN pro_rev INTEGER DEFAULT 0"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
   // 1.3.11: since when an account has Pro (its badge changes colour the longer it stays) and posts kept in full quality (Pro: up to 4K,
   // counted in the owner's own cloud, never removed to make room)
-  for (const c of ["users ADD COLUMN pro_since INTEGER DEFAULT 0", "posts ADD COLUMN hq INTEGER DEFAULT 0"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  for (const c of ["users ADD COLUMN pro_since INTEGER DEFAULT 0", "posts ADD COLUMN hq INTEGER DEFAULT 0", "users ADD COLUMN ach_off TEXT DEFAULT ''", "users ADD COLUMN tr_off TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
   // members from before: since their first code, else from now (the join date can be set by hand, so it is not used)
   await env.DB.prepare("UPDATE users SET pro_since = COALESCE((SELECT MIN(r.created) FROM pro_redeems r WHERE r.uid = users.id), ?) WHERE pro_until > ? AND COALESCE(pro_since, 0) < ?").bind(now(), now(), Date.UTC(2026, 0, 1)).run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_codes (code TEXT PRIMARY KEY, days REAL NOT NULL, uses INTEGER DEFAULT 1, used INTEGER DEFAULT 0, expires INTEGER DEFAULT 0, note TEXT DEFAULT \'\', created INTEGER, active INTEGER DEFAULT 1)').run().catch(() => {});
@@ -2050,6 +2054,43 @@ async function admin(req, env, url) {
     }
     const sg = await sget(env), me = await env.DB.prepare('SELECT xp FROM users WHERE id = ?').bind(OWNER_ID).first();
     return J({ badges: sg.ownerBadges || {}, realLv: levelOf(me && me.xp).level, tiers: PRO_TIERS, trophies: TROPHIES });
+  }
+  // 1.3.11: any account's level, achievements and trophies, set by the owner (and «max everything» in one click).
+  // Taken away = kept off: an achievement or trophy the owner removes is not given back by itself later.
+  if ((m = /^users\/([A-Za-z0-9]+)\/badges$/.exec(p))) {
+    if (!isOwner) return no();
+    const uid = m[1], own = uid === OWNER_ID;
+    const u = await env.DB.prepare('SELECT id, handle, xp, ach_off, tr_off FROM users WHERE id = ?').bind(uid).first(); if (!u) return J({ error: 'not found' }, 404);
+    const se = seasonOf(), offA = new Set(String(u.ach_off || '').split(',').filter(Boolean)), offT = new Set(String(u.tr_off || '').split(',').filter(Boolean).map(Number));
+    if (M === 'POST') {
+      const b = await req.json().catch(() => ({})), ob = own ? { ...(await sget(env)).ownerBadges || {} } : null;
+      const allA = [...ACH.map((a) => a.id), se.id];
+      const haveA = new Set(((await env.DB.prepare('SELECT id FROM ach WHERE uid = ?').bind(uid).all()).results || []).map((x) => x.id));
+      const haveT = new Set(((await env.DB.prepare('SELECT level FROM trophies WHERE uid = ?').bind(uid).all()).results || []).map((x) => x.level));
+      const wantA = new Set(b.max ? allA : (Array.isArray(b.ach) ? b.ach : [...haveA]).filter((k) => typeof k === 'string' && (allA.includes(k) || /^s\d{4}q\d$/.test(k))));
+      const wantT = new Set(b.max ? TROPHIES : (Array.isArray(b.tr) ? b.tr.map(Number) : [...haveT]).filter((n) => TROPHIES.includes(n)));
+      const lv = b.max ? 999 : Math.floor(Number(b.lv) || 0), put = [], t = now();
+      for (const k of wantA) { offA.delete(k); if (!haveA.has(k)) put.push(env.DB.prepare('INSERT OR IGNORE INTO ach (uid, id, at) VALUES (?, ?, ?)').bind(uid, k, t)); }
+      for (const k of haveA) if (!wantA.has(k)) { offA.add(k); put.push(env.DB.prepare('DELETE FROM ach WHERE uid = ? AND id = ?').bind(uid, k)); }
+      for (const n of wantT) { offT.delete(n); if (!haveT.has(n)) put.push(env.DB.prepare('INSERT OR IGNORE INTO trophies (uid, level, at) VALUES (?, ?, ?)').bind(uid, n, t)); }
+      if (Array.isArray(b.tr)) { const cn = await env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ?').bind(uid).first(); for (const n of TROPHIES) if (!wantT.has(n) && (haveT.has(n) || (cn && cn.n >= n))) { offT.add(n); if (haveT.has(n)) put.push(env.DB.prepare('DELETE FROM trophies WHERE uid = ? AND level = ?').bind(uid, n)); } }
+      put.push(env.DB.prepare('UPDATE users SET ach_off = ?, tr_off = ? WHERE id = ?').bind([...offA].join(','), [...offT].join(','), uid));
+      if (lv >= 1 && lv <= 999) {
+        if (own) { if (lv === levelOf(u.xp).level) delete ob.lv; else ob.lv = lv; }
+        else if (lv !== levelOf(u.xp).level) put.push(env.DB.prepare('UPDATE users SET xp = ? WHERE id = ?').bind(lvStart(lv), uid));
+      }
+      if (own) { delete ob.trophy; if (b.max) ob.proTier = 'timeless'; if (b.proTier !== undefined) { if (PRO_TIERS.includes(b.proTier)) ob.proTier = b.proTier; else delete ob.proTier; } await sput(env, { ownerBadges: ob }); OWNERB = { at: Date.now(), v: ob }; }
+      await env.DB.batch(put); rare = null;
+      const r2 = await env.DB.prepare('SELECT xp, ach_off, tr_off FROM users WHERE id = ?').bind(uid).first(); u.xp = r2.xp; offA.clear(); offT.clear();
+      for (const k of String(r2.ach_off || '').split(',').filter(Boolean)) offA.add(k); for (const k of String(r2.tr_off || '').split(',').filter(Boolean)) offT.add(Number(k));
+    }
+    const [ga, tr] = await Promise.all([env.DB.prepare('SELECT id, at FROM ach WHERE uid = ?').bind(uid).all(), trophiesOf(env, uid)]);
+    const at = new Map((ga.results || []).map((x) => [x.id, x.at]));
+    const seasons = [...new Set([...at.keys()].filter((k) => /^s\d{4}q\d$/.test(k)).concat(se.id))].sort();
+    const ob = own ? OWNERB.v : {};
+    return J({ id: uid, own, level: lvObj(uid, u.xp), realLv: levelOf(u.xp).level, proTier: own ? ob.proTier || '' : '', tiers: PRO_TIERS,
+      ach: ACH.map((a) => ({ id: a.id, tier: a.tier, got: at.has(a.id), at: at.get(a.id) || 0 })), seasons: seasons.map((k) => ({ id: k, got: at.has(k), at: at.get(k) || 0 })),
+      trophies: tr.list.map((x) => ({ level: x.level, got: x.got, at: x.at })), clips: tr.clips, off: { ach: [...offA], tr: [...offT] } });
   }
   if (p === 'pro/early') {
     if (!isOwner) return no();

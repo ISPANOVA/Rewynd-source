@@ -19,7 +19,27 @@ function avatarHtml(u, size = 40) {
   return f ? `<span class="av-fr fr-${f} ${size >= 56 ? 'big' : ''}" style="${st}">${inner}</span>` : inner;
 }
 const REACT = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
-const LV_CHIP = (u) => (u && u.lv ? `<span class="lv-chip num">Lv ${u.lv}</span>` : '');
+// 1.3.11 the level badge: a ring in the colour of its tens (1–9 steel, 10s red … 90s pink) and a new shape every hundred
+const LV_COL = ['#9aa3b2', '#ff5b3a', '#ff9b3a', '#ffc93c', '#8fe04a', '#2fd6b5', '#38c8ff', '#6f86ff', '#b06bff', '#ff4fb8'];
+const lvCol = (lv) => LV_COL[Math.floor((lv % 100) / 10)];
+const LV_SHAPE = [
+  'M16 2.4a13.6 13.6 0 1 1 0 27.2a13.6 13.6 0 1 1 0-27.2z', // 1–99 a circle
+  'M16 2.2 28 9.1v13.8L16 29.8 4 22.9V9.1z', // 100s a hexagon
+  'M16 2.3 27.6 6.4v9.2c0 7-5 12-11.6 14.4C9.4 27.6 4.4 22.6 4.4 15.6V6.4z', // 200s a shield
+  'M10.6 2.4h10.8l8.2 8.2v10.8l-8.2 8.2H10.6l-8.2-8.2V10.6z', // 300s an octagon
+  'M16 1.6 20 6.3l6.2-.5-.5 6.2 4.7 4-4.7 4 .5 6.2-6.2-.5-4 4.7-4-4.7-6.2.5.5-6.2-4.7-4 4.7-4-.5-6.2 6.2.5z', // 400s a burst
+  'M16 2.4A13.6 13.6 0 0 0 16 29.6H29.6V16A13.6 13.6 0 0 0 16 2.4z', // 500+ the Qumrh logo (a circle with one square corner)
+];
+let LVN = 0;
+function lvBadge(lv, size = 26, cls = '') {
+  lv = Math.max(1, Math.min(999, Math.floor(Number(lv) || 1)));
+  const c = lvCol(lv), h = Math.min(5, Math.floor(lv / 100)), d = String(lv).length, id = 'lvg' + ++LVN;
+  const fs = d === 1 ? 14 : d === 2 ? 12.5 : 10.2, ty = h === 2 ? 15.2 : 16;
+  return `<svg class="lvb h${h} ${cls}" viewBox="0 0 32 32" width="${size}" height="${size}" style="--lc:${c}" role="img" aria-label="Level ${lv}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="${h ? 0.42 : 0.2}"/><stop offset="1" stop-color="${c}" stop-opacity="${h ? 0.12 : 0.04}"/></linearGradient></defs>
+    <path d="${LV_SHAPE[h]}" fill="#141418"/><path d="${LV_SHAPE[h]}" fill="url(#${id})" stroke="${c}" stroke-width="${h ? 2 : 2.2}" stroke-linejoin="round"/>${h === 5 ? `<circle cx="25.6" cy="25.6" r="1.7" fill="${c}"/>` : ''}
+    <text x="16" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="#fff" style="font-family:inherit;letter-spacing:-.02em">${lv}</text></svg>`;
+}
+const LV_CHIP = (u) => (u && u.lv ? `<span class="lv-chip" title="${esc(cmT('lv'))} ${u.lv}">${lvBadge(u.lv, 22)}</span>` : '');
 const ICO = {
   heart: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.5 1.1 4.8 2.8C13.3 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.6 3.8c-.4.3-.9 0-.9-.4V16A2.5 2.5 0 0 1 4 13.5z"/></svg>',
@@ -647,17 +667,19 @@ const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''} $
 
 // ---------- profile ----------
 // ---------- trophies: earned by the number of clips posted (kept once earned) ----------
-const TROPHY = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'],
-  50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
+const TROPHY = { 1: ['أول لقطة', 'First clip', '#d08a4e'], 5: ['بداية الحكاية', 'Getting started', '#c3ccd8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#2fd6b5'],
+  50: ['صانع لحظات', 'Moment maker', '#38c8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b06bff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff4fb8'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ff5b3a'] };
 const trophyName = (lv) => (TROPHY[lv] ? TROPHY[lv][S.settings.language === 'en' ? 1 : 0] : String(lv));
-// a hexagon medal in the trophy's colour with a cup on it (small enough to sit next to the name, like a badge)
+// a lens: a metal ring in the trophy's colour with the shutter blades, and how many clips it took in the middle
+let TRN = 0;
 function trophyIcon(lv, size = 44, locked) {
-  const c = (TROPHY[lv] || TROPHY[1])[2], id = 'tg' + lv;
-  return `<svg class="tr-ic ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".28" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".62"/></linearGradient></defs>
-    <path d="M32 4 56.2 18v28L32 60 7.8 46V18z" fill="url(#${id})" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M32 12 49.3 22v20L32 52 14.7 42V22z" fill="rgba(10,10,12,.28)" stroke-linejoin="round"/>
-    <path d="M25 22h14v6.5a7 7 0 0 1-14 0z" fill="#fff"/><path d="M25 24.5h-3.2a3.6 3.6 0 0 0 4.4 4.8M39 24.5h3.2a3.6 3.6 0 0 1-4.4 4.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M30.4 35h3.2v4.6h-3.2z" fill="#fff"/><rect x="26" y="39.6" width="12" height="3.6" rx="1.4" fill="#fff"/>${lv >= 100 ? '<path d="m32 6.6 1.3 2.6 2.8.4-2 2 .5 2.8L32 13l-2.6 1.4.5-2.8-2-2 2.8-.4z" fill="#fff"/>' : ''}</svg>`;
+  const c = locked ? '#5a5a64' : (TROPHY[lv] || TROPHY[1])[2], id = 'trg' + ++TRN, n = String(lv), fs = n.length === 1 ? 19 : n.length === 2 ? 17 : 14;
+  const blades = Array.from({ length: 6 }, (_, i) => `<path d="M32 8.5 32 13.5" transform="rotate(${i * 60 + 15} 32 32)" />`).join('');
+  return `<svg class="tr-ic ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${locked ? 0.35 : 0.85}"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".5"/></linearGradient></defs>
+    <circle cx="32" cy="32" r="28" fill="url(#${id})"/><circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.2"/>
+    <g stroke="rgba(10,10,14,.45)" stroke-width="2.2" stroke-linecap="round">${blades}</g>
+    <circle cx="32" cy="32" r="18.5" fill="#121216"/><circle cx="32" cy="32" r="18.5" fill="none" stroke="${c}" stroke-opacity=".55" stroke-width="1.4"/>
+    <text x="32" y="32.5" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="${locked ? '#8a8a94' : '#fff'}" style="font-family:inherit">${n}</text></svg>`;
 }
 const trophyNote = (lv) => (S.settings.language === 'en' ? `You earned the <b>${trophyName(lv)}</b> trophy — ${lv} clip${lv > 1 ? 's' : ''} posted!` : `حصلت على تروفي <b>«${trophyName(lv)}»</b> — نشرت ${lv} ${lv === 1 ? 'لقطة' : lv <= 10 ? 'لقطات' : 'لقطة'}!`);
 // the badge next to the name: the highest trophy earned (on your own profile, the first one still locked, so you can open the list)
@@ -687,14 +709,20 @@ function trophyList(u) {
     </div>`);
   m.el.classList.add('trm-modal');
 }
-// a level: how far to the next one and how points are earned
+// a level: its badge, how far to the next one, the looks still to come and how points are earned
 function cmLevel(u) {
   const L = u.level || { level: u.lv || 1, xp: 0, from: 0, to: 100 }, pct = Math.max(3, Math.min(100, Math.round(((L.xp - L.from) / Math.max(1, L.to - L.from)) * 100)));
-  const row = (k, n) => `<div class="lvm-r"><span>${cmT('xp_' + k)}</span><b class="num">+${n} ${cmT('pts')}</b></div>`;
-  modal(`<div class="lvm"><div class="lvm-h"><span class="lvm-n num">${L.level}</span><div><b>${cmT('lv_h').replace('{n}', L.level)}</b><span class="num">${nfmt(L.xp)} ${cmT('pts')}</span></div></div>
-    <div class="trm-next"><div class="trm-bar"><i style="width:${pct}%"></i></div><span>${cmT('lv_left').replace('{n}', `<b class="num">${nfmt(L.to - L.xp)}</b>`).replace('{l}', L.level + 1)}</span></div>
+  const en = S.settings.language === 'en', row = (k, n) => `<div class="lvm-r"><span>${cmT('xp_' + k)}</span><b class="num">+${n} ${cmT('pts')}</b></div>`;
+  // the next new looks: every ten levels a new colour, every hundred a new shape
+  const ups = []; for (let l = (Math.floor(L.level / 10) + 1) * 10; l <= 999 && ups.length < 5; l += l < (Math.floor(L.level / 100) + 1) * 100 ? 10 : 100) ups.push(l);
+  if (L.level < 999 && ups[ups.length - 1] !== 999 && ups.length < 6 && L.level >= 900) ups.push(999);
+  const m = modal(`<div class="lvm"><div class="lvm-h">${lvBadge(L.level, 76, 'big')}<div><b>${cmT('lv_h').replace('{n}', L.level)}</b><span class="num">${nfmt(L.xp)} ${cmT('pts')}</span></div></div>
+    ${L.level < 999 ? `<div class="trm-next"><div class="trm-bar" style="--bc:${lvCol(L.level)}"><i style="width:${pct}%"></i></div><span>${cmT('lv_left').replace('{n}', `<b class="num">${nfmt(Math.max(0, L.to - L.xp))}</b>`).replace('{l}', L.level + 1)}</span></div>` : `<div class="trm-next"><span>${en ? 'The highest level!' : 'أعلى مستوى!'}</span></div>`}
+    ${ups.length ? `<h4>${en ? 'Looks still to come' : 'الأشكال الجاية'}</h4><div class="lvm-up">${ups.map((l) => `<span>${lvBadge(l, 40)}<em class="num">${en ? 'Lv' : 'مستوى'} ${l}</em></span>`).join('')}</div>` : ''}
     <h4>${cmT('lv_how')}</h4><div class="lvm-l">${row('post', 20)}${row('like', 2)}${row('comment', 3)}${row('react', 1)}${row('out', 1)}</div>
-    <p class="hint">${cmT('lv_frames')}</p></div>`).el.classList.add('lvm-modal');
+    <p class="hint">${cmT('lv_frames')}</p>${CM.me && CM.me.owner && typeof adBadges === 'function' ? `<button class="btn sm ghost lvm-own" id="lvm-own">${en ? 'Edit level & achievements' : 'عدّل المستوى والإنجازات'}</button>` : ''}</div>`);
+  m.el.classList.add('lvm-modal');
+  if ($('#lvm-own', m.el)) $('#lvm-own', m.el).onclick = () => { m.close(); adBadges(u); };
 }
 // ⋯ on someone's profile: mute / block
 function cmUserMenu(btn, u) {
@@ -764,7 +792,7 @@ async function cmProfile(handle) {
             : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
         <div class="pf2-id">
-          <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv num" id="pf-lv" title="${cmT('lv')}">Lv ${u.level.level}</button>` : ''}</span></h1>
+          <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
           <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
           ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf2-bio muted">${cmT('bio_empty')}</p>` : ''}
           <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>

@@ -1,4 +1,4 @@
-/* global S, call, modal, flash, esc, $, $$, PRO_TIERS, proMark, proTierOf, proMonths, fmtSize, fmtTime, go, cmLoadMe, CM, renderCommunity */
+/* global S, call, modal, flash, esc, $, $$, PRO_TIERS, PRO_COL, proMark, proTierOf, proMonths, fmtSize, fmtTime, go, cmLoadMe, CM, renderCommunity */
 // Qumrh Pro: the Pro window (plans with the Store's own prices), the top-bar mark, the panel in Settings, the gem badge
 // (its colour grows with how long someone has had Pro) and "My cloud".
 // 1.3.11: everything redrawn — quieter, one gem mark everywhere, opens at once, and the app follows a change right away.
@@ -31,6 +31,22 @@ const proLife = (until) => Number(until) >= Date.UTC(9000, 0, 1);
 const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 const proUntil = (s) => (proLife(s.until) ? PL('مدى الحياة', 'for life') : PL('لحد ', 'until ') + proDate(s.until || s.localUntil || Date.now()));
 const monthsTxt = (m) => { const n = Math.floor(m); return n < 1 ? PL('أقل من شهر', 'under a month') : PL(n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? `${n} شهور` : `${n} شهر`, `${n} month${n > 1 ? 's' : ''}`); };
+const moLbl = (mo) => (mo === 0 ? PL('البداية', 'Start') : mo % 12 ? PL(`${mo} ${mo === 2 ? 'شهرين' : mo <= 10 ? 'شهور' : 'شهر'}`, `${mo} mo`) : PL(mo === 12 ? 'سنة' : mo === 24 ? 'سنتين' : `${mo / 12} سنين`, `${mo / 12} yr`));
+/** A Pro mark clicked (on a profile, or your own): the step it is on, since when, how long to the next and every step after it. */
+function proMarkOpen(tier, since, mine) {
+  const i = Math.max(0, PRO_TIERS.findIndex((x) => x[0] === tier)), mo = proMonths(since), next = PRO_TIERS[i + 1];
+  const pct = next && since ? Math.max(3, Math.min(100, Math.round(((mo - PRO_TIERS[i][1]) / (next[1] - PRO_TIERS[i][1])) * 100))) : 100;
+  const reached = (m) => (since ? proDate(since + m * 30.44 * 864e5) : '');
+  const m = modal(`<div class="pmo">
+    <div class="pmo-h">${gemHtml(tier, 'xl')}<div><b>Qumrh Pro · <em style="color:${PRO_COL[tier][1]}">${tierName(tier)}</em></b><span>${since ? PL(`مشترك من ${proDate(since)} · ${monthsTxt(mo)}`, `Pro since ${proDate(since)} · ${monthsTxt(mo)}`) : ''}</span></div></div>
+    ${next ? `<div class="trm-next"><div class="trm-bar" style="--bc:${PRO_COL[next[0]][1]}"><i style="width:${since ? pct : 3}%"></i></div><span>${since && mo < next[1] ? PL(`باقي ${monthsTxt(next[1] - mo + 0.999)} على <b style="color:${PRO_COL[next[0]][1]}">${tierName(next[0])}</b>`, `${monthsTxt(next[1] - mo + 0.999)} to <b style="color:${PRO_COL[next[0]][1]}">${tierName(next[0])}</b>`) : PL(`الجاية: <b>${tierName(next[0])}</b>`, `Next: <b>${tierName(next[0])}</b>`)}</span></div>`
+      : `<div class="trm-next"><span>${PL('ده أعلى شكل للعلامة', 'This is the highest mark')}</span></div>`}
+    <div class="pmo-l">${PRO_TIERS.map(([k, mm], j) => `<div class="pmo-r ${j < i ? 'got' : j === i ? 'on' : ''}" style="--tc:${PRO_COL[k][1]}">${gemHtml(k, 'lg')}<div><b>${tierName(k)}</b><span>${mm === 0 ? PL('من أول يوم', 'From day one') : PL(`بعد ${moLbl(mm)}`, `After ${moLbl(mm)}`)}</span></div>
+      <em>${j <= i ? `<i class="trm-ok">✓</i>${j > 0 ? reached(mm) : ''}` : since ? PL(`باقي ${monthsTxt(mm - mo + 0.999)}`, `${monthsTxt(mm - mo + 0.999)} left`) : ''}</em></div>`).join('')}</div>
+    ${!mine && !(S.pro && S.pro.active) ? `<button class="btn brass pmo-get" id="pmo-get">${PL('اعرف Qumrh Pro', 'Get Qumrh Pro')}</button>` : ''}</div>`);
+  m.el.classList.add('pmo-modal');
+  if ($('#pmo-get', m.el)) $('#pmo-get', m.el).onclick = () => { m.close(); proOpen(); };
+}
 const gemHtml = (tier, cls = '') => `<span class="pgem t-${tier} ${cls}">${proMark(tier)}</span>`;
 const myTier = () => proTierOf({ proSince: (S.pro && S.pro.since) || 0, proTier: (S.pro && S.pro.tier) || '' });
 
@@ -74,6 +90,7 @@ function proOpen(why) {
     const s = S.pro || {}, cur = s.active ? myTier() : '', ci = PRO_TIERS.findIndex((x) => x[0] === cur);
     $('#pm-lad', m.el).innerHTML = `<b>${PL('علامتك بتكبر معاك', 'Your mark grows with you')}</b><div>${PRO_TIERS.map(([k, mo], i) => `<span class="${i === ci ? 'on' : i < ci ? 'got' : ''}" title="${esc(tierName(k))}">${gemHtml(k)}<em>${mo === 0 ? PL('البداية', 'Start') : mo % 12 ? PL(`${mo} ${mo === 2 ? 'شهرين' : mo <= 10 ? 'شهور' : 'شهر'}`, `${mo} mo`) : PL(mo === 12 ? 'سنة' : mo === 24 ? 'سنتين' : `${mo / 12} سنين`, `${mo / 12} yr`)}</em></span>`).join('')}</div>`;
   };
+  $('#pm-lad', m.el).onclick = () => { const s = S.pro || {}; if (s.active) proMarkOpen(myTier(), s.since || 0, true); };
   const status = () => {
     ladder();
     const s = S.pro || {};
@@ -224,5 +241,11 @@ window.smrh.on('pro', (st) => {
   });
   document.addEventListener('mouseout', (e) => { const g = e.target.closest && e.target.closest('.pgem[data-pro-tier]'); if (g && !g.contains(e.relatedTarget)) hide(); });
   document.addEventListener('scroll', hide, true);
+  document.addEventListener('click', (e) => {
+    const g = e.target.closest && e.target.closest('.pgem[data-pro-tier]'); if (!g) return;
+    e.preventDefault(); e.stopPropagation(); hide();
+    const mine = !!(CM.me && g.closest('.pf') && CM.profile && CM.profile.user && CM.profile.user.id === CM.me.id);
+    proMarkOpen(g.dataset.proTier, Number(g.dataset.proSince) || 0, mine);
+  }, true);
 }
 setTimeout(() => proLoad(false), 2500);

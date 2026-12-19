@@ -20,6 +20,7 @@ const PROV_N = { google: 'Google', discord: 'Discord' };
 const ROLE_N = () => ({ dev: A('المطوّر', 'Developer'), team: A('فريق Qumrh', 'Qumrh team') });
 const KIND_N = () => ({ post: A('فيديو', 'Clip'), comment: A('تعليق', 'Comment'), user: A('حساب', 'Account') });
 const ICA = {
+  levels: '<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/><path d="m12 6.5.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z"/></svg>',
   overview: '<svg viewBox="0 0 24 24"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg>',
   reports: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>',
@@ -43,7 +44,7 @@ const USER_PERMS = ['edit_users', 'change_handles', 'verify_users', 'ban_users',
 const TAB_PERM = { verify: 'verify_users', overview: 'view_stats', tickets: 'manage_tickets', reports: 'manage_reports', clips: 'manage_posts', bans: 'ban_users', logs: 'view_logs', community: 'manage_settings' };
 const tabOk = (k) => adOwner() || (k === 'users' ? USER_PERMS.some(adCan) : TAB_PERM[k] ? adCan(TAB_PERM[k]) : false);
 const TABS = () => ALL_TABS().filter(([k]) => tabOk(k));
-const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['pro', 'Qumrh Pro'], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['crashes', A('الأعطال', 'Crashes')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
+const ALL_TABS = () => [['overview', A('نظرة عامة', 'Overview')], ['tickets', A('التذاكر', 'Tickets')], ['reports', A('البلاغات', 'Reports')], ['users', A('الحسابات', 'Accounts')], ['levels', A('المستويات والإنجازات', 'Levels & achievements')], ['pro', 'Qumrh Pro'], ['verify', A('طلبات التوثيق', 'Verification')], ['clips', A('الفيديوهات', 'Clips')], ['bans', A('المحظورون', 'Bans')], ['logs', A('السجل', 'Logs')], ['crashes', A('الأعطال', 'Crashes')], ['community', A('الإعلانات والإشراف', 'Announce & moderation')], ['updates', A('التحديثات', 'Updates')], ['links', A('روابط المشاركة', 'Share links')]];
 
 // the rail item: the owner and the Qumrh Team
 function adRail() {
@@ -56,8 +57,8 @@ function adRail() {
 function adNavGroups() {
   const all = TABS(), by = (keys) => all.filter(([k]) => keys.includes(k));
   return [['', by(['overview'])], [A('الدعم', 'Support'), by(['tickets'])], [A('الإشراف', 'Moderation'), by(['reports', 'verify', 'clips', 'bans'])],
-    [A('المجتمع', 'Community'), by(['users', 'pro', 'community'])], [A('النظام', 'System'), by(['logs', 'crashes', 'updates', 'links'])],
-    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'pro', 'community', 'logs', 'crashes', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
+    [A('المجتمع', 'Community'), by(['users', 'levels', 'pro', 'community'])], [A('النظام', 'System'), by(['logs', 'crashes', 'updates', 'links'])],
+    ['', all.filter(([k]) => !['overview', 'tickets', 'reports', 'verify', 'clips', 'bans', 'users', 'levels', 'pro', 'community', 'logs', 'crashes', 'updates', 'links'].includes(k))]].filter(([, t]) => t.length);
 }
 async function renderAdmin() {
   const root = $('#view-admin');
@@ -88,7 +89,8 @@ async function adShow() {
   // the late answer lands in a box that is no longer shown (it never covers the page you picked)
   const el = document.createElement('div'); el.className = 'ad-box'; el.innerHTML = `<div class="cm-load"><div class="spin"></div></div>`;
   main.replaceChildren(el);
-  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, pro: adPro, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, crashes: adCrashes, verify: adVerify })[AD.tab](el); }
+  for (let n = main.parentElement; n; n = n.parentElement) if (n.scrollTop) n.scrollTop = 0; // a new page starts at its top
+  try { await ({ overview: adOverview, tickets: adTickets, reports: adReports, users: adUsers, levels: adLevels, pro: adPro, clips: adClips, bans: adBans, community: adCommunity, updates: adUpdates, links: adLinks, logs: adAuditLog, crashes: adCrashes, verify: adVerify })[AD.tab](el); }
   catch (e) { if (!el.isConnected) return; el.innerHTML = `<div class="cm-empty"><h3>${A('تعذّر التحميل', 'Could not load')}</h3><p>${esc(friendly(e.message))}</p><button class="btn" id="ad-retry">${t('retry') || 'Retry'}</button></div>`; $('#ad-retry').onclick = adShow; }
   if (el.isConnected) pop(el);
 }
@@ -181,7 +183,7 @@ function adMenu(anchor, u) {
   $('#ad-menu')?.remove();
   const m = document.createElement('div'); m.id = 'ad-menu'; m.className = 'ad-menu';
   const own = u.owner && !adOwner();
-  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="pgem t-gold" style="margin-inline-end:8px">${PRO_GEM}</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
+  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="pgem t-clip" style="margin-inline-end:8px">${PRO_GEM}</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adOwner() ? `<button data-a="lv">${ICA.levels}${A('المستوى والإنجازات', 'Level & achievements')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
     ${own ? '' : `<hr>${adCan('ban_users') ? (u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`) : ''}${adCan('delete_users') ? `<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>` : ''}`}`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.bottom + 6) + 'px'; m.style.left = Math.max(10, Math.min(innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth)) + 'px';
@@ -191,6 +193,7 @@ function adMenu(anchor, u) {
     m.remove(); const a = b.dataset.a;
     if (a === 'clips') return adUserClips(u);
     if (a === 'pro') return adGiftPro(u);
+    if (a === 'lv') return adBadges(u);
     if (a === 'prof') return cmProfile(u.handle);
     if (a === 'out') { if (await adConfirm(A(`إخراج @${u.handle} من كل الأجهزة؟`, `Sign @${u.handle} out everywhere?`))) { await sapi(`users/${u.id}/signout`, 'POST'); flash(A('تم', 'Done')); } return; }
     if (a === 'ban') return adBan(u, adUserList);
@@ -225,9 +228,6 @@ async function adPro(el) {
   el.innerHTML = adHead('Qumrh Pro', A('ادّي Pro لأي حساب أو اقفله في أي وقت، واعمل أكواد بالمدة اللي تحددها. أي تغيير بيوصل لتطبيق الشخص خلال ثواني.', 'Give Pro to any account or switch it off at any time, and make codes for any length. Every change reaches the player\'s app within seconds.'))
     + `<div class="adp-stats" id="adp-st"></div>
     <div class="adp-grid">
-      <section class="ad-card"><h3>${A('ادّي أو اقفل Pro لحساب', 'Give or switch off Pro for an account')}</h3>
-        <div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="adp-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}"></div>
-        <div id="adp-users" class="adp-users"><p class="hint">${A('دوّر على الحساب.', 'Search for the account.')}</p></div></section>
       <section class="ad-card"><h3>${A('اعمل أكواد', 'Make codes')}</h3>
         <div class="adp-form">
           <label><span>${A('مدة Pro', 'Pro length')}</span><div class="row" style="gap:6px"><input class="adp-in" id="pc-n" type="number" min="1" value="30"><select class="adp-in" id="pc-u"><option value="1">${A('يوم', 'days')}</option><option value="0.0416667">${A('ساعة', 'hours')}</option><option value="30">${A('شهر', 'months')}</option><option value="365">${A('سنة', 'years')}</option><option value="life">${A('مدى الحياة', 'Lifetime')}</option></select></div></label>
@@ -239,17 +239,14 @@ async function adPro(el) {
         </div>
         <div class="row"><span class="grow"></span><button class="btn brass" id="pc-make">${A('اعمل الأكواد', 'Make codes')}</button></div>
         <div id="pc-made"></div></section>
-    </div>
-    <div class="adp-grid" style="margin-top:14px">
+      <div class="adp-col">
+      <section class="ad-card"><h3>${A('ادّي أو اقفل Pro لحساب', 'Give or switch off Pro for an account')}</h3>
+        <div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="adp-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}"></div>
+        <div id="adp-users" class="adp-users"><p class="hint">${A('دوّر على الحساب.', 'Search for the account.')}</p></div></section>
       <section class="ad-card"><h3>${A('إطار «من الأوائل» للمشتركين الجداد', 'The «Early one» frame for new members')}</h3>
         <p class="hint">${A('أي حد يشترك Pro لأول مرة (أو يرجع بعد ما اشتراكه وقف) بياخد إطار «من الأوائل» ويفضل معاه على طول، حتى لو Pro خلص. اقفلها لما تحب الميزة تفضل للي اشتركوا الفترة دي بس.', 'Anyone who starts Pro (or comes back after it stopped) gets the «Early one» frame and keeps it for good, even if Pro ends. Switch it off when you want it to stay with those who joined so far.')}</p>
         <label class="adp-sw"><input type="checkbox" id="adp-early"><span>${A('ادّيه للمشتركين الجداد', 'Give it to new members')}</span></label></section>
-      <section class="ad-card"><h3>${A('شاراتي', 'My badges')}</h3>
-        <p class="hint">${A('اختار مستواك ولون جوهرة Pro والتروفي اللي يظهروا على حسابك انت. سيبها فاضية عشان تمشي على الحقيقي.', 'Pick the level, Pro gem colour and trophy shown on your own account. Leave empty to show the real ones.')}</p>
-        <div class="adp-form adp-bdg"><label><span>${A('المستوى', 'Level')}</span><input class="adp-in" id="ob-lv" type="number" min="1" max="999" placeholder="—"><em id="ob-real"></em></label>
-          <label><span>${A('شكل علامة Pro', 'Pro mark')}</span><select class="adp-in" id="ob-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${['rec', 'clip', 'replay', 'spotlight', 'montage', 'director', 'legend', 'timeless'].map((k) => `<option value="${k}">${typeof tierName === 'function' ? tierName(k) : k}</option>`).join('')}</select></label>
-          <label><span>${A('التروفي', 'Trophy')}</span><select class="adp-in" id="ob-tr"><option value="">${A('الحقيقي', 'The real one')}</option>${[1, 5, 10, 25, 50, 100, 250, 500].map((n) => `<option value="${n}">${n} ${A('لقطة', 'clips')}</option>`).join('')}</select></label></div>
-        <div class="row"><button class="btn sm ghost" id="ob-max">${A('أعلى حاجة في كله', 'Max everything')}</button><span class="grow"></span><button class="btn brass" id="ob-save">${A('احفظ', 'Save')}</button></div></section>
+      </div>
     </div>
     <section class="ad-card ad-table" style="margin-top:14px"><h3 style="padding:0 0 6px">${A('الأكواد', 'Codes')}</h3><div id="pc-list"><div class="cm-load sm"><div class="spin"></div></div></div></section>`;
   const days = (n, u) => Math.round(Number(n) * Number(u) * 1000) / 1000;
@@ -292,18 +289,78 @@ async function adPro(el) {
     $$('[data-gp]', box).forEach((b) => (b.onclick = () => adGiftPro(r.users.find((x) => x.id === b.dataset.gp), paintList)));
   }, 250); };
   paintList();
-  // the «Early one» switch and the owner's own badges
+  // the «Early one» switch
   sapi('pro/early').then((r) => { const c = $('#adp-early'); if (!c) return; c.checked = !!r.on; c.onchange = () => sapi('pro/early', 'POST', { on: c.checked }).then((x) => flash(x.on ? A('المشتركين الجداد هياخدوا الإطار', 'New members get the frame') : A('الإطار وقف للمشتركين الجداد', 'The frame stopped for new members'), 2500)).catch((e) => flash(friendly(e.message), 3000, { kind: 'err' })); }).catch(() => {});
-  sapi('me/badges').then((r) => {
-    if (!$('#ob-lv')) return; const b = r.badges || {};
-    $('#ob-lv').value = b.lv || ''; $('#ob-tier').value = b.proTier || ''; $('#ob-tr').value = b.trophy || '';
-    $('#ob-real').textContent = A(`الحقيقي: ${r.realLv}`, `Real: ${r.realLv}`);
-    $('#ob-max').onclick = () => { $('#ob-lv').value = 999; $('#ob-tier').value = 'timeless'; $('#ob-tr').value = '500'; };
-    $('#ob-save').onclick = async () => {
-      try { await sapi('me/badges', 'POST', { lv: Number($('#ob-lv').value) || 0, proTier: $('#ob-tier').value, trophy: Number($('#ob-tr').value) || 0 }); flash(A('اتحفظت — هتظهر على حسابك خلال دقيقة', 'Saved — shows on your account within a minute'), 3000); if (typeof cmLoadMe === 'function') cmLoadMe().catch(() => {}); }
-      catch (e) { flash(friendly(e.message), 3000, { kind: 'err' }); }
-    };
-  }).catch(() => {});
+}
+// ---------- 1.3.11 levels & achievements (owner): your own in one click, and anyone's level, achievements and trophies ----------
+async function adLevels(el) {
+  el.innerHTML = adHead(A('المستويات والإنجازات', 'Levels & achievements'), A('غيّر مستوى أي حساب، وادّيله أو شيل منه أي إنجاز أو تروفي. اللي تشيله مش بيرجع لوحده بعد كده.', 'Change any account’s level, and give or take away any achievement or trophy. What you take away does not come back by itself.'))
+    + `<section class="ad-card adl-me" id="adl-me"><div class="cm-load sm"><div class="spin"></div></div></section>
+    <section class="ad-card"><h3>${A('أي حساب', 'Any account')}</h3>
+      <div class="hf-search ad-q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="adl-q" placeholder="${A('اسم، يوزر نيم، بريد…', 'Name, username, email…')}"></div>
+      <div id="adl-users" class="adp-users adl-users"></div></section>`;
+  const me = CM.me || {};
+  const paintMe = async () => {
+    const box = $('#adl-me'); if (!box) return;
+    let r; try { r = await sapi(`users/${me.id}/badges`); } catch (e) { box.innerHTML = `<p class="hint">${esc(friendly(e.message))}</p>`; return; }
+    const ga = r.ach.filter((x) => x.got).length + r.seasons.filter((x) => x.got).length, gt = r.trophies.filter((x) => x.got).length;
+    box.innerHTML = `<div class="adl-mh">${avatarHtml(me, 52)}<div class="adl-mt"><b>${nameHtml(me)}</b><span>${A('حسابك', 'Your account')}</span></div>
+      <div class="adl-sum"><span>${lvBadge(r.level.level, 40)}<em>${A('المستوى', 'Level')} <b class="num">${r.level.level}</b></em></span>
+        <span>${gemHtml(r.proTier || 'rec', 'lg')}<em>${r.proTier ? tierName(r.proTier) : A('حسب المدة', 'By time')}</em></span>
+        <span>${achMedal('first_post', 'gold', 40, !ga)}<em class="num">${ga} / ${r.ach.length + r.seasons.length}</em></span>
+        <span>${trophyIcon(500, 40, !gt)}<em class="num">${gt} / ${r.trophies.length}</em></span></div></div>
+      <div class="adl-acts"><button class="btn brass" id="adl-max">${ICA.levels}${A('ادّيني أعلى حاجة في كله', 'Max everything for me')}</button><button class="btn ghost" id="adl-ed">${A('عدّل بالتفصيل', 'Edit in detail')}</button>
+        ${r.level.level !== r.realLv || r.proTier ? `<span class="grow"></span><button class="btn ghost sm" id="adl-real">${A(`ارجع لمستواك الحقيقي (${r.realLv})`, `Back to your real level (${r.realLv})`)}</button>` : ''}</div>
+      <p class="hint">${A('«أعلى حاجة»: مستوى 999، كل الإنجازات والتروفيهات، وعلامة Pro «خالد». مستواك الحقيقي بيفضل محفوظ وتقدر ترجعله.', '“Max”: level 999, every achievement and trophy, and the «Timeless» Pro mark. Your real level is kept and you can go back to it.')}</p>`;
+    $('#adl-max', box).onclick = async (e) => { e.currentTarget.disabled = true; try { await sapi(`users/${me.id}/badges`, 'POST', { max: true }); flash(A('خلاص — عندك أعلى حاجة في كله', 'Done — you have the top of everything'), 3000); adMeChanged(); paintMe(); } catch (er) { flash(friendly(er.message), 3000, { kind: 'err' }); } };
+    $('#adl-ed', box).onclick = () => adBadges(me, paintMe);
+    if ($('#adl-real', box)) $('#adl-real', box).onclick = async () => { try { await sapi(`users/${me.id}/badges`, 'POST', { lv: r.realLv, proTier: '' }); flash(A('رجعت لمستواك الحقيقي', 'Back to your real level'), 2500); adMeChanged(); paintMe(); } catch (er) { flash(friendly(er.message), 3000, { kind: 'err' }); } };
+  };
+  paintMe();
+  let tm; $('#adl-q', el).oninput = (e) => { clearTimeout(tm); const q = e.target.value.trim(); tm = setTimeout(async () => {
+    const box = $('#adl-users'); if (!box) return; if (!q) { box.innerHTML = ''; return; }
+    const r = await sapi('users?q=' + encodeURIComponent(q)).catch(() => ({ users: [] }));
+    box.innerHTML = r.users.slice(0, 10).map((u) => `<button type="button" class="adp-u adp-ul" data-lu="${u.id}">${avatarHtml(u, 36)}<div><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi></span></div><span class="grow"></span><span class="adl-go">${A('عدّل', 'Edit')} ›</span></button>`).join('') || `<p class="hint">${A('مفيش حساب بالاسم ده', 'No account matches')}</p>`;
+    $$('[data-lu]', box).forEach((b) => (b.onclick = () => adBadges(r.users.find((x) => x.id === b.dataset.lu))));
+  }, 250); };
+}
+// after the owner changes their own badges: reload who they are so the profile and the top bar follow at once
+function adMeChanged() { if (typeof cmLoadMe === 'function') cmLoadMe().catch(() => {}); if (typeof proLoad === 'function') proLoad(true).catch(() => {}); }
+/** One account's level, achievements and trophies: click to give or take away, then save. */
+async function adBadges(u, after) {
+  let r; try { r = await sapi(`users/${u.id}/badges`); } catch (e) { return flash(friendly(e.message), 3000, { kind: 'err' }); }
+  const A2 = new Set([...r.ach, ...r.seasons].filter((x) => x.got).map((x) => x.id)), T2 = new Set(r.trophies.filter((x) => x.got).map((x) => x.level));
+  const tile = (key, kind, icon, name, on) => `<button type="button" class="adl-t ${on ? 'on' : ''}" data-${kind}="${esc(String(key))}" title="${esc(name)}">${icon}<span>${esc(name)}</span><i>✓</i></button>`;
+  const m = modal(`<div class="adl-m"><div class="adl-mh">${avatarHtml(u, 44)}<div class="adl-mt"><b>${nameHtml(u)}</b><span><bdi>@${esc(u.handle)}</bdi></span></div><span class="grow"></span><span id="adl-lvb">${lvBadge(r.level.level, 44)}</span></div>
+    <div class="adl-row"><label><span>${A('المستوى', 'Level')}</span><div class="row" style="gap:6px"><input class="adp-in" id="adl-lv" type="number" min="1" max="999" value="${r.level.level}"><button class="btn sm ghost" data-step="-1">−1</button><button class="btn sm ghost" data-step="1">+1</button><button class="btn sm ghost" data-step="10">+10</button><button class="btn sm ghost" data-step="999">999</button></div>
+      <em>${r.own ? A(`مستواك الحقيقي ${r.realLv} بيفضل محفوظ`, `Your real level ${r.realLv} stays kept`) : A(`النقاط بتبدأ من أول المستوى (${nfmt(r.level.xp)} نقطة دلوقتي)`, `Points start at the beginning of the level (${nfmt(r.level.xp)} now)`)}</em></label>
+      ${r.own ? `<label><span>${A('علامة Pro', 'Pro mark')}</span><select class="adp-in" id="adl-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${r.tiers.map((k) => `<option value="${k}" ${r.proTier === k ? 'selected' : ''}>${tierName(k)}</option>`).join('')}</select></label>` : ''}</div>
+    <div class="adl-hd"><b>${A('الإنجازات', 'Achievements')} <span class="num" id="adl-an"></span></b><span class="grow"></span><button class="btn sm ghost" data-all="a">${A('كلهم', 'All')}</button><button class="btn sm ghost" data-none="a">${A('ولا واحد', 'None')}</button></div>
+    <div class="adl-g">${r.ach.map((x) => tile(x.id, 'a', achMedal(x.id, x.tier, 40), achName(x.id), x.got)).join('')}${r.seasons.map((x) => tile(x.id, 'a', achMedal(x.id, 'legend', 40), achName(x.id), x.got)).join('')}</div>
+    <div class="adl-hd"><b>${A('التروفيهات', 'Trophies')} <span class="num" id="adl-tn"></span></b><span class="hint">${A(`${r.clips} لقطة منشورة`, `${r.clips} clips posted`)}</span><span class="grow"></span><button class="btn sm ghost" data-all="t">${A('كلهم', 'All')}</button><button class="btn sm ghost" data-none="t">${A('ولا واحد', 'None')}</button></div>
+    <div class="adl-g tr">${r.trophies.map((x) => tile(x.level, 't', trophyIcon(x.level, 40), trophyName(x.level), x.got)).join('')}</div>
+    <div class="row adl-f"><button class="btn ghost" id="adl-mx">${A('أعلى حاجة في كله', 'Max everything')}</button><span class="grow"></span><button class="btn ghost" data-close>${A('إلغاء', 'Cancel')}</button><button class="btn brass" id="adl-save">${A('احفظ', 'Save')}</button></div></div>`);
+  m.el.classList.add('adl-modal');
+  const paint = () => {
+    $$('[data-a]', m.el).forEach((b) => b.classList.toggle('on', A2.has(b.dataset.a))); $$('[data-t]', m.el).forEach((b) => b.classList.toggle('on', T2.has(Number(b.dataset.t))));
+    $('#adl-an', m.el).textContent = `${A2.size} / ${r.ach.length + r.seasons.length}`; $('#adl-tn', m.el).textContent = `${T2.size} / ${r.trophies.length}`;
+    const v = Math.max(1, Math.min(999, Math.floor(Number($('#adl-lv', m.el).value) || 1))); $('#adl-lvb', m.el).innerHTML = lvBadge(v, 44);
+  };
+  $$('[data-a]', m.el).forEach((b) => (b.onclick = () => { const k = b.dataset.a; if (A2.has(k)) A2.delete(k); else A2.add(k); paint(); }));
+  $$('[data-t]', m.el).forEach((b) => (b.onclick = () => { const k = Number(b.dataset.t); if (T2.has(k)) T2.delete(k); else T2.add(k); paint(); }));
+  $$('[data-all]', m.el).forEach((b) => (b.onclick = () => { if (b.dataset.all === 'a') [...r.ach, ...r.seasons].forEach((x) => A2.add(x.id)); else r.trophies.forEach((x) => T2.add(x.level)); paint(); }));
+  $$('[data-none]', m.el).forEach((b) => (b.onclick = () => { if (b.dataset.none === 'a') A2.clear(); else T2.clear(); paint(); }));
+  $$('[data-step]', m.el).forEach((b) => (b.onclick = () => { const i = $('#adl-lv', m.el), d = Number(b.dataset.step); i.value = d === 999 ? 999 : Math.max(1, Math.min(999, (Number(i.value) || 1) + d)); paint(); }));
+  $('#adl-lv', m.el).oninput = paint;
+  $('#adl-mx', m.el).onclick = () => { [...r.ach, ...r.seasons].forEach((x) => A2.add(x.id)); r.trophies.forEach((x) => T2.add(x.level)); $('#adl-lv', m.el).value = 999; if ($('#adl-tier', m.el)) $('#adl-tier', m.el).value = 'timeless'; paint(); };
+  $('#adl-save', m.el).onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    const body = { lv: Math.max(1, Math.min(999, Math.floor(Number($('#adl-lv', m.el).value) || 1))), ach: [...A2], tr: [...T2] };
+    if ($('#adl-tier', m.el)) body.proTier = $('#adl-tier', m.el).value;
+    try { await sapi(`users/${u.id}/badges`, 'POST', body); m.close(); flash(A(`اتحفظ — @${u.handle}`, `Saved — @${u.handle}`), 2500); if (r.own) adMeChanged(); if (after) after(); }
+    catch (er) { b.disabled = false; flash(friendly(er.message), 3000, { kind: 'err' }); }
+  };
+  paint();
 }
 function adEdit(u) {
   const RN = ROLE_N(), d = new Date(u.created), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -509,11 +566,11 @@ async function adBans(el) {
 // ---------- app updates ----------
 async function adUpdates(el) {
   const [s, h] = await Promise.all([oapi('stats'), oapi('history')]); const u = s.update || {};
-  el.innerHTML = adHead(A('التحديثات', 'Updates'), A('ارفع ملف التثبيت على GitHub Releases ثم الصق رابطه هنا. يحدّث البرنامج نفسه عند المستخدمين.', 'Upload the installer to GitHub Releases, then paste its link here. Qumrh updates itself for everyone.')) + `
+  el.innerHTML = adHead(A('التحديثات', 'Updates'), A('ارفع ملف التثبيت (PUSH-UPDATE بيرفعه على qumrh.com/dl) والصق رابطه هنا. البرنامج بيحدّث نفسه عند الكل.', 'Upload the installer (PUSH-UPDATE puts it on qumrh.com/dl) and paste its link here. Qumrh updates itself for everyone.')) + `
     <div class="ad-card"><div class="ad-form">
       <label class="cm-fl"><span>${A('رقم الإصدار', 'Version')}</span><input id="up-v" dir="ltr" placeholder="1.1.9" value="${esc(u.version || '')}"></label>
-      <label class="cm-fl"><span>${A('رابط ملف التحديث', 'Installer link')}</span><input id="up-u" dir="ltr" placeholder="https://github.com/…/Qumrh-Setup.exe" value="${esc(u.url || '')}"></label>
-      <label class="cm-fl"><span>${A('رابط التحديث الصغير (اختياري)', 'Small update link (optional)')}</span><input id="up-p" dir="ltr" placeholder="https://github.com/…/Qumrh-Patch.zip" value="${esc(u.patch || '')}"><em class="cm-hint">${A('ملف Qumrh-Patch من مجلد dist. من عنده آخر إصدار كامل يحمّل هذا الملف الصغير بدل البرنامج كله.', 'The Qumrh-Patch file from the dist folder. People on the latest full version download only this small file instead of the whole app.')}</em></label>
+      <label class="cm-fl"><span>${A('رابط ملف التحديث', 'Installer link')}</span><input id="up-u" dir="ltr" placeholder="https://qumrh.com/dl/Qumrh-Setup-1.3.11.exe" value="${esc(u.url || '')}"></label>
+      <label class="cm-fl"><span>${A('رابط التحديث الصغير (اختياري)', 'Small update link (optional)')}</span><input id="up-p" dir="ltr" placeholder="https://qumrh.com/dl/Qumrh-Patch.zip" value="${esc(u.patch || '')}"><em class="cm-hint">${A('ملف Qumrh-Patch من مجلد dist. من عنده آخر إصدار كامل يحمّل هذا الملف الصغير بدل البرنامج كله.', 'The Qumrh-Patch file from the dist folder. People on the latest full version download only this small file instead of the whole app.')}</em></label>
       <label class="cm-fl"><span>${A('ما الجديد (عربي)', 'What’s new (Arabic)')}</span><textarea id="up-ar" rows="4" dir="rtl">${esc((u.notes || {}).ar || '')}</textarea></label>
       <label class="cm-fl"><span>${A('ما الجديد (إنجليزي)', 'What’s new (English)')}</span><textarea id="up-en" rows="4" dir="ltr">${esc((u.notes || {}).en || '')}</textarea></label>
     </div>

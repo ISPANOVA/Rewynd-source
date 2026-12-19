@@ -1,7 +1,7 @@
 /* global S, call, modal, flash, esc, $, $$, CM, cmProfile, cmOpenPost, friendly, nfmt, cmTb */
 // Qumrh 1.3.7 — achievements (with how rare each one is), weekly challenges, seasons, the profile showcase and name effects
 const AL = (ar, en) => (S.settings && S.settings.language === 'en' ? en : ar);
-const ACH_TIER = { bronze: ['#d08a4e', 'برونزي', 'Bronze'], silver: ['#c3ccd8', 'فضي', 'Silver'], gold: ['#ffc93c', 'ذهبي', 'Gold'], legend: ['#b98aff', 'أسطوري', 'Legend'] };
+const ACH_TIER = { bronze: ['#d08a4e', 'برونزي', 'Bronze'], silver: ['#c3ccd8', 'فضي', 'Silver'], gold: ['#ffc93c', 'ذهبي', 'Gold'], legend: ['#b06bff', 'أسطوري', 'Legend'] };
 // name, what it asks for (n = how many), and the picture on the medal
 const ACH_META = {
   first_post: ['أول بوست', 'First post', 'انشر أول لقطة لك', 'Post your first clip', 'film'],
@@ -51,13 +51,17 @@ const achName = (id) => (achIsSeason(id) ? AL(`الموسم ${achSeasonN(id)}`, 
 const achDesc = (id, n) => (achIsSeason(id) ? AL('أكمل 6 تحديات أسبوعية في الموسم', 'Finish 6 weekly challenges in the season') : ACH_META[id] ? AL(ACH_META[id][2], ACH_META[id][3]).replace('{n}', nfmt(n || 0)) : '');
 const ACH_TIERS = { first_post: 'bronze', posts_10: 'silver', posts_50: 'gold', posts_200: 'legend', likes_100: 'silver', likes_1000: 'gold', views_1000: 'silver', views_10000: 'gold', games_5: 'silver', fans_10: 'bronze', fans_100: 'gold', talk_25: 'bronze', montage: 'bronze', vertical: 'bronze', editor: 'bronze', streak_7: 'gold', streak_30: 'legend', invite_1: 'silver', invite_10: 'legend', invited: 'bronze' };
 const achTier = (id, tier) => (achIsSeason(id) ? 'legend' : tier || ACH_TIERS[id] || 'bronze');
-/** The medal: a hexagon in the tier's colour with the achievement's picture (grey when still locked). */
+/** The medal: a round ring in the tier's metal, a dark face and the picture in the tier's colour (grey while locked). */
+let AGN = 0;
 function achMedal(id, tier, size = 56, locked = false) {
-  tier = achTier(id, tier); const c = ACH_TIER[tier][0], g = 'ag' + Math.random().toString(36).slice(2, 7);
-  const glyph = GLYPH[achIsSeason(id) ? 'star' : (ACH_META[id] || [])[4] || 'star'];
-  return `<svg class="ach-md t-${tier} ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".3" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient></defs>
-    <path d="M32 3 57 17.5v29L32 61 7 46.5v-29z" fill="url(#${g})" stroke="rgba(255,255,255,.4)" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M32 11 50 21.5v21L32 53 14 42.5v-21z" fill="rgba(8,8,10,.32)"/>${glyph}${tier === 'legend' ? '<path class="ach-shine" d="M14 20 46 52" stroke="rgba(255,255,255,.55)" stroke-width="5" stroke-linecap="round"/>' : ''}</svg>`;
+  tier = achTier(id, tier); const c = locked ? '#4a4a54' : ACH_TIER[tier][0], g = 'ag' + ++AGN;
+  const glyph = GLYPH[achIsSeason(id) ? 'star' : (ACH_META[id] || [])[4] || 'star'].replace(/#fff/g, locked ? '#77777f' : `url(#${g}f)`);
+  return `<svg class="ach-md t-${tier} ${locked ? 'lk' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><defs>
+    <linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${locked ? 0.25 : 0.9}"/><stop offset=".4" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".45"/></linearGradient>
+    <linearGradient id="${g}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+    <circle cx="32" cy="32" r="28.5" fill="url(#${g})"/>${tier === 'legend' && !locked ? '<circle class="ach-orb" cx="32" cy="32" r="28.5" fill="none" stroke="#38c8ff" stroke-opacity=".7" stroke-width="1.5" stroke-dasharray="3 5"/>' : ''}
+    <circle cx="32" cy="32" r="22" fill="#131317"/><circle cx="32" cy="32" r="22" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="1.2"/>
+    <g transform="translate(32 32) scale(1.08) translate(-32 -32)">${glyph}</g></svg>`;
 }
 const achRare = (r) => (r > 0 ? AL(`${r}% من اللاعبين معاهم ده`, `${r}% of players have this`) : AL('محدش لسه أخده', 'Nobody has it yet'));
 const achWhen = (at) => (at ? new Date(at).toLocaleDateString(AL('ar-EG', 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
