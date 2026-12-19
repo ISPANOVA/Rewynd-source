@@ -4480,3 +4480,4 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .adl-g { max-height: none; overflow: visible; }
 .adl-f { position: sticky; bottom: -24px; z-index: 2; margin: 0 -26px -24px; padding: 12px 26px 18px; background: var(--surface, #17171b); border-radius: 0 0 16px 16px; }
 .adl-modal .close-x { z-index: 3; }
+#adl-lvb { margin-inline-end: 40px; }
