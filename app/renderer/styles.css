@@ -4476,3 +4476,7 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .adl-t i { position: absolute; top: 6px; inset-inline-end: 6px; display: none; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #3ecf7a; color: #08130c; font: 800 11px var(--font); font-style: normal; }
 .adl-t.on i { display: grid; }
 .adl-f { border-top: 1px solid var(--line); padding-top: 12px; }
+.ad-nav::-webkit-scrollbar { width: 4px; } .ad-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 4px; } .ad-nav::-webkit-scrollbar-track { background: transparent; }
+.adl-g { max-height: none; overflow: visible; }
+.adl-f { position: sticky; bottom: -24px; z-index: 2; margin: 0 -26px -24px; padding: 12px 26px 18px; background: var(--surface, #17171b); border-radius: 0 0 16px 16px; }
+.adl-modal .close-x { z-index: 3; }

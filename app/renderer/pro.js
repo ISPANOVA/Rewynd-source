@@ -42,7 +42,7 @@ function proMarkOpen(tier, since, mine) {
     ${next ? `<div class="trm-next"><div class="trm-bar" style="--bc:${PRO_COL[next[0]][1]}"><i style="width:${since ? pct : 3}%"></i></div><span>${since && mo < next[1] ? PL(`باقي ${monthsTxt(next[1] - mo + 0.999)} على <b style="color:${PRO_COL[next[0]][1]}">${tierName(next[0])}</b>`, `${monthsTxt(next[1] - mo + 0.999)} to <b style="color:${PRO_COL[next[0]][1]}">${tierName(next[0])}</b>`) : PL(`الجاية: <b>${tierName(next[0])}</b>`, `Next: <b>${tierName(next[0])}</b>`)}</span></div>`
       : `<div class="trm-next"><span>${PL('ده أعلى شكل للعلامة', 'This is the highest mark')}</span></div>`}
     <div class="pmo-l">${PRO_TIERS.map(([k, mm], j) => `<div class="pmo-r ${j < i ? 'got' : j === i ? 'on' : ''}" style="--tc:${PRO_COL[k][1]}">${gemHtml(k, 'lg')}<div><b>${tierName(k)}</b><span>${mm === 0 ? PL('من أول يوم', 'From day one') : PL(`بعد ${moLbl(mm)}`, `After ${moLbl(mm)}`)}</span></div>
-      <em>${j <= i ? `<i class="trm-ok">✓</i>${j > 0 ? reached(mm) : ''}` : since ? PL(`باقي ${monthsTxt(mm - mo + 0.999)}`, `${monthsTxt(mm - mo + 0.999)} left`) : ''}</em></div>`).join('')}</div>
+      <em>${j <= i ? `<i class="trm-ok">✓</i>${j > 0 && since && since + mm * 30.44 * 864e5 <= Date.now() ? reached(mm) : ''}` : since ? PL(`باقي ${monthsTxt(mm - mo + 0.999)}`, `${monthsTxt(mm - mo + 0.999)} left`) : ''}</em></div>`).join('')}</div>
     ${!mine && !(S.pro && S.pro.active) ? `<button class="btn brass pmo-get" id="pmo-get">${PL('اعرف Qumrh Pro', 'Get Qumrh Pro')}</button>` : ''}</div>`);
   m.el.classList.add('pmo-modal');
   if ($('#pmo-get', m.el)) $('#pmo-get', m.el).onclick = () => { m.close(); proOpen(); };

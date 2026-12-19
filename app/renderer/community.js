@@ -78,9 +78,11 @@ const PRO_COL = { rec: ['#ffd4c8', '#ff5b3a', '#a3220a'], clip: ['#fff4c4', '#ff
   legend: ['#fff2c2', '#e0aa2a', '#2b2210'], timeless: ['#ffe1f7', '#b07bff', '#2fd8ff'] };
 const proLogo = (cx, cy, r, fill) => { const k = r / 104, X = (v) => (cx + v * k).toFixed(2), Y = (v) => (cy + v * k).toFixed(2);
   return `<path fill="${fill}" fill-rule="evenodd" d="M${X(104)} ${Y(0)}V${Y(104)}H${X(0)}A${(104 * k).toFixed(2)} ${(104 * k).toFixed(2)} 0 1 1 ${X(104)} ${Y(0)}ZM${X(-52)} ${Y(0)}L${X(-2)} ${Y(-33)}L${X(-2)} ${Y(33)}ZM${X(-2)} ${Y(0)}L${X(48)} ${Y(-33)}L${X(48)} ${Y(33)}Z"/>`; };
+// every drawing gets its own gradient ids: a shared id points at the first copy on the page, and when that copy is hidden the mark loses its colour
+let PQN = 0;
 function proMark(tier) {
   const step = Math.max(0, PRO_TIERS.findIndex((x) => x[0] === tier)), key = PRO_TIERS[step][0];
-  const c = PRO_COL[key], g = `pq-${key}`, G = `url(#${g})`, dark = '#121216';
+  const c = PRO_COL[key], g = `pq-${key}-${++PQN}`, G = `url(#${g})`, dark = '#121216';
   const defs = `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>${key === 'legend' ? `<linearGradient id="${g}k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a30"/><stop offset="1" stop-color="#0c0c0f"/></linearGradient>` : ''}${key === 'timeless' ? `<linearGradient id="${g}b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2fd8ff"/><stop offset=".35" stop-color="#b07bff"/><stop offset=".7" stop-color="#ff5bd8"/><stop offset="1" stop-color="#ffc93c"/></linearGradient>` : ''}</defs>`;
   const star = (n, R, r0) => { let d = ''; for (let i = 0; i < n * 2; i++) { const a = (Math.PI / n) * i - Math.PI / 2, rr = i % 2 ? r0 : R; d += `${i ? 'L' : 'M'}${(16 + rr * Math.cos(a)).toFixed(2)} ${(16 + rr * Math.sin(a)).toFixed(2)}`; } return d + 'Z'; };
   const poly = (n, R, rot = 0) => { let d = ''; for (let i = 0; i < n; i++) { const a = (2 * Math.PI / n) * i - Math.PI / 2 + rot; d += `${i ? 'L' : 'M'}${(16 + R * Math.cos(a)).toFixed(2)} ${(16 + R * Math.sin(a)).toFixed(2)}`; } return d + 'Z'; };
