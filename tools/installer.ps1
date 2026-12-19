@@ -1,7 +1,7 @@
 # Qumrh - put the Windows installer inside Qumrh's own setup window (tools\installer\QumrhSetup.cs).
 # The result: <OutExe> = [setup window][the real installer][the small update zip][installer length][zip length][QUMRHPK2].
 # The website hands Qumrh the small update straight out of this one file (only the setup is uploaded to GitHub).
-# Called by update.ps1 / publish.ps1 after electron-builder. If anything fails they keep the plain installer.
+# Called by update.ps1 after electron-builder. If anything fails they keep the plain installer.
 # -LoaderOut <file>: only build the window (Qumrh ships it as bin\qumrh-update.exe and shows its updates in it).
 param([string]$Root = (Split-Path -Parent $PSScriptRoot), [string]$Inner, [string]$OutExe, [string]$Unpacked = '', [string]$Patch = '', [string]$LoaderOut = '', [switch]$Preview)
 $ErrorActionPreference = 'Stop'

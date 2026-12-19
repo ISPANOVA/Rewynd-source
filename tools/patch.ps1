@@ -1,6 +1,6 @@
 # Qumrh - make the small update (patch) from the build in dist\win-unpacked:
 #   the app itself + Qumrh's own small programs, and manifest.json with the fingerprint of every other file.
-# Called by UPDATE.bat / PUBLISH-UPDATE.bat after the installer is built. Output: <build folder>\Qumrh-Patch-<version>.zip
+# Called by UPDATE.bat after the installer is built. Output: <build folder>\Qumrh-Patch-<version>.zip
 param([string]$Root = (Split-Path -Parent $PSScriptRoot), [string]$Out = '')
 if (-not $Out) { $Out = Join-Path $Root 'dist' }
 $ErrorActionPreference = 'Stop'

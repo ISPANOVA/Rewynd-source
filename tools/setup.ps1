@@ -151,7 +151,7 @@ try {
   else {
     $chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'.ToCharArray()
     $pw = -join (1..18 | ForEach-Object { $chars | Get-Random })
-    [IO.File]::WriteAllText($pwFile, "$pw`r`n`r`nAdmin panel: $cloudUrl/admin.html`r`nKeep this file private.`r`n")
+    [IO.File]::WriteAllText($pwFile, "$pw`r`n`r`nControl panel: inside Qumrh (the shield on the left)`r`nKeep this file private.`r`n")
   }
   $pw | & npx wrangler secret put ADMIN_KEY 2>&1 | Out-Host
   Ok 'admin password set (saved in ADMIN-PASSWORD.txt)'
@@ -176,7 +176,7 @@ Write-Host ""
 Write-Host "==============================================" -ForegroundColor Green
 Write-Host " DONE." -ForegroundColor Green
 Write-Host " Installer : $($setup.FullName)"
-if ($cloudUrl) { Write-Host " Website   : $cloudUrl"; Write-Host " Admin     : $cloudUrl/admin.html  (password in ADMIN-PASSWORD.txt)" }
+if ($cloudUrl) { Write-Host " Website   : $cloudUrl"; Write-Host " Panel     : inside Qumrh (the shield on the left)" }
 Write-Host "==============================================" -ForegroundColor Green
 Stop-Transcript | Out-Null
 Start-Process explorer.exe (Join-Path $Root 'dist')
