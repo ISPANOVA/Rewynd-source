@@ -1,4 +1,4 @@
-/* global S, call, modal, flash, esc, $, $$, PRO_TIERS, PRO_GEM, proTierOf, proMonths, fmtSize, fmtTime, go, cmLoadMe, CM, renderCommunity */
+/* global S, call, modal, flash, esc, $, $$, PRO_TIERS, proMark, proTierOf, proMonths, fmtSize, fmtTime, go, cmLoadMe, CM, renderCommunity */
 // Qumrh Pro: the Pro window (plans with the Store's own prices), the top-bar mark, the panel in Settings, the gem badge
 // (its colour grows with how long someone has had Pro) and "My cloud".
 // 1.3.11: everything redrawn — quieter, one gem mark everywhere, opens at once, and the app follows a change right away.
@@ -11,7 +11,7 @@ const PRO_PERKS = () => [
   ['cloud', PL('سحابتك: 100 جيجا', 'Your cloud: 100 GB'), PL('السحابة', 'Cloud'), PL('لينكاتك ما بتتمسحش، ومنشوراتك العالية الجودة محفوظة فيها.', 'Your links never expire, and your high-quality posts are kept there.')],
   ['wm', PL('من غير علامة Qumrh', 'No Qumrh watermark'), PL('بدون علامة', 'No watermark'), PL('كل فيديو تبعته أو تنشره يطلع نضيف.', 'Every video you send or post comes out clean.')],
   ['gif', PL('صورة وبانر متحركين', 'Animated avatar and banner'), PL('GIF', 'GIF'), PL('حط GIF كصورة شخصية وكبانر لبروفايلك.', 'Use a GIF as your profile picture and banner.')],
-  ['star', PL('جوهرة Pro جنب اسمك', 'The Pro gem by your name'), PL('الجوهرة', 'The gem'), PL('لونها بيتغير كل ما تكمّل، وكل تأثيرات الاسم والإطارات مفتوحة.', 'Its colour grows the longer you stay, and every name effect and frame opens.')],
+  ['star', PL('علامة Pro جنب اسمك', 'The Pro mark by your name'), PL('العلامة', 'The mark'), PL('شعار Qumrh، شكله ولونه بيكبروا كل ما تكمّل، وكل تأثيرات الاسم والإطارات مفتوحة.', 'The Qumrh logo — its shape and colour grow the longer you stay, and every name effect and frame opens.')],
 ];
 const PRO_IC = {
   post: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>',
@@ -20,7 +20,7 @@ const PRO_IC = {
   len: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
   q: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M7 15V9l2.5 3L12 9v6M15 9h1.6a2 2 0 0 1 0 4H15V9zM15 13v2"/></svg>',
   gif: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10H8.5a1.5 1.5 0 0 0-1.5 1.5v1A1.5 1.5 0 0 0 8.5 14H10v-2M12.5 10v4M15 14v-4h2.5M15 12h2"/></svg>',
-  star: '<svg viewBox="0 0 24 24"><path d="M7.2 3.5h9.6L21 9.2 12 20.8 3 9.2z"/><path d="M3 9.2h18"/></svg>',
+  star: '<svg viewBox="0 0 256 256"><use href="#reel"/></svg>',
 };
 const PRO_WHY = { bufferSeconds: 'len', bitrate: 'q', resolution: 'q', fps: 'q', postq: 'post', post: 'post', gif: 'gif' }; // a locked thing → its perk
 const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -31,7 +31,7 @@ const proLife = (until) => Number(until) >= Date.UTC(9000, 0, 1);
 const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 const proUntil = (s) => (proLife(s.until) ? PL('مدى الحياة', 'for life') : PL('لحد ', 'until ') + proDate(s.until || s.localUntil || Date.now()));
 const monthsTxt = (m) => { const n = Math.floor(m); return n < 1 ? PL('أقل من شهر', 'under a month') : PL(n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? `${n} شهور` : `${n} شهر`, `${n} month${n > 1 ? 's' : ''}`); };
-const gemHtml = (tier, cls = '') => `<span class="pgem t-${tier} ${cls}">${PRO_GEM}</span>`;
+const gemHtml = (tier, cls = '') => `<span class="pgem t-${tier} ${cls}">${proMark(tier)}</span>`;
 const myTier = () => proTierOf({ proSince: (S.pro && S.pro.since) || 0, proTier: (S.pro && S.pro.tier) || '' });
 
 /** The Pro panel at the top of Settings › Capture: one quiet line, and every perk as a small chip (🔒 or ✓). */
@@ -64,17 +64,24 @@ function proOpen(why) {
   const m = modal(`<div class="pm">
     <div class="pm-hd">${gemHtml(s0.active ? myTier() : 'gold', 'xl')}<div><h3>Qumrh Pro</h3><p>${why ? PL('الاختيار ده جزء من Pro.', 'That option is part of Pro.') : PL('كل اللي في Qumrh ببلاش هيفضل ببلاش. Pro بيزوّد عليه.', 'Everything free in Qumrh stays free. Pro adds to it.')}</p></div></div>
     <div id="pm-st"></div>
+    <div class="pm-lad" id="pm-lad"></div>
     <div class="pm-pk">${PRO_PERKS().map(([k, a, , d]) => `<div class="pm-p ${hot === k ? 'hot' : ''}"><i>${PRO_IC[k]}</i><div><b>${esc(a)}</b><span>${esc(d)}</span></div></div>`).join('')}</div>
     <div class="pm-buy" id="pro-buy"></div></div>`);
   m.el.classList.add('pro-modal');
   const box = $('#pro-buy', m.el), st = $('#pm-st', m.el);
+  // the ladder: the mark at every step (months on Pro), yours lit, the next ones waiting
+  const ladder = () => {
+    const s = S.pro || {}, cur = s.active ? myTier() : '', ci = PRO_TIERS.findIndex((x) => x[0] === cur);
+    $('#pm-lad', m.el).innerHTML = `<b>${PL('علامتك بتكبر معاك', 'Your mark grows with you')}</b><div>${PRO_TIERS.map(([k, mo], i) => `<span class="${i === ci ? 'on' : i < ci ? 'got' : ''}" title="${esc(tierName(k))}">${gemHtml(k)}<em>${mo === 0 ? PL('البداية', 'Start') : mo < 12 ? PL(`${mo} ${mo === 1 ? 'شهر' : mo <= 10 ? 'شهور' : 'شهر'}`, `${mo} mo`) : PL(`${mo / 12} ${mo / 12 === 1 ? 'سنة' : mo / 12 === 2 ? 'سنتين' : 'سنين'}`, `${mo / 12} yr`)}</em></span>`).join('')}</div>`;
+  };
   const status = () => {
+    ladder();
     const s = S.pro || {};
     if (!s.active) { st.innerHTML = ''; return; }
     const tier = myTier(), mo = proMonths(s.since), next = PRO_TIERS.find((x) => x[1] > mo);
     st.innerHTML = `<div class="pm-st t-${tier}">${gemHtml(tier, 'lg')}<div class="grow"><b>${PL('انت مشترك', 'You have Pro')} · <em>${tierName(tier)}</em></b>
       <span>${s.since ? PL(`من ${proDate(s.since)} (${monthsTxt(mo)})`, `Since ${proDate(s.since)} (${monthsTxt(mo)})`) + ' · ' : ''}${s.src === 'gift' ? PL('هدية ', 'A gift ') : ''}${proUntil(s)}</span>
-      ${next && !s.tier ? `<div class="pm-nx"><i style="width:${Math.min(100, Math.max(4, ((mo - (PRO_TIERS[PRO_TIERS.indexOf(next) - 1] || [0, 0])[1]) / (next[1] - (PRO_TIERS[PRO_TIERS.indexOf(next) - 1] || [0, 0])[1])) * 100)).toFixed(0)}%"></i></div><small>${PL(`الجوهرة هتبقى ${tierName(next[0])} بعد ${monthsTxt(next[1] - mo + 0.999)}`, `Your gem turns ${tierName(next[0])} in ${monthsTxt(next[1] - mo + 0.999)}`)}</small>` : ''}</div></div>`;
+      ${next && !s.tier ? `<div class="pm-nx"><i style="width:${Math.min(100, Math.max(4, ((mo - (PRO_TIERS[PRO_TIERS.indexOf(next) - 1] || [0, 0])[1]) / (next[1] - (PRO_TIERS[PRO_TIERS.indexOf(next) - 1] || [0, 0])[1])) * 100)).toFixed(0)}%"></i></div><small>${PL(`علامتك هتبقى ${tierName(next[0])} بعد ${monthsTxt(next[1] - mo + 0.999)}`, `Your mark turns ${tierName(next[0])} in ${monthsTxt(next[1] - mo + 0.999)}`)}</small>` : ''}</div></div>`;
   };
   const paint = async () => {
     status();

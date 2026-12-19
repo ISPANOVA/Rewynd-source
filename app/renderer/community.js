@@ -48,8 +48,36 @@ const PRO_TIERS = [['bronze', 0], ['silver', 1], ['gold', 3], ['platinum', 6], [
 const proMonths = (since) => (since > 0 ? Math.max(0, (Date.now() - since) / (30.44 * 864e5)) : 0);
 const proTierOf = (u) => (u && u.proTier && PRO_TIERS.some((x) => x[0] === u.proTier) ? u.proTier : PRO_TIERS.filter((x) => proMonths(u && u.proSince) >= x[1]).pop()[0]);
 const cmPro = () => !!((S.pro && S.pro.active) || (CM.me && (CM.me.owner || (CM.me.proInfo && CM.me.proInfo.active))));
-const PRO_GEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="g1" d="M7.2 3.5h9.6L21 9.2 12 20.8 3 9.2z"/><path class="g2" d="M7.2 3.5h9.6L21 9.2H3z"/><path class="g3" d="M3 9.2h18M9.4 9.2 12 3.5l2.6 5.7M9.4 9.2 12 20.8l2.6-11.6"/></svg>';
-const PRO_B = (u) => (u && u.pro ? `<span class="pgem t-${proTierOf(u)}" data-pro-since="${Number(u.proSince) || 0}" data-pro-tier="${proTierOf(u)}" aria-label="Qumrh Pro">${PRO_GEM}</span>` : '');
+// 1.3.11: the Pro mark is the Qumrh logo itself (the rewind arrows in the cut circle). Like Nitro, it grows with time:
+// every step has its own colour AND its own shape around the logo — a plain logo, a ring, a crowned ring, a diamond,
+// a cut gem, an octagon with wings, a star, and at five years a living opal burst with a crown.
+const PRO_COL = { bronze: ['#f3c79c', '#c27a3e', '#7a4419'], silver: ['#ffffff', '#b7c2cf', '#5f6b79'], gold: ['#fff3b8', '#f5b81c', '#9a6406'],
+  platinum: ['#effcff', '#62d2f5', '#1f7fa3'], diamond: ['#f1f4ff', '#7f9bff', '#3346b8'], emerald: ['#dcffee', '#2fcf86', '#0c7448'],
+  ruby: ['#ffd3dc', '#f0365c', '#8a0d2a'], opal: ['#fff0fb', '#ff8fd0', '#7a5cff'] };
+const proLogo = (cx, cy, r, fill) => { const k = r / 104, X = (v) => (cx + v * k).toFixed(2), Y = (v) => (cy + v * k).toFixed(2);
+  return `<path fill="${fill}" fill-rule="evenodd" d="M${X(104)} ${Y(0)}V${Y(104)}H${X(0)}A${(104 * k).toFixed(2)} ${(104 * k).toFixed(2)} 0 1 1 ${X(104)} ${Y(0)}ZM${X(-52)} ${Y(0)}L${X(-2)} ${Y(-33)}L${X(-2)} ${Y(33)}ZM${X(-2)} ${Y(0)}L${X(48)} ${Y(-33)}L${X(48)} ${Y(33)}Z"/>`; };
+function proMark(tier) {
+  const c = PRO_COL[tier] || PRO_COL.bronze, g = `pq-${tier}`, G = `url(#${g})`, dark = '#121216';
+  const defs = `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".5" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>${tier === 'opal' ? `<linearGradient id="${g}b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7af0ff"/><stop offset=".35" stop-color="#ff8fd0"/><stop offset=".7" stop-color="#ffe27a"/><stop offset="1" stop-color="#9d7bff"/></linearGradient>` : ''}</defs>`;
+  const star = (n, R, r0) => { let d = ''; for (let i = 0; i < n * 2; i++) { const a = (Math.PI / n) * i - Math.PI / 2, rr = i % 2 ? r0 : R; d += `${i ? 'L' : 'M'}${(16 + rr * Math.cos(a)).toFixed(2)} ${(16 + rr * Math.sin(a)).toFixed(2)}`; } return d + 'Z'; };
+  const poly = (n, R, rot = 0) => { let d = ''; for (let i = 0; i < n; i++) { const a = (2 * Math.PI / n) * i - Math.PI / 2 + rot; d += `${i ? 'L' : 'M'}${(16 + R * Math.cos(a)).toFixed(2)} ${(16 + R * Math.sin(a)).toFixed(2)}`; } return d + 'Z'; };
+  const sparkle = (x, y, r) => `<path fill="${c[0]}" d="M${x} ${y - r}Q${x + r * 0.18} ${y - r * 0.18} ${x + r} ${y}Q${x + r * 0.18} ${y + r * 0.18} ${x} ${y + r}Q${x - r * 0.18} ${y + r * 0.18} ${x - r} ${y}Q${x - r * 0.18} ${y - r * 0.18} ${x} ${y - r}Z"/>`;
+  const crown = `<path fill="${G}" stroke="${dark}" stroke-width=".6" stroke-linejoin="round" d="M10.4 6.2 9.6 1.6l3.3 2.4L16 .6l3.1 3.4 3.3-2.4-.8 4.6z"/>`;
+  let art;
+  switch (tier) {
+    case 'silver': art = `<circle cx="16" cy="16" r="14.6" fill="none" stroke="${G}" stroke-width="1.8"/>${proLogo(16, 16, 10.6, G)}`; break;
+    case 'gold': art = `<circle cx="16" cy="16" r="14.6" fill="none" stroke="${G}" stroke-width="2"/><circle cx="16" cy="16" r="12.4" fill="none" stroke="${c[2]}" stroke-opacity=".5" stroke-width=".6"/>${proLogo(16, 16, 10.2, G)}${sparkle(26.4, 5.6, 3.6)}`; break;
+    case 'platinum': art = `<path d="M16 .8 31.2 16 16 31.2.8 16z" fill="${dark}" stroke="${G}" stroke-width="1.8" stroke-linejoin="round"/>${proLogo(16, 16, 9.4, G)}`; break;
+    case 'diamond': art = `<path d="${poly(6, 15.2)}" fill="${dark}" stroke="${G}" stroke-width="1.8" stroke-linejoin="round"/><path d="${poly(6, 12.2)}" fill="none" stroke="${c[1]}" stroke-opacity=".45" stroke-width=".7"/>${proLogo(16, 16.4, 8.8, G)}${sparkle(27.4, 4.6, 3.2)}`; break;
+    case 'emerald': art = `<path d="M3.2 11 .4 16l2.8 5M28.8 11l2.8 5-2.8 5" fill="none" stroke="${G}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="${poly(8, 13.4, Math.PI / 8)}" fill="${dark}" stroke="${G}" stroke-width="1.8" stroke-linejoin="round"/>${proLogo(16, 16.2, 8.4, G)}`; break;
+    case 'ruby': art = `<path d="${star(8, 15.6, 11.6)}" fill="${G}" stroke="${dark}" stroke-width=".6" stroke-linejoin="round"/><circle cx="16" cy="16" r="10.2" fill="${dark}"/>${proLogo(16, 16.1, 7.6, G)}`; break;
+    case 'opal': art = `<path d="${star(12, 15.6, 12.2)}" fill="url(#${g}b)" stroke="${dark}" stroke-width=".5" stroke-linejoin="round"/><circle cx="16" cy="17" r="10.4" fill="${dark}"/>${proLogo(16, 17.1, 7.8, `url(#${g}b)`)}${crown}`; break;
+    default: art = proLogo(16, 16, 13.4, G); // bronze: the logo itself
+  }
+  return `<svg viewBox="0 0 32 32" aria-hidden="true">${defs}${art}</svg>`;
+}
+const PRO_GEM = proMark('gold');
+const PRO_B = (u) => (u && u.pro ? `<span class="pgem t-${proTierOf(u)}" data-pro-since="${Number(u.proSince) || 0}" data-pro-tier="${proTierOf(u)}" aria-label="Qumrh Pro">${proMark(proTierOf(u))}</span>` : '');
 const nameHtml = (u) => { const b = VB(u) + ROLE_B(u) + PRO_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
 const LINKS = {
   youtube: ['YouTube', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"/></svg>'],
@@ -166,7 +194,7 @@ async function cmNotes() {
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
-        : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="pgem t-gold">${PRO_GEM}</span></span><span class="nt-tx"><span>${n.body === 'life' ? AL('هدية: Qumrh Pro مدى الحياة 🎁', 'A gift: Qumrh Pro for life 🎁') : AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="pgem t-gold">${proMark('gold')}</span></span><span class="nt-tx"><span>${n.body === 'life' ? AL('هدية: Qumrh Pro مدى الحياة 🎁', 'A gift: Qumrh Pro for life 🎁') : AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${AL(`<b>${nameHtml(n.user)}</b> عمل حساب بكود دعوتك — خدتوا ${esc(n.body)} نقطة انتو الاتنين`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`

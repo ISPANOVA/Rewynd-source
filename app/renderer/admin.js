@@ -247,7 +247,7 @@ async function adPro(el) {
       <section class="ad-card"><h3>${A('شاراتي', 'My badges')}</h3>
         <p class="hint">${A('اختار مستواك ولون جوهرة Pro والتروفي اللي يظهروا على حسابك انت. سيبها فاضية عشان تمشي على الحقيقي.', 'Pick the level, Pro gem colour and trophy shown on your own account. Leave empty to show the real ones.')}</p>
         <div class="adp-form adp-bdg"><label><span>${A('المستوى', 'Level')}</span><input class="adp-in" id="ob-lv" type="number" min="1" max="999" placeholder="—"><em id="ob-real"></em></label>
-          <label><span>${A('لون الجوهرة', 'Gem colour')}</span><select class="adp-in" id="ob-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${['bronze', 'silver', 'gold', 'platinum', 'diamond', 'emerald', 'ruby', 'opal'].map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
+          <label><span>${A('شكل علامة Pro', 'Pro mark')}</span><select class="adp-in" id="ob-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${['bronze', 'silver', 'gold', 'platinum', 'diamond', 'emerald', 'ruby', 'opal'].map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
           <label><span>${A('التروفي', 'Trophy')}</span><select class="adp-in" id="ob-tr"><option value="">${A('الحقيقي', 'The real one')}</option>${[1, 5, 10, 25, 50, 100, 250, 500].map((n) => `<option value="${n}">${n} ${A('لقطة', 'clips')}</option>`).join('')}</select></label></div>
         <div class="row"><button class="btn sm ghost" id="ob-max">${A('أعلى حاجة في كله', 'Max everything')}</button><span class="grow"></span><button class="btn brass" id="ob-save">${A('احفظ', 'Save')}</button></div></section>
     </div>

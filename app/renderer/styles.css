@@ -4293,9 +4293,9 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .pb2-qn { margin: 6px 8px 6px; font-size: 11px; line-height: 1.5; color: var(--text-3, #8a8a94); }
 
 /* ===== 1.3.11 Qumrh Pro — one gem mark everywhere; its colour grows with how long someone has had Pro ===== */
-.pgem { --c1: #d08a4e; --c2: #f6cfa6; --c3: rgba(255,255,255,.55); display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-inline-start: 4px; cursor: default; -webkit-text-fill-color: initial; }
+.pgem { --c1: #d08a4e; --c2: #f6cfa6; --c3: rgba(255,255,255,.55); display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; vertical-align: -4px; margin-inline-start: 4px; cursor: default; -webkit-text-fill-color: initial; }
 .pgem svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--c1) 55%, transparent)); }
-.pgem .g1 { fill: var(--c1); } .pgem .g2 { fill: var(--c2); opacity: .9; } .pgem .g3 { fill: none; stroke: var(--c3); stroke-width: 1.1; stroke-linejoin: round; }
+
 .pgem.t-bronze { --c1: #c27a3e; --c2: #f3c79c; }
 .pgem.t-silver { --c1: #9aa6b4; --c2: #f1f4f8; }
 .pgem.t-gold { --c1: #f2b31a; --c2: #fff0b0; }
@@ -4305,7 +4305,7 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .pgem.t-ruby { --c1: #ea2f55; --c2: #ffc6d1; }
 .pgem.t-opal { --c1: #ff7ac6; --c2: #b9f6ff; }
 .pgem.t-opal svg { animation: opal 6s linear infinite; }
-@keyframes opal { to { filter: hue-rotate(360deg) drop-shadow(0 1px 4px rgba(255,140,220,.7)); } }
+@keyframes opal { 0% { filter: hue-rotate(0deg) drop-shadow(0 1px 4px rgba(255,140,220,.6)); } 100% { filter: hue-rotate(360deg) drop-shadow(0 1px 4px rgba(255,140,220,.6)); } }
 .pgem.lg { width: 34px; height: 34px; margin: 0; } .pgem.xl { width: 46px; height: 46px; margin: 0; }
 .bdgs .pgem { margin: 0 !important; vertical-align: 0 !important; }
 
@@ -4315,7 +4315,7 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .pf-bdg > * { flex: none; margin: 0 !important; vertical-align: 0 !important; }
 .pf-bdg .vb { width: 22px !important; height: 22px !important; }
 .pf-bdg .rb.dev, .pf-bdg .rb.team { width: 24px; height: 24px; border-radius: 7px; } .pf-bdg .rb.dev svg { width: 14px !important; height: 14px !important; } .pf-bdg .rb.team svg { width: 16px !important; height: 16px !important; }
-.pf-bdg .pgem { width: 24px; height: 24px; cursor: help; }
+.pf-bdg .pgem { width: 28px; height: 28px; cursor: help; }
 .pf-bdg .pf-trb { width: 28px; height: 28px; border-radius: 8px; } .pf-bdg .pf-trb .tr-ic { width: 24px; height: 24px; }
 .pf-bdg .pf-lv { height: 24px; padding: 0 9px; border-radius: 8px; font-size: 12px; }
 
@@ -4332,7 +4332,7 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .tb-pro .tbp-sp { width: 13px; height: 13px; fill: currentColor; }
 .tb-pro.on { color: #f3f3f5; border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.035); }
 .tb-pro.on:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.18); }
-.tb-pro .pgem { width: 15px; height: 15px; margin: 0; vertical-align: 0; }
+.tb-pro .pgem { width: 19px; height: 19px; margin: 0; vertical-align: 0; }
 
 /* the Pro window */
 .pro-modal > div { max-width: 620px; }
@@ -4401,3 +4401,11 @@ html .hrec.hx .save-btn:not(:disabled) kbd { color: rgba(40,28,4,.72) !important
 .adp-sw { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; font-weight: 600; margin-top: 4px; }
 .adp-sw input { width: 18px; height: 18px; accent-color: #ffc93c; }
 .adp-bdg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pm-lad { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.055); }
+.pm-lad > b { display: block; font-size: 12.5px; color: var(--text-2, #b7b7bf); margin-bottom: 10px; }
+.pm-lad > div { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.pm-lad span { display: flex; flex-direction: column; align-items: center; gap: 5px; opacity: .45; filter: grayscale(.55); transition: opacity .15s, filter .15s; }
+.pm-lad span:hover, .pm-lad span.got, .pm-lad span.on { opacity: 1; filter: none; }
+.pm-lad span.on .pgem { transform: scale(1.18); }
+.pm-lad .pgem { width: 30px; height: 30px; margin: 0; }
+.pm-lad em { font-style: normal; font-size: 10.5px; color: var(--text-3, #8a8a94); white-space: nowrap; } .pm-lad span.on em { color: var(--tc, #ffc93c); font-weight: 700; }
