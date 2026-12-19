@@ -91,7 +91,7 @@ const isPro = (until) => Number(until || 0) > now();
 const PRO_LIFE = Date.UTC(9999, 0, 1);
 // a Pro code as the owner wrote it: any letters (even one), no spaces, Latin letters in capitals
 const codeNorm = (c) => String(c || '').normalize('NFC').replace(/\s+/g, '').toUpperCase().slice(0, 32);
-const proSinceOf = (u) => (u && isPro(u.pro_until) ? Number(u.pro_since || 0) || Number(u.created || 0) || now() : 0);
+const proSinceOf = (u) => (u && isPro(u.pro_until) ? (Number(u.pro_since || 0) > Date.UTC(2026, 0, 1) ? Number(u.pro_since) : now()) : 0);
 /** Turn Pro on (or longer) for an account: since stays when Pro just carries on (3 days grace), else starts now.
  *  A brand-new Pro member gets the «Early one» frame while the owner keeps that on. */
 async function proGrant(env, uid, until, src, plan, extra = '') {
@@ -235,7 +235,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.11-a';
+const SCHEMA_V = '1.3.11-b';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -322,7 +322,8 @@ async function schema(env) {
   // 1.3.11: since when an account has Pro (its badge changes colour the longer it stays) and posts kept in full quality (Pro: up to 4K,
   // counted in the owner's own cloud, never removed to make room)
   for (const c of ["users ADD COLUMN pro_since INTEGER DEFAULT 0", "posts ADD COLUMN hq INTEGER DEFAULT 0"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
-  await env.DB.prepare("UPDATE users SET pro_since = created WHERE pro_until > ? AND COALESCE(pro_since, 0) = 0").bind(now()).run().catch(() => {});
+  // members from before: since their first code, else from now (the join date can be set by hand, so it is not used)
+  await env.DB.prepare("UPDATE users SET pro_since = COALESCE((SELECT MIN(r.created) FROM pro_redeems r WHERE r.uid = users.id), ?) WHERE pro_until > ? AND COALESCE(pro_since, 0) < ?").bind(now(), now(), Date.UTC(2026, 0, 1)).run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_codes (code TEXT PRIMARY KEY, days REAL NOT NULL, uses INTEGER DEFAULT 1, used INTEGER DEFAULT 0, expires INTEGER DEFAULT 0, note TEXT DEFAULT \'\', created INTEGER, active INTEGER DEFAULT 1)').run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_redeems (code TEXT, uid TEXT, created INTEGER, PRIMARY KEY (code, uid))').run().catch(() => {});
   // 1.3.7: invites (each account's code, who invited whom), crash reports the player agreed to send, YouTube / TikTok connections waiting for the app

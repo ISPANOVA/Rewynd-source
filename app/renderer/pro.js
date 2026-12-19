@@ -114,7 +114,7 @@ function proOpen(why) {
   // the latest state behind (the window is already open)
   proLoad(true).then(() => { if (m.el.isConnected) paint(); }).catch(() => {});
 }
-const gb = (b) => (b / 1073741824 >= 1 ? (b / 1073741824).toFixed(b / 1073741824 >= 10 ? 0 : 1) + ' GB' : Math.max(0.1, b / 1048576).toFixed(1) + ' MB');
+const gb = (b) => (!b ? '0 MB' : b / 1073741824 >= 1 ? (b / 1073741824).toFixed(b / 1073741824 >= 10 ? 0 : 1) + ' GB' : Math.max(0.1, b / 1048576).toFixed(1) + ' MB');
 
 /** My cloud: what is in it, how the space is counted, add a clip, copy a link, delete. */
 async function cloudOpen() {
