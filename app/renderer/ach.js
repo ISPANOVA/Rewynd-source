@@ -133,11 +133,13 @@ async function achInvite(box) {
 }
 
 // ---------- showcase: three medals and a clip at the top of the profile ----------
+// nothing picked for the showcase yet (your own profile shows a small ✦ button instead of an empty box)
+const achShowcaseEmpty = (u) => { const sc = u.ach && u.ach.showcase; return !sc || (!(sc.ach || []).length && !sc.post); };
 function achShowcaseHtml(u) {
   const sc = u.ach && u.ach.showcase; if (!sc) return '';
   const meds = (sc.ach || []).map((id) => { const x = (u.ach.list || []).find((y) => y.id === id) || (u.ach.seasons || []).find((y) => y.id === id) || { id }; return `<button class="pf2-medal" data-ach="${esc(id)}" title="${esc(achName(id))} · ${esc(achRare(x.rare || 0))}">${achMedal(id, x.tier, 46)}<span>${esc(achName(id))}</span></button>`; }).join('');
   const post = sc.post;
-  if (!meds && !post) return u.isMe ? `<button class="pf2-show-empty" id="pf-scedit">✦ ${AL('اعرض أحسن إنجازاتك ولقطة مميزة هنا', 'Show off your best achievements and a featured clip here')}</button>` : '';
+  if (!meds && !post) return '';
   return `<div class="pf2-show">${meds ? `<div class="pf2-medals">${meds}</div>` : ''}${post ? `<button class="pf2-feat" data-open="${post.id}">${post.thumb ? `<img src="${esc(post.thumb)}" alt="" loading="lazy">` : ''}<span class="pf2-feat-l">★ ${AL('لقطة مميزة', 'Featured clip')}</span><b dir="auto">${esc(post.title || '')}</b></button>` : ''}${u.isMe ? `<button class="pf2-show-ed" id="pf-scedit" title="${AL('تعديل', 'Edit')}">✎</button>` : ''}</div>`;
 }
 async function achShowcaseEdit(u, a) {

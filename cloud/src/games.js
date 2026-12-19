@@ -7,7 +7,7 @@ export const gkey = (s) => String(s || '').toLowerCase().normalize('NFKD').repla
 const T = 'game_meta2';
 const NOT_GAME = /^(desktop|screenshots?|imported|clip|discord|chrome|explorer|windows|qumrh|rewynd|youtube|twitch|spotify|obs|obs64|steam|steamwebhelper|epicgameslauncher|battlenet|eadesktop|eaapp|ubisoftconnect|upc|rockstargameslauncher|launcher|medal)$/;
 // not on PC (a clip from a PC can't be from these)
-const NOT_PC = new Set(['grandtheftautovi', 'gtavi', 'gta6', 'grandtheftauto6']);
+const NOT_PC = new Set([]); // 1.3.11: GTA VI is in (its clips come from capture cards and streams until the PC release)
 const UA = { 'user-agent': 'Qumrh/1.2 (https://qumrh.com; game covers)' };
 const TTL_BAD = 3 * 864e5;
 const ART_FIX = Date.UTC(2026, 10, 28, 17, 50); // games looked up before Steam's coded picture folders were handled: one more look // a failed look-up (network) is tried again after a few days
@@ -15,7 +15,7 @@ const ART_FIX = Date.UTC(2026, 10, 28, 17, 50); // games looked up before Steam'
 // other names people / .exe files use for the same game
 const ALIAS = {
   gta5: 'grandtheftautov', gtav: 'grandtheftautov', grandtheftautovenhanced: 'grandtheftautov', grandtheftautovlegacy: 'grandtheftautov', gta5enhanced: 'grandtheftautov',
-  rdr2: 'reddeadredemption2', rdr: 'reddeadredemption', gta4: 'grandtheftautoiv', gtaiv: 'grandtheftautoiv', gtasa: 'grandtheftautosanandreas',
+  gta6: 'grandtheftautovi', gtavi: 'grandtheftautovi', grandtheftauto6: 'grandtheftautovi', gta6enhanced: 'grandtheftautovi', rdr2: 'reddeadredemption2', rdr: 'reddeadredemption', gta4: 'grandtheftautoiv', gtaiv: 'grandtheftautoiv', gtasa: 'grandtheftautosanandreas',
   cs2: 'counterstrike2', csgo: 'counterstrike2', counterstrikeglobaloffensive: 'counterstrike2', lol: 'leagueoflegends', r6: 'tomclancysrainbowsixsiege', rainbowsixsiege: 'tomclancysrainbowsixsiege',
   r5apex: 'apexlegends', pubg: 'pubgbattlegrounds', fc26: 'easportsfc26', fc25: 'easportsfc25', valorantwin64shipping: 'valorant', fortniteclientwin64shipping: 'fortnite', fortniteclient: 'fortnite',
   overwatch: 'overwatch2', cod: 'callofduty', fivemgtaprocess: 'fivem', redmgameprocess: 'redm', robloxplayerbeta: 'roblox', javaw: 'minecraft', minecraftwindows: 'minecraft',
@@ -39,6 +39,7 @@ const KNOWN = {
   altv: { name: 'alt:V', c: ['#15803d', '#0f5132'], text: 'alt:V' },
   ragemp: { name: 'RAGE Multiplayer', c: ['#1d4ed8', '#111827'], text: 'RAGE MP' },
   grandtheftautov: { name: 'Grand Theft Auto V', steam: 3240220 },
+  grandtheftautovi: { name: 'Grand Theft Auto VI', c: ['#ff4f8b', '#ff9a3c'], text: 'GTA VI' },
   reddeadredemption2: { name: 'Red Dead Redemption 2', steam: 1174180 },
 };
 // names made shorter for people: "Grand Theft Auto V Enhanced" -> "Grand Theft Auto V", "… - GOTY Edition" -> "…"
@@ -134,7 +135,7 @@ export async function gameMeta(env, raw, fresh) {
   const no = { key, name: name0, ok: 0, cover: '', logo: 0, c1: '', c2: '', text: '' };
   if (!key || key.length < 2 || NOT_GAME.test(key) || NOT_PC.has(key) || /discord|voice|chatting|\bchannel\b/i.test(name0)) return no;
   const have = await env.DB.prepare(`SELECT * FROM ${T} WHERE key = ?`).bind(key).first();
-  if (!fresh && have && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD) && !(have.ok === 1 && have.checked < ART_FIX && ((!have.cover && !have.text) || /steamstatic/.test(have.cover)))) return have;
+  if (!fresh && have && !(KNOWN[key] && have.ok !== 1) && (have.ok !== -1 || have.checked > Date.now() - TTL_BAD) && !(have.ok === 1 && have.checked < ART_FIX && ((!have.cover && !have.text) || /steamstatic/.test(have.cover)))) return have;
   let row = null, failed = false;
   const k = KNOWN[key];
   if (k) {
@@ -185,7 +186,7 @@ export const coverUrl = (origin, name) => `${origin}/g/cover/${gkey(name)}`;
 // This list is for recognising games only — the games row shows a game once someone posts a clip of it.
 export const CATALOG = [
   // Rockstar
-  'Grand Theft Auto V', 'Red Dead Redemption 2', 'Red Dead Redemption', 'Grand Theft Auto IV', 'Grand Theft Auto: San Andreas – The Definitive Edition', 'Grand Theft Auto: Vice City – The Definitive Edition', 'Grand Theft Auto III – The Definitive Edition', 'Max Payne 3', 'L.A. Noire', 'Bully: Scholarship Edition', 'Midnight Club II', 'FiveM', 'RedM', 'alt:V', 'RAGE Multiplayer',
+  'Grand Theft Auto VI', 'Grand Theft Auto V', 'Red Dead Redemption 2', 'Red Dead Redemption', 'Grand Theft Auto IV', 'Grand Theft Auto: San Andreas – The Definitive Edition', 'Grand Theft Auto: Vice City – The Definitive Edition', 'Grand Theft Auto III – The Definitive Edition', 'Max Payne 3', 'L.A. Noire', 'Bully: Scholarship Edition', 'Midnight Club II', 'FiveM', 'RedM', 'alt:V', 'RAGE Multiplayer',
   // EA
   'EA SPORTS FC 26', 'EA SPORTS FC 25', 'Battlefield 6', 'Battlefield 2042', 'Battlefield V', 'Battlefield 1', 'Apex Legends', 'The Sims 4', 'Need for Speed Unbound', 'Need for Speed Heat', 'Need for Speed Most Wanted', 'F1 25', 'F1 24', 'EA SPORTS WRC', 'EA SPORTS UFC 5', 'Madden NFL 26', 'NHL 26', 'EA SPORTS College Football 26', 'Star Wars Jedi: Survivor', 'Star Wars Battlefront II', 'Dead Space', 'Mass Effect Legendary Edition', 'It Takes Two', 'Split Fiction', 'Titanfall 2', 'Skate.', 'Dragon Age: The Veilguard', 'EA SPORTS FC 24',
   // Ubisoft

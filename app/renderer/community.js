@@ -783,23 +783,23 @@ async function cmProfile(handle) {
   const posts = u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts;
   const stat = (k, v, list) => `<button class="pf2-st ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : 'tabindex="-1"'}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></button>`;
   root.innerHTML = `
-    <div class="pf pf2" style="--pa:${acc}">
+    <div class="pf pf2 pf3" style="--pa:${acc}">
       <div class="pf2-ban" style="${cmBanStyle(u)}"><div class="pf2-shade"></div>
         <button class="pf2-back" id="cm-back" title="${cmT('back')}">${icon('i-arrow')}</button>
 </div>
-      <section class="pf2-head">
-        <div class="pf2-row">
-          <div class="pf2-av">${avatarHtml(u, 132)}${u.isMe ? `<button class="pf2-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
-          <div class="pf2-acts">${u.isMe ? `<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
+      <section class="pf3-card">
+        <div class="pf3-top">
+          <div class="pf2-av">${avatarHtml(u, 112)}${u.isMe ? `<button class="pf2-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
+          <div class="pf3-who">
+            <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
+            <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
+          </div>
+          <div class="pf2-acts">${u.isMe ? `${achShowcaseEmpty(u) ? `<button class="btn ic" id="pf-scedit" title="${AL('اعرض أحسن إنجازاتك ولقطة مميزة', 'Show off your best achievements and a featured clip')}">✦</button>` : ''}<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
             : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
-        <div class="pf2-id">
-          <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
-          <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
-          ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf2-bio muted">${cmT('bio_empty')}</p>` : ''}
-          <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>
-          <div class="pf2-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf2-st"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
-        </div>
+        ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : ''}
+        <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>
+        <div class="pf3-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf2-st"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
       </section>
       ${achShowcaseHtml(u)}
       <div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="ach">✦ ${AL('الإنجازات', 'Achievements')}<span class="num">${(u.ach ? u.ach.list.length + (u.ach.seasons || []).length : 0) || ''}</span></button><button data-ptab="reposts">${ICO.repost}${cmT('tab_reposts')}</button>${u.isMe ? `<button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n" id="pf-tn" hidden>${cmT('saved_only')}</span>` : ''}</div>

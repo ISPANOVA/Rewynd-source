@@ -28,6 +28,13 @@ const T = {
     promo_b: 'سجّل لقطات ألعابك مع Qumrh', promo_p: 'مجاني على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة، ثم انشرها هنا.', dl: 'حمّل مجانًا',
     slow: 'تمهّل قليلًا.', dup: 'كتبت هذا التعليق بالفعل.', ago_s: 'الآن', ago_m: 'د', ago_h: 'س', ago_d: 'ي' },
 };
+// 1.3.11: Explore (every clip, reels or a grid, by game), the level badge, the Pro mark
+Object.assign(T.en, { ex_all: 'Every clip', ex_allg: 'All', ex_reels: 'Reels', ex_grid: 'Grid', ex_none2: 'No clips here yet.', ex_sound: 'Sound', ex_open: 'Open', ex_keys: 'Scroll, or use ↑ ↓', ex_tip: 'Pick a game, or scroll the reels',
+  lv_h: 'Level {n}', lv_how: 'How to earn points', lv_up: 'Looks still to come', lv_top: 'The highest level!', pts: 'pts', xp_post: 'Posting a clip', xp_like: 'A like on your clip', xp_comment: 'A comment on your clip', xp_react: 'A reaction on your clip', xp_out: 'Writing a comment',
+  pro_since: 'Pro since {d} · {m}', pro_next: '{m} to {t}', pro_top: 'This is the highest mark', pro_day1: 'From day one', pro_after: 'After {m}', pro_left: '{m} left', pro_get: 'Get Qumrh — free', mo_lt: 'under a month' });
+Object.assign(T.ar, { ex_all: 'كل المقاطع', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لسه مفيش مقاطع هنا.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'انزل بالماوس أو ↑ ↓', ex_tip: 'اختار لعبة، أو قلّب في الريلز',
+  lv_h: 'مستوى {n}', lv_how: 'إزاي تجمع نقاط', lv_up: 'الأشكال الجاية', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'تنشر لقطة', xp_like: 'لايك على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'رياكشن على لقطتك', xp_out: 'تكتب تعليق',
+  pro_since: 'مشترك من {d} · {m}', pro_next: 'باقي {m} على {t}', pro_top: 'ده أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'باقي {m}', pro_get: 'حمّل Qumrh ببلاش', mo_lt: 'أقل من شهر' });
 let lang = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') return q; const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
 const L = (k) => T[lang][k] || T.en[k] || k;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -49,7 +56,10 @@ const I = {
 };
 const vb = (u) => u && u.verified ? '<svg class="vb" viewBox="0 0 24 24" width="17" height="17"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>' : '';
 const rb = (u) => u && u.role === 'dev' ? '<span class="rb dev" title="Qumrh developer"><svg viewBox="0 0 24 24" width="11" height="11"><path d="m9 8-4 4 4 4M15 8l4 4-4 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' : u && u.role === 'team' ? '<span class="rb team">Qumrh team</span>' : '';
-const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}${u.pro ? '<span class="rb-pro" title="Qumrh Pro">PRO</span>' : ''}`;
+const nm = (u) => `<bdi dir="auto" class="${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${e(u.name)}</bdi>${vb(u)}${rb(u)}${pmark(u)}`;
+// the Pro mark: its step follows the time on Pro; a click shows every step
+const tierN = (k) => (TIER_N[k] || TIER_N.rec)[lang === 'ar' ? 0 : 1];
+const pmark = (u) => { if (!u || !u.pro) return ''; const t = proTierOf(u); return `<span class="pgem t-${t}" role="button" tabindex="0" data-pmk="${t}" data-ps="${Number(u.proSince) || 0}" title="Qumrh Pro · ${e(tierN(t))}">${proMark(t)}</span>`; };
 const FR = ['ember', 'gold', 'neon', 'rewind', 'aurora', 'royal', 'inferno', 'legend', 'staff', 'founder', 'og'];
 const av = (u) => (u && FR.includes(u.frame) ? `<span class="avf fr-${u.frame}">${av0(u)}</span>` : av0(u));
 const RX = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
@@ -210,7 +220,7 @@ async function pagePost() {
 // trophies: earned by the number of clips posted
 const TR = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'], 50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
 const trN = (lv) => (TR[lv] ? TR[lv][lang === 'ar' ? 0 : 1] : String(lv));
-const trIc = (lv, lk, sz = 40) => { const c = (TR[lv] || TR[1])[2], id = 'g' + lv; return `<svg class="tr ${lk ? 'lk' : ''}" viewBox="0 0 64 64" width="${sz}" height="${sz}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".28" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".62"/></linearGradient></defs><path d="M32 4 56.2 18v28L32 60 7.8 46V18z" fill="url(#${id})" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linejoin="round"/><path d="M32 12 49.3 22v20L32 52 14.7 42V22z" fill="rgba(10,10,12,.28)"/><path d="M25 22h14v6.5a7 7 0 0 1-14 0z" fill="#fff"/><path d="M25 24.5h-3.2a3.6 3.6 0 0 0 4.4 4.8M39 24.5h3.2a3.6 3.6 0 0 1-4.4 4.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M30.4 35h3.2v4.6h-3.2z" fill="#fff"/><rect x="26" y="39.6" width="12" height="3.6" rx="1.4" fill="#fff"/>${lv >= 100 ? '<path d="m32 6.6 1.3 2.6 2.8.4-2 2 .5 2.8L32 13l-2.6 1.4.5-2.8-2-2 2.8-.4z" fill="#fff"/>' : ''}</svg>`; };
+const trIc = (lv, lk, sz = 40) => trophyIcon(lv, sz, lk); // the lens (same as the app)
 const trW = (k) => (lang === 'ar' ? `${k} ${k === 1 ? 'لقطة' : k === 2 ? 'لقطتين' : k <= 10 ? 'لقطات' : 'لقطة'}` : `${k} clip${k === 1 ? '' : 's'}`);
 // the badge next to the name: the highest trophy (on your own page, a greyed one so you can open the list)
 const trBadge = (u) => { const t = u.trophies; if (!t || !t.list) return ''; const got = t.list.filter((x) => x.got), top = got[got.length - 1]; if (!top && !u.isMe) return ''; const lv = top ? top.level : t.list[0].level; return `<button class="trb" id="trb" type="button" title="${e(top ? trN(lv) : lang === 'ar' ? 'التروفيهات' : 'Trophies')}">${trIc(lv, !top, 24)}</button>`; };
@@ -232,7 +242,7 @@ const ACHN = { first_post: ['أول بوست', 'First post'], posts_10: ['صان
   vertical: ['تيك توكر', 'Shorts maker'], editor: ['المونتير', 'Editor'], streak_7: ['أسبوع نار', 'Week on fire'], streak_30: ['مدمن', 'No days off'], invite_1: ['جاب صاحبه', 'Brought a friend'], invite_10: ['قائد الشلة', 'Squad leader'], invited: ['جه بدعوة', 'Invited'] };
 const TIERC = { bronze: '#d08a4e', silver: '#c3ccd8', gold: '#ffc93c', legend: '#b98aff' };
 const achNm = (id) => (/^s\d{4}q\d$/.test(id) ? (lang === 'ar' ? 'الموسم ' : 'Season ') + ((Number(id.slice(1, 5)) - 2026) * 4 + Number(id.slice(6)) - 3) : (ACHN[id] || [id, id])[lang === 'ar' ? 0 : 1]);
-const medal = (id, tier) => { const c = TIERC[/^s\d{4}q\d$/.test(id) ? 'legend' : tier] || TIERC.bronze; return `<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29z" fill="${c}" stroke="rgba(255,255,255,.45)" stroke-width="2"/><path d="M32 11 50 21.5v21L32 53 14 42.5v-21z" fill="rgba(8,8,10,.35)"/><path d="m32 21 3.2 6.6 7.2 1-5.2 5.1 1.2 7.2L32 37.5l-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1z" fill="#fff"/></svg>`; };
+const medal = (id, tier) => achMedal(id, tier, 44); // the round medal (same as the app)
 function showcase(u) {
   const a = u.ach; if (!a) return '';
   const all = [...(a.list || []), ...(a.seasons || [])];
@@ -249,7 +259,7 @@ async function pageUser() {
   if (u.blockedByMe) { $m.innerHTML = `<div class="ban"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span dir="ltr">@${e(u.handle)}</span></div></div><div class="blk"><b>${L('blocked_h')}</b><button class="cta" id="unb" type="button">${L('unblock')}</button></div>${promo()}`; $('#unb').onclick = async () => { await api('DELETE', `/api/s/users/${u.id}/block`).catch(() => {}); route(); }; return; }
   const ban = u.banner ? `background-image:url('${e(u.banner)}')` : `background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c'},transparent 55%),#2b2d31`;
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); });
-  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<span class="lvc" title="${e(L('lv_left').replace('{n}', n(u.level.to - u.level.xp)).replace('{l}', u.level.level + 1))}">Lv ${u.level.level}</span>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
+  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<button type="button" class="lvbb" id="lvbb" title="${e(L('lv_h').replace('{n}', u.level.level))}">${lvBadge(u.level.level, 30)}</button>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
     <div class="st"><div><b>${n(u.posts)}</b><span>${L('clips')}</span></div>${u.followersLabel && !u.isMe ? `<div><b class="fl-lab" dir="auto">${e(u.followersLabel)}</b><span>${L('followers')}</span></div>` : u.followers === null ? '' : `<div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div>`}<div><b>${n(u.following)}</b><span>${L('following2')}</span></div><div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div></div>
     ${showcase(u)}
     ${u.isMe ? `<div class="ptabs"><button type="button" class="on" data-pt="c">${L('t_clips')}</button><button type="button" data-pt="s">${L('t_saved')}</button></div>` : ''}
@@ -267,6 +277,7 @@ async function pageUser() {
     }));
   }
   const tb = $('#trb'); if (tb) tb.onclick = () => trList(u);
+  const lb = $('#lvbb'); if (lb) lb.onclick = () => lvDlg(u.level);
 }
 
 function paintChrome() {
@@ -277,14 +288,125 @@ function paintChrome() {
 }
 document.addEventListener('click', (ev) => { const a = ev.target.closest('.ts[data-ts]'); if (!a) return; const v = document.querySelector('.frame video'); if (v) { v.currentTime = Number(a.dataset.ts); v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
 async function route() { if (kind === 'u') await pageUser(); else if (kind === 'p') await pagePost(); else if (kind === 't') await pageTag(); else if (kind === 'explore') await pageExplore(); }
+// ---------- small windows: the level and the Pro mark ----------
+function dlg(html, cls) {
+  const d = document.createElement('div'); d.className = 'dlg';
+  d.innerHTML = `<div role="dialog" aria-modal="true" class="trm ${cls || ''}"><button class="x" type="button" aria-label="✕">✕</button>${html}</div>`;
+  document.body.appendChild(d);
+  const close = () => { d.remove(); document.removeEventListener('keydown', k); }, k = (ev) => { if (ev.key === 'Escape') close(); };
+  $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); }; document.addEventListener('keydown', k);
+  return d;
+}
+const moTxt = (m) => { const k = Math.floor(m); return k < 1 ? L('mo_lt') : lang === 'ar' ? (k === 1 ? 'شهر' : k === 2 ? 'شهرين' : k <= 10 ? `${k} شهور` : `${k} شهر`) : `${k} month${k > 1 ? 's' : ''}`; };
+const moLbl = (m) => (m % 12 ? moTxt(m) : lang === 'ar' ? (m === 12 ? 'سنة' : m === 24 ? 'سنتين' : `${m / 12} سنين`) : `${m / 12} year${m > 12 ? 's' : ''}`);
+const dFmt = (t) => new Date(t).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+function lvDlg(Lv) {
+  const pct = Math.max(3, Math.min(100, Math.round(((Lv.xp - Lv.from) / Math.max(1, Lv.to - Lv.from)) * 100)));
+  const ups = []; for (let l = (Math.floor(Lv.level / 10) + 1) * 10; l <= 999 && ups.length < 5; l += l < (Math.floor(Lv.level / 100) + 1) * 100 ? 10 : 100) ups.push(l);
+  const row = (k, v) => `<div class="lvm-r"><span>${L('xp_' + k)}</span><b>+${v} ${L('pts')}</b></div>`;
+  dlg(`<div class="trm-h">${lvBadge(Lv.level, 72, 'big')}<div><b>${L('lv_h').replace('{n}', Lv.level)}</b><span>${n(Lv.xp)} ${L('pts')}</span></div></div>
+    ${Lv.level < 999 ? `<div class="trm-n"><div class="trm-b" style="--bc:${lvCol(Lv.level)}"><i style="width:${pct}%"></i></div><span>${e(L('lv_left').replace('{n}', n(Math.max(0, Lv.to - Lv.xp))).replace('{l}', Lv.level + 1))}</span></div>` : `<div class="trm-n"><span>${L('lv_top')}</span></div>`}
+    ${ups.length ? `<h4>${L('lv_up')}</h4><div class="lvm-up">${ups.map((l) => `<span>${lvBadge(l, 38)}<em>${lang === 'ar' ? 'مستوى' : 'Lv'} ${l}</em></span>`).join('')}</div>` : ''}
+    <h4>${L('lv_how')}</h4><div class="lvm-l">${row('post', 20)}${row('like', 2)}${row('comment', 3)}${row('react', 1)}${row('out', 1)}</div>`, 'lvm');
+}
+function proDlg(tier, since) {
+  const i = Math.max(0, PRO_TIERS.findIndex((x) => x[0] === tier)), mo = proMonths(since), next = PRO_TIERS[i + 1];
+  const pct = next && since ? Math.max(3, Math.min(100, Math.round(((mo - PRO_TIERS[i][1]) / (next[1] - PRO_TIERS[i][1])) * 100))) : 3;
+  const col = (k) => PRO_COL[k][1];
+  dlg(`<div class="trm-h"><span class="pgem pm60 t-${tier}">${proMark(tier)}</span><div><b>Qumrh Pro · <em style="color:${col(tier)};font-style:normal">${e(tierN(tier))}</em></b><span>${since ? e(L('pro_since').replace('{d}', dFmt(since)).replace('{m}', moTxt(mo))) : ''}</span></div></div>
+    ${next ? `<div class="trm-n"><div class="trm-b" style="--bc:${col(next[0])}"><i style="width:${pct}%"></i></div><span>${since && mo < next[1] ? e(L('pro_next').replace('{m}', moTxt(next[1] - mo + 0.999)).replace('{t}', tierN(next[0]))) : e(tierN(next[0]))}</span></div>` : `<div class="trm-n"><span>${L('pro_top')}</span></div>`}
+    <div class="trm-l">${PRO_TIERS.map(([k, m], j) => `<div class="trm-r pro ${j <= i ? 'got' : ''} ${j === i ? 'on' : ''}" style="--tc:${col(k)}"><span class="pgem pm34 t-${k}">${proMark(k)}</span><div><b>${e(tierN(k))}</b><span>${m ? e(L('pro_after').replace('{m}', moLbl(m))) : L('pro_day1')}</span></div><em>${j <= i ? '<i>✓</i>' : since ? e(L('pro_left').replace('{m}', moTxt(m - mo + 0.999))) : ''}</em></div>`).join('')}</div>
+    ${me && me.pro ? '' : `<a class="cta pro-get" href="/#download">${L('pro_get')}</a>`}`, 'pmo');
+}
+document.addEventListener('click', (ev) => { const g = ev.target.closest && ev.target.closest('[data-pmk]'); if (!g) return; ev.preventDefault(); ev.stopPropagation(); proDlg(g.dataset.pmk, Number(g.dataset.ps) || 0); }, true);
+document.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter') return; const g = ev.target.closest && ev.target.closest('[data-pmk]'); if (g) proDlg(g.dataset.pmk, Number(g.dataset.ps) || 0); });
+
+// ---------- Explore: every clip as reels (scroll like TikTok, on a phone or a computer), or a grid; any game ----------
+const IX = { reels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H10l-4.5 3.5V16H4z"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>',
+  snd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></svg>' };
+const EX = { game: '', mode: 'reels', games: null, muted: true, io: null, obs: null, busy: false, end: false, before: 0, posts: [] };
 async function pageExplore() {
-  document.title = `${L('explore')} — Qumrh`;
-  $m.innerHTML = `<div class="exh"><em>${L('explore')}</em><h1>${L('ex_h')}</h1><p>${L('ex_sub')}</p><div class="ext" id="ext"></div></div><div class="pgrid"><div class="grid" id="exg"><p class="empty">…</p></div></div>${promo()}`;
+  exStop();
+  const qs = new URLSearchParams(location.search);
+  EX.game = qs.get('g') || ''; EX.mode = qs.get('v') === 'grid' || qs.get('v') === 'reels' ? qs.get('v') : EX.game ? 'grid' : 'reels';
+  document.title = `${EX.game || L('explore')} — Qumrh`;
+  $m.innerHTML = `<div class="exw m-${EX.mode}"><div class="exh2"><div class="exh2-t"><em>${L('explore')}</em><h1 dir="auto">${e(EX.game || L('ex_all'))}</h1></div>
+      <div class="exm" role="tablist"><button type="button" data-v="reels" class="${EX.mode === 'reels' ? 'on' : ''}">${IX.reels}<span>${L('ex_reels')}</span></button><button type="button" data-v="grid" class="${EX.mode === 'grid' ? 'on' : ''}">${IX.grid}<span>${L('ex_grid')}</span></button></div></div>
+    <div class="exgr" id="exgr"><span class="exg-l">…</span></div><div id="exb"></div></div>`;
+  $$('[data-v]', $m).forEach((b) => (b.onclick = () => exGo(EX.game, b.dataset.v)));
+  exGames(); exBody();
+}
+function exGo(game, mode) {
+  const qs = new URLSearchParams(); if (game) qs.set('g', game); if (mode && mode !== (game ? 'grid' : 'reels')) qs.set('v', mode);
+  history.pushState(null, '', '/explore' + (qs.toString() ? '?' + qs : '')); exStop(); pageExplore();
+}
+addEventListener('popstate', () => { if (kind === 'explore') { exStop(); pageExplore(); } });
+async function exGames() {
+  const box = $('#exgr'); if (!box) return;
+  try { if (!EX.games) EX.games = (await api('GET', '/api/s/games')).games || []; } catch (x) { EX.games = EX.games || []; }
+  const card = (g) => `<button type="button" class="exg ${EX.game === g.name ? 'on' : ''}" data-g="${e(g.name)}" title="${e(g.name)}"><span class="exg-c ${g.logo ? 'lg' : ''}" style="${g.c1 ? `background:linear-gradient(135deg,${e(g.c1)},${e(g.c2 || g.c1)})` : ''}">${g.cover ? `<img src="${e(g.cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<b>${e(g.text || g.name)}</b>`}</span><span class="exg-n" dir="auto">${e(g.name)}</span><small>${n(g.posts)}</small></button>`;
+  box.innerHTML = `<button type="button" class="exg all ${EX.game ? '' : 'on'}" data-g=""><span class="exg-c"><svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg></span><span class="exg-n">${L('ex_allg')}</span></button>${EX.games.map(card).join('')}`;
+  $$('[data-g]', box).forEach((b) => (b.onclick = () => exGo(b.dataset.g, '')));
+  const on = $('.exg.on', box); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function exStop() { if (EX.io) EX.io.disconnect(); if (EX.obs) EX.obs.disconnect(); EX.io = EX.obs = null; $$('.reel video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); }
+async function exPage() {
+  if (EX.busy || EX.end) return []; EX.busy = true;
   try {
-    const r = await api('GET', '/api/s/explore');
-    $('#ext').innerHTML = (r.tags.length ? `<span>${L('ex_tags')}</span>${r.tags.map((x) => `<a class="tagl chip" href="/t/${encodeURIComponent(x.tag)}"><bdi>#${e(x.tag)}</bdi><small>${n(x.n)}</small></a>`).join('')}` : '') + (r.games.length ? `<span>${L('ex_games')}</span>${r.games.map((x) => `<span class="chip g">${e(x.game)}<small>${n(x.n)}</small></span>`).join('')}` : '');
-    $('#exg').innerHTML = r.posts.map(tile).join('') || `<p class="empty">${L('ex_none')}</p>`;
-  } catch (x) { $('#exg').innerHTML = `<p class="empty">${L('e_net')}</p>`; }
+    const q = new URLSearchParams({ tab: 'all' }); if (EX.game) q.set('game', EX.game); if (EX.before) q.set('before', EX.before);
+    const r = await api('GET', '/api/s/feed?' + q); const list = (r.posts || []).filter((p) => !EX.posts.some((x) => x.id === p.id));
+    if (!(r.posts || []).length) EX.end = true; else EX.before = Math.min(...r.posts.map((p) => p.created));
+    EX.posts.push(...list); return list;
+  } catch (x) { toast(L('e_net')); return []; } finally { EX.busy = false; }
+}
+async function exBody() {
+  const b = $('#exb'); if (!b) return; EX.posts = []; EX.before = 0; EX.end = false;
+  if (EX.mode === 'grid') {
+    b.innerHTML = `<div class="pgrid"><div class="grid" id="exg"></div><div class="exsent" id="exsent"><span class="spin"></span></div></div>`;
+    const more = async () => { const l = await exPage(); const g = $('#exg'); if (!g) return; g.insertAdjacentHTML('beforeend', l.map(tile).join('')); if (EX.end) { $('#exsent').innerHTML = EX.posts.length ? '' : `<p class="empty">${L('ex_none2')}</p>`; } };
+    await more();
+    EX.obs = new IntersectionObserver((en) => { if (en.some((x) => x.isIntersecting)) more(); }, { rootMargin: '600px' }); EX.obs.observe($('#exsent'));
+    return;
+  }
+  b.innerHTML = `<div class="reels-w"><div class="reels" id="reels" tabindex="0"></div><div class="rl-nav"><button type="button" id="rl-up" aria-label="↑">${IX.up}</button><button type="button" id="rl-dn" aria-label="↓">${IX.down}</button></div></div>`;
+  const box = $('#reels');
+  const reel = (p) => `<section class="reel" data-id="${e(p.id)}"><div class="rl-bg" style="${p.thumb ? `background-image:url('${e(p.thumb)}')` : ''}"></div>
+    <video playsinline loop preload="none" poster="${e(p.thumb || '')}" data-src="${e(p.video)}" ${EX.muted ? 'muted' : ''}></video>
+    <div class="rl-ov"><a class="rl-who" href="/u/${encodeURIComponent(p.user.handle)}">${av(p.user)}<b>${nm(p.user)}</b></a>${p.title ? `<p dir="auto">${tagL(e(p.title))}</p>` : ''}${p.game ? `<button type="button" class="rl-game" data-rg="${e(p.game)}">${I.pad}<bdi>${e(p.game)}</bdi></button>` : ''}</div>
+    <div class="rl-act"><button type="button" class="rl-b rl-like ${p.liked ? 'on' : ''}" data-like="${e(p.id)}">${I.heart}<span>${n(p.likes)}</span></button><a class="rl-b" href="/p/${e(p.id)}">${IX.chat}<span>${n(p.comments)}</span></a><button type="button" class="rl-b" data-cp="${e(p.id)}">${I.link}<span>${L('share')}</span></button><button type="button" class="rl-b rl-snd" data-snd>${EX.muted ? IX.mute : IX.snd}<span>${L('ex_sound')}</span></button></div>
+    <div class="rl-pause">${IX.reels}</div></section>`;
+  const add = (l) => { box.insertAdjacentHTML('beforeend', l.map(reel).join('')); $$('.reel:not([data-b])', box).forEach((r) => { r.dataset.b = 1; EX.io.observe(r); }); };
+  const seen = new Set();
+  const play = (r) => {
+    const v = $('video', r); if (!v) return; if (!v.src) v.src = v.dataset.src; v.muted = EX.muted;
+    v.play().catch(() => { v.muted = true; EX.muted = true; paintSnd(); v.play().catch(() => {}); });
+    const nx = r.nextElementSibling; if (nx) { const nv = $('video', nx); if (nv && !nv.src) { nv.preload = 'metadata'; nv.src = nv.dataset.src; } }
+    if (!seen.has(r.dataset.id)) { seen.add(r.dataset.id); setTimeout(() => { if (!v.paused) api('POST', `/api/s/posts/${r.dataset.id}/view`).catch(() => {}); }, 2000); }
+    if (!nx || !nx.nextElementSibling || !nx.nextElementSibling.nextElementSibling) exPage().then((l) => { if (l.length) add(l); });
+  };
+  EX.io = new IntersectionObserver((en) => { for (const x of en) { const v = $('video', x.target); if (x.isIntersecting && x.intersectionRatio > 0.6) play(x.target); else if (v) v.pause(); } }, { root: box, threshold: [0, 0.6, 1] });
+  const paintSnd = () => $$('[data-snd]', box).forEach((s) => (s.innerHTML = `${EX.muted ? IX.mute : IX.snd}<span>${L('ex_sound')}</span>`));
+  box.onclick = (ev) => {
+    const t = ev.target;
+    const sn = t.closest('[data-snd]'); if (sn) { EX.muted = !EX.muted; $$('video', box).forEach((v) => (v.muted = EX.muted)); paintSnd(); return; }
+    const lk = t.closest('[data-like]'); if (lk) { needMe(async () => { const on = !lk.classList.contains('on'); lk.classList.toggle('on', on); try { const x = await api(on ? 'POST' : 'DELETE', `/api/s/posts/${lk.dataset.like}/like`); $('span', lk).textContent = n(x.likes); } catch (y) { lk.classList.toggle('on', !on); toast(L('e_net')); } }); return; }
+    const cp = t.closest('[data-cp]'); if (cp) { const u = location.origin + '/p/' + cp.dataset.cp; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast(L('copied')), () => prompt('', u)); return; }
+    const gm = t.closest('[data-rg]'); if (gm) { exGo(gm.dataset.rg, 'reels'); return; }
+    if (t.closest('a,button')) return;
+    const r = t.closest('.reel'); const v = r && $('video', r); if (!v) return;
+    if (v.paused) { v.play().catch(() => {}); r.classList.remove('paused'); } else { v.pause(); r.classList.add('paused'); }
+  };
+  const step = (d) => { const h = box.clientHeight; box.scrollBy({ top: d * h, behavior: 'smooth' }); };
+  $('#rl-up').onclick = () => step(-1); $('#rl-dn').onclick = () => step(1);
+  box.onkeydown = (ev) => { if (ev.key === 'ArrowDown' || ev.key === 'j' || ev.key === 'PageDown') { ev.preventDefault(); step(1); } else if (ev.key === 'ArrowUp' || ev.key === 'k' || ev.key === 'PageUp') { ev.preventDefault(); step(-1); } else if (ev.key === ' ') { ev.preventDefault(); const r = [...$$('.reel', box)].find((x) => Math.abs(x.offsetTop - box.scrollTop) < 4); const v = r && $('video', r); if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); r.classList.toggle('paused', v.paused); } } };
+  const first = await exPage();
+  if (!first.length) { b.innerHTML = `<p class="empty">${L('ex_none2')}</p>`; return; }
+  add(first); box.focus({ preventScroll: true });
 }
 async function pageTag() {
   let tag = ''; try { tag = decodeURIComponent(rawId || '').replace(/^#/, ''); } catch (x) {}

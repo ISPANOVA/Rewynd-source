@@ -338,3 +338,7 @@ kbd.down{transform:translateY(3px);border-bottom-width:1px;background:var(--y);c
   @media (max-width:1020px){.jog{height:min(300px,62vw)}}
   @media (max-width:700px){.jog{height:min(220px,56vw)}}
 }
+/* 1.3.11 phone menu: a blurred bar holds its fixed children inside itself, so the open menu dropped its own dark page and the site showed through it. Open = no blur on the bar, and the menu covers the whole screen below it. */
+.nav.open{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#111214!important}
+@media (max-width:1020px){.nav.open .sheet{position:fixed;top:70px;bottom:auto;height:calc(100dvh - 70px);overflow-y:auto;background:#111214;backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media (max-width:700px){.nav.open .sheet{top:62px;height:calc(100dvh - 62px)}}

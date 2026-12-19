@@ -1667,7 +1667,7 @@ export async function socialPage(req, env, url) {
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
   let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-7.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
-  if (m[1] === 'x') { title = 'Explore the best game clips — Qumrh'; desc = 'The most watched and liked game clips this week on Qumrh, and the hashtags players use most.'; }
+  if (m[1] === 'x') { title = 'Explore game clips — Qumrh'; desc = 'Every game clip on Qumrh: scroll them like reels, or pick a game and browse its clips.'; }
   else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
   else if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
