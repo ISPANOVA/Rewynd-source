@@ -247,7 +247,7 @@ async function adPro(el) {
       <section class="ad-card"><h3>${A('شاراتي', 'My badges')}</h3>
         <p class="hint">${A('اختار مستواك ولون جوهرة Pro والتروفي اللي يظهروا على حسابك انت. سيبها فاضية عشان تمشي على الحقيقي.', 'Pick the level, Pro gem colour and trophy shown on your own account. Leave empty to show the real ones.')}</p>
         <div class="adp-form adp-bdg"><label><span>${A('المستوى', 'Level')}</span><input class="adp-in" id="ob-lv" type="number" min="1" max="999" placeholder="—"><em id="ob-real"></em></label>
-          <label><span>${A('شكل علامة Pro', 'Pro mark')}</span><select class="adp-in" id="ob-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${['bronze', 'silver', 'gold', 'platinum', 'diamond', 'emerald', 'ruby', 'opal'].map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
+          <label><span>${A('شكل علامة Pro', 'Pro mark')}</span><select class="adp-in" id="ob-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${['rec', 'clip', 'replay', 'spotlight', 'montage', 'director', 'legend', 'timeless'].map((k) => `<option value="${k}">${typeof tierName === 'function' ? tierName(k) : k}</option>`).join('')}</select></label>
           <label><span>${A('التروفي', 'Trophy')}</span><select class="adp-in" id="ob-tr"><option value="">${A('الحقيقي', 'The real one')}</option>${[1, 5, 10, 25, 50, 100, 250, 500].map((n) => `<option value="${n}">${n} ${A('لقطة', 'clips')}</option>`).join('')}</select></label></div>
         <div class="row"><button class="btn sm ghost" id="ob-max">${A('أعلى حاجة في كله', 'Max everything')}</button><span class="grow"></span><button class="btn brass" id="ob-save">${A('احفظ', 'Save')}</button></div></section>
     </div>
@@ -298,7 +298,7 @@ async function adPro(el) {
     if (!$('#ob-lv')) return; const b = r.badges || {};
     $('#ob-lv').value = b.lv || ''; $('#ob-tier').value = b.proTier || ''; $('#ob-tr').value = b.trophy || '';
     $('#ob-real').textContent = A(`الحقيقي: ${r.realLv}`, `Real: ${r.realLv}`);
-    $('#ob-max').onclick = () => { $('#ob-lv').value = 999; $('#ob-tier').value = 'opal'; $('#ob-tr').value = '500'; };
+    $('#ob-max').onclick = () => { $('#ob-lv').value = 999; $('#ob-tier').value = 'timeless'; $('#ob-tr').value = '500'; };
     $('#ob-save').onclick = async () => {
       try { await sapi('me/badges', 'POST', { lv: Number($('#ob-lv').value) || 0, proTier: $('#ob-tier').value, trophy: Number($('#ob-tr').value) || 0 }); flash(A('اتحفظت — هتظهر على حسابك خلال دقيقة', 'Saved — shows on your account within a minute'), 3000); if (typeof cmLoadMe === 'function') cmLoadMe().catch(() => {}); }
       catch (e) { flash(friendly(e.message), 3000, { kind: 'err' }); }

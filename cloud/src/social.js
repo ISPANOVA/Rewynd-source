@@ -107,7 +107,7 @@ async function proGrant(env, uid, until, src, plan, extra = '') {
 let OWNERB = { at: 0, v: {} };
 async function ownerBadges(env) { if (Date.now() - OWNERB.at > 60000) { try { OWNERB = { at: Date.now(), v: (await sget(env)).ownerBadges || {} }; } catch { OWNERB.at = Date.now(); } } return OWNERB.v; }
 // the Pro badge: since when (its colour follows), or the owner's own pick
-const PRO_TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'emerald', 'ruby', 'opal'];
+const PRO_TIERS = ['rec', 'clip', 'replay', 'spotlight', 'montage', 'director', 'legend', 'timeless'];
 const proBadge = (u) => { const since = proSinceOf(u); if (!since && !(u && u.id === OWNER_ID && OWNERB.v.proTier)) return {}; return u.id === OWNER_ID && OWNERB.v.proTier ? { proSince: since, proTier: OWNERB.v.proTier } : { proSince: since }; };
 const lvObj = (uid, xp) => (uid === OWNER_ID && OWNERB.v.lv ? { level: OWNERB.v.lv, xp: lvStart(OWNERB.v.lv), from: lvStart(OWNERB.v.lv), to: lvStart(OWNERB.v.lv + 1) } : levelOf(xp));
 const obLv = (uid, xp) => (uid === OWNER_ID && OWNERB.v.lv ? OWNERB.v.lv : levelOf(xp).level);

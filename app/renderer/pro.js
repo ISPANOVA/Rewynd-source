@@ -25,8 +25,8 @@ const PRO_IC = {
 const PRO_WHY = { bufferSeconds: 'len', bitrate: 'q', resolution: 'q', fps: 'q', postq: 'post', post: 'post', gif: 'gif' }; // a locked thing → its perk
 const LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const TICK = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const TIER_N = { bronze: ['برونزي', 'Bronze'], silver: ['فضي', 'Silver'], gold: ['ذهبي', 'Gold'], platinum: ['بلاتيني', 'Platinum'], diamond: ['ألماسي', 'Diamond'], emerald: ['زمردي', 'Emerald'], ruby: ['ياقوتي', 'Ruby'], opal: ['أوبال', 'Opal'] };
-const tierName = (k) => PL(...(TIER_N[k] || TIER_N.bronze));
+const TIER_N = { rec: ['تسجيل', 'Rec'], clip: ['لقطة', 'Clip'], replay: ['إعادة', 'Replay'], spotlight: ['سبوتلايت', 'Spotlight'], montage: ['مونتاج', 'Montage'], director: ['المخرج', 'Director'], legend: ['أسطورة', 'Legend'], timeless: ['خالد', 'Timeless'] };
+const tierName = (k) => PL(...(TIER_N[k] || TIER_N.rec));
 const proLife = (until) => Number(until) >= Date.UTC(9000, 0, 1);
 const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 const proUntil = (s) => (proLife(s.until) ? PL('مدى الحياة', 'for life') : PL('لحد ', 'until ') + proDate(s.until || s.localUntil || Date.now()));
@@ -39,7 +39,7 @@ function proStrip() {
   const el = $('#pro-strip'); if (!el) return;
   const s = S.pro || {}, on = !!s.active;
   el.className = 'pst' + (on ? ' on' : '');
-  el.innerHTML = `<div class="pst-h">${gemHtml(on ? myTier() : 'gold', 'lg')}<div class="pst-t"><b>Qumrh Pro</b><span>${on ? PL(`مفعّل ${proUntil(s)} · كل اللي تحت مفتوح ليك`, `On ${proUntil(s)} · everything below is yours`)
+  el.innerHTML = `<div class="pst-h">${gemHtml(on ? myTier() : 'clip', 'lg')}<div class="pst-t"><b>Qumrh Pro</b><span>${on ? PL(`مفعّل ${proUntil(s)} · كل اللي تحت مفتوح ليك`, `On ${proUntil(s)} · everything below is yours`)
       : s.off ? PL('Pro متوقف على حسابك', 'Pro is switched off for your account') : PL('المقفول 🔒 بيتفتح مع Pro', 'The locked 🔒 extras open with Pro')}</span></div>
     <button class="btn sm ${on ? 'ghost' : 'brass'}" id="ps-go">${on ? PL('اشتراكي', 'My plan') : PL('اعرف Pro', 'See Pro')}</button></div>
     <div class="pst-c">${PRO_PERKS().map(([k, , sh, d]) => `<button type="button" class="pst-p ${on ? 'open' : ''}" data-pk="${k}" title="${esc(d)}"><i>${PRO_IC[k]}</i><span>${esc(sh)}</span><u>${on ? TICK : LOCK}</u></button>`).join('')}</div>`;
@@ -62,7 +62,7 @@ function proOpen(why) {
   const s0 = S.pro || {};
   const hot = why && (PRO_WHY[why] || why);
   const m = modal(`<div class="pm">
-    <div class="pm-hd">${gemHtml(s0.active ? myTier() : 'gold', 'xl')}<div><h3>Qumrh Pro</h3><p>${why ? PL('الاختيار ده جزء من Pro.', 'That option is part of Pro.') : PL('كل اللي في Qumrh ببلاش هيفضل ببلاش. Pro بيزوّد عليه.', 'Everything free in Qumrh stays free. Pro adds to it.')}</p></div></div>
+    <div class="pm-hd">${gemHtml(s0.active ? myTier() : 'clip', 'xl')}<div><h3>Qumrh Pro</h3><p>${why ? PL('الاختيار ده جزء من Pro.', 'That option is part of Pro.') : PL('كل اللي في Qumrh ببلاش هيفضل ببلاش. Pro بيزوّد عليه.', 'Everything free in Qumrh stays free. Pro adds to it.')}</p></div></div>
     <div id="pm-st"></div>
     <div class="pm-lad" id="pm-lad"></div>
     <div class="pm-pk">${PRO_PERKS().map(([k, a, , d]) => `<div class="pm-p ${hot === k ? 'hot' : ''}"><i>${PRO_IC[k]}</i><div><b>${esc(a)}</b><span>${esc(d)}</span></div></div>`).join('')}</div>
@@ -72,7 +72,7 @@ function proOpen(why) {
   // the ladder: the mark at every step (months on Pro), yours lit, the next ones waiting
   const ladder = () => {
     const s = S.pro || {}, cur = s.active ? myTier() : '', ci = PRO_TIERS.findIndex((x) => x[0] === cur);
-    $('#pm-lad', m.el).innerHTML = `<b>${PL('علامتك بتكبر معاك', 'Your mark grows with you')}</b><div>${PRO_TIERS.map(([k, mo], i) => `<span class="${i === ci ? 'on' : i < ci ? 'got' : ''}" title="${esc(tierName(k))}">${gemHtml(k)}<em>${mo === 0 ? PL('البداية', 'Start') : mo < 12 ? PL(`${mo} ${mo === 1 ? 'شهر' : mo <= 10 ? 'شهور' : 'شهر'}`, `${mo} mo`) : PL(`${mo / 12} ${mo / 12 === 1 ? 'سنة' : mo / 12 === 2 ? 'سنتين' : 'سنين'}`, `${mo / 12} yr`)}</em></span>`).join('')}</div>`;
+    $('#pm-lad', m.el).innerHTML = `<b>${PL('علامتك بتكبر معاك', 'Your mark grows with you')}</b><div>${PRO_TIERS.map(([k, mo], i) => `<span class="${i === ci ? 'on' : i < ci ? 'got' : ''}" title="${esc(tierName(k))}">${gemHtml(k)}<em>${mo === 0 ? PL('البداية', 'Start') : mo % 12 ? PL(`${mo} ${mo === 2 ? 'شهرين' : mo <= 10 ? 'شهور' : 'شهر'}`, `${mo} mo`) : PL(mo === 12 ? 'سنة' : mo === 24 ? 'سنتين' : `${mo / 12} سنين`, `${mo / 12} yr`)}</em></span>`).join('')}</div>`;
   };
   const status = () => {
     ladder();
@@ -135,7 +135,7 @@ async function cloudOpen() {
     <li>${PL('لما تمسح حاجة، مساحتها بترجع على طول. ولو Pro خلص، اللقطات بتفضل 30 يوم قبل ما تتمسح.', 'Delete something and its space comes back at once. If Pro ends, clips stay 30 more days before they go.')}</li></ul></details>`;
   const paint = async () => {
     if (!(S.pro && S.pro.active)) {
-      box.innerHTML = `${how}<div class="cl-lock">${gemHtml('gold', 'lg')}<div><b>${PL('السحابة جزء من Pro', 'The cloud is part of Pro')}</b><span>${PL('100 جيجا لك لوحدك: لينكات ما بتتمسحش، ومنشورات لحد 4K.', '100 GB of your own: links that never expire, and posts up to 4K.')}</span></div><button class="btn brass" id="cl-pro">${PL('اعرف Pro', 'See Pro')}</button></div>`;
+      box.innerHTML = `${how}<div class="cl-lock">${gemHtml('clip', 'lg')}<div><b>${PL('السحابة جزء من Pro', 'The cloud is part of Pro')}</b><span>${PL('100 جيجا لك لوحدك: لينكات ما بتتمسحش، ومنشورات لحد 4K.', '100 GB of your own: links that never expire, and posts up to 4K.')}</span></div><button class="btn brass" id="cl-pro">${PL('اعرف Pro', 'See Pro')}</button></div>`;
       $('#cl-pro', box).onclick = () => { m.close(); proOpen('cloud'); };
       $('.cl-how', box).open = true; return;
     }
