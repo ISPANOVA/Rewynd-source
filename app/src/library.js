@@ -555,7 +555,7 @@ async function exportClip(file, opts, onProgress) {
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
   const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0;
   const had = isMarked(file), wm = opts.watermark !== false && !had && !proOn(); // every video that leaves Qumrh carries its mark (once) — not with Pro
-  const needsEncode = !!(wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height);
+  const needsEncode = !!(wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height || opts.fps);
   const outDur = segsLen(segs);
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
@@ -626,6 +626,7 @@ async function exportClip(file, opts, onProgress) {
     v = o;
   }
   if (opts.height && !vertical) { const o = next(); fc.push(`${v}scale=-2:${opts.height}${o}`); v = o; }
+  if (opts.fps) { const o = next(); fc.push(`${v}fps=${Number(opts.fps)}${o}`); v = o; } // 1.3.11: posts at a set frame rate (free 30, Pro up to 60)
   // 5) captions burned in (big, bold, centred low - TikTok / Reels style)
   if (caps.length) {
     // caption times follow the new timing (slow part stretched / whole clip sped up)

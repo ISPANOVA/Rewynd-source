@@ -181,7 +181,7 @@ function adMenu(anchor, u) {
   $('#ad-menu')?.remove();
   const m = document.createElement('div'); m.id = 'ad-menu'; m.className = 'ad-menu';
   const own = u.owner && !adOwner();
-  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="rb pro" style="margin-inline-end:8px">PRO</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
+  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح البروفايل', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="pgem t-gold" style="margin-inline-end:8px">${PRO_GEM}</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
     ${own ? '' : `<hr>${adCan('ban_users') ? (u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`) : ''}${adCan('delete_users') ? `<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>` : ''}`}`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.bottom + 6) + 'px'; m.style.left = Math.max(10, Math.min(innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth)) + 'px';
@@ -207,14 +207,15 @@ async function adGiftPro(u, after) {
   const m = modal(`<div class="adp-gift"><h3>Qumrh Pro · @${esc(u.handle)}</h3>
     <p class="hint">${cur.off ? A('Pro متوقف على الحساب ده (بإيدك).', 'Pro is switched off for this account (by you).') : cur.active ? A(`عنده Pro لحد ${when(cur.until)}`, `Has Pro until ${when(cur.until)}`) + (SRC[cur.src] ? ` · ${SRC[cur.src]}` : '') : A('مش Pro دلوقتي.', 'Not Pro right now.')}</p>
     <div class="adp-lbl">${A('زوّد', 'Add')}</div>
-    <div class="row" style="gap:6px;flex-wrap:wrap">${[1, 7, 30, 90, 365].map((d) => `<button class="btn sm" data-d="${d}">+${d} ${A(d === 1 ? 'يوم' : 'يوم', d === 1 ? 'day' : 'days')}</button>`).join('')}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${[1, 7, 30, 90, 365].map((d) => `<button class="btn sm" data-d="${d}">+${d} ${A(d === 1 ? 'يوم' : 'يوم', d === 1 ? 'day' : 'days')}</button>`).join('')}<button class="btn sm brass" id="gp-life">${A('مدى الحياة', 'For life')}</button></div>
     <div class="adp-lbl">${A('أو مدة بإيدك', 'Or your own length')}</div>
     <div class="row" style="gap:6px"><input class="adp-in" id="gp-n" type="number" min="1" max="3650" value="14"><select class="adp-in" id="gp-u"><option value="1">${A('يوم', 'days')}</option><option value="0.0416667">${A('ساعة', 'hours')}</option><option value="30">${A('شهر', 'months')}</option></select><button class="btn sm brass" id="gp-go">${A('فعّل', 'Give')}</button></div>
     <div class="row" style="margin-top:16px"><button class="btn ghost danger" id="gp-off">${A('اقفل Pro على الحساب ده', 'Switch Pro off for this account')}</button><span class="grow"></span><button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div>
     <p class="hint" style="margin-top:8px">${A('القفل بيشيل Pro فورًا حتى لو عنده اشتراك من المتجر، ومش بيرجع بكود ولا بالمتجر لحد ما تديله Pro تاني بنفسك.', 'Switching off removes Pro at once even from a Store subscriber, and neither a code nor the Store brings it back until you give Pro again yourself.')}</p></div>`, { small: true });
-  const done = (r) => { m.close(); flash(r.active ? A(`تمام: Pro لحد ${when(r.until)}`, `Done: Pro until ${when(r.until)}`) : A('اتقفل Pro على الحساب', 'Pro switched off'), 3000); if (after) after(); };
+  const done = (r) => { m.close(); flash(r.active ? (r.until >= Date.UTC(9000, 0, 1) ? A('تمام: Pro مدى الحياة', 'Done: Pro for life') : A(`تمام: Pro لحد ${when(r.until)}`, `Done: Pro until ${when(r.until)}`)) : A('اتقفل Pro على الحساب', 'Pro switched off'), 3000); if (after) after(); };
   const fail = (e) => flash(friendly(e.message), 3000, { kind: 'err' });
   $$('[data-d]', m.el).forEach((b) => (b.onclick = () => sapi(`users/${u.id}/pro`, 'POST', { days: Number(b.dataset.d) }).then(done, fail)));
+  $('#gp-life', m.el).onclick = () => sapi(`users/${u.id}/pro`, 'POST', { life: true }).then(done, fail);
   $('#gp-go', m.el).onclick = () => { const d = Number($('#gp-n', m.el).value) * Number($('#gp-u', m.el).value); if (!(d > 0)) return; sapi(`users/${u.id}/pro`, 'POST', { days: Math.round(d * 1000) / 1000 }).then(done, fail); };
   $('#gp-off', m.el).onclick = async () => { if (await adConfirm(A(`تقفل Pro على @${u.handle} دلوقتي؟`, `Switch Pro off for @${u.handle} now?`), A('اقفل', 'Switch off'))) sapi(`users/${u.id}/pro`, 'POST', { off: true }).then(done, fail); };
 }
@@ -229,40 +230,52 @@ async function adPro(el) {
         <div id="adp-users" class="adp-users"><p class="hint">${A('دوّر على الحساب.', 'Search for the account.')}</p></div></section>
       <section class="ad-card"><h3>${A('اعمل أكواد', 'Make codes')}</h3>
         <div class="adp-form">
-          <label><span>${A('مدة Pro', 'Pro length')}</span><div class="row" style="gap:6px"><input class="adp-in" id="pc-n" type="number" min="1" value="30"><select class="adp-in" id="pc-u"><option value="1">${A('يوم', 'days')}</option><option value="0.0416667">${A('ساعة', 'hours')}</option><option value="30">${A('شهر', 'months')}</option><option value="365">${A('سنة', 'years')}</option></select></div></label>
+          <label><span>${A('مدة Pro', 'Pro length')}</span><div class="row" style="gap:6px"><input class="adp-in" id="pc-n" type="number" min="1" value="30"><select class="adp-in" id="pc-u"><option value="1">${A('يوم', 'days')}</option><option value="0.0416667">${A('ساعة', 'hours')}</option><option value="30">${A('شهر', 'months')}</option><option value="365">${A('سنة', 'years')}</option><option value="life">${A('مدى الحياة', 'Lifetime')}</option></select></div></label>
           <label><span>${A('كل كود يتفعّل كام مرة', 'Uses per code')}</span><input class="adp-in" id="pc-uses" type="number" min="0" value="1"><em>${A('0 = من غير حد', '0 = no limit')}</em></label>
           <label><span>${A('عدد الأكواد', 'How many codes')}</span><input class="adp-in" id="pc-c" type="number" min="1" max="200" value="1"></label>
           <label><span>${A('آخر يوم ينفع فيه (اختياري)', 'Usable until (optional)')}</span><input class="adp-in" id="pc-exp" type="date"></label>
-          <label><span>${A('كود بإيدك (اختياري)', 'Your own code (optional)')}</span><input class="adp-in mono" id="pc-code" maxlength="24" placeholder="QUMRH2026" dir="ltr"><em>${A('حروف وأرقام بس، لكود واحد', 'Letters and numbers, one code')}</em></label>
+          <label><span>${A('كود بإيدك (اختياري)', 'Your own code (optional)')}</span><input class="adp-in mono" id="pc-code" maxlength="32" placeholder="QUMRH2026" dir="auto"><em>${A('أي حاجة تحبها، حتى حرف واحد (لكود واحد)', 'Anything you like, even one letter (one code)')}</em></label>
           <label><span>${A('ملاحظة (ليك انت بس)', 'Note (only for you)')}</span><input class="adp-in" id="pc-note" maxlength="80" placeholder="${A('مثلًا: جيف أواي ديسكورد', 'e.g. Discord giveaway')}"></label>
         </div>
         <div class="row"><span class="grow"></span><button class="btn brass" id="pc-make">${A('اعمل الأكواد', 'Make codes')}</button></div>
         <div id="pc-made"></div></section>
     </div>
+    <div class="adp-grid" style="margin-top:14px">
+      <section class="ad-card"><h3>${A('إطار «من الأوائل» للمشتركين الجداد', 'The «Early one» frame for new members')}</h3>
+        <p class="hint">${A('أي حد يشترك Pro لأول مرة (أو يرجع بعد ما اشتراكه وقف) بياخد إطار «من الأوائل» ويفضل معاه على طول، حتى لو Pro خلص. اقفلها لما تحب الميزة تفضل للي اشتركوا الفترة دي بس.', 'Anyone who starts Pro (or comes back after it stopped) gets the «Early one» frame and keeps it for good, even if Pro ends. Switch it off when you want it to stay with those who joined so far.')}</p>
+        <label class="adp-sw"><input type="checkbox" id="adp-early"><span>${A('ادّيه للمشتركين الجداد', 'Give it to new members')}</span></label></section>
+      <section class="ad-card"><h3>${A('شاراتي', 'My badges')}</h3>
+        <p class="hint">${A('اختار مستواك ولون جوهرة Pro والتروفي اللي يظهروا على حسابك انت. سيبها فاضية عشان تمشي على الحقيقي.', 'Pick the level, Pro gem colour and trophy shown on your own account. Leave empty to show the real ones.')}</p>
+        <div class="adp-form adp-bdg"><label><span>${A('المستوى', 'Level')}</span><input class="adp-in" id="ob-lv" type="number" min="1" max="999" placeholder="—"><em id="ob-real"></em></label>
+          <label><span>${A('لون الجوهرة', 'Gem colour')}</span><select class="adp-in" id="ob-tier"><option value="">${A('حسب مدة الاشتراك', 'By time on Pro')}</option>${['bronze', 'silver', 'gold', 'platinum', 'diamond', 'emerald', 'ruby', 'opal'].map((k) => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
+          <label><span>${A('التروفي', 'Trophy')}</span><select class="adp-in" id="ob-tr"><option value="">${A('الحقيقي', 'The real one')}</option>${[1, 5, 10, 25, 50, 100, 250, 500].map((n) => `<option value="${n}">${n} ${A('لقطة', 'clips')}</option>`).join('')}</select></label></div>
+        <div class="row"><button class="btn sm ghost" id="ob-max">${A('أعلى حاجة في كله', 'Max everything')}</button><span class="grow"></span><button class="btn brass" id="ob-save">${A('احفظ', 'Save')}</button></div></section>
+    </div>
     <section class="ad-card ad-table" style="margin-top:14px"><h3 style="padding:0 0 6px">${A('الأكواد', 'Codes')}</h3><div id="pc-list"><div class="cm-load sm"><div class="spin"></div></div></div></section>`;
   const days = (n, u) => Math.round(Number(n) * Number(u) * 1000) / 1000;
-  const dur = (d) => d < 1 ? `${Math.round(d * 24)} ${A('ساعة', 'h')}` : `${Math.round(d * 10) / 10} ${A('يوم', 'days')}`;
+  const dur = (d) => d < 0 ? A('مدى الحياة', 'Lifetime') : d < 1 ? `${Math.round(d * 24)} ${A('ساعة', 'h')}` : `${Math.round(d * 10) / 10} ${A('يوم', 'days')}`;
   const paintList = async () => {
     const box = $('#pc-list'); if (!box) return;
     let r; try { r = await sapi('pro/codes'); } catch (e) { box.innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
     $('#adp-st').innerHTML = [[A('مشتركين Pro دلوقتي', 'Pro right now'), r.pro.all], [A('من المتجر', 'From the Store'), r.pro.store], [A('هدايا', 'Gifts'), r.pro.gift], [A('بأكواد', 'By codes'), r.pro.code]].map(([l, n]) => `<div class="ad-card adp-st"><b class="num">${n}</b><span>${l}</span></div>`).join('');
-    box.innerHTML = r.codes.length ? `<div class="adp-tr adp-th"><span>${A('الكود', 'Code')}</span><span>${A('المدة', 'Length')}</span><span>${A('اتفعّل', 'Used')}</span><span>${A('ينفع لحد', 'Until')}</span><span>${A('ملاحظة', 'Note')}</span><span></span></div>` + r.codes.map((c) => {
+    box.innerHTML = r.codes.length ? `<div class="adp-tr adp-th"><span>${A('الكود', 'Code')}</span><span>${A('المدة', 'Length')}</span><span>${A('اتفعّل', 'Used')}</span><span>${A('آخر استخدام', 'Last used')}</span><span>${A('ينفع لحد', 'Until')}</span><span>${A('ملاحظة', 'Note')}</span><span></span></div>` + r.codes.map((c) => {
       const left = !c.active ? A('متوقف', 'Off') : c.expires && c.expires < Date.now() ? A('انتهى', 'Expired') : c.uses > 0 && c.used >= c.uses ? A('خلص', 'Used up') : '';
-      return `<div class="adp-tr ${left ? 'dead' : ''}"><span class="mono adp-code" dir="ltr">${esc(c.code)}</span><span>${dur(c.days)}</span><span class="num">${c.used} / ${c.uses > 0 ? c.uses : '∞'}</span><span>${c.expires ? adDate(c.expires) : '—'}</span><span dir="auto">${esc(c.note || '')}${left ? ` <i class="ad-tag">${left}</i>` : ''}</span>
+      return `<div class="adp-tr ${left ? 'dead' : ''}"><span class="mono adp-code" dir="ltr">${esc(c.code)}</span><span>${dur(c.days)}</span><span class="num">${c.used} / ${c.uses > 0 ? c.uses : '∞'}</span><span>${c.last ? adDate(c.last, true) : '—'}</span><span>${c.expires ? adDate(c.expires) : '—'}</span><span dir="auto">${esc(c.note || '')}${left ? ` <i class="ad-tag">${left}</i>` : ''}</span>
         <span class="adp-acts"><button class="btn sm ghost" data-cc="${esc(c.code)}">${A('انسخ', 'Copy')}</button>${c.used ? `<button class="btn sm ghost" data-cw="${esc(c.code)}">${A('مين استخدمه', 'Who used it')}</button>` : ''}${c.active ? `<button class="btn sm ghost danger" data-cx="${esc(c.code)}">${A('وقّفه', 'Switch off')}</button>` : ''}</span></div>`;
     }).join('') : adEmpty(ICA.pro, A('لسه مفيش أكواد', 'No codes yet'));
     $$('[data-cc]', box).forEach((b) => (b.onclick = () => { call('share:copyText', b.dataset.cc); flash(A('اتنسخ', 'Copied'), 1500); }));
-    $$('[data-cx]', box).forEach((b) => (b.onclick = async () => { if (await adConfirm(A(`توقّف الكود ${b.dataset.cx}؟ اللي فعّلوه قبل كده يفضلوا Pro.`, `Switch off ${b.dataset.cx}? People who already used it keep their Pro.`), A('وقّفه', 'Switch off'))) { await sapi('pro/codes/' + b.dataset.cx, 'DELETE'); paintList(); } }));
+    $$('[data-cx]', box).forEach((b) => (b.onclick = async () => { if (await adConfirm(A(`توقّف الكود ${b.dataset.cx}؟ اللي فعّلوه قبل كده يفضلوا Pro.`, `Switch off ${b.dataset.cx}? People who already used it keep their Pro.`), A('وقّفه', 'Switch off'))) { await sapi('pro/codes/' + encodeURIComponent(b.dataset.cx), 'DELETE'); paintList(); } }));
     $$('[data-cw]', box).forEach((b) => (b.onclick = async () => {
-      const w = await sapi('pro/codes/' + b.dataset.cw).catch(() => ({ users: [] }));
-      const mm = modal(`<div><h3 dir="ltr" class="mono">${esc(b.dataset.cw)}</h3><div class="adp-who">${w.users.map((u) => `<div class="adp-u">${avatarHtml(u, 32)}<div><b>${esc(u.name || u.handle || '?')}</b><span><bdi>@${esc(u.handle || '')}</bdi> · ${adDate(u.created, true)}</span></div></div>`).join('') || `<p class="hint">—</p>`}</div><div class="row"><span class="grow"></span><button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div></div>`, { small: true });
-      void mm;
+      const w = await sapi('pro/codes/' + encodeURIComponent(b.dataset.cw)).catch(() => ({ users: [] }));
+      // 1.3.11: who used it, exactly when, and one click to their profile
+      const mm = modal(`<div class="adp-wh"><h3 dir="auto" class="mono">${esc(b.dataset.cw)}</h3><p class="hint">${A(`${w.users.length} حساب استخدموا الكود ده`, `${w.users.length} account(s) used this code`)}</p><div class="adp-who">${w.users.map((u) => `<button type="button" class="adp-u adp-ul" data-hd="${esc(u.handle || '')}">${avatarHtml(u, 36)}<div><b>${u.handle ? nameHtml({ ...u, pro: false }) : esc('?')}</b><span><bdi>@${esc(u.handle || A('حساب اتمسح', 'deleted account'))}</bdi></span></div><span class="grow"></span><span class="adp-when"><b>${adDate(u.created, true)}</b><em>${typeof ago === 'function' ? ago(u.created) : ''}</em></span><i class="adp-go">›</i></button>`).join('') || `<p class="hint">—</p>`}</div><div class="row"><span class="grow"></span><button class="btn ghost" data-close>${A('إغلاق', 'Close')}</button></div></div>`, { small: true });
+      $$('[data-hd]', mm.el).forEach((x) => (x.onclick = () => { if (!x.dataset.hd) return; mm.close(); go('home'); setTimeout(() => cmProfile(x.dataset.hd), 200); }));
     }));
   };
   $('#pc-make').onclick = async (e) => {
     const b = e.currentTarget, exp = $('#pc-exp').value ? new Date($('#pc-exp').value + 'T23:59:59').getTime() : 0;
-    const body = { days: days($('#pc-n').value, $('#pc-u').value), uses: Number($('#pc-uses').value), count: Number($('#pc-c').value) || 1, expires: exp, note: $('#pc-note').value.trim(), code: $('#pc-code').value.trim() };
-    if (!(body.days > 0)) return flash(A('اكتب المدة', 'Enter the length'), 2000, { kind: 'err' });
+    const body = { days: $('#pc-u').value === 'life' ? -1 : days($('#pc-n').value, $('#pc-u').value), uses: Number($('#pc-uses').value), count: Number($('#pc-c').value) || 1, expires: exp, note: $('#pc-note').value.trim(), code: $('#pc-code').value.trim() };
+    if (!(body.days > 0) && body.days !== -1) return flash(A('اكتب المدة', 'Enter the length'), 2000, { kind: 'err' });
     b.disabled = true;
     try {
       const r = await sapi('pro/codes', 'POST', body);
@@ -279,6 +292,18 @@ async function adPro(el) {
     $$('[data-gp]', box).forEach((b) => (b.onclick = () => adGiftPro(r.users.find((x) => x.id === b.dataset.gp), paintList)));
   }, 250); };
   paintList();
+  // the «Early one» switch and the owner's own badges
+  sapi('pro/early').then((r) => { const c = $('#adp-early'); if (!c) return; c.checked = !!r.on; c.onchange = () => sapi('pro/early', 'POST', { on: c.checked }).then((x) => flash(x.on ? A('المشتركين الجداد هياخدوا الإطار', 'New members get the frame') : A('الإطار وقف للمشتركين الجداد', 'The frame stopped for new members'), 2500)).catch((e) => flash(friendly(e.message), 3000, { kind: 'err' })); }).catch(() => {});
+  sapi('me/badges').then((r) => {
+    if (!$('#ob-lv')) return; const b = r.badges || {};
+    $('#ob-lv').value = b.lv || ''; $('#ob-tier').value = b.proTier || ''; $('#ob-tr').value = b.trophy || '';
+    $('#ob-real').textContent = A(`الحقيقي: ${r.realLv}`, `Real: ${r.realLv}`);
+    $('#ob-max').onclick = () => { $('#ob-lv').value = 999; $('#ob-tier').value = 'opal'; $('#ob-tr').value = '500'; };
+    $('#ob-save').onclick = async () => {
+      try { await sapi('me/badges', 'POST', { lv: Number($('#ob-lv').value) || 0, proTier: $('#ob-tier').value, trophy: Number($('#ob-tr').value) || 0 }); flash(A('اتحفظت — هتظهر على حسابك خلال دقيقة', 'Saved — shows on your account within a minute'), 3000); if (typeof cmLoadMe === 'function') cmLoadMe().catch(() => {}); }
+      catch (e) { flash(friendly(e.message), 3000, { kind: 'err' }); }
+    };
+  }).catch(() => {});
 }
 function adEdit(u) {
   const RN = ROLE_N(), d = new Date(u.created), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

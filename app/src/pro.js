@@ -7,7 +7,7 @@ const fs = require('fs');
 
 const bin = require('./bin');
 
-const FREE = { bufferSeconds: 1200, bitrate: 60, height: 1080 }; // what stays free (1.3.9: pictures taller than 1080p are Pro)
+const FREE = { bufferSeconds: 1200, bitrate: 60, height: 1080, fps: 60 }; // what stays free (1.3.9: pictures taller than 1080p are Pro)
 let state = { active: false, until: 0, src: '', plan: '', local: false, store: !!process.windowsStore };
 let community = null, cfg = () => ({}), onChange = () => {};
 let lastRefresh = 0, busy = null, lastRev = -1;
@@ -54,11 +54,11 @@ async function refresh(force) {
     // 2) the account
     if (community && community.signedIn && community.signedIn()) {
       let me = null; try { me = (await community.api('GET', '/api/s/me')).me; } catch {}
-      if (me && me.proInfo) { set({ until: me.proInfo.until || 0, src: me.proInfo.src || '', plan: me.proInfo.plan || '', off: !!me.proInfo.off }); lastRev = Number(me.proInfo.rev || 0); }
+      if (me && me.proInfo) { set({ until: me.proInfo.until || 0, src: me.proInfo.src || '', plan: me.proInfo.plan || '', off: !!me.proInfo.off, since: me.proInfo.since || 0, tier: me.proTier || '' }); lastRev = Number(me.proInfo.rev || 0); }
       if (me && me.proInfo && me.proInfo.off) return state;
       // the Store says Pro but the account doesn't (or not for as long): let qumrh.com check it with Microsoft
       if (state.store && state.local && (!me || !me.proInfo || !me.proInfo.active || me.proInfo.until < (state.localUntil || 0) - 864e5)) await linkAccount().catch(() => {});
-    } else set({ until: 0, src: '', plan: '', off: false }); // signed out: only this PC's Store licence counts
+    } else set({ until: 0, src: '', plan: '', off: false, since: 0, tier: '' }); // signed out: only this PC's Store licence counts
     return state;
   })().finally(() => { busy = null; });
   return busy;

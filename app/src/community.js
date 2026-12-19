@@ -111,25 +111,46 @@ async function local(kind, body) {
 function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }
 
-/** Post a clip: shrink to 720p (and up to 60 s), send it, then send its picture. */
-async function publish(file, { title, game, vis, max, start = 0, end, cover, at }, onProgress, onStage) {
+// 1.3.11 the quality a post goes out in. Free: 720p at 30 fps (small, the shared space lasts). Pro: up to 4K and 60 fps —
+// never more than the clip itself has — at a bitrate that keeps the picture sharp without wasting space.
+const POST_MBPS = { 720: [3.4, 5], 1080: [6, 9], 1440: [10, 14], 2160: [16, 24] }; // [30 fps, 60 fps]
+function postQuality(info, want) {
+  const pro = require('./pro').active();
+  const srcH = Number(info.height) || 1080, srcF = Math.round(Number(info.fps) || 60);
+  if (!pro) return { h: Math.min(720, srcH), fps: Math.min(30, srcF), hq: false };
+  const steps = [720, 1080, 1440, 2160], wantH = steps.includes(Number(want && want.h)) ? Number(want.h) : 1080;
+  const h = steps.filter((x) => x <= Math.max(720, srcH)).filter((x) => x <= wantH).pop() || 720;
+  const fps = Number(want && want.fps) >= 60 && srcF >= 50 ? 60 : Math.min(30, srcF);
+  return { h, fps, hq: h > 720 || fps > 30 };
+}
+
+/** Post a clip: made smaller (free 720p30, Pro up to 4K60), sent, then its picture. */
+async function publish(file, { title, game, vis, max, start = 0, end, cover, at, quality }, onProgress, onStage) {
   share.begin();
   const info = await library.probe(file);
+  const q = postQuality(info, quality);
   const from = Math.max(0, start || 0), to = Math.min(info.duration || 0, end || info.duration || 0);
   const cap = max === 180 ? 180 : 60; // longer only when the owner allowed it (the server checks too)
   if (to - from > cap + 0.5) throw new Error('TOO_LONG');
   const tmp = path.join(os.tmpdir(), `rewynd-post-${Date.now()}.mp4`);
   onStage && onStage('compress');
-  const dur = to - from, targetMB = Math.min(dur > 61 ? 38 : 24, Math.max(4, Math.round(dur * 0.42))); // ~3.4 Mbps: sharp 720p, small file
-  await library.exportClip(file, { start: from, end: to, targetMB, height: 720, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4)).catch((e) => { throw share.isCancelled() ? new Error('CANCELLED') : e; });
+  const dur = to - from, mbps = POST_MBPS[q.h][q.fps > 30 ? 1 : 0];
+  const targetMB = q.hq ? Math.max(4, Math.round((mbps * dur) / 8 + 1)) : Math.min(dur > 61 ? 38 : 24, Math.max(4, Math.round(dur * 0.42))); // free: ~3.4 Mbps, sharp 720p, small file
+  await library.exportClip(file, { start: from, end: to, targetMB, height: q.h, fps: q.fps, volumes: (info.tracks || []).map(() => 1), out: tmp }, (p) => onProgress && onProgress(p * 0.4)).catch((e) => { throw share.isCancelled() ? new Error('CANCELLED') : e; });
   if (share.isCancelled()) { try { fs.unlinkSync(tmp); } catch {} throw new Error('CANCELLED'); }
   const size = fs.statSync(tmp).size;
   if (/^(desktop|screenshots|imported)$/i.test(String(game || '').trim())) game = ''; // not a game: the server also checks every name
-  const q = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'unlisted', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: '1280', h: '720' });
-  if (Number(at) > Date.now()) q.set('at', String(Math.round(Number(at)))); // scheduled: it shows up by itself at that time
+  const outInfo = await library.probe(tmp).catch(() => ({}));
+  const qs = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'unlisted', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: String(outInfo.width || 1280), h: String(outInfo.height || q.h) });
+  if (Number(at) > Date.now()) qs.set('at', String(Math.round(Number(at)))); // scheduled: it shows up by itself at that time
   onStage && onStage('upload');
   try {
-    const r = await share.request(`${cloud()}/api/s/posts?${q}`, { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'video/mp4' }, stream: [tmp], size, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.58) });
+    let r;
+    if (q.hq) { // Pro, full quality: sent in pieces to the own cloud first (big files), then made the post
+      const up = await share.cloudUpload(tmp, { title: qs.get('title'), bare: true, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.56) });
+      qs.set('cloud', up.id);
+      r = await share.request(`${cloud()}/api/s/posts?${qs}`, { method: 'POST', headers: { authorization: 'Bearer ' + token() } });
+    } else r = await share.request(`${cloud()}/api/s/posts?${qs}`, { method: 'POST', headers: { authorization: 'Bearer ' + token(), 'content-type': 'video/mp4' }, stream: [tmp], size, onProgress: (p) => onProgress && onProgress(0.4 + p * 0.58) });
     const j = r.json() || {};
     if (r.status >= 400 || !j.id) throw new Error(j.error || 'HTTP ' + r.status);
     // the picture shown before the video plays
@@ -245,4 +266,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };
+module.exports = { postQuality, cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };

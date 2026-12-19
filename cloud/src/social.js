@@ -87,6 +87,30 @@ const SEASON_NEED = 6; // weekly challenges in a season (three months) for that 
 export const NFX = { glow: 10, gradient: 20, rainbow: 35 };
 // 1.3.8 Qumrh Pro: an account is Pro while pro_until is in the future (set by a Microsoft Store subscription, or given by the owner)
 const isPro = (until) => Number(until || 0) > now();
+// 1.3.11 Pro for life (a code or a gift without an end) and since when an account has Pro
+const PRO_LIFE = Date.UTC(9999, 0, 1);
+// a Pro code as the owner wrote it: any letters (even one), no spaces, Latin letters in capitals
+const codeNorm = (c) => String(c || '').normalize('NFC').replace(/\s+/g, '').toUpperCase().slice(0, 32);
+const proSinceOf = (u) => (u && isPro(u.pro_until) ? Number(u.pro_since || 0) || Number(u.created || 0) || now() : 0);
+/** Turn Pro on (or longer) for an account: since stays when Pro just carries on (3 days grace), else starts now.
+ *  A brand-new Pro member gets the «Early one» frame while the owner keeps that on. */
+async function proGrant(env, uid, until, src, plan, extra = '') {
+  const u = await env.DB.prepare('SELECT pro_until, pro_since, frames FROM users WHERE id = ?').bind(uid).first(); if (!u) return null;
+  const goingOn = Number(u.pro_until || 0) > now() - 3 * 864e5 && Number(u.pro_since || 0) > 0;
+  const since = goingOn ? Number(u.pro_since) : now();
+  let frames = String(u.frames || '');
+  if (!goingOn && (await sget(env)).earlyPro !== false) { const f = new Set(frames.split(',').filter(Boolean)); f.add('og'); frames = [...f].join(','); }
+  await env.DB.prepare(`UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ?, pro_since = ?, frames = ?, pro_rev = COALESCE(pro_rev, 0) + 1${extra} WHERE id = ?`).bind(until, src, plan, since, frames, uid).run();
+  return { until, since, early: !goingOn };
+}
+// 1.3.11 the owner's own badges (level, Pro colour, trophy) set by hand in the panel; kept a minute between requests
+let OWNERB = { at: 0, v: {} };
+async function ownerBadges(env) { if (Date.now() - OWNERB.at > 60000) { try { OWNERB = { at: Date.now(), v: (await sget(env)).ownerBadges || {} }; } catch { OWNERB.at = Date.now(); } } return OWNERB.v; }
+// the Pro badge: since when (its colour follows), or the owner's own pick
+const PRO_TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'emerald', 'ruby', 'opal'];
+const proBadge = (u) => { const since = proSinceOf(u); if (!since && !(u && u.id === OWNER_ID && OWNERB.v.proTier)) return {}; return u.id === OWNER_ID && OWNERB.v.proTier ? { proSince: since, proTier: OWNERB.v.proTier } : { proSince: since }; };
+const lvObj = (uid, xp) => (uid === OWNER_ID && OWNERB.v.lv ? { level: OWNERB.v.lv, xp: lvStart(OWNERB.v.lv), from: lvStart(OWNERB.v.lv), to: lvStart(OWNERB.v.lv + 1) } : levelOf(xp));
+const obLv = (uid, xp) => (uid === OWNER_ID && OWNERB.v.lv ? OWNERB.v.lv : levelOf(xp).level);
 const nfxOk = (fx, xp, uid, proUntil) => (fx && NFX[fx] && (uid === OWNER_ID || isPro(proUntil) || levelOf(xp).level >= NFX[fx]) ? fx : '');
 const dayOf = (t = now()) => new Date(t).toISOString().slice(0, 10);
 const weekStart = (t = now()) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.getTime(); };
@@ -174,8 +198,10 @@ export const FRAMES = { ember: { lv: 5 }, gold: { tr: 10 }, neon: { lv: 10 }, re
 async function framesOf(env, uid) {
   const u = await env.DB.prepare('SELECT xp, role, frames, pro_until FROM users WHERE id = ?').bind(uid).first(); if (!u) return [];
   if (uid === OWNER_ID) return Object.keys(FRAMES);
-  if (isPro(u.pro_until)) return Object.keys(FRAMES).filter((k) => !FRAMES[k].team || u.role === 'team' || u.role === 'dev'); // Pro: every frame
-  const lv = levelOf(u.xp).level, tr = await trophiesOf(env, uid), got = new Set(tr.list.filter((x) => x.got).map((x) => x.level)), gift = new Set(String(u.frames || '').split(',').filter(Boolean));
+  const gift = new Set(String(u.frames || '').split(',').filter(Boolean));
+  // Pro: every frame opened by level or trophy; the given ones (Founder, Early one) stay only for who was given them
+  if (isPro(u.pro_until)) return Object.keys(FRAMES).filter((k) => (FRAMES[k].team ? u.role === 'team' || u.role === 'dev' : FRAMES[k].gift ? gift.has(k) : true));
+  const lv = levelOf(u.xp).level, tr = await trophiesOf(env, uid), got = new Set(tr.list.filter((x) => x.got).map((x) => x.level));
   return Object.keys(FRAMES).filter((k) => { const f = FRAMES[k]; return gift.has(k) || (f.lv && lv >= f.lv) || (f.tr && got.has(f.tr)) || (f.team && (u.role === 'team' || u.role === 'dev')); });
 }
 // ---------------- block / mute: a = the one who blocks or mutes, b = the other account ----------------
@@ -201,14 +227,15 @@ async function trophiesOf(env, uid) {
   const at = new Map((t.results || []).map((x) => [x.level, x.at]));
   const clips = c ? c.n : 0;
   // a trophy stays once earned, even if clips are deleted later
-  return { clips, list: TROPHIES.map((lv) => ({ level: lv, got: at.has(lv) || clips >= lv, at: at.get(lv) || 0 })) };
+  const own = uid === OWNER_ID && OWNERB.v.trophy ? Number(OWNERB.v.trophy) : 0; // the owner's own pick in the panel
+  return { clips, list: TROPHIES.map((lv) => ({ level: lv, got: own ? lv <= own : at.has(lv) || clips >= lv, at: own && lv <= own ? at.get(lv) || 1 : at.get(lv) || 0 })) };
 }
 // handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
 const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\/\\?#%&+@\s<>"'`]/g, '').slice(0, 30);
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.3.9-a';
+const SCHEMA_V = '1.3.11-a';
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -292,6 +319,10 @@ async function schema(env) {
   // 1.3.9: the owner can switch Pro off for anyone (pro_off) and every change bumps pro_rev so the app hears it within seconds;
   // Pro codes the owner makes (how many days, how many accounts may use each) and who used which
   for (const c of ["users ADD COLUMN pro_off INTEGER DEFAULT 0", "users ADD COLUMN pro_rev INTEGER DEFAULT 0"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  // 1.3.11: since when an account has Pro (its badge changes colour the longer it stays) and posts kept in full quality (Pro: up to 4K,
+  // counted in the owner's own cloud, never removed to make room)
+  for (const c of ["users ADD COLUMN pro_since INTEGER DEFAULT 0", "posts ADD COLUMN hq INTEGER DEFAULT 0"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
+  await env.DB.prepare("UPDATE users SET pro_since = created WHERE pro_until > ? AND COALESCE(pro_since, 0) = 0").bind(now()).run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_codes (code TEXT PRIMARY KEY, days REAL NOT NULL, uses INTEGER DEFAULT 1, used INTEGER DEFAULT 0, expires INTEGER DEFAULT 0, note TEXT DEFAULT \'\', created INTEGER, active INTEGER DEFAULT 1)').run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_redeems (code TEXT, uid TEXT, created INTEGER, PRIMARY KEY (code, uid))').run().catch(() => {});
   // 1.3.7: invites (each account's code, who invited whom), crash reports the player agreed to send, YouTube / TikTok connections waiting for the app
@@ -483,16 +514,16 @@ async function canned(env) {
 // ---------------- shapes ----------------
 const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${origin}/m/${key}`);
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label, nfx, pro_until, pro_off, pro_rev, pro_src, pro_plan FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label, nfx, pro_until, pro_since, pro_off, pro_rev, pro_src, pro_plan FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
   const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
-  return { ...userOut(u, origin), nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0) }, level: levelOf(u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0), since: proSinceOf(u), life: Number(u.pro_until || 0) >= PRO_LIFE }, level: lvObj(uid, u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
-  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: levelOf(u.xp).level, pro: isPro(u.pro_until) };
+  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: obLv(u.id, u.xp), pro: isPro(u.pro_until), ...proBadge(u) };
 }
 const LINK_KINDS = { youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i, twitch: /^https:\/\/(www\.)?twitch\.tv\//i, tiktok: /^https:\/\/(www\.)?tiktok\.com\//i, x: /^https:\/\/(www\.)?(x|twitter)\.com\//i, instagram: /^https:\/\/(www\.)?instagram\.com\//i, kick: /^https:\/\/(www\.)?kick\.com\//i, discord: /^https:\/\/(www\.)?(discord\.gg|discord\.com\/invite)\//i };
 function parseLinks(s) { try { const o = JSON.parse(s || '{}'); const r = {}; for (const k in LINK_KINDS) if (typeof o[k] === 'string' && LINK_KINDS[k].test(o[k])) r[k] = o[k]; return r; } catch { return {}; } }
@@ -507,9 +538,9 @@ function cleanLinks(b) {
 }
 function postOut(p, origin) {
   return { id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked, saved: !!p.saved, vis: p.vis || 'public', rx: rxParse(p.rx),
-    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: levelOf(p.xp).level, nfx: nfxOk(p.nfx, p.xp, p.uid, p.pro_until), pro: isPro(p.pro_until) } };
+    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: obLv(p.uid, p.xp), nfx: nfxOk(p.nfx, p.xp, p.uid, p.pro_until), pro: isPro(p.pro_until), ...proBadge({ id: p.uid, pro_until: p.pro_until, pro_since: p.pro_since, created: p.ucreated }) } };
 }
-const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.nfx, u.pro_until`;
+const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.nfx, u.pro_until, u.pro_since, u.created ucreated`;
 // who can see a clip: everyone (public), anyone with the link (unlisted: never listed anywhere, opens by its link),
 // the owner's followers, or only the owner (private)
 const VIS = ['public', 'unlisted', 'followers', 'private'];
@@ -534,7 +565,7 @@ async function notify(env, to, actor, kind, post, body) {
 
 // ---------------- storage cap ----------------
 async function used(env) {
-  const a = await env.DB.prepare('SELECT COALESCE(SUM(size),0) s FROM posts').first();
+  const a = await env.DB.prepare('SELECT COALESCE(SUM(size),0) s FROM posts WHERE COALESCE(hq, 0) = 0').first(); // Pro posts in full quality are counted in their owner's cloud
   const b = await env.DB.prepare('SELECT COALESCE(SUM(size),0) s FROM media').first();
   return Number(a.s) + Number(b.s);
 }
@@ -543,7 +574,7 @@ async function makeRoom(env, incoming) {
   if (total <= CAP) return 0;
   let removed = 0;
   // least-watched, oldest first (likes count 5 views each); never a clip less than a day old unless nothing else is left
-  const { results } = await env.DB.prepare('SELECT id, vkey, tkey, size FROM posts ORDER BY (created > ?) ASC, (views + likes * 5) ASC, created ASC LIMIT 200').bind(now() - 864e5).all();
+  const { results } = await env.DB.prepare('SELECT id, vkey, tkey, size FROM posts WHERE COALESCE(hq, 0) = 0 ORDER BY (created > ?) ASC, (views + likes * 5) ASC, created ASC LIMIT 200').bind(now() - 864e5).all();
   for (const p of results || []) {
     if (total <= FLOOR) break;
     await deletePost(env, p);
@@ -776,9 +807,11 @@ async function msRecurrences(env, b2bKey) {
 // ---------------- 1.3.8: the Pro cloud ----------------
 const CLOUD_PART = 64 * 1048576; // pieces of 64 MB (a request may carry up to ~100 MB)
 const cloudQuota = (env) => Math.max(1, Number(env.PRO_CLOUD_GB || 100)) * 1073741824;
-async function cloudUsed(env, uid) {
-  const r = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) s FROM clips WHERE uid = ? AND keep = 1').bind(uid).first();
-  return Number(r ? r.s : 0);
+async function cloudUsed(env, uid, parts) {
+  const [r, q] = await Promise.all([env.DB.prepare('SELECT COALESCE(SUM(size), 0) s, COUNT(*) n FROM clips WHERE uid = ? AND keep = 1').bind(uid).first(),
+    env.DB.prepare('SELECT COALESCE(SUM(size), 0) s, COUNT(*) n FROM posts WHERE uid = ? AND hq = 1').bind(uid).first()]); // 1.3.11: + full-quality posts
+  const a = Number(r ? r.s : 0), b = Number(q ? q.s : 0);
+  return parts ? { links: a, linksN: Number(r ? r.n : 0), posts: b, postsN: Number(q ? q.n : 0), all: a + b } : a + b;
 }
 
 // ---------------- API ----------------
@@ -805,6 +838,7 @@ export async function social(req, env, url, ctx) {
   { const t = /^\/api\/t\/([A-Za-z0-9]{4,16})$/.exec(p); if (t) return mailApi(req, env, url, t[1]); } // a support e-mail's own page
   if (!p.startsWith('/auth/') && !p.startsWith('/api/s/') && !p.startsWith('/m/') && !p.startsWith('/g/cover/')) return null;
   await schema(env);
+  if (p.startsWith('/api/s/')) await ownerBadges(env);
   if (p.startsWith('/g/cover/')) return serveCover(env, decodeURIComponent(p.slice(9)));
 
   if (p.startsWith('/m/')) return serveMedia(env, req, decodeURIComponent(p.slice(3)));
@@ -851,8 +885,8 @@ export async function social(req, env, url, ctx) {
   // 1.3.9 a Pro code from the owner: any signed-in account may use it once, while it has uses left and has not expired
   if (p === '/api/s/pro/redeem' && M === 'POST') {
     if (!uid) return need();
-    const b = await req.json().catch(() => ({})); const code = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32);
-    if (code.length < 6) return J({ error: 'bad code' }, 400);
+    const b = await req.json().catch(() => ({})); const code = codeNorm(b.code);
+    if (!code) return J({ error: 'bad code' }, 400);
     const c = await env.DB.prepare('SELECT * FROM pro_codes WHERE code = ?').bind(code).first();
     if (!c || !c.active) return J({ error: 'bad code' }, 404);
     if (c.expires && c.expires < now()) return J({ error: 'code expired' }, 410);
@@ -865,9 +899,9 @@ export async function social(req, env, url, ctx) {
     if (!ins.meta || !ins.meta.changes) return J({ error: 'already used' }, 409);
     const upd = await env.DB.prepare('UPDATE pro_codes SET used = used + 1 WHERE code = ? AND active = 1 AND (uses <= 0 OR used < uses)').bind(code).run();
     if (!upd.meta || !upd.meta.changes) { await env.DB.prepare('DELETE FROM pro_redeems WHERE code = ? AND uid = ?').bind(code, uid).run(); return J({ error: 'code used up' }, 410); }
-    const until = Math.max(now(), Number(u.pro_until || 0)) + Math.round(Number(c.days) * 864e5);
-    await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'code', pro_plan = 'code', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(until, uid).run();
-    return J({ ok: true, until, days: Number(c.days) });
+    const until = Number(c.days) < 0 ? PRO_LIFE : Math.min(PRO_LIFE, Math.max(now(), Number(u.pro_until || 0)) + Math.round(Number(c.days) * 864e5));
+    await proGrant(env, uid, until, 'code', 'code');
+    return J({ ok: true, until, days: Number(c.days), life: until >= PRO_LIFE });
   }
   if (p === '/api/s/pro/verify' && M === 'POST') {
     if (!uid) return need();
@@ -882,7 +916,7 @@ export async function social(req, env, url, ctx) {
     if (best) {
       const until = Date.parse(best.expirationTime) + 2 * 864e5; // two days of grace while the Store renews
       const plan = String(best.productId || '').toUpperCase() === String(env.MS_PRO_YEAR || '').toUpperCase() ? 'year' : 'month';
-      await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'store', pro_plan = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(Math.max(until, ['gift', 'code'].includes(u.pro_src) ? Number(u.pro_until || 0) : 0), plan, uid).run();
+      await proGrant(env, uid, Math.max(until, ['gift', 'code'].includes(u.pro_src) ? Number(u.pro_until || 0) : 0), 'store', plan);
       return J({ pro: true, until, plan, autoRenew: !!best.autoRenew });
     }
     if (u && u.pro_src === 'store') await env.DB.prepare("UPDATE users SET pro_until = ? WHERE id = ?").bind(Math.min(Number(u.pro_until || 0), now()), uid).run();
@@ -893,7 +927,8 @@ export async function social(req, env, url, ctx) {
     if (!uid) return need();
     const u = await env.DB.prepare('SELECT pro_until FROM users WHERE id = ?').bind(uid).first();
     const { results } = await env.DB.prepare("SELECT id, title, size, w, h, dur, created, views FROM clips WHERE uid = ? AND keep = 1 AND COALESCE(pend, '') = '' ORDER BY created DESC LIMIT 500").bind(uid).all();
-    return J({ pro: isPro(u && u.pro_until), usedBytes: await cloudUsed(env, uid), quotaBytes: cloudQuota(env), clips: (results || []).map((c) => ({ ...c, url: `${origin}/v/${c.id}`, file: `${origin}/f/${c.id}.mp4`, thumb: `${origin}/t/${c.id}.jpg` })) });
+    const pt = await cloudUsed(env, uid, true);
+    return J({ pro: isPro(u && u.pro_until), usedBytes: pt.all, parts: pt, quotaBytes: cloudQuota(env), clips: (results || []).map((c) => ({ ...c, url: `${origin}/v/${c.id}`, file: `${origin}/f/${c.id}.mp4`, thumb: `${origin}/t/${c.id}.jpg` })) });
   }
   if (p === '/api/s/cloud/start' && M === 'POST') {
     if (!uid) return need();
@@ -1169,6 +1204,7 @@ export async function social(req, env, url, ctx) {
   if ((m = /^\/api\/s\/me\/(avatar|banner)$/.exec(p)) && M === 'PUT') {
     if (!uid) return need();
     const ct = req.headers.get('content-type') || ''; if (!/^image\/(png|jpeg|webp|gif)$/.test(ct)) return J({ error: 'png, jpg, webp or gif' }, 400);
+    if (ct === 'image/gif' && uid !== OWNER_ID) { const pu = await env.DB.prepare('SELECT pro_until FROM users WHERE id = ?').bind(uid).first(); if (!isPro(pu && pu.pro_until)) return J({ error: 'pro only gif' }, 402); } // 1.3.11: moving pictures are Pro
     const buf = await req.arrayBuffer(); if (buf.byteLength > (ct === 'image/gif' ? 8 * 1024 ** 2 : MAX_IMG)) return J({ error: 'too big' }, 413); // animated GIFs may be bigger
     const key = `s/i/${uid}/${m[1]}-${rnd(6)}`;
     const old = await env.DB.prepare(`SELECT ${m[1]} k FROM users WHERE id = ?`).bind(uid).first();
@@ -1184,8 +1220,16 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/posts' && M === 'POST') {
     if (!uid) return need();
     if (!env.CLIPS) return J({ error: 'storage off' }, 503);
-    const len = Number(req.headers.get('content-length') || 0);
-    if (!len || len > MAX_VIDEO) return J({ error: 'video too big' }, 413);
+    // 1.3.11 Pro: a full-quality clip (up to 4K) already sent in parts to the owner's cloud becomes the post
+    const fromCloud = /^[A-Za-z0-9]{4,20}$/.test(url.searchParams.get('cloud') || '') ? url.searchParams.get('cloud') : '';
+    let cl = null;
+    if (fromCloud) {
+      const pu = await env.DB.prepare('SELECT pro_until FROM users WHERE id = ?').bind(uid).first(); if (!isPro(pu && pu.pro_until)) return J({ error: 'pro only' }, 402);
+      cl = await env.DB.prepare("SELECT id, r2key, size FROM clips WHERE id = ? AND uid = ? AND keep = 1 AND COALESCE(pend, '') = ''").bind(fromCloud, uid).first();
+      if (!cl) return J({ error: 'not found' }, 404);
+    }
+    const len = cl ? Number(cl.size) : Number(req.headers.get('content-length') || 0);
+    if (!len || (!cl && len > MAX_VIDEO)) return J({ error: 'video too big' }, 413);
     const pm = await permsOf(env, uid);
     const dur = Math.round(Number(url.searchParams.get('dur')) || 0); if (dur > (pm.has('long_clips') ? 185 : MAX_SEC)) return J({ error: 'video too long' }, 400);
     const recent = await env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ? AND created > ?').bind(uid, now() - 864e5).first();
@@ -1195,11 +1239,12 @@ export async function social(req, env, url, ctx) {
     if (game) { const gm = await gameMeta(env, game).catch(() => null); game = gm && gm.ok === 1 ? gm.name : gm && gm.ok === -1 ? game : ''; }
     const vis = VIS.includes(url.searchParams.get('vis')) ? url.searchParams.get('vis') : 'public';
     const at = Number(url.searchParams.get('at')) || 0, when = at > now() + 60000 && at < now() + 30 * 864e5 ? Math.round(at) : now(); // scheduled: shows up by itself at that time
-    const removed = await makeRoom(env, len);
-    const id = rnd(10), vkey = `s/v/${id}.mp4`;
-    await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
-    await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)')
-      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis).run();
+    const removed = cl ? 0 : await makeRoom(env, len);
+    const id = rnd(10), vkey = cl ? cl.r2key : `s/v/${id}.mp4`;
+    if (!cl) await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
+    await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis, hq) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis, cl ? 1 : 0).run();
+    if (cl) await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(cl.id).run(); // the file now belongs to the post (deleted with it)
     if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid).then(() => achCheck(env, uid))); else { await trophyCheck(env, uid); await achCheck(env, uid); }
     await addXp(env, uid, XP.post);
     await setTags(env, id, url.searchParams.get('title') || '', when);
@@ -1278,7 +1323,7 @@ export async function social(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, banned, xp, frame, hide_fol, fol_label, nfx, showcase, pro_until FROM users WHERE handle = ?').bind(hd).first();
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, banned, xp, frame, hide_fol, fol_label, nfx, showcase, pro_since, pro_until FROM users WHERE handle = ?').bind(hd).first();
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     // blocks: someone who blocked you is "not found" for you; someone you blocked shows only the way to unblock
     let rel = { blocked: false, muted: false };
@@ -1298,7 +1343,7 @@ export async function social(req, env, url, ctx) {
     ]);
     const [tr, ach] = await Promise.all([trophiesOf(env, u.id), achOf(env, u.id, false)]);
     const scPost = ach.showcase.post ? (posts.results || []).find((x) => x.id === ach.showcase.post) : null;
-    return J({ user: { ...userOut(u, origin), nfx: ach.nfx, ach: { list: ach.list.filter((x) => x.got), seasons: ach.seasons, showcase: { ach: ach.showcase.ach, post: scPost ? postOut(scPost, origin) : null } }, level: levelOf(u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
+    return J({ user: { ...userOut(u, origin), nfx: ach.nfx, ach: { list: ach.list.filter((x) => x.got), seasons: ach.seasons, showcase: { ach: ach.showcase.ach, post: scPost ? postOut(scPost, origin) : null } }, level: lvObj(u.id, u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)$/.exec(p))) {
     const id = m[1];
@@ -1957,11 +2002,11 @@ async function admin(req, env, url) {
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 1, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
         return J({ active: false, off: true, until: 0 });
       }
-      const days = Number(b.days) || 0, at = Math.floor(Number(b.until) || 0);
-      if (!(days > 0 && days <= 3650) && !(at > now() && at < now() + 3650 * 864e5)) return J({ error: 'bad days' }, 400);
-      const until = at || Math.max(now(), u.pro_off ? 0 : Number(u.pro_until || 0)) + Math.round(days * 864e5);
-      await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = 'gift', pro_plan = 'gift', pro_off = 0, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(until, m[1]).run();
-      const label = days ? String(Math.round(days * 10) / 10) : String(Math.max(1, Math.round((until - now()) / 864e5)));
+      const days = Number(b.days) || 0, at = Math.floor(Number(b.until) || 0), life = !!b.life;
+      if (!life && !(days > 0 && days <= 3650) && !(at > now() && at < now() + 3650 * 864e5)) return J({ error: 'bad days' }, 400);
+      const until = life ? PRO_LIFE : at || Math.min(PRO_LIFE, Math.max(now(), u.pro_off ? 0 : Number(u.pro_until || 0)) + Math.round(days * 864e5));
+      await proGrant(env, m[1], until, 'gift', 'gift', ', pro_off = 0');
+      const label = life ? 'life' : days ? String(Math.round(days * 10) / 10) : String(Math.max(1, Math.round((until - now()) / 864e5)));
       await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), m[1], OWNER_ID, 'pro', '', label, now()).run().catch(() => {});
       return J({ active: true, until, off: false });
     }
@@ -1970,7 +2015,7 @@ async function admin(req, env, url) {
   if (p === 'pro/codes') {
     if (!isOwner) return no();
     if (M === 'GET') {
-      const { results } = await env.DB.prepare('SELECT * FROM pro_codes ORDER BY created DESC LIMIT 500').all();
+      const { results } = await env.DB.prepare('SELECT c.*, (SELECT MAX(r.created) FROM pro_redeems r WHERE r.code = c.code) last FROM pro_codes c ORDER BY c.created DESC LIMIT 500').all();
       const pros = await env.DB.prepare("SELECT COUNT(*) n, SUM(CASE WHEN pro_src = 'store' THEN 1 ELSE 0 END) s, SUM(CASE WHEN pro_src = 'gift' THEN 1 ELSE 0 END) g, SUM(CASE WHEN pro_src = 'code' THEN 1 ELSE 0 END) c FROM users WHERE pro_until > ? AND COALESCE(pro_off, 0) = 0").bind(now()).first();
       return J({ codes: results || [], pro: { all: pros.n || 0, store: pros.s || 0, gift: pros.g || 0, code: pros.c || 0 } });
     }
@@ -1978,9 +2023,9 @@ async function admin(req, env, url) {
       const b = await req.json().catch(() => ({}));
       const days = Number(b.days), uses = b.uses === undefined || b.uses === '' ? 1 : Math.max(0, Math.min(100000, Math.floor(Number(b.uses) || 0))) /* 0 = no limit */, count = Math.max(1, Math.min(200, Math.floor(Number(b.count) || 1)));
       const expires = Math.floor(Number(b.expires) || 0), note = clean(b.note, 80);
-      if (!(days > 0 && days <= 3650)) return J({ error: 'bad days' }, 400);
-      let custom = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24);
-      if (custom && (custom.length < 6 || count > 1)) return J({ error: 'bad code' }, 400);
+      if (!(days > 0 && days <= 3650) && days !== -1) return J({ error: 'bad days' }, 400); // -1 = for life
+      const custom = codeNorm(b.code);
+      if (custom && count > 1) return J({ error: 'bad code' }, 400);
       const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', made = [];
       for (let i = 0; i < count; i++) {
         let code = custom;
@@ -1992,10 +2037,29 @@ async function admin(req, env, url) {
       return J({ codes: made });
     }
   }
-  if ((m = /^pro\/codes\/([A-Z0-9]+)$/.exec(p))) {
+  // 1.3.11: the owner's own badges (level, Pro colour, trophy) and whether new Pro members get the «Early one» frame
+  if (p === 'me/badges') {
     if (!isOwner) return no();
+    if (M === 'POST') {
+      const b = await req.json().catch(() => ({})), v = {};
+      const lv = Math.floor(Number(b.lv) || 0); if (lv >= 1 && lv <= 999) v.lv = lv;
+      if (PRO_TIERS.includes(b.proTier)) v.proTier = b.proTier;
+      if (TROPHIES.includes(Number(b.trophy))) v.trophy = Number(b.trophy);
+      await sput(env, { ownerBadges: v }); OWNERB = { at: Date.now(), v };
+    }
+    const sg = await sget(env), me = await env.DB.prepare('SELECT xp FROM users WHERE id = ?').bind(OWNER_ID).first();
+    return J({ badges: sg.ownerBadges || {}, realLv: levelOf(me && me.xp).level, tiers: PRO_TIERS, trophies: TROPHIES });
+  }
+  if (p === 'pro/early') {
+    if (!isOwner) return no();
+    if (M === 'POST') { const b = await req.json().catch(() => ({})); await sput(env, { earlyPro: !!b.on }); }
+    return J({ on: (await sget(env)).earlyPro !== false });
+  }
+  if ((m = /^pro\/codes\/([^/]{1,120})$/.exec(p))) {
+    if (!isOwner) return no();
+    let cd = m[1]; try { cd = decodeURIComponent(cd); } catch {} m[1] = codeNorm(cd);
     if (M === 'DELETE') { await env.DB.prepare('UPDATE pro_codes SET active = 0 WHERE code = ?').bind(m[1]).run(); return J({ ok: true }); }
-    if (M === 'GET') { const { results } = await env.DB.prepare('SELECT r.uid, r.created, u.handle, u.name, u.avatar FROM pro_redeems r LEFT JOIN users u ON u.id = r.uid WHERE r.code = ? ORDER BY r.created DESC LIMIT 200').bind(m[1]).all(); return J({ users: (results || []).map((x) => ({ ...x, avatar: media(origin, x.avatar) })) }); }
+    if (M === 'GET') { const { results } = await env.DB.prepare('SELECT r.uid, r.created, u.handle, u.name, u.avatar, u.verified, u.role, u.pro_until, u.pro_since, u.created ucreated FROM pro_redeems r LEFT JOIN users u ON u.id = r.uid WHERE r.code = ? ORDER BY r.created DESC LIMIT 200').bind(m[1]).all(); return J({ users: (results || []).map((x) => ({ ...x, avatar: media(origin, x.avatar) })) }); }
   }
   if ((m = /^users\/([A-Za-z0-9]+)\/perms$/.exec(p))) {
     if (m[1] === OWNER_ID) return no();

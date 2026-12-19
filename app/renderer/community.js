@@ -43,7 +43,13 @@ const ROLE_B = (u) => (u && u.role === 'dev' ? `<span class="rb dev" title="${cm
   : u && u.role === 'team' ? `<span class="rb team" title="${cmT('role_team')}" aria-label="${cmT('role_team')}"><svg viewBox="0 0 256 256"><use href="#reel"/></svg></span>` : '');
 // all the badges sit together, right after the name
 // 1.3.8: Qumrh Pro members carry a small gold PRO mark
-const PRO_B = (u) => (u && u.pro ? `<span class="rb pro" title="Qumrh Pro" aria-label="Qumrh Pro">PRO</span>` : '');
+// 1.3.11: the Pro mark is a gem whose colour grows with how long the account has had Pro (hover: since when, what is next)
+const PRO_TIERS = [['bronze', 0], ['silver', 1], ['gold', 3], ['platinum', 6], ['diamond', 12], ['emerald', 24], ['ruby', 36], ['opal', 60]];
+const proMonths = (since) => (since > 0 ? Math.max(0, (Date.now() - since) / (30.44 * 864e5)) : 0);
+const proTierOf = (u) => (u && u.proTier && PRO_TIERS.some((x) => x[0] === u.proTier) ? u.proTier : PRO_TIERS.filter((x) => proMonths(u && u.proSince) >= x[1]).pop()[0]);
+const cmPro = () => !!((S.pro && S.pro.active) || (CM.me && (CM.me.owner || (CM.me.proInfo && CM.me.proInfo.active))));
+const PRO_GEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="g1" d="M7.2 3.5h9.6L21 9.2 12 20.8 3 9.2z"/><path class="g2" d="M7.2 3.5h9.6L21 9.2H3z"/><path class="g3" d="M3 9.2h18M9.4 9.2 12 3.5l2.6 5.7M9.4 9.2 12 20.8l2.6-11.6"/></svg>';
+const PRO_B = (u) => (u && u.pro ? `<span class="pgem t-${proTierOf(u)}" data-pro-since="${Number(u.proSince) || 0}" data-pro-tier="${proTierOf(u)}" aria-label="Qumrh Pro">${PRO_GEM}</span>` : '');
 const nameHtml = (u) => { const b = VB(u) + ROLE_B(u) + PRO_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
 const LINKS = {
   youtube: ['YouTube', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"/></svg>'],
@@ -160,7 +166,7 @@ async function cmNotes() {
   $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
-        : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="rb pro">PRO</span></span><span class="nt-tx"><span>${AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="pgem t-gold">${PRO_GEM}</span></span><span class="nt-tx"><span>${n.body === 'life' ? AL('هدية: Qumrh Pro مدى الحياة 🎁', 'A gift: Qumrh Pro for life 🎁') : AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${AL(`<b>${nameHtml(n.user)}</b> عمل حساب بكود دعوتك — خدتوا ${esc(n.body)} نقطة انتو الاتنين`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`
@@ -726,7 +732,7 @@ async function cmProfile(handle) {
             : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
         <div class="pf2-id">
-          <h1>${nameHtml(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv num" id="pf-lv" title="${cmT('lv')}">Lv ${u.level.level}</button>` : ''}</h1>
+          <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv num" id="pf-lv" title="${cmT('lv')}">Lv ${u.level.level}</button>` : ''}</span></h1>
           <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
           ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : u.isMe ? `<p class="pf2-bio muted">${cmT('bio_empty')}</p>` : ''}
           <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>
@@ -754,7 +760,7 @@ async function cmProfile(handle) {
   if (u.isMe) {
     $('#cm-edit').onclick = () => cmEditProfile(u);
     $('#cm-acct').onclick = () => openAccountSettings();
-    const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cmTb(); cmProfile(me.handle); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
+    const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cmTb(); cmProfile(me.handle); } } catch (e) { if (/pro only gif/.test(e.message)) return proOpen('gif'); flash(friendly(e.message), 3500, { kind: 'err' }); } };
     $('#cm-av').onclick = () => cmPickSource('avatar', () => img('avatar'), (me) => { if (me) { CM.me = me; cmTb(); cmProfile(me.handle); } });
   }
 }
@@ -789,7 +795,8 @@ function cmPickSource(kind, fromFile, picked) {
     <div class="gp-opts"><button data-s="file"><i>${icon('i-folder')}</i><b>${en ? 'Upload a picture' : 'رفع صورة'}</b><span>${en ? 'PNG, JPG, WEBP or GIF from your PC' : 'PNG أو JPG أو WEBP أو GIF من جهازك'}</span></button>
       <button data-s="gif"><i class="gp-gi">GIF</i><b>${en ? 'Choose a GIF' : 'اختيار GIF'}</b><span>${en ? 'Search animated GIFs from everywhere' : 'ابحث عن أي GIF متحرك في العالم'}</span></button></div></div>`);
   $('[data-s=file]', m.el).onclick = () => { m.close(); fromFile(); };
-  $('[data-s=gif]', m.el).onclick = () => { m.close(); cmGifPicker(kind, picked); };
+  $('[data-s=gif]', m.el).onclick = () => { m.close(); if (!cmPro()) { proOpen('gif'); return; } cmGifPicker(kind, picked); }; // 1.3.11: moving pictures are Pro
+  if (!cmPro()) $('[data-s=gif]', m.el).insertAdjacentHTML('beforeend', '<em class="gp-pro">PRO</em>');
 }
 const GIF_TAGS = [['trending', 'الأكثر رواجًا', 'Trending', ''], ['gaming', 'ألعاب', 'Gaming'], ['anime', 'أنمي', 'Anime'], ['gg', 'GG', 'GG'], ['funny', 'مضحك', 'Funny'], ['cat', 'قطط', 'Cats'],
   ['fire', 'نار', 'Fire'], ['aesthetic', 'جمالي', 'Aesthetic'], ['dance', 'رقص', 'Dance'], ['football', 'كرة قدم', 'Football'], ['cars', 'سيارات', 'Cars'], ['space', 'فضاء', 'Space']];
@@ -827,7 +834,7 @@ function cmGifPicker(kind, picked) {
     const it = e.target.closest('.gp-it'); if (!it || taking) return;
     taking = true; it.classList.add('busy'); m.el.classList.add('taking');
     try { const me = await call('cm:imageUrl', kind, it.dataset.u); picked(me); m.close(); flash(en ? 'Saved' : 'تم الحفظ'); }
-    catch (err) { flash(friendly(err.message), 3500, { kind: 'err' }); it.classList.remove('busy'); m.el.classList.remove('taking'); }
+    catch (err) { if (/pro only gif/.test(err.message)) { m.close(); proOpen('gif'); return; } flash(friendly(err.message), 3500, { kind: 'err' }); it.classList.remove('busy'); m.el.classList.remove('taking'); }
     finally { taking = false; }
   });
   load(true); setTimeout(() => input.focus(), 50);
@@ -858,7 +865,7 @@ function cmEditProfile(u) {
   $$('[data-fr]', m.el).forEach((b) => (b.onclick = () => { if (b.classList.contains('lk')) { flash(b.title, 2600); return; } frame = b.dataset.fr; $$('[data-fr]', m.el).forEach((x) => x.classList.toggle('on', x === b)); $('#pe-av', m.el).innerHTML = `${avatarHtml({ ...cur, frame }, 84)}<i>${icon('i-cam')}</i>`; }));
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#pe-acct', m.el).onclick = () => { m.close(); openAccountSettings(); };
-  const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); } };
+  const img = async (kind) => { try { const me = await call('cm:image', kind); if (me) { CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); } } catch (e) { if (/pro only gif/.test(e.message)) return proOpen('gif'); flash(friendly(e.message), 3500, { kind: 'err' }); } };
   const took = (kind, me) => { if (!me) return; picChanged = true; CM.me = me; cur = { ...cur, ...me }; cmTb(); if (kind === 'avatar') $('#pe-av', m.el).innerHTML = `${avatarHtml(cur, 84)}<i>${icon('i-cam')}</i>`; paint(); };
   $('#pe-av', m.el).onclick = () => cmPickSource('avatar', () => img('avatar'), (me) => took('avatar', me));
   ban.onclick = () => cmPickSource('banner', () => img('banner'), (me) => took('banner', me));
@@ -1101,7 +1108,7 @@ async function cmPublish(c) {
       <details class="pb2-adv"><summary>${L('pb_adv')}</summary><div class="cm-policy">${icon('i-info')}<span>${cmT('policy')}</span></div></details>
     </div>
     <footer class="pb2-f">
-      <div class="pb2-vw"><button type="button" class="pb2-chip pb2-vis" id="pb-vis" aria-haspopup="menu"></button><div class="pb2-vm hidden" id="pb-vm" role="menu"></div></div><span class="pb2-chip num" title="${esc(L('pb_quality'))}">720p</span><span class="grow"></span>
+      <div class="pb2-vw"><button type="button" class="pb2-chip pb2-vis" id="pb-vis" aria-haspopup="menu"></button><div class="pb2-vm hidden" id="pb-vm" role="menu"></div></div><div class="pb2-vw pb2-qw"><button type="button" class="pb2-chip pb2-q num" id="pb-q" aria-haspopup="menu"></button><div class="pb2-vm pb2-qm hidden" id="pb-qm" role="menu"></div></div><span class="grow"></span>
       <div class="pb2-prog hidden" id="pb-pr"><div class="pb2-pt"><span id="pb-st">${L('pb_compress')}</span><b class="num" id="pb-pct">0%</b></div><div class="bar"><div></div></div></div>
       <button class="btn ghost hidden" id="pb-cancel">✕ ${t('cancel')}</button>
       <button class="btn ghost" id="pb-draft" title="${esc(cmT('draft_d'))}">${cmT('draft_save')}</button>
@@ -1131,8 +1138,26 @@ async function cmPublish(c) {
     if (!pub) { dcB.setAttribute('aria-pressed', 'false'); dcB.classList.remove('on'); }
   };
   setVis(vis);
-  vb.onclick = (e) => { e.stopPropagation(); vm.classList.toggle('hidden'); };
-  m.el.addEventListener('click', (e) => { if (!e.target.closest('.pb2-vw')) vm.classList.add('hidden'); });
+  vb.onclick = (e) => { e.stopPropagation(); vm.classList.toggle('hidden'); $('#pb-qm', m.el).classList.add('hidden'); };
+  // 1.3.11 the quality it goes out in: free 720p · 30 fps; Pro picks up to 4K · 60 fps (never more than the clip has)
+  let pq = { h: 1080, fps: 60 }; try { const x = JSON.parse(localStorage.getItem('pbQ') || 'null'); if (x && x.h) pq = x; } catch {}
+  const qName = (h) => (h === 2160 ? '4K' : h + 'p');
+  let srcH = 0; $('#pb-v', m.el).addEventListener('loadedmetadata', (e) => { srcH = e.target.videoHeight || 0; setQ(); }, { once: true });
+  const setQ = () => {
+    const pro = !!(S.pro && S.pro.active), qb = $('#pb-q', m.el), qm = $('#pb-qm', m.el);
+    const lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    if (!pro) { qb.innerHTML = `<span>720p · 30</span><i class="pb2-lk">${lock}</i>`; qb.title = cmT('q_free'); return; }
+    const h = srcH && pq.h > srcH ? [720, 1080, 1440, 2160].filter((x) => x <= Math.max(720, srcH)).pop() : pq.h;
+    qb.innerHTML = `<span>${qName(h)} · ${pq.fps}</span><i>⌄</i>`; qb.title = cmT('q_pro');
+    qm.innerHTML = `<div class="pb2-qh">${cmT('q_h')}</div>` + [720, 1080, 1440, 2160].map((x) => { const over = srcH && x > Math.max(720, srcH);
+      return `<button type="button" role="menuitemradio" aria-checked="${x === pq.h}" data-qh="${x}" ${over ? 'disabled' : ''}><b class="num">${qName(x)}</b><small>${over ? cmT('q_over') : cmT('q_' + x)}</small>${x === pq.h ? '<em>✓</em>' : ''}</button>`; }).join('')
+      + `<div class="pb2-qf">${[30, 60].map((f) => `<button type="button" data-qf="${f}" class="${pq.fps === f ? 'on' : ''}">${f} fps</button>`).join('')}</div><p class="pb2-qn">${cmT('q_note')}</p>`;
+    $$('[data-qh]', qm).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pq.h = Number(b.dataset.qh); try { localStorage.setItem('pbQ', JSON.stringify(pq)); } catch {} setQ(); }));
+    $$('[data-qf]', qm).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); pq.fps = Number(b.dataset.qf); try { localStorage.setItem('pbQ', JSON.stringify(pq)); } catch {} setQ(); }));
+  };
+  setQ();
+  $('#pb-q', m.el).onclick = (e) => { e.stopPropagation(); vm.classList.add('hidden'); if (!(S.pro && S.pro.active)) { if (typeof proOpen === 'function') proOpen('post'); return; } $('#pb-qm', m.el).classList.toggle('hidden'); };
+  m.el.addEventListener('click', (e) => { if (!e.target.closest('.pb2-vw')) { vm.classList.add('hidden'); $('#pb-qm', m.el).classList.add('hidden'); } });
   const stop = () => { const v = $('#pb-v', m.el); if (v) v.pause(); };
   $$('[data-close]', m.el).forEach((x) => (x.onclick = () => { stop(); if (posting) call('share:cancel').catch(() => {}); off(); m.close(); }));
   $('#pb-file', m.el).onclick = () => call('lib:reveal', c.file);
@@ -1185,7 +1210,7 @@ async function cmPublish(c) {
     const at = whenAt(); if ($('#pb-when', m.el).value === 'later' && !(at > Date.now() + 60000)) { flash(cmT('when_bad'), 3000); return; }
     stop(); busy(true); prog(0); $('#pb-st', m.el).textContent = t('pb_compress');
     try {
-      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, max: PMAX, start: long ? from : 0, end: long ? from + PMAX : undefined, cover: cover >= 0 ? cover : undefined, at: at || undefined });
+      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, max: PMAX, start: long ? from : 0, end: long ? from + PMAX : undefined, cover: cover >= 0 ? cover : undefined, at: at || undefined, quality: pq });
       if (dr) cmDrafts.del(dr.id);
       const dc = $('#pb-dc', m.el).getAttribute('aria-pressed') === 'true';
       off(); m.close(); if (window.rwSpin) rwSpin();

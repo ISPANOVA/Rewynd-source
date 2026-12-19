@@ -1279,7 +1279,7 @@ app.whenReady().then(async () => {
     if (!!st.active === proWas) return; proWas = !!st.active;
     const s = settings.load(); // the recorder uses more than the free limit only with Pro: restart it when that changes what it records
     const tall = s.resolution === 'native' ? Math.max(0, ...screen.getAllDisplays().map((d) => Math.round(d.size.height * d.scaleFactor))) : Number(s.resolution) || 0;
-    if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate || tall > pro.FREE.height)) recorder.restart(500);
+    if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate || tall > pro.FREE.height || Number(s.fps) > pro.FREE.fps)) recorder.restart(500);
   } });
   move.init(() => cloudCfg);
   setTimeout(() => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {}), 6000);

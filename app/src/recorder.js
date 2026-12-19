@@ -18,6 +18,7 @@ const settingsAll = require('./settings');
 function freeHeight(s) {
   if (!s || require('./pro').active()) return s;
   const lim = require('./pro').FREE.height;
+  if (Number(s.fps) > require('./pro').FREE.fps) s = { ...s, fps: require('./pro').FREE.fps }; // 1.3.11: 120 fps and up are Pro
   if (s.resolution === 'native') {
     let tall = 0; try { const { screen: scr } = require('electron'); tall = Math.max(0, ...scr.getAllDisplays().map((d) => Math.round(d.size.height * d.scaleFactor))); } catch {}
     return tall > lim ? { ...s, resolution: String(lim) } : s;

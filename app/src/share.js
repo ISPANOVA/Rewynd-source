@@ -125,7 +125,7 @@ async function uploadExternal(file, onProgress) {
 /** Upload a clip and get a public share link. Big clips are compressed first so they fit the free limits. */
 // 1.3.8 Qumrh Pro: the clip goes to the player's own cloud — the original quality, no mark, kept until they delete it.
 // Big files go up in pieces (the server takes up to ~100 MB per request).
-async function cloudUpload(file, { title, onProgress, onStage } = {}) {
+async function cloudUpload(file, { title, onProgress, onStage, bare } = {}) {
   const community = require('./community');
   const meta = await library.probe(file).catch(() => ({}));
   const size = fs.statSync(file).size, name = title || path.basename(file, '.mp4');
@@ -149,6 +149,7 @@ async function cloudUpload(file, { title, onProgress, onStage } = {}) {
   r = await request(`${CLOUD}/api/s/cloud/${st.id}/finish`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ parts }) });
   const fin = r.json(); if (r.status !== 200 || !fin || !fin.url) throw new Error((fin && fin.error) || `cloud ${r.status}`);
   const result = { ...fin, deleteToken: st.deleteToken, expires: 0, cloud: true };
+  if (bare) return result; // 1.3.11: a full-quality post — the post itself gets its picture
   result.poster = await sendPoster(result, file);
   library.update(path.basename(file), { share: result });
   return result;
@@ -300,4 +301,4 @@ function copyFile(file) {
   return bin.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Set-Clipboard -Path '${file.replace(/'/g, "''")}'`], { timeout: 8000 });
 }
 
-module.exports = { begin, isCancelled, hookInfo, cancel, openDiscord, upload, unshare, discord, social, copyFile, config, cloud, request };
+module.exports = { begin, isCancelled, hookInfo, cancel, openDiscord, upload, cloudUpload, unshare, discord, social, copyFile, config, cloud, request };

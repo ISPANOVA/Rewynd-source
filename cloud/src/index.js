@@ -54,6 +54,8 @@ async function cleanup(env) {
   // 1.3.8 Pro cloud: when Pro ends (3 days after its date) the clips stay 30 more days, then go like any link;
   // an upload left unfinished for a day is dropped
   await env.DB.prepare("UPDATE clips SET keep = 0, expires = ? WHERE keep = 1 AND COALESCE(pend, '') = '' AND uid IN (SELECT id FROM users WHERE COALESCE(pro_until, 0) < ?)").bind(t + 30 * 864e5, t - 3 * 864e5).run().catch(() => {});
+  // 1.3.11: full-quality posts of an account whose Pro ended over a month ago join the shared space (may make room like any post)
+  await env.DB.prepare('UPDATE posts SET hq = 0 WHERE hq = 1 AND uid IN (SELECT id FROM users WHERE COALESCE(pro_until, 0) < ?)').bind(t - 33 * 864e5).run().catch(() => {});
   const stale = await env.DB.prepare("SELECT id, r2key, pend FROM clips WHERE COALESCE(pend, '') != '' AND created < ? LIMIT 100").bind(t - 864e5).all().catch(() => ({ results: [] }));
   for (const c of stale.results || []) { if (env.CLIPS) await env.CLIPS.resumeMultipartUpload(c.r2key, c.pend).abort().catch(() => {}); await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(c.id).run(); }
   const { results } = await env.DB.prepare('SELECT id, r2key FROM clips WHERE expires < ? LIMIT 500').bind(t).all();

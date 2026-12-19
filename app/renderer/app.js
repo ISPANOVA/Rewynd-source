@@ -544,8 +544,14 @@ function bindClipCards(root) {
     if (c.type === 'video') {
       let hv = null, tm = null; const th = $('.thumb', el);
       el.onmouseenter = () => { tm = setTimeout(() => { if (!th) return; hv = document.createElement('video'); hv.className = 'hov'; hv.muted = true; hv.loop = true; hv.playsInline = true; hv.src = c.url; hv.currentTime = Math.min(2, (c.duration || 4) / 4); th.appendChild(hv); if (!$('.hov-bar', th)) th.insertAdjacentHTML('beforeend', '<span class="hov-bar"><i></i></span>'); hv.ontimeupdate = () => { const b = $('.hov-bar i', th); if (b && hv && hv.duration) b.style.width = (hv.currentTime / hv.duration) * 100 + '%'; }; hv.play().catch(() => {}); requestAnimationFrame(() => { if (hv) { hv.classList.add('on'); th.classList.add('hovp'); } }); }, 350); };
-      // moving across the picture scrubs through the clip (like YouTube)
-      let sq = 0; th.onmousemove = (e) => { if (!hv || !hv.duration || sq) return; sq = requestAnimationFrame(() => { sq = 0; if (!hv) return; const r = th.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); hv.currentTime = f * hv.duration; }); };
+      // 1.3.11: the picture just plays; only dragging on the bar at the bottom moves through the clip
+      th.addEventListener('pointerdown', (e) => {
+        const bar = e.target.closest('.hov-bar'); if (!bar || !hv || !hv.duration) return;
+        e.preventDefault(); e.stopPropagation(); bar.setPointerCapture(e.pointerId); bar.classList.add('drag');
+        const seek = (ev) => { if (!hv || !hv.duration) return; const r = bar.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); hv.currentTime = f * hv.duration; const b = $('i', bar); if (b) b.style.width = f * 100 + '%'; };
+        seek(e); bar.onpointermove = seek; bar.onpointerup = () => { bar.onpointermove = null; bar.classList.remove('drag'); bar.dataset.dragged = '1'; setTimeout(() => { delete bar.dataset.dragged; }, 50); };
+      });
+      th.addEventListener('click', (e) => { if (e.target.closest('.hov-bar')) { e.stopPropagation(); e.preventDefault(); } }, true);
       el.onmouseleave = () => { clearTimeout(tm); th.classList.remove('hovp'); if (hv) { const x = hv; hv = null; x.classList.remove('on'); setTimeout(() => { x.pause(); x.removeAttribute('src'); x.load(); x.remove(); }, 160); } };
     }
     el.onclick = (e) => {
@@ -764,7 +770,7 @@ function renderLibrary() {
         <button class="btn sm ${S.selecting ? 'brass' : 'ghost'}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
         <button class="btn sm ghost" id="lib-sess">${icon('i-list')} ${t('ss_list')}</button>
         <button class="btn sm ghost lib-rcp" id="lib-recap">✦ ${t('rc_btn')}</button>
-        <button class="btn sm ghost" id="lib-cloud"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg> ${S.settings.language === 'en' ? 'My cloud' : 'سحابتي'}${S.pro && S.pro.active ? '' : ' <span class="pro-tag">PRO</span>'}</button>
+        <button class="btn sm ghost" id="lib-cloud"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg> ${S.settings.language === 'en' ? 'My cloud' : 'سحابتي'}</button>
         <button class="btn sm ghost" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button>
         <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
       </div></div>
@@ -808,7 +814,7 @@ function renderLibrary() {
   $('#lib-import').onclick = () => importFlow(false);
   $('#lib-sess').onclick = () => openSessions();
   $('#lib-recap').onclick = () => openRecap();
-  $('#lib-cloud').onclick = () => (S.pro && S.pro.active ? cloudOpen() : proOpen('cloud'));
+  $('#lib-cloud').onclick = () => cloudOpen(); // 1.3.11: the cloud page itself explains what it is (and Pro, when needed)
   $('#lib-dur').onchange = (e) => { S.libDur = e.target.value; renderLibrary(); };
   $('#lib-sort').onchange = (e) => { S.libSort = e.target.value; renderLibrary(); };
   $$('[data-vm]').forEach((b) => (b.onclick = () => { S.libView = b.dataset.vm; try { localStorage.setItem('libView', S.libView); } catch {} renderLibrary(); }));
@@ -1266,7 +1272,7 @@ async function renderSettings() {
       ${setting(t('s_what'), t('s_what_d'), `<button class="h-src" id="s-what">${icon(SRC[s.captureMode || 'screen'])}<span><b>${esc(srcLabel())}</b></span><em>${t('hm_change')}</em></button>`)}
       ${setting(t('s_mode'), '', `<select id="s-mode">${opt('separate', s.monitorMode, t('s_mode_sep'))}${opt('combined', s.monitorMode, t('s_mode_comb'))}</select>`)}
       ${setting(t('s_buffer'), t('s_buffer_d'), `<select id="s-buf">${[30, 60, 120, 300, 600, 900, 1200].map((x) => opt(x, s.bufferSeconds, durTxt(x))).join('')}${[1800, 2700, 3600].map((x) => opt(x, s.bufferSeconds, proTxt(durTxt(x)))).join('')}</select>`)}
-      ${setting(t('s_fps'), `<span id="fps-warn" class="${Number(s.fps) >= 60 ? 'warn' : ''}">${Number(s.fps) >= 60 ? t('fps_warn') : t('fps_d')}</span>`, `<select id="s-fps">${[30, 60, 120, 144, 240].map((x) => opt(x, s.fps, x)).join('')}</select>`)}
+      ${setting(t('s_fps'), `<span id="fps-warn" class="${Number(s.fps) >= 60 ? 'warn' : ''}">${Number(s.fps) >= 60 ? t('fps_warn') : t('fps_d')}</span>`, `<select id="s-fps">${[30, 60].map((x) => opt(x, s.fps, x)).join('')}${[120, 144, 240].map((x) => opt(x, s.fps, proTxt(String(x)))).join('')}</select>`)}
       ${setting(t('s_res'), proOn() ? '' : `<span class="pro-note">${S.settings.language === 'en' ? 'Free: up to 1080p (a taller screen is recorded at 1080p). 1440p and 4K come with Pro.' : 'المجاني لحد 1080p (الشاشة الأعلى بتتسجل 1080p). 1440p و4K مع Pro.'}</span>`, `<select id="s-res">${opt('native', s.resolution, t('native'))}${opt('1440', s.resolution, proTxt('1440p'))}${['1080', '720'].map((x) => opt(x, s.resolution, x + 'p')).join('')}</select>`)}
       ${setting(t('s_vfmt'), `<span id="vfmt-note">${vfmtNote()}</span>`, `<select id="s-vfmt">${['h264', 'hevc', 'av1'].map((k) => `<option value="${k}" ${(s.videoFormat || 'h264') === k ? 'selected' : ''} ${vfmtPlays(k) ? '' : 'disabled'}>${t('vf_' + k)}</option>`).join('')}</select>`)}
       ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, proTxt(x + ' Mbps'))).join('')}</select>`)}
@@ -1339,7 +1345,7 @@ async function renderSettings() {
     if (!mons.length) return;
     m.classList.toggle('on'); saveSettings({ monitors: mons });
   }));
-  const PRO_OVER = { bufferSeconds: 1200, bitrate: 60 }; // 1.3.8: above these, Qumrh Pro
+  const PRO_OVER = { bufferSeconds: 1200, bitrate: 60, fps: 60 }; // 1.3.8: above these, Qumrh Pro (1.3.11: and 120 fps and up)
   const bindSel = (id, key, num) => { const el = $('#' + id); if (el) el.onchange = (e) => {
     const v = num ? Number(e.target.value) : e.target.value;
     if (!proOn() && ((PRO_OVER[key] && v > PRO_OVER[key]) || (key === 'resolution' && v === '1440'))) { e.target.value = String(S.settings[key]); proOpen(key); return; }
