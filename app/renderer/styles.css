@@ -4537,7 +4537,7 @@ html .pf3-stats > * { padding: 0; border: 0; background: none; border-radius: 0;
 .pm-code .pro-code { margin-top: -4px; padding: 10px 12px; border-radius: 12px; background: rgba(255,201,60,.05); border: 1px solid rgba(255,201,60,.18); }
 .pm-code .pro-code .lnk { color: #ffc93c; text-decoration: none; font-weight: 600; font-size: 13px; }
 /* 1.4.2: while a long recording runs, its button is a red square: the one that stops it */
-.h-left .h-acts #btn-rec.red { background: rgba(255,77,77,.12); border-color: rgba(255,77,77,.45); }
-.h-left .h-acts #btn-rec.red svg { color: #ff3b3b; width: 18px; height: 18px; animation: recsq 1.6s ease-in-out infinite; }
+#btn-rec.btn.red, #btn-rec.btn.red:hover { background: rgba(255,59,59,.1) !important; border-color: rgba(255,59,59,.5) !important; box-shadow: none !important; }
+#btn-rec.btn.red svg { color: #ff3b3b !important; width: 18px; height: 18px; animation: recsq 1.6s ease-in-out infinite; }
 @keyframes recsq { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .h-left .h-acts #btn-rec.red svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #btn-rec.btn.red svg { animation: none; } }
