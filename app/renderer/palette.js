@@ -12,7 +12,7 @@ function palActions() {
   acts.push(
     { k: 'act', ic: 'i-cam', t: PT('لقطة شاشة', 'Take a screenshot'), hint: s.screenshotHotkey || '', run: () => call('rec:screenshot').then(() => flash(t('saved'))) },
     { k: 'act', ic: 'i-full', t: PT('صوّر جزءًا من الشاشة', 'Capture part of the screen'), hint: s.regionHotkey || '', run: () => call('rec:region') },
-    { k: 'act', ic: 'i-rec', t: rec ? PT('أوقف التسجيل الطويل', 'Stop the long recording') : PT('ابدأ تسجيلًا طويلًا', 'Start a long recording'), hint: s.recordHotkey || '', run: () => call('rec:toggleRecord'), off: !st.running && !rec },
+    { k: 'act', ic: rec ? 'i-recstop' : 'i-rec', t: rec ? PT('أوقف التسجيل الطويل', 'Stop the long recording') : PT('ابدأ تسجيلًا طويلًا', 'Start a long recording'), hint: s.recordHotkey || '', run: () => call('rec:toggleRecord'), off: !st.running && !rec },
     { k: 'act', ic: st.running ? 'i-pause' : 'i-play', t: st.running ? PT('أوقف التسجيل في الخلفية', 'Pause instant replay') : PT('شغّل التسجيل في الخلفية', 'Start instant replay'), run: async () => { S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); } },
     { k: 'act', ic: 'i-folder', t: PT('افتح مجلد اللقطات', 'Open the clips folder'), run: () => call('lib:openFolder') },
     { k: 'act', ic: 'i-up', t: PT('انشر لقطة', 'Post a clip'), run: () => { go('home'); setTimeout(() => { if (typeof cmPickClip === 'function') cmPickClip(); }, 250); } },

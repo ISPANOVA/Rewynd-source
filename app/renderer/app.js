@@ -477,7 +477,7 @@ function renderHome(full) {
         </div>
         <div class="hr-acts">
           <button class="btn ${st.running ? '' : 'brass'}" id="btn-buffer" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
-          <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon('i-rec')}</button>
+          <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon(st.recording ? 'i-recstop' : 'i-rec')}</button>
           ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
           <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
         </div>

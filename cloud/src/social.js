@@ -1659,7 +1659,7 @@ export async function socialPage(req, env, url) {
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
-      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-7.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
+      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-8.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
   if ((m = /^\/i\/([A-Za-z0-9]{4,12})$/.exec(p)) && req.method === 'GET') return invitePage(env, url, m[1].toUpperCase());
@@ -1669,7 +1669,7 @@ export async function socialPage(req, env, url) {
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-7.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-8.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
   if (m[1] === 'x') { title = 'Explore game clips — Qumrh'; desc = 'Every game clip on Qumrh: scroll them like reels, or pick a game and browse its clips.'; }
   else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
   else if (m[1] === 'u') {
