@@ -443,6 +443,8 @@ async function handle(req, env, ctx) {
 
       if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
       if ((p === '/ar' || p === '/en') && req.method === 'GET') return seoPage(req, env, url, p.slice(1));
+      // search engine ownership proofs (Google Search Console)
+      if (p === '/google6512407e48302d59.html') return new Response('google-site-verification: google6512407e48302d59.html', { headers: { 'content-type': 'text/html; charset=utf-8' } });
       if (p === '/llms.txt') return new Response(LLMS(url.origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/sitemap.xml') return new Response(sitemap(url.origin), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
