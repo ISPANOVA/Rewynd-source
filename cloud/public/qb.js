@@ -20,7 +20,7 @@ function lvBadge(lv, size = 26, cls = '') {
     <text x="16" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="800" fill="#fff" style="font-family:inherit;letter-spacing:-.02em">${lv}</text></svg>`;
 }
 
-const TROPHY = { 1: ['أول لقطة', 'First clip', '#d08a4e'], 5: ['بداية الحكاية', 'Getting started', '#c3ccd8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#2fd6b5'],
+const TROPHY = { 1: ['أول لقطة', 'First clip', '#d08a4e'], 5: ['بداية الحكاية', 'Getting started', '#c3ccd8'], 10: ['جامع اللقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#2fd6b5'],
   50: ['صانع لحظات', 'Moment maker', '#38c8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b06bff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff4fb8'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ff5b3a'] };
 let TRN = 0;
 function trophyIcon(lv, size = 44, locked) {
@@ -68,26 +68,26 @@ function proMark(tier) {
 const TIER_N = { rec: ['تسجيل', 'Rec'], clip: ['لقطة', 'Clip'], replay: ['إعادة', 'Replay'], spotlight: ['سبوتلايت', 'Spotlight'], montage: ['مونتاج', 'Montage'], director: ['المخرج', 'Director'], legend: ['أسطورة', 'Legend'], timeless: ['خالد', 'Timeless'] };
 const ACH_TIER = { bronze: ['#d08a4e', 'برونزي', 'Bronze'], silver: ['#c3ccd8', 'فضي', 'Silver'], gold: ['#ffc93c', 'ذهبي', 'Gold'], legend: ['#b06bff', 'أسطوري', 'Legend'] };
 const ACH_META = {
-  first_post: ['أول بوست', 'First post', 'انشر أول لقطة لك', 'Post your first clip', 'film'],
+  first_post: ['أول منشور', 'First post', 'انشر أول لقطة لك', 'Post your first clip', 'film'],
   posts_10: ['صانع محتوى', 'Creator', 'انشر {n} لقطات', 'Post {n} clips', 'film'],
-  posts_50: ['ماكينة لقطات', 'Clip machine', 'انشر {n} لقطة', 'Post {n} clips', 'film'],
+  posts_50: ['آلة اللقطات', 'Clip machine', 'انشر {n} لقطة', 'Post {n} clips', 'film'],
   posts_200: ['أسطورة الأرشيف', 'Archive legend', 'انشر {n} لقطة', 'Post {n} clips', 'crown'],
-  likes_100: ['محبوب', 'Loved', 'اجمع {n} لايك على لقطاتك', 'Get {n} likes on your clips', 'heart'],
-  likes_1000: ['نجم المجتمع', 'Community star', 'اجمع {n} لايك على لقطاتك', 'Get {n} likes on your clips', 'heart'],
-  views_1000: ['متشاف', 'Getting seen', '{n} مشاهدة على لقطاتك', '{n} views on your clips', 'eye'],
-  views_10000: ['ترند', 'Trending', '{n} مشاهدة على لقطاتك', '{n} views on your clips', 'eye'],
+  likes_100: ['محبوب', 'Loved', 'اجمع {n} إعجاب على لقطاتك', 'Get {n} likes on your clips', 'heart'],
+  likes_1000: ['نجم المجتمع', 'Community star', 'اجمع {n} إعجاب على لقطاتك', 'Get {n} likes on your clips', 'heart'],
+  views_1000: ['مشاهَد', 'Getting seen', '{n} مشاهدة على لقطاتك', '{n} views on your clips', 'eye'],
+  views_10000: ['رائج', 'Trending', '{n} مشاهدة على لقطاتك', '{n} views on your clips', 'eye'],
   games_5: ['متعدد المواهب', 'All-rounder', 'لقطات من {n} ألعاب مختلفة', 'Clips from {n} different games', 'pad'],
   fans_10: ['أول جمهور', 'First fans', '{n} متابعين', '{n} followers', 'people'],
   fans_100: ['مؤثر', 'Influencer', '{n} متابع', '{n} followers', 'people'],
   talk_25: ['اجتماعي', 'Social', 'اكتب {n} تعليق', 'Write {n} comments', 'chat'],
-  montage: ['المخرج', 'Director', 'اعمل أول مونتاج', 'Make your first montage', 'stack'],
-  vertical: ['تيك توكر', 'Shorts maker', 'اعمل أول فيديو طولي', 'Make your first vertical video', 'phone'],
+  montage: ['المخرج', 'Director', 'أنشئ أول مونتاج', 'Make your first montage', 'stack'],
+  vertical: ['تيك توكر', 'Shorts maker', 'أنشئ أول فيديو طولي', 'Make your first vertical video', 'phone'],
   editor: ['المونتير', 'Editor', 'عدّل لقطة واحفظها', 'Edit and save a clip', 'cut'],
-  streak_7: ['أسبوع نار', 'Week on fire', 'العب {n} أيام ورا بعض', 'Play {n} days in a row', 'flame'],
-  streak_30: ['مدمن', 'No days off', 'العب {n} يوم ورا بعض', 'Play {n} days in a row', 'flame'],
-  invite_1: ['جاب صاحبه', 'Brought a friend', 'ادعُ صاحب يعمل حساب بكودك', 'Invite a friend who signs up with your code', 'gift'],
-  invite_10: ['قائد الشلة', 'Squad leader', 'ادعُ {n} أصحاب', 'Invite {n} friends', 'gift'],
-  invited: ['جه بدعوة', 'Invited', 'ادخل بكود دعوة من صاحبك', 'Join with a friend’s invite code', 'gift'],
+  streak_7: ['أسبوع ناري', 'Week on fire', 'العب {n} أيام متتالية', 'Play {n} days in a row', 'flame'],
+  streak_30: ['مثابر', 'No days off', 'العب {n} يومًا متتاليًا', 'Play {n} days in a row', 'flame'],
+  invite_1: ['أحضر صديقه', 'Brought a friend', 'ادعُ صديقًا ينشئ حسابًا بكودك', 'Invite a friend who signs up with your code', 'gift'],
+  invite_10: ['قائد المجموعة', 'Squad leader', 'ادعُ {n} أصدقاء', 'Invite {n} friends', 'gift'],
+  invited: ['انضم بدعوة', 'Invited', 'انضم بكود دعوة من صديقك', 'Join with a friend’s invite code', 'gift'],
 };
 const GLYPH = {
   film: '<rect x="22" y="23" width="20" height="17" rx="2.5" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M29 28v7l6-3.5z" fill="#fff"/>',

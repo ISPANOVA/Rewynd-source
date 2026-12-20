@@ -221,7 +221,7 @@ async function cmNotes() {
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
         : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="pgem t-clip">${proMark('clip')}</span></span><span class="nt-tx"><span>${n.body === 'life' ? AL('هدية: Qumrh Pro مدى الحياة 🎁', 'A gift: Qumrh Pro for life 🎁') : AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
-        : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${AL(`<b>${nameHtml(n.user)}</b> عمل حساب بكود دعوتك — خدتوا ${esc(n.body)} نقطة انتو الاتنين`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`)}</span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${AL(`<b>${nameHtml(n.user)}</b> أنشأ حسابًا بكود دعوتك، وحصل كل منكما على ${esc(n.body)} نقطة`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'react' ? `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)} ${[n.body, ...n.more.map(() => '')].filter(Boolean).slice(0, 1).map((e) => `<i class="nt-rx">${REACT[e] || ''}</i>`).join('')}</span><em>${ago(n.created)}</em></span>`
@@ -669,7 +669,7 @@ const cmCommentHtml = (c, isReply) => `<div class="cm-c ${isReply ? 'rp' : ''} $
 
 // ---------- profile ----------
 // ---------- trophies: earned by the number of clips posted (kept once earned) ----------
-const TROPHY = { 1: ['أول لقطة', 'First clip', '#d08a4e'], 5: ['بداية الحكاية', 'Getting started', '#c3ccd8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#2fd6b5'],
+const TROPHY = { 1: ['أول لقطة', 'First clip', '#d08a4e'], 5: ['بداية الحكاية', 'Getting started', '#c3ccd8'], 10: ['جامع اللقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#2fd6b5'],
   50: ['صانع لحظات', 'Moment maker', '#38c8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b06bff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff4fb8'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ff5b3a'] };
 const trophyName = (lv) => (TROPHY[lv] ? TROPHY[lv][S.settings.language === 'en' ? 1 : 0] : String(lv));
 // a lens: a metal ring in the trophy's colour with the shutter blades, and how many clips it took in the middle
@@ -704,10 +704,10 @@ function trophyList(u) {
     <div class="trm-hero">${trophyIcon(top ? top.level : t.list[0].level, 84, !top)}<div>
       <b>${top ? esc(trophyName(top.level)) : en ? 'No trophy yet' : 'لا يوجد تروفي بعد'}</b>
       <span>${u.isMe ? (en ? `You posted ${clipsW(t.clips)}` : `نشرت ${clipsW(t.clips)}`) : (en ? `${clipsW(t.clips)} posted` : `نشر ${clipsW(t.clips)}`)} · ${got.length}/${t.list.length}</span></div></div>
-    ${next ? `<div class="trm-next"><div class="trm-bar"><i style="width:${pct}%"></i></div><span>${en ? `${clipsW(left)} left for <b>${esc(trophyName(next.level))}</b>` : `باقي ${clipsW(left)} على <b>«${esc(trophyName(next.level))}»</b>`}</span></div>`
+    ${next ? `<div class="trm-next"><div class="trm-bar"><i style="width:${pct}%"></i></div><span>${en ? `${clipsW(left)} left for <b>${esc(trophyName(next.level))}</b>` : `بقي ${clipsW(left)} على <b>«${esc(trophyName(next.level))}»</b>`}</span></div>`
       : `<div class="trm-next"><span>${en ? 'Every trophy earned!' : 'جمعت كل التروفيهات!'}</span></div>`}
     <div class="trm-list">${t.list.map((x) => `<div class="trm-row ${x.got ? 'got' : ''}">${trophyIcon(x.level, 40, !x.got)}<div class="trm-tx"><b>${esc(trophyName(x.level))}</b><span>${en ? `Post ${clipsW(x.level)}` : `انشر ${clipsW(x.level)}`}</span></div>
-      <em>${x.got ? `<i class="trm-ok">✓</i>${x.at ? when(x.at) : ''}` : en ? `${clipsW(x.level - t.clips)} left` : `باقي ${clipsW(x.level - t.clips)}`}</em></div>`).join('')}</div>
+      <em>${x.got ? `<i class="trm-ok">✓</i>${x.at ? when(x.at) : ''}` : en ? `${clipsW(x.level - t.clips)} left` : `بقي ${clipsW(x.level - t.clips)}`}</em></div>`).join('')}</div>
     </div>`);
   m.el.classList.add('trm-modal');
 }
@@ -720,7 +720,7 @@ function cmLevel(u) {
   if (L.level < 999 && ups[ups.length - 1] !== 999 && ups.length < 6 && L.level >= 900) ups.push(999);
   const m = modal(`<div class="lvm"><div class="lvm-h">${lvBadge(L.level, 76, 'big')}<div><b>${cmT('lv_h').replace('{n}', L.level)}</b><span class="num">${nfmt(L.xp)} ${cmT('pts')}</span></div></div>
     ${L.level < 999 ? `<div class="trm-next"><div class="trm-bar" style="--bc:${lvCol(L.level)}"><i style="width:${pct}%"></i></div><span>${cmT('lv_left').replace('{n}', `<b class="num">${nfmt(Math.max(0, L.to - L.xp))}</b>`).replace('{l}', L.level + 1)}</span></div>` : `<div class="trm-next"><span>${en ? 'The highest level!' : 'أعلى مستوى!'}</span></div>`}
-    ${ups.length ? `<h4>${en ? 'Looks still to come' : 'الأشكال الجاية'}</h4><div class="lvm-up">${ups.map((l) => `<span>${lvBadge(l, 40)}<em class="num">${en ? 'Lv' : 'مستوى'} ${l}</em></span>`).join('')}</div>` : ''}
+    ${ups.length ? `<h4>${en ? 'Looks still to come' : 'الأشكال القادمة'}</h4><div class="lvm-up">${ups.map((l) => `<span>${lvBadge(l, 40)}<em class="num">${en ? 'Lv' : 'مستوى'} ${l}</em></span>`).join('')}</div>` : ''}
     <h4>${cmT('lv_how')}</h4><div class="lvm-l">${row('post', 20)}${row('like', 2)}${row('comment', 3)}${row('react', 1)}${row('out', 1)}</div>
     <p class="hint">${cmT('lv_frames')}</p>${CM.me && CM.me.owner && typeof adBadges === 'function' ? `<button class="btn sm ghost lvm-own" id="lvm-own">${en ? 'Edit level & achievements' : 'عدّل المستوى والإنجازات'}</button>` : ''}</div>`);
   m.el.classList.add('lvm-modal');
@@ -794,7 +794,7 @@ async function cmProfile(handle) {
             <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
             <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
           </div>
-          <div class="pf2-acts">${u.isMe ? `${achShowcaseEmpty(u) ? `<button class="btn ic" id="pf-scedit" title="${AL('اعرض أحسن إنجازاتك ولقطة مميزة', 'Show off your best achievements and a featured clip')}">✦</button>` : ''}<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
+          <div class="pf2-acts">${u.isMe ? `${achShowcaseEmpty(u) ? `<button class="btn ic" id="pf-scedit" title="${AL('اعرض أفضل إنجازاتك ولقطة مميزة', 'Show off your best achievements and a featured clip')}">✦</button>` : ''}<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
             : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
         ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : ''}
@@ -1404,7 +1404,7 @@ function ttErr(msg) {
   if (/slow down/.test(msg)) return L('أرسلت رسائل كثيرة بسرعة. انتظر قليلًا ثم أرسل.', 'Too many messages too fast. Wait a moment, then send.');
   if (/wait reply/.test(msg)) return L('أرسلت عدة رسائل. انتظر رد الفريق قبل أن ترسل المزيد.', 'You sent several messages. Wait for the team to reply before sending more.');
   if (/duplicate/.test(msg)) return L('أرسلت هذه الرسالة بالفعل.', 'You already sent this message.');
-  if (/one open/.test(msg)) return L('عندك تذكرة مفتوحة بالفعل. أكمل فيها، أو أغلقها قبل أن تفتح تذكرة جديدة.', 'You already have an open ticket. Carry on in it, or close it before opening a new one.');
+  if (/one open/.test(msg)) return L('لديك تذكرة مفتوحة بالفعل. أكمل فيها، أو أغلقها قبل أن تفتح تذكرة جديدة.', 'You already have an open ticket. Carry on in it, or close it before opening a new one.');
   if (/pictures only/.test(msg)) return L('يمكنك إرسال الصور فقط (JPG أو PNG أو WebP).', 'Only pictures can be sent (JPG, PNG or WebP).');
   if (/too big/.test(msg)) return L('الصورة كبيرة جدًا.', 'The picture is too big.');
   if (/closed/.test(msg)) return L('هذه التذكرة مغلقة.', 'This ticket is closed.');

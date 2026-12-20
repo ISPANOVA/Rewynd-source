@@ -14,8 +14,8 @@ const T = {
     nf_h: 'This clip is not available', nf_u: 'This player was not found', nf_s: 'It may have been removed, or it is private.', nf_s2: 'If it is for followers only, sign in to see it.',
     promo_b: 'Clip your games with Qumrh', promo_p: 'Free for Windows. Save the last minutes with a shortcut or a word, then post them here.', dl: 'Download free',
     slow: 'Slow down a little.', dup: 'You already said that.', ago_s: 'now', ago_m: 'm', ago_h: 'h', ago_d: 'd' },
-  ar: { gid_copied: 'اتنسخ:', explore: 'استكشف', ex_h: 'أفضل مقاطع <b>الأسبوع</b>', ex_none: 'لا توجد مقاطع منشورة هذا الأسبوع بعد. ارجع قريبًا.', ex_sub: 'أكثر مقاطع Qumrh مشاهدة وإعجابًا، والهاشتاجات التي يستخدمها اللاعبون.', ex_tags: 'هاشتاجات رائجة', ex_games: 'الألعاب', pinned_c: 'مثبّت', hashtag: 'هاشتاج', tag_n: '{n} مقطع', tag_none: 'لا توجد مقاطع بهذا الهاشتاج بعد', save: 'حفظ', saved: 'محفوظ', saved_ok: 'اتحفظ', unsaved: 'اتشال من المحفوظات', t_clips: 'المقاطع', t_saved: 'المحفوظات', no_saved: 'لم تحفظ مقاطع بعد', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
-    block_q: 'تحظر هذا الحساب؟ لن يرى ملفك أو مقاطعك، ولن يقدر يعلّق أو يتفاعل أو يتابعك.', blocked_h: 'حظرت هذا الحساب', muted: 'مكتوم', lv: 'المستوى', lv_left: 'باقي {n} نقطة على المستوى {l}',
+  ar: { gid_copied: 'نُسخ:', explore: 'استكشف', ex_h: 'أفضل مقاطع <b>الأسبوع</b>', ex_none: 'لا توجد مقاطع منشورة هذا الأسبوع بعد. ارجع قريبًا.', ex_sub: 'أكثر مقاطع Qumrh مشاهدة وإعجابًا، والهاشتاجات التي يستخدمها اللاعبون.', ex_tags: 'هاشتاجات رائجة', ex_games: 'الألعاب', pinned_c: 'مثبّت', hashtag: 'هاشتاج', tag_n: '{n} مقطع', tag_none: 'لا توجد مقاطع بهذا الهاشتاج بعد', save: 'حفظ', saved: 'محفوظ', saved_ok: 'حُفظ', unsaved: 'أُزيل من المحفوظات', t_clips: 'المقاطع', t_saved: 'المحفوظات', no_saved: 'لم تحفظ مقاطع بعد', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
+    block_q: 'تحظر هذا الحساب؟ لن يرى ملفك أو مقاطعك، ولن يستطيع التعليق أو التفاعل أو متابعتك.', blocked_h: 'حظرت هذا الحساب', muted: 'مكتوم', lv: 'المستوى', lv_left: 'بقي {n} نقطة على المستوى {l}',
     get: 'حمّل Qumrh مجانًا', privacy: 'الخصوصية', terms: 'الشروط', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', myprof: 'ملفي الشخصي',
     si_h: 'سجّل الدخول إلى Qumrh', si_s: 'استخدم الحساب نفسه الذي تستخدمه في برنامج Qumrh.', with_dc: 'المتابعة باستخدام Discord', with_g: 'المتابعة باستخدام Google', or: 'أو',
     user: 'اسم المستخدم', pass: 'كلمة المرور', go: 'دخول', code_h: 'افحص بريدك', code_s: 'اكتب الرمز المكوّن من 6 أرقام الذي أرسلناه إلى', code: 'الرمز', confirm: 'تأكيد', resend: 'إرسال رمز جديد',
@@ -24,7 +24,7 @@ const T = {
     like: 'إعجاب', share: 'نسخ الرابط', copied: 'تم نسخ الرابط', follow: 'متابعة', following: 'تتابعه', comments: 'التعليقات', c_ph: 'اكتب تعليقًا…', send: 'إرسال', reply: 'رد', del: 'حذف', replying: 'رد على', signin_c: 'سجّل الدخول لتعلّق وتعجب باللقطة',
     no_c: 'لا توجد تعليقات بعد. كن أول من يعلّق!', views: 'مشاهدة', likes: 'إعجاب', clips: 'اللقطات', followers: 'المتابِعون', following2: 'يتابع', likes2: 'الإعجابات', views2: 'المشاهدات', more: 'المزيد من', no_clips: 'لا توجد لقطات بعد',
     link_only: 'لا يرى هذه اللقطة إلا من معه الرابط', only_fol: 'للمتابعين فقط', only_me: 'هذه اللقطة تظهر لك أنت فقط',
-    nf_h: 'هذه اللقطة غير متاحة', nf_u: 'لم نجد هذا اللاعب', nf_s: 'ربما حُذفت، أو أنها خاصة.', nf_s2: 'لو كانت للمتابعين فقط، سجّل الدخول لتراها.',
+    nf_h: 'هذه اللقطة غير متاحة', nf_u: 'لم نجد هذا اللاعب', nf_s: 'ربما حُذفت، أو أنها خاصة.', nf_s2: 'إذا كانت للمتابعين فقط، سجّل الدخول لتراها.',
     promo_b: 'سجّل لقطات ألعابك مع Qumrh', promo_p: 'مجاني على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة، ثم انشرها هنا.', dl: 'حمّل مجانًا',
     slow: 'تمهّل قليلًا.', dup: 'كتبت هذا التعليق بالفعل.', ago_s: 'الآن', ago_m: 'د', ago_h: 'س', ago_d: 'ي' },
 };
@@ -32,9 +32,9 @@ const T = {
 Object.assign(T.en, { ex_all: 'Every clip', ex_allg: 'All', ex_reels: 'Reels', ex_grid: 'Grid', ex_none2: 'No clips here yet.', ex_sound: 'Sound', ex_open: 'Open', ex_keys: 'Scroll, or use ↑ ↓', ex_tip: 'Pick a game, or scroll the reels',
   lv_h: 'Level {n}', lv_how: 'How to earn points', lv_up: 'Looks still to come', lv_top: 'The highest level!', pts: 'pts', xp_post: 'Posting a clip', xp_like: 'A like on your clip', xp_comment: 'A comment on your clip', xp_react: 'A reaction on your clip', xp_out: 'Writing a comment',
   pro_since: 'Pro since {d} · {m}', pro_next: '{m} to {t}', pro_top: 'This is the highest mark', pro_day1: 'From day one', pro_after: 'After {m}', pro_left: '{m} left', pro_get: 'Get Qumrh — free', mo_lt: 'under a month' });
-Object.assign(T.ar, { ex_all: 'كل المقاطع', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لسه مفيش مقاطع هنا.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'انزل بالماوس أو ↑ ↓', ex_tip: 'اختار لعبة، أو قلّب في الريلز',
-  lv_h: 'مستوى {n}', lv_how: 'إزاي تجمع نقاط', lv_up: 'الأشكال الجاية', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'تنشر لقطة', xp_like: 'لايك على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'رياكشن على لقطتك', xp_out: 'تكتب تعليق',
-  pro_since: 'مشترك من {d} · {m}', pro_next: 'باقي {m} على {t}', pro_top: 'ده أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'باقي {m}', pro_get: 'حمّل Qumrh ببلاش', mo_lt: 'أقل من شهر' });
+Object.assign(T.ar, { ex_all: 'كل المقاطع', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد مقاطع هنا بعد.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'مرّر بالفأرة أو ↑ ↓', ex_tip: 'اختر لعبة، أو تصفّح الريلز',
+  lv_h: 'مستوى {n}', lv_how: 'كيف تجمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'تنشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'تكتب تعليقًا',
+  pro_since: 'مشترك منذ {d} · {m}', pro_next: 'بقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'بقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
 let lang = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') return q; const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
 const L = (k) => T[lang][k] || T.en[k] || k;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -218,7 +218,7 @@ async function pagePost() {
 }
 
 // trophies: earned by the number of clips posted
-const TR = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['صاحب لقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'], 50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
+const TR = { 1: ['أول لقطة', 'First clip', '#c98a52'], 5: ['بداية الحكاية', 'Getting started', '#b9bfc8'], 10: ['جامع اللقطات', 'Clip collector', '#ffc93c'], 25: ['عين الكاميرا', 'Camera eye', '#6fd6c8'], 50: ['صانع لحظات', 'Moment maker', '#7fa8ff'], 100: ['أسطورة الترجيع', 'Rewind legend', '#b98aff'], 250: ['ماستر Qumrh', 'Qumrh master', '#ff7a8a'], 500: ['خالد في الأرشيف', 'Hall of fame', '#ffe7a3'] };
 const trN = (lv) => (TR[lv] ? TR[lv][lang === 'ar' ? 0 : 1] : String(lv));
 const trIc = (lv, lk, sz = 40) => trophyIcon(lv, sz, lk); // the lens (same as the app)
 const trW = (k) => (lang === 'ar' ? `${k} ${k === 1 ? 'لقطة' : k === 2 ? 'لقطتين' : k <= 10 ? 'لقطات' : 'لقطة'}` : `${k} clip${k === 1 ? '' : 's'}`);
@@ -230,16 +230,14 @@ function trList(u) {
   const d = document.createElement('div'); d.className = 'dlg';
   d.innerHTML = `<div role="dialog" aria-modal="true" class="trm"><button class="x" type="button" aria-label="✕">✕</button>
     <div class="trm-h">${trIc(top ? top.level : t.list[0].level, !top, 72)}<div><b>${top ? e(trN(top.level)) : ar ? 'لا يوجد تروفي بعد' : 'No trophy yet'}</b><span>${ar ? `نشر ${trW(t.clips)}` : `${trW(t.clips)} posted`} · ${got.length}/${t.list.length}</span></div></div>
-    ${next ? `<div class="trm-n"><div class="trm-b"><i style="width:${pct}%"></i></div><span>${ar ? `باقي ${trW(next.level - t.clips)} على <b>«${e(trN(next.level))}»</b>` : `${trW(next.level - t.clips)} left for <b>${e(trN(next.level))}</b>`}</span></div>` : `<div class="trm-n"><span>${ar ? 'جمع كل التروفيهات!' : 'Every trophy earned!'}</span></div>`}
-    <div class="trm-l">${t.list.map((x) => `<div class="trm-r ${x.got ? 'got' : ''}">${trIc(x.level, !x.got, 38)}<div><b>${e(trN(x.level))}</b><span>${ar ? `انشر ${trW(x.level)}` : `Post ${trW(x.level)}`}</span></div><em>${x.got ? '<i>✓</i>' : ar ? `باقي ${trW(x.level - t.clips)}` : `${trW(x.level - t.clips)} left`}</em></div>`).join('')}</div></div>`;
+    ${next ? `<div class="trm-n"><div class="trm-b"><i style="width:${pct}%"></i></div><span>${ar ? `بقي ${trW(next.level - t.clips)} على <b>«${e(trN(next.level))}»</b>` : `${trW(next.level - t.clips)} left for <b>${e(trN(next.level))}</b>`}</span></div>` : `<div class="trm-n"><span>${ar ? 'جمع كل التروفيهات!' : 'Every trophy earned!'}</span></div>`}
+    <div class="trm-l">${t.list.map((x) => `<div class="trm-r ${x.got ? 'got' : ''}">${trIc(x.level, !x.got, 38)}<div><b>${e(trN(x.level))}</b><span>${ar ? `انشر ${trW(x.level)}` : `Post ${trW(x.level)}`}</span></div><em>${x.got ? '<i>✓</i>' : ar ? `بقي ${trW(x.level - t.clips)}` : `${trW(x.level - t.clips)} left`}</em></div>`).join('')}</div></div>`;
   document.body.appendChild(d);
   const close = () => d.remove(); $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); };
   document.addEventListener('keydown', function k(ev) { if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
 }
 // ---------- achievements on the profile (the same medals as in the app) ----------
-const ACHN = { first_post: ['أول بوست', 'First post'], posts_10: ['صانع محتوى', 'Creator'], posts_50: ['ماكينة لقطات', 'Clip machine'], posts_200: ['أسطورة الأرشيف', 'Archive legend'], likes_100: ['محبوب', 'Loved'], likes_1000: ['نجم المجتمع', 'Community star'],
-  views_1000: ['متشاف', 'Getting seen'], views_10000: ['ترند', 'Trending'], games_5: ['متعدد المواهب', 'All-rounder'], fans_10: ['أول جمهور', 'First fans'], fans_100: ['مؤثر', 'Influencer'], talk_25: ['اجتماعي', 'Social'], montage: ['المخرج', 'Director'],
-  vertical: ['تيك توكر', 'Shorts maker'], editor: ['المونتير', 'Editor'], streak_7: ['أسبوع نار', 'Week on fire'], streak_30: ['مدمن', 'No days off'], invite_1: ['جاب صاحبه', 'Brought a friend'], invite_10: ['قائد الشلة', 'Squad leader'], invited: ['جه بدعوة', 'Invited'] };
+const ACHN = Object.fromEntries(Object.entries(typeof ACH_META !== 'undefined' ? ACH_META : {}).map(([k, v]) => [k, [v[0], v[1]]])); // names from qb.js (generated from the app)
 const TIERC = { bronze: '#d08a4e', silver: '#c3ccd8', gold: '#ffc93c', legend: '#b98aff' };
 const achNm = (id) => (/^s\d{4}q\d$/.test(id) ? (lang === 'ar' ? 'الموسم ' : 'Season ') + ((Number(id.slice(1, 5)) - 2026) * 4 + Number(id.slice(6)) - 3) : (ACHN[id] || [id, id])[lang === 'ar' ? 0 : 1]);
 const medal = (id, tier) => achMedal(id, tier, 44); // the round medal (same as the app)
@@ -297,8 +295,8 @@ function dlg(html, cls) {
   $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); }; document.addEventListener('keydown', k);
   return d;
 }
-const moTxt = (m) => { const k = Math.floor(m); return k < 1 ? L('mo_lt') : lang === 'ar' ? (k === 1 ? 'شهر' : k === 2 ? 'شهرين' : k <= 10 ? `${k} شهور` : `${k} شهر`) : `${k} month${k > 1 ? 's' : ''}`; };
-const moLbl = (m) => (m % 12 ? moTxt(m) : lang === 'ar' ? (m === 12 ? 'سنة' : m === 24 ? 'سنتين' : `${m / 12} سنين`) : `${m / 12} year${m > 12 ? 's' : ''}`);
+const moTxt = (m) => { const k = Math.floor(m); return k < 1 ? L('mo_lt') : lang === 'ar' ? (k === 1 ? 'شهر' : k === 2 ? 'شهرين' : k <= 10 ? `${k} أشهر` : `${k} شهر`) : `${k} month${k > 1 ? 's' : ''}`; };
+const moLbl = (m) => (m % 12 ? moTxt(m) : lang === 'ar' ? (m === 12 ? 'سنة' : m === 24 ? 'سنتين' : `${m / 12} سنوات`) : `${m / 12} year${m > 12 ? 's' : ''}`);
 const dFmt = (t) => new Date(t).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 function lvDlg(Lv) {
   const pct = Math.max(3, Math.min(100, Math.round(((Lv.xp - Lv.from) / Math.max(1, Lv.to - Lv.from)) * 100)));

@@ -484,9 +484,9 @@ async function updatePresence() {
   presence.start(cfg.discordApp);
   const g = play ? ((games.byExe(play.exe) || {}).name || play.exe) : '';
   if (!g && !recorder.rec) { presence.set(null); return; } // only while playing (or recording): never a stale status
-  const buttons = [{ label: L('حمّل Qumrh ببلاش', 'Get Qumrh — free'), url: 'https://qumrh.com' }];
+  const buttons = [{ label: L('حمّل Qumrh مجانًا', 'Get Qumrh — free'), url: 'https://qumrh.com' }];
   if (meHandle) buttons.push({ label: L('لقطاتي', 'My clips'), url: `https://qumrh.com/@${encodeURIComponent(meHandle)}` });
-  presence.set({ details: g ? L(`بيلعب ${g}`, `Playing ${g}`) : L('بيسجّل فيديو', 'Recording a video'), state: recorder.running ? L('بيصوّر لقطاته بـ Qumrh', 'Clipping with Qumrh') : '', start: play ? play.since : (recorder.rec && recorder.rec.since) || Date.now(), buttons });
+  presence.set({ details: g ? L(`يلعب ${g}`, `Playing ${g}`) : L('يسجّل فيديو', 'Recording a video'), state: recorder.running ? L('يسجّل لقطاته بـ Qumrh', 'Clipping with Qumrh') : '', start: play ? play.since : (recorder.rec && recorder.rec.since) || Date.now(), buttons });
 }
 function startPlay(exe, byGame, exePath) {
   setTimeout(() => reportAct('play'), 60e3); // a minute in: a real game, not a flash

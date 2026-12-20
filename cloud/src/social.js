@@ -1617,7 +1617,7 @@ async function invitePage(env, url, code) {
   await schema(env);
   const u = await env.DB.prepare('SELECT name, handle, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
   const name = u ? u.name : 'Qumrh', av = u && u.avatar ? media(url.origin, u.avatar) : `${url.origin}/icon.png`;
-  const t = { ar: [`${u ? esc(u.name) : 'صاحبك'} بيدعوك لـ Qumrh`, 'سجّل أحلى لحظاتك في الألعاب ببلاش. اعمل حساب في البرنامج وحط الكود ده خلال أسبوع، وانتو الاتنين هتاخدوا نقاط وشارة.', 'حمّل Qumrh ببلاش', 'كود الدعوة', 'انسخ', 'اتنسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صاحبك» ← حط الكود'],
+  const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أجمل لحظاتك في الألعاب مجانًا. أنشئ حسابًا في البرنامج وأدخل هذا الكود خلال أسبوع، وسيحصل كل منكما على نقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← أدخل الكود'],
     en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
 <meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png">

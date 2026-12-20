@@ -12,7 +12,7 @@ const EL_STYLES = ['outline', 'shadow', 'box', 'neon', 'grad'];
 const EL_COLORS = ['#ffffff', '#ffd400', '#ff5b3a', '#ff3b6b', '#3bd1ff', '#6dff8a', '#b18cff', '#111111'];
 const EL_ANIMS = ['pop', 'fade', 'slide', 'side', 'none'];
 const EL_EMOJI = ['🔥', '😂', '💀', '😱', '👑', '💯', '🎯', '⚡', '😎', '🤯', '👀', '❤️', '🏆', '💥', '🙏', '🤡', '😭', '🫡', '🥶', '🐐', '🎮', '🔫', '🚗', '⭐'];
-const EL_BADGES = [['GG', '#ff5b3a'], ['EZ', '#3bd1ff'], ['ACE', '#ffb000'], ['CLUTCH', '#b18cff'], ['WOW', '#ff3b6b'], ['LOL', '#23c55e'], ['NO WAY', '#ff5b3a'], ['1v5', '#ffb000'], ['أسطوري', '#ffb000'], ['يا سلام', '#ff5b3a'], ['هههه', '#23c55e'], ['بطل', '#3bd1ff']];
+const EL_BADGES = [['GG', '#ff5b3a'], ['EZ', '#3bd1ff'], ['ACE', '#ffb000'], ['CLUTCH', '#b18cff'], ['WOW', '#ff3b6b'], ['LOL', '#23c55e'], ['NO WAY', '#ff5b3a'], ['1v5', '#ffb000'], ['أسطوري', '#ffb000'], ['رائع', '#ff5b3a'], ['هههه', '#23c55e'], ['بطل', '#3bd1ff']];
 const EL_RATES = [0.25, 0.5, 0.75, 1.5, 2, 3];
 const EL_FONTS_READY = (async () => {
   for (const [n, u, w] of [['QF Alex', 'fonts/Alexandria.ttf', '100 900'], ['QF Plex', 'fonts/IBMPlexSansArabic-SemiBold.ttf', '600'], ['QF Amiri', 'fonts/Amiri-Bold.ttf', '700']]) {

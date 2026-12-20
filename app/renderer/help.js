@@ -13,8 +13,8 @@ const HELP_IC = {
 const HELP_FAQ = () => [
   [HL('أين تُحفظ لقطاتي؟', 'Where are my clips saved?'), HL('في مجلد اللقطات الذي تختاره من الإعدادات ← التخزين. ومن المكتبة اضغط «فتح المجلد».', 'In the clips folder you pick in Settings → Storage. From the library, press “Open folder”.')],
   [HL('ضغطت الاختصار ولم تُحفظ لقطة', 'I pressed the shortcut and no clip was saved'), HL('تأكد أن التسجيل يعمل (نقطة خضراء أعلى الشاشة)، وأن الاختصار لا تستخدمه لعبة أو برنامج آخر. يمكنك تغييره من الإعدادات ← الأزرار.', 'Check that recording is on (green dot at the top) and that no game or app uses the same shortcut. You can change it in Settings → Hotkeys.')],
-  [HL('كارت الكابتشر يظهر أسود', 'My capture card shows black'), HL('أغلق أي برنامج آخر يستخدم الكارت، وفي البلايستيشن أوقف HDCP من الإعدادات ← النظام ← HDMI. ثم اختر الكارت من جديد من «مصدر التسجيل».', 'Close any other app using the card, and on PlayStation turn off HDCP in Settings → System → HDMI. Then pick the card again in the recording source.')],
-  [HL('لا يوجد صوت من كارت الكابتشر', 'No sound from my capture card'), HL('اختر الكارت من جديد من «مصدر التسجيل» واضغط حفظ، فيتعرّف البرنامج على جهاز الصوت الخاص به.', 'Pick the card again in the recording source and press Save, so Qumrh finds its own sound device.')],
+  [HL('كارت الالتقاط يظهر أسود', 'My capture card shows black'), HL('أغلق أي برنامج آخر يستخدم الكارت، وفي البلايستيشن أوقف HDCP من الإعدادات ← النظام ← HDMI. ثم اختر الكارت من جديد من «مصدر التسجيل».', 'Close any other app using the card, and on PlayStation turn off HDCP in Settings → System → HDMI. Then pick the card again in the recording source.')],
+  [HL('لا يوجد صوت من كارت الالتقاط', 'No sound from my capture card'), HL('اختر الكارت من جديد من «مصدر التسجيل» واضغط حفظ، فيتعرّف البرنامج على جهاز الصوت الخاص به.', 'Pick the card again in the recording source and press Save, so Qumrh finds its own sound device.')],
   [HL('اللعبة لا تظهر باسمها', 'My game doesn’t show by its name'), HL('يتعرّف Qumrh على اللعبة وهي في وضع ملء الشاشة. اللقطات من سطح المكتب أو البرامج الأخرى لا تُحسب لعبة.', 'Qumrh learns a game while it runs full screen. Clips from the desktop or other apps don’t count as a game.')],
   [HL('اللعبة تتقطع أثناء التسجيل', 'My game stutters while recording'), HL('قلّل الفريمات إلى 30 والدقة إلى 720p من الإعدادات ← التسجيل، وتأكد أن الترميز على كارت الشاشة (NVENC أو AMF أو QSV).', 'Lower to 30 fps and 720p in Settings → Recording, and make sure encoding uses the graphics card (NVENC, AMF or QSV).')],
 ];
@@ -31,7 +31,7 @@ async function renderHelp() {
     <section class="hp2-hero">
       <div class="hp2-hi">
         <span class="hp2-kick">${HL('الدعم', 'Support')}</span>
-        <h1>${HL('كيف نقدر نساعدك؟', 'How can we help?')}</h1>
+        <h1>${HL('كيف يمكننا مساعدتك؟', 'How can we help?')}</h1>
         <p>${HL('ابحث في الإجابات السريعة، أو كلّم فريق الدعم مباشرة وسيرد عليك داخل البرنامج.', 'Search the quick answers, or talk to the support team directly — they reply right here in the app.')}</p>
         <label class="hp2-q">${icon('i-search')}<input type="text" id="hp-q" placeholder="${HL('اكتب مشكلتك… مثلًا: صوت، شاشة سوداء، اختصار', 'Describe the problem… e.g. sound, black screen, shortcut')}"></label>
       </div>
@@ -196,7 +196,7 @@ async function helpMineList(paintOnly) {
       <i class="mt-dot st-${x.status}"></i><div class="tk-ib"><div class="tk-it"><b dir="auto">${esc(x.subject)}</b><em>${helpDate(x.updated)}</em></div>
       <p dir="auto">${x.last ? (x.answered ? `<span class="mt-who">${HL('الفريق:', 'Team:')}</span> ` : '') + esc(String(x.last).slice(0, 110)) : '&nbsp;'}</p>
       <div class="tk-im mt-im"><span class="mt-st st-${x.status}">${ST[x.status]}</span><span class="mt-k">${esc(K[x.kind] || '')}</span><span class="num mt-n">#${esc(x.id)}</span></div></div></button>`).join('')
-    || `<div class="tk-none">${HELP_IC.ticket}<b>${HL('لا توجد تذاكر بعد', 'No tickets yet')}</b><span>${HL('عندك مشكلة أو فكرة؟ افتح تذكرة ويرد عليك الفريق هنا.', 'A problem or an idea? Open a ticket and the team replies here.')}</span></div>`;
+    || `<div class="tk-none">${HELP_IC.ticket}<b>${HL('لا توجد تذاكر بعد', 'No tickets yet')}</b><span>${HL('لديك مشكلة أو فكرة؟ افتح تذكرة ويرد عليك الفريق هنا.', 'A problem or an idea? Open a ticket and the team replies here.')}</span></div>`;
   if (host.innerHTML !== html) host.innerHTML = html;
   if (!paintOnly) for (const x of MT.list.slice(0, 6)) if (!MT.cache[x.id]) call('cm:api', 'GET', `/api/s/tickets/${x.id}`).then((r) => (MT.cache[x.id] = r)).catch(() => {}); // open at once later
   $$('[data-mt]', host).forEach((b) => (b.onclick = () => { if (MT.sel === b.dataset.mt) return; MT.sel = b.dataset.mt; $$('.tk-item', host).forEach((y) => y.classList.toggle('on', y === b)); helpMinePane(); }));

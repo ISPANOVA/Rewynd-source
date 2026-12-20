@@ -61,7 +61,7 @@
   const q = new URLSearchParams(location.search), ar = q.get('lang') !== 'en';
   if (!ar) { document.documentElement.dir = 'ltr'; document.documentElement.lang = 'en'; }
   const T = ar
-    ? { h: 'جاري تحديث Qumrh', dl: 'تنزيل التحديث…', go: 'تجهيز التثبيت…', mb: 'ميجابايت', tl: 'نصيحة', tips: ['قل «ريويند» أثناء اللعب وتُحفظ آخر اللحظات.', 'أرسل اللقطة كرابط يعمل مباشرة داخل Discord.', 'حوّل أي لقطة إلى فيديو طولي لتيك توك وريلز وشورتس.', 'لكل صوت مسار خاص: اللعبة وأصحابك والمايك.'] }
+    ? { h: 'جاري تحديث Qumrh', dl: 'تنزيل التحديث…', go: 'تجهيز التثبيت…', mb: 'ميجابايت', tl: 'نصيحة', tips: ['قل «ريويند» أثناء اللعب وتُحفظ آخر اللحظات.', 'أرسل اللقطة كرابط يعمل مباشرة داخل Discord.', 'حوّل أي لقطة إلى فيديو طولي لتيك توك وريلز وشورتس.', 'لكل صوت مسار خاص: اللعبة وأصدقاؤك والميكروفون.'] }
     : { h: 'Updating Qumrh', dl: 'Downloading the update…', go: 'Getting the install ready…', mb: 'MB', tl: 'TIP', tips: ['Say “Rewind” while you play and the last moments are saved.', 'Send a clip as a link that plays right inside Discord.', 'Turn any clip into a vertical video for TikTok, Reels and Shorts.', 'Every voice gets its own track: the game, your friends and your mic.'] };
   const $ = (id) => document.getElementById(id);
   const from = q.get('from') || '', to = q.get('to') || '';

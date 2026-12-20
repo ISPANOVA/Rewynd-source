@@ -8,32 +8,32 @@ let movePoll = null;
 /** why: 'live' (the Store listing is out), 'update' (an update is waiting there), 'pro' (to buy Pro), 'arrived' (the Store version was opened) */
 async function moveOpen(why) {
   if (document.querySelector('.move-w')) return;
-  const head = why === 'update' ? ML('فيه تحديث جديد لـ Qumrh', 'A new Qumrh update is out')
-    : why === 'arrived' ? ML('نسخة المتجر جاهزة', 'The Store version is ready') : ML('Qumrh بقى على Microsoft Store', 'Qumrh is now on the Microsoft Store');
+  const head = why === 'update' ? ML('يتوفر تحديث جديد لـ Qumrh', 'A new Qumrh update is out')
+    : why === 'arrived' ? ML('نسخة المتجر جاهزة', 'The Store version is ready') : ML('Qumrh أصبح على Microsoft Store', 'Qumrh is now on the Microsoft Store');
   const m = modal(`<div class="move-w"><div class="move-hd"><span class="move-ic">${MS_IC}</span><div><h3>${head}</h3>
-      <p>${ML('من دلوقتي التحديثات بتنزل من متجر مايكروسوفت: البرنامج موقّع من مايكروسوفت وبيتحدّث لوحده.', 'From now on updates come from the Microsoft Store: Qumrh is signed by Microsoft and updates by itself.')}</p></div></div>
+      <p>${ML('من الآن تصل التحديثات من متجر مايكروسوفت: البرنامج موقّع من مايكروسوفت ويتحدّث تلقائيًا.', 'From now on updates come from the Microsoft Store: Qumrh is signed by Microsoft and updates by itself.')}</p></div></div>
     <ol class="move-steps">
-      <li data-s="1"><b>${ML('نزّل Qumrh من المتجر', 'Get Qumrh from the Store')}</b><span>${ML('بيفتح صفحة Qumrh في Microsoft Store، دوس «تثبيت» أو «Get».', "Opens Qumrh's page in the Microsoft Store — press Install (Get).")}</span></li>
-      <li data-s="2"><b>${ML('خلّص النقل', 'Finish the move')}</b><span>${ML('النسخة دي بتقفل وتتشال، ونسخة المتجر تفتح مكانها. لقطاتك وإعداداتك وحسابك زي ما هم.', 'This copy closes and removes itself, and the Store version opens in its place. Your clips, settings and account stay as they are.')}</span></li>
+      <li data-s="1"><b>${ML('حمّل Qumrh من المتجر', 'Get Qumrh from the Store')}</b><span>${ML('تُفتح صفحة Qumrh في Microsoft Store، اضغط «تثبيت» أو «Get».', "Opens Qumrh's page in the Microsoft Store — press Install (Get).")}</span></li>
+      <li data-s="2"><b>${ML('أكمل النقل', 'Finish the move')}</b><span>${ML('تُغلق هذه النسخة وتُزال، وتُفتح نسخة المتجر مكانها. تبقى لقطاتك وإعداداتك وحسابك كما هي.', 'This copy closes and removes itself, and the Store version opens in its place. Your clips, settings and account stay as they are.')}</span></li>
     </ol>
     <div class="hint" id="mv-msg"></div>
-    <div class="row end"><button class="btn sm" id="mv-later">${ML('بعدين', 'Later')}</button><button class="btn sm brass" id="mv-go">${MS_IC}<span>${ML('افتح Microsoft Store', 'Open Microsoft Store')}</span></button></div></div>`, { small: true });
+    <div class="row end"><button class="btn sm" id="mv-later">${ML('لاحقًا', 'Later')}</button><button class="btn sm brass" id="mv-go">${MS_IC}<span>${ML('افتح Microsoft Store', 'Open Microsoft Store')}</span></button></div></div>`, { small: true });
   const el = m.el;
   const step = (n) => el.querySelectorAll('.move-steps li').forEach((li) => { li.classList.toggle('on', Number(li.dataset.s) === n); li.classList.toggle('done', Number(li.dataset.s) < n); });
   const stop = () => { clearInterval(movePoll); movePoll = null; };
   const ready = () => {
     stop(); step(2);
-    $('#mv-msg', el).textContent = ML('نسخة المتجر متثبتة ✓', 'The Store version is installed ✓');
-    const b = $('#mv-go', el); b.innerHTML = `<span>${ML('خلّص النقل وافتحها', 'Finish and open it')}</span>`;
-    b.onclick = async () => { b.disabled = true; $('#mv-msg', el).textContent = ML('بيقفل ويفتح نسخة المتجر…', 'Closing and opening the Store version…'); const r = await call('move:finish').catch(() => null); if (!r || !r.ok) { b.disabled = false; $('#mv-msg', el).textContent = ML('ماقدرتش أخلّص النقل هنا. افتح Qumrh من قايمة ابدأ (نسخة المتجر).', "Couldn't finish here — open Qumrh (the Store version) from the Start menu."); } };
+    $('#mv-msg', el).textContent = ML('نسخة المتجر مثبّتة ✓', 'The Store version is installed ✓');
+    const b = $('#mv-go', el); b.innerHTML = `<span>${ML('أكمل النقل وافتحها', 'Finish and open it')}</span>`;
+    b.onclick = async () => { b.disabled = true; $('#mv-msg', el).textContent = ML('جاري الإغلاق وفتح نسخة المتجر…', 'Closing and opening the Store version…'); const r = await call('move:finish').catch(() => null); if (!r || !r.ok) { b.disabled = false; $('#mv-msg', el).textContent = ML('تعذّر إكمال النقل هنا. افتح Qumrh من قائمة ابدأ (نسخة المتجر).', "Couldn't finish here — open Qumrh (the Store version) from the Start menu."); } };
   };
   $('#mv-later', el).onclick = () => { stop(); try { localStorage.setItem('moveLater', String(Date.now())); } catch (e) {} m.close(); };
   step(1);
   if (why === 'arrived' || await call('move:installed').catch(() => false)) return ready();
   $('#mv-go', el).onclick = async () => {
     const ok = await call('move:open').catch(() => false);
-    if (!ok) { $('#mv-msg', el).textContent = ML('المتجر مش متاح دلوقتي، جرّب تاني بعد شوية.', "The Store isn't reachable right now — try again in a bit."); return; }
-    $('#mv-msg', el).textContent = ML('مستني التثبيت يخلص… (سيب الشباك ده مفتوح)', 'Waiting for the install to finish… (keep this open)');
+    if (!ok) { $('#mv-msg', el).textContent = ML('المتجر غير متاح الآن، حاول مرة أخرى بعد قليل.', "The Store isn't reachable right now — try again in a bit."); return; }
+    $('#mv-msg', el).textContent = ML('في انتظار اكتمال التثبيت… (اترك هذه النافذة مفتوحة)', 'Waiting for the install to finish… (keep this open)');
     stop(); let n = 0;
     movePoll = setInterval(async () => { if (!document.body.contains(el)) return stop(); if (++n > 240) return stop(); if (await call('move:installed').catch(() => false)) ready(); }, 5000);
   };
@@ -48,10 +48,10 @@ async function moveLock() {
   call('move:lock').catch(() => {});
   const w = document.createElement('div'); w.className = 'move-lock'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
   w.innerHTML = `<div class="ml-card"><div class="ml-logo">${MS_IC}</div>
-    <h2>${ML('Qumrh بقى على Microsoft Store', 'Qumrh now lives on the Microsoft Store')}</h2>
-    <p>${ML('النسخة دي اللي من الموقع اتقفلت. نزّل Qumrh من متجر مايكروسوفت عشان تكمّل — ببلاش، موقّع من مايكروسوفت وبيتحدّث لوحده.', 'This copy from the website is closed. Get Qumrh from the Microsoft Store to carry on — free, signed by Microsoft and updated by Windows.')}</p>
-    <ol class="move-steps"><li data-s="1"><b>${ML('نزّل Qumrh من المتجر', 'Get Qumrh from the Store')}</b><span>${ML('دوس الزرار، وفي المتجر دوس «تثبيت» أو «Get».', 'Press the button, then Install (Get) in the Store.')}</span></li>
-      <li data-s="2"><b>${ML('خلّص النقل', 'Finish the move')}</b><span>${ML('النسخة دي بتتشال لوحدها ونسخة المتجر تفتح. لقطاتك وإعداداتك وحسابك زي ما هم.', 'This copy removes itself and the Store version opens. Your clips, settings and account stay.')}</span></li></ol>
+    <h2>${ML('Qumrh أصبح على Microsoft Store', 'Qumrh now lives on the Microsoft Store')}</h2>
+    <p>${ML('أُغلقت هذه النسخة التي من الموقع. حمّل Qumrh من متجر مايكروسوفت لتكمل، مجانًا، موقّعًا من مايكروسوفت ويتحدّث تلقائيًا.', 'This copy from the website is closed. Get Qumrh from the Microsoft Store to carry on — free, signed by Microsoft and updated by Windows.')}</p>
+    <ol class="move-steps"><li data-s="1"><b>${ML('حمّل Qumrh من المتجر', 'Get Qumrh from the Store')}</b><span>${ML('اضغط الزر، ثم اضغط «تثبيت» أو «Get» في المتجر.', 'Press the button, then Install (Get) in the Store.')}</span></li>
+      <li data-s="2"><b>${ML('أكمل النقل', 'Finish the move')}</b><span>${ML('تُزال هذه النسخة تلقائيًا وتُفتح نسخة المتجر. تبقى لقطاتك وإعداداتك وحسابك كما هي.', 'This copy removes itself and the Store version opens. Your clips, settings and account stay.')}</span></li></ol>
     <div class="ml-msg" id="ml-msg"></div>
     <button class="btn brass ml-go" id="ml-go">${MS_IC}<span>${ML('افتح Microsoft Store', 'Open Microsoft Store')}</span></button></div>`;
   document.body.appendChild(w);
@@ -59,16 +59,16 @@ async function moveLock() {
   const msg = (t) => { $('#ml-msg', w).textContent = t; };
   let poll = null;
   const ready = () => {
-    clearInterval(poll); step(2); msg(ML('نسخة المتجر متثبتة ✓', 'The Store version is installed ✓'));
-    const b = $('#ml-go', w); b.innerHTML = `<span>${ML('خلّص النقل وافتحها', 'Finish and open it')}</span>`;
-    b.onclick = async () => { b.disabled = true; msg(ML('بيقفل ويفتح نسخة المتجر…', 'Closing and opening the Store version…')); const r = await call('move:finish').catch(() => null); if (!r || !r.ok) { b.disabled = false; msg(ML('افتح Qumrh (نسخة المتجر) من قايمة ابدأ.', 'Open Qumrh (the Store version) from the Start menu.')); } };
+    clearInterval(poll); step(2); msg(ML('نسخة المتجر مثبّتة ✓', 'The Store version is installed ✓'));
+    const b = $('#ml-go', w); b.innerHTML = `<span>${ML('أكمل النقل وافتحها', 'Finish and open it')}</span>`;
+    b.onclick = async () => { b.disabled = true; msg(ML('جاري الإغلاق وفتح نسخة المتجر…', 'Closing and opening the Store version…')); const r = await call('move:finish').catch(() => null); if (!r || !r.ok) { b.disabled = false; msg(ML('افتح Qumrh (نسخة المتجر) من قائمة ابدأ.', 'Open Qumrh (the Store version) from the Start menu.')); } };
   };
   step(1);
   if (await call('move:installed').catch(() => false)) return ready();
   const watch = () => { clearInterval(poll); poll = setInterval(async () => { if (await call('move:installed').catch(() => false)) ready(); }, 5000); };
   $('#ml-go', w).onclick = async () => {
     const ok = await call('move:open').catch(() => false);
-    msg(ok ? ML('مستني التثبيت يخلص…', 'Waiting for the install to finish…') : ML('المتجر مش متاح دلوقتي، جرّب تاني بعد شوية.', "The Store isn't reachable right now — try again in a bit."));
+    msg(ok ? ML('في انتظار اكتمال التثبيت…', 'Waiting for the install to finish…') : ML('المتجر غير متاح الآن، حاول مرة أخرى بعد قليل.', "The Store isn't reachable right now — try again in a bit."));
     if (ok) watch();
   };
   watch();
@@ -96,8 +96,8 @@ async function moveCheck() {
   if (told || !(await call('move:old').catch(() => false))) return;
   try { localStorage.setItem('oldCopyTold', '1'); } catch (e) {}
   const m = modal(`<div class="move-w"><div class="move-hd"><span class="move-ic">${MS_IC}</span><div><h3>${ML('أهلًا في نسخة المتجر', 'Welcome to the Store version')}</h3>
-    <p>${ML('النسخة القديمة اللي من الموقع لسه متثبتة. شيلها من «التطبيقات المثبتة» في ويندوز عشان مايبقاش فيه اتنين Qumrh. لقطاتك وإعداداتك مش هتتمسح.', 'The old copy from the website is still installed. Remove it from Windows "Installed apps" so there are not two Qumrh. Your clips and settings are not touched.')}</p></div></div>
-    <div class="row end"><button class="btn sm" id="mo-x">${ML('تمام', 'OK')}</button><button class="btn sm brass" id="mo-go">${ML('افتح التطبيقات المثبتة', 'Open Installed apps')}</button></div></div>`, { small: true });
+    <p>${ML('النسخة القديمة من الموقع ما زالت مثبّتة. أزلها من «التطبيقات المثبتة» في ويندوز حتى لا يكون لديك نسختان من Qumrh. لن تُحذف لقطاتك وإعداداتك.', 'The old copy from the website is still installed. Remove it from Windows "Installed apps" so there are not two Qumrh. Your clips and settings are not touched.')}</p></div></div>
+    <div class="row end"><button class="btn sm" id="mo-x">${ML('حسنًا', 'OK')}</button><button class="btn sm brass" id="mo-go">${ML('افتح التطبيقات المثبتة', 'Open Installed apps')}</button></div></div>`, { small: true });
   $('#mo-x', m.el).onclick = () => m.close();
   $('#mo-go', m.el).onclick = () => { call('move:apps'); m.close(); };
 }

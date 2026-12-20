@@ -307,7 +307,7 @@ class SetupWindow : Window
         { "tip0", new[] { "Say “Rewind” while you play and the last moments are saved.", "قل «ريويند» أثناء اللعب وتُحفظ آخر اللحظات." } },
         { "tip1", new[] { "Send a clip as a link that plays right inside Discord.", "أرسل اللقطة كرابط يعمل مباشرة داخل Discord." } },
         { "tip2", new[] { "Turn any clip into a vertical video for TikTok, Reels and Shorts.", "حوّل أي لقطة إلى فيديو طولي لتيك توك وريلز وشورتس." } },
-        { "tip3", new[] { "Every voice gets its own track: the game, your friends and your mic.", "لكل صوت مسار خاص: اللعبة وأصحابك والمايك." } },
+        { "tip3", new[] { "Every voice gets its own track: the game, your friends and your mic.", "لكل صوت مسار خاص: اللعبة وأصدقاؤك والميكروفون." } },
     };
     string T(string k) { string[] v; return Words.TryGetValue(k, out v) ? v[ar ? 1 : 0] : k; }
 
