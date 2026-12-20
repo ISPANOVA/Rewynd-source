@@ -1315,6 +1315,7 @@ app.whenReady().then(async () => {
   setTimeout(() => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {}), 6000);
   setInterval(() => pro.refresh(true).catch(() => {}), 6 * 3600e3);
   setInterval(() => pro.ping().catch(() => {}), 30e3); // 1.3.9 the owner's gifts, codes and removals show within seconds
+  let pingAt = 0; app.on('browser-window-focus', () => { if (Date.now() - pingAt > 5000) { pingAt = Date.now(); pro.ping().catch(() => {}); } }); // 1.4.1: and the moment Qumrh is opened again
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
   powerMonitor.on('on-battery', async () => {
     if (!settings.load().pauseOnBattery || !recorder.running || recorder.rec || recorder.saving) return;

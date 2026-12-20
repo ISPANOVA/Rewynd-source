@@ -135,6 +135,8 @@ function proOpen(why) {
     }));
   };
   paint();
+  const onState = () => { if (!m.el.isConnected) return document.removeEventListener('pro-state', onState); paint(); };
+  document.addEventListener('pro-state', onState);
   // the latest state behind (the window is already open)
   proLoad(true).then(() => { if (m.el.isConnected) paint(); }).catch(() => {});
 }
@@ -220,6 +222,7 @@ window.smrh.on('pro', (st) => {
   if (S.pro.lastSeen !== undefined && was !== !!S.pro.active) flash(S.pro.active ? PL('Qumrh Pro فُعّل على حسابك ✨', 'Qumrh Pro is on for your account ✨') : PL('Qumrh Pro أُوقف على حسابك', 'Qumrh Pro is off for your account'), 3500);
   S.pro.lastSeen = Date.now();
   if (was !== !!S.pro.active) proChanged(!!S.pro.active);
+  document.dispatchEvent(new CustomEvent('pro-state')); // an open Pro window shows the new state at once (buy / code when it was taken away)
 });
 
 // the gem's own little card on hover: which colour, since when, and what comes next

@@ -2006,6 +2006,10 @@ async function admin(req, env, url) {
     if (M === 'GET') return J({ active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off });
     if (M === 'POST') {
       const b = await req.json().catch(() => ({}));
+      if (b.remove) { // 1.4.1: take Pro away (a gift or a code) — the player is a normal free account again: can buy it or use a code
+        await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 0, pro_src = '', pro_plan = '', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
+        return J({ active: false, off: false, until: 0, removed: true });
+      }
       if (b.off) { // switch Pro off now (and keep it off: Store checks and codes don't bring it back until the owner gives it again)
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 1, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
         return J({ active: false, off: true, until: 0 });
