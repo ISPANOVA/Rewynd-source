@@ -342,3 +342,4 @@ kbd.down{transform:translateY(3px);border-bottom-width:1px;background:var(--y);c
 .nav.open{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#111214!important}
 @media (max-width:1020px){.nav.open .sheet{position:fixed;top:70px;bottom:auto;height:calc(100dvh - 70px);overflow-y:auto;background:#111214;backdrop-filter:none;-webkit-backdrop-filter:none}}
 @media (max-width:700px){.nav.open .sheet{top:62px;height:calc(100dvh - 62px)}}
+@media (max-width:560px){.pill .ver{display:none}}
