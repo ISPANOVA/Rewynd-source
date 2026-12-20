@@ -159,6 +159,8 @@ function followBtn(uid, on, onChange) {
 }
 
 const rxBar = (p) => { const mine = new Set(p.myRx || []); return Object.entries(RX).map(([k, em]) => `<button type="button" class="rx ${mine.has(k) ? 'on' : ''}" data-rx="${k}"><i>${em}</i>${(p.rx || {})[k] ? `<span>${n(p.rx[k])}</span>` : ''}</button>`).join(''); };
+// one comment (also used by the comments panel beside the reels)
+const cHtml = (c, rp) => `<div class="c ${rp ? 'rp' : ''} ${c.pinned ? 'pin' : ''}" data-cid="${e(c.id)}">${av(c.user)}<div class="cb">${c.pinned ? `<em class="pinl">📌 ${L('pinned_c')}</em>` : ''}<div><b>${nm(c.user)}</b> <span>· ${ago(c.created)}</span></div><p dir="auto">${tsL(tagL(e(c.body)))}</p><div class="cl">${me ? `<button type="button" data-rp="${e(rp ? c.replyTo || c.id : c.id)}" data-h="${e(c.user.handle)}">${L('reply')}</button>` : ''}${c.canDelete || c.mine ? `<button type="button" data-del="${e(c.id)}">${L('del')}</button>` : ''}</div></div></div>`;
 async function pagePost() {
   let r;
   try { r = await api('GET', '/api/s/posts/' + encodeURIComponent(id)); } catch (x) {
@@ -193,7 +195,6 @@ async function pagePost() {
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(location.origin + '/p/' + p.id); toast(L('copied')); } catch (x) { prompt('', location.origin + '/p/' + p.id); } };
   // comments (replies hang under the first comment of their thread)
   let comments = r.comments.slice(), replyTo = null;
-  const cHtml = (c, rp) => `<div class="c ${rp ? 'rp' : ''} ${c.pinned ? 'pin' : ''}" data-cid="${e(c.id)}">${av(c.user)}<div class="cb">${c.pinned ? `<em class="pinl">📌 ${L('pinned_c')}</em>` : ''}<div><b>${nm(c.user)}</b> <span>· ${ago(c.created)}</span></div><p dir="auto">${tsL(tagL(e(c.body)))}</p><div class="cl">${me ? `<button type="button" data-rp="${e(rp ? c.replyTo || c.id : c.id)}" data-h="${e(c.user.handle)}">${L('reply')}</button>` : ''}${c.canDelete || c.mine ? `<button type="button" data-del="${e(c.id)}">${L('del')}</button>` : ''}</div></div></div>`;
   const drawC = () => {
     const tops = comments.filter((c) => !c.replyTo).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     $('#cs').innerHTML = tops.length ? tops.map((c) => cHtml(c) + comments.filter((x) => x.replyTo === c.id).map((x) => cHtml(x, true)).join('')).join('') : `<p class="nocs">${L('no_c')}</p>`;
@@ -284,7 +285,7 @@ function paintChrome() {
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية';
   drawAcct();
 }
-document.addEventListener('click', (ev) => { const a = ev.target.closest('.ts[data-ts]'); if (!a) return; const v = document.querySelector('.frame video'); if (v) { v.currentTime = Number(a.dataset.ts); v.play().catch(() => {}); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+document.addEventListener('click', (ev) => { const a = ev.target.closest('.ts[data-ts]'); if (!a) return; ev.preventDefault(); const fv = document.querySelector('.frame video'), v = fv || (EX.curR && EX.curR.querySelector('video')); if (v) { v.currentTime = Number(a.dataset.ts); v.play().catch(() => {}); if (EX.curR) EX.curR.classList.remove('paused'); if (fv) v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
 async function route() { if (kind === 'u') await pageUser(); else if (kind === 'p') await pagePost(); else if (kind === 't') await pageTag(); else if (kind === 'explore') await pageExplore(); }
 // ---------- small windows: the level and the Pro mark ----------
 function dlg(html, cls) {
@@ -326,8 +327,10 @@ const IX = { reels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
   mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>',
   snd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
   up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></svg>' };
-const EX = { game: '', mode: 'reels', games: null, muted: true, io: null, obs: null, busy: false, end: false, before: 0, posts: [] };
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></svg>' };
+const EX = { game: '', mode: 'reels', games: null, muted: true, io: null, obs: null, busy: false, end: false, before: 0, posts: [], curR: null, raf: 0 };
 async function pageExplore() {
   exStop();
   const qs = new URLSearchParams(location.search);
@@ -352,7 +355,7 @@ async function exGames() {
   $$('[data-g]', box).forEach((b) => (b.onclick = () => exGo(b.dataset.g, '')));
   const on = $('.exg.on', box); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-function exStop() { if (EX.io) EX.io.disconnect(); if (EX.obs) EX.obs.disconnect(); EX.io = EX.obs = null; $$('.reel video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); }
+function exStop() { if (EX.io) EX.io.disconnect(); if (EX.obs) EX.obs.disconnect(); EX.io = EX.obs = null; cancelAnimationFrame(EX.raf); EX.raf = 0; EX.curR = null; $$('.reel video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); }
 async function exPage() {
   if (EX.busy || EX.end) return []; EX.busy = true;
   try {
@@ -371,17 +374,19 @@ async function exBody() {
     EX.obs = new IntersectionObserver((en) => { if (en.some((x) => x.isIntersecting)) more(); }, { rootMargin: '600px' }); EX.obs.observe($('#exsent'));
     return;
   }
-  b.innerHTML = `<div class="reels-w"><div class="reels" id="reels" tabindex="0"></div><div class="rl-nav"><button type="button" id="rl-up" aria-label="↑">${IX.up}</button><button type="button" id="rl-dn" aria-label="↓">${IX.down}</button></div></div>`;
-  const box = $('#reels');
+  b.innerHTML = `<div class="reels-w" id="reels-w"><div class="reels" id="reels" tabindex="0"></div><aside class="rl-cm" id="rl-cm" hidden aria-label="${e(L('comments'))}"></aside><div class="rl-nav"><button type="button" id="rl-up" aria-label="↑">${IX.up}</button><button type="button" id="rl-dn" aria-label="↓">${IX.down}</button></div></div>`;
+  const box = $('#reels'), wrap = $('#reels-w'), pane = $('#rl-cm');
   const reel = (p) => `<section class="reel" data-id="${e(p.id)}"><div class="rl-bg" style="${p.thumb ? `background-image:url('${e(p.thumb)}')` : ''}"></div>
     <video playsinline loop preload="none" poster="${e(p.thumb || '')}" data-src="${e(p.video)}" ${EX.muted ? 'muted' : ''}></video>
     <div class="rl-ov"><a class="rl-who" href="/u/${encodeURIComponent(p.user.handle)}">${av(p.user)}<b>${nm(p.user)}</b></a>${p.title ? `<p dir="auto">${tagL(e(p.title))}</p>` : ''}${p.game ? `<button type="button" class="rl-game" data-rg="${e(p.game)}">${I.pad}<bdi>${e(p.game)}</bdi></button>` : ''}</div>
-    <div class="rl-act"><button type="button" class="rl-b rl-like ${p.liked ? 'on' : ''}" data-like="${e(p.id)}">${I.heart}<span>${n(p.likes)}</span></button><a class="rl-b" href="/p/${e(p.id)}">${IX.chat}<span>${n(p.comments)}</span></a><button type="button" class="rl-b" data-cp="${e(p.id)}">${I.link}<span>${L('share')}</span></button><button type="button" class="rl-b rl-snd" data-snd>${EX.muted ? IX.mute : IX.snd}<span>${L('ex_sound')}</span></button></div>
-    <div class="rl-pause">${IX.reels}</div></section>`;
+    <div class="rl-act"><button type="button" class="rl-b rl-like ${p.liked ? 'on' : ''}" data-like="${e(p.id)}">${I.heart}<span>${n(p.likes)}</span></button><button type="button" class="rl-b rl-cmb" data-cm="${e(p.id)}" aria-label="${e(L('comments'))}">${IX.chat}<span>${n(p.comments)}</span></button><button type="button" class="rl-b" data-cp="${e(p.id)}">${I.link}<span>${L('share')}</span></button><button type="button" class="rl-b rl-snd" data-snd>${EX.muted ? IX.mute : IX.snd}<span>${L('ex_sound')}</span></button></div>
+    <div class="rl-pause">${IX.reels}</div>
+    <div class="rl-sk" data-sk dir="ltr"><div class="rl-tr"><i></i></div><span class="rl-tm"></span></div></section>`;
   const add = (l) => { box.insertAdjacentHTML('beforeend', l.map(reel).join('')); $$('.reel:not([data-b])', box).forEach((r) => { r.dataset.b = 1; EX.io.observe(r); }); };
   const seen = new Set();
   const play = (r) => {
     const v = $('video', r); if (!v) return; if (!v.src) v.src = v.dataset.src; v.muted = EX.muted;
+    EX.curR = r; r.classList.remove('paused'); if (!pane.hidden && CM.id !== r.dataset.id) cmLoad(r.dataset.id);
     v.play().catch(() => { v.muted = true; EX.muted = true; paintSnd(); v.play().catch(() => {}); });
     const nx = r.nextElementSibling; if (nx) { const nv = $('video', nx); if (nv && !nv.src) { nv.preload = 'metadata'; nv.src = nv.dataset.src; } }
     if (!seen.has(r.dataset.id)) { seen.add(r.dataset.id); setTimeout(() => { if (!v.paused) api('POST', `/api/s/posts/${r.dataset.id}/view`).catch(() => {}); }, 2000); }
@@ -393,6 +398,8 @@ async function exBody() {
     const t = ev.target;
     const sn = t.closest('[data-snd]'); if (sn) { EX.muted = !EX.muted; $$('video', box).forEach((v) => (v.muted = EX.muted)); paintSnd(); return; }
     const lk = t.closest('[data-like]'); if (lk) { needMe(async () => { const on = !lk.classList.contains('on'); lk.classList.toggle('on', on); try { const x = await api(on ? 'POST' : 'DELETE', `/api/s/posts/${lk.dataset.like}/like`); $('span', lk).textContent = n(x.likes); } catch (y) { lk.classList.toggle('on', !on); toast(L('e_net')); } }); return; }
+    if (t.closest('[data-sk]')) return;
+    const cb = t.closest('[data-cm]'); if (cb) { if (!pane.hidden && CM.id === cb.dataset.cm) cmClose(); else cmOpen(cb.dataset.cm); return; }
     const cp = t.closest('[data-cp]'); if (cp) { const u = location.origin + '/p/' + cp.dataset.cp; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast(L('copied')), () => prompt('', u)); return; }
     const gm = t.closest('[data-rg]'); if (gm) { exGo(gm.dataset.rg, 'reels'); return; }
     if (t.closest('a,button')) return;
@@ -401,7 +408,79 @@ async function exBody() {
   };
   const step = (d) => { const h = box.clientHeight; box.scrollBy({ top: d * h, behavior: 'smooth' }); };
   $('#rl-up').onclick = () => step(-1); $('#rl-dn').onclick = () => step(1);
-  box.onkeydown = (ev) => { if (ev.key === 'ArrowDown' || ev.key === 'j' || ev.key === 'PageDown') { ev.preventDefault(); step(1); } else if (ev.key === 'ArrowUp' || ev.key === 'k' || ev.key === 'PageUp') { ev.preventDefault(); step(-1); } else if (ev.key === ' ') { ev.preventDefault(); const r = [...$$('.reel', box)].find((x) => Math.abs(x.offsetTop - box.scrollTop) < 4); const v = r && $('video', r); if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); r.classList.toggle('paused', v.paused); } } };
+  box.onkeydown = (ev) => { if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); const v = EX.curR && $('video', EX.curR); if (v && isFinite(v.duration)) v.currentTime = Math.max(0, Math.min(v.duration - 0.05, v.currentTime + (ev.key === 'ArrowRight' ? 5 : -5))); return; }
+    if (ev.key === 'Escape' && !pane.hidden) { cmClose(); return; }
+    if (ev.key === 'ArrowDown' || ev.key === 'j' || ev.key === 'PageDown') { ev.preventDefault(); step(1); } else if (ev.key === 'ArrowUp' || ev.key === 'k' || ev.key === 'PageUp') { ev.preventDefault(); step(-1); } else if (ev.key === ' ') { ev.preventDefault(); const r = [...$$('.reel', box)].find((x) => Math.abs(x.offsetTop - box.scrollTop) < 4); const v = r && $('video', r); if (v) { if (v.paused) v.play().catch(() => {}); else v.pause(); r.classList.toggle('paused', v.paused); } } };
+  // ---- seek bar: drag or click anywhere on it; the line moves smoothly while the clip plays ----
+  const tmTxt = (v) => `${dur(v.currentTime)} / ${dur(v.duration)}`;
+  const paintSk = (r) => { const v = $('video', r), sk = $('[data-sk]', r); if (!v || !sk) return; const d = v.duration; $('i', sk).style.transform = `scaleX(${isFinite(d) && d > 0 ? Math.min(1, v.currentTime / d) : 0})`; if (sk.classList.contains('drag') || sk.matches(':hover')) $('.rl-tm', sk).textContent = isFinite(d) ? tmTxt(v) : ''; };
+  const tick = () => { if (EX.curR) paintSk(EX.curR); EX.raf = requestAnimationFrame(tick); };
+  cancelAnimationFrame(EX.raf); EX.raf = requestAnimationFrame(tick);
+  // mouse/pen use pointer events; a finger uses touch events (so the page never takes the drag for a scroll)
+  const skStart = (sk, x0, onMove, onEnd) => {
+    const r = sk.closest('.reel'), v = $('video', r); if (!v) return false;
+    if (!v.src) v.src = v.dataset.src;
+    const at = (x) => { const k = sk.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - k.left) / k.width)); };
+    const go = (x) => { const d = v.duration; if (!isFinite(d) || d <= 0) return; v.currentTime = Math.min(d - 0.05, at(x) * d); paintSk(r); };
+    sk.classList.add('drag'); go(x0);
+    const mv = (x) => go(x);
+    const end = () => { sk.classList.remove('drag'); onEnd(); };
+    onMove(mv, end); return true;
+  };
+  box.addEventListener('pointerdown', (ev) => {
+    const sk = ev.target.closest('[data-sk]'); if (!sk || ev.button > 0 || ev.pointerType === 'touch') return;
+    ev.preventDefault(); ev.stopPropagation();
+    try { sk.setPointerCapture(ev.pointerId); } catch (x) {}
+    let mvF, upF;
+    skStart(sk, ev.clientX, (mv, end) => { mvF = (e2) => mv(e2.clientX); upF = () => { end(); }; sk.addEventListener('pointermove', mvF); sk.addEventListener('pointerup', upF); sk.addEventListener('pointercancel', upF); },
+      () => { sk.removeEventListener('pointermove', mvF); sk.removeEventListener('pointerup', upF); sk.removeEventListener('pointercancel', upF); });
+  });
+  box.addEventListener('touchstart', (ev) => {
+    const sk = ev.target.closest('[data-sk]'); if (!sk) return;
+    ev.preventDefault(); const t0 = ev.changedTouches[0]; if (!t0) return; const tid = t0.identifier;
+    let mvF, upF; const pick = (e2) => [...e2.changedTouches].find((t) => t.identifier === tid);
+    skStart(sk, t0.clientX, (mv, end) => { mvF = (e2) => { const t = pick(e2); if (t) { e2.preventDefault(); mv(t.clientX); } }; upF = (e2) => { if (pick(e2)) end(); }; sk.addEventListener('touchmove', mvF, { passive: false }); sk.addEventListener('touchend', upF); sk.addEventListener('touchcancel', upF); },
+      () => { sk.removeEventListener('touchmove', mvF); sk.removeEventListener('touchend', upF); sk.removeEventListener('touchcancel', upF); });
+  }, { passive: false });
+  // ---- comments beside the clip (like TikTok); the clip keeps playing, scrolling moves the panel to the next clip ----
+  const CM = { id: '', list: [], replyTo: null, seq: 0 };
+  const cntEl = (id) => $(`.reel[data-id="${CSS.escape(id)}"] [data-cm] span`, box);
+  const cmPaint = () => {
+    const tops = CM.list.filter((c) => !c.replyTo).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    $('#rlc-cs').innerHTML = tops.length ? tops.map((c) => cHtml(c) + CM.list.filter((x) => x.replyTo === c.id).map((x) => cHtml(x, true)).join('')).join('') : `<p class="nocs">${L('no_c')}</p>`;
+    $('#rlc-n').textContent = n(CM.list.length); const s = cntEl(CM.id); if (s) s.textContent = n(CM.list.length);
+  };
+  const cmShell = (id) => {
+    pane.innerHTML = `<div class="rlc-h"><b>${L('comments')} <span id="rlc-n"></span></b><a class="rlc-i" href="/p/${e(id)}" title="${e(L('ex_open'))}" aria-label="${e(L('ex_open'))}">${IX.open}</a><button type="button" class="rlc-i" id="rlc-x" aria-label="✕">${IX.x}</button></div>
+      <div class="cs" id="rlc-cs"><p class="nocs"><span class="spin"></span></p></div>
+      <div class="rlc-f">${me ? `<div class="rto" id="rlc-rto" hidden><span></span><button type="button" id="rlc-rx">✕</button></div><form class="cf" id="rlc-f">${av(me)}<input maxlength="500" placeholder="${e(L('c_ph'))}" dir="auto"><button type="submit">${L('send')}</button></form>` : `<button class="signin-c" id="rlc-si" type="button">${L('signin_c')}</button>`}</div>`;
+    $('#rlc-x').onclick = cmClose;
+    const si = $('#rlc-si'); if (si) si.onclick = () => signIn(() => { if (!pane.hidden) { const k = CM.id; CM.id = ''; cmLoad(k); } });
+    const rx = $('#rlc-rx'); if (rx) rx.onclick = () => { CM.replyTo = null; $('#rlc-rto').hidden = true; };
+    const f = $('#rlc-f'); if (f) f.onsubmit = async (ev) => {
+      ev.preventDefault(); const i = $('input', f), body = i.value.trim(), pid = CM.id; if (!body || !pid) return;
+      const bt = $('button', f); bt.disabled = true;
+      try { const x = await api('POST', `/api/s/posts/${pid}/comments`, { body, replyTo: CM.replyTo }); if (CM.id !== pid) return; if (x.comment) CM.list.push({ ...x.comment, mine: true, canDelete: true }); i.value = ''; CM.replyTo = null; $('#rlc-rto').hidden = true; cmPaint(); const cs = $('#rlc-cs'); cs.scrollTop = cs.scrollHeight; }
+      catch (x) { toast(x.message === 'slow down' ? L('slow') : x.message === 'duplicate' ? L('dup') : L('e_net')); } finally { bt.disabled = false; }
+    };
+  };
+  pane.onclick = async (ev) => {
+    const rp = ev.target.closest('[data-rp]'); if (rp) { CM.replyTo = rp.dataset.rp; const t = $('#rlc-rto'); if (t) { t.hidden = false; $('span', t).textContent = `${L('replying')} @${rp.dataset.h}`; $('#rlc-f input').focus(); } return; }
+    const dl = ev.target.closest('[data-del]'); if (dl) { const gone = dl.dataset.del; try { await api('DELETE', '/api/s/comments/' + gone); CM.list = CM.list.filter((c) => c.id !== gone && c.replyTo !== gone); cmPaint(); } catch (x) { toast(L('e_net')); } }
+  };
+  pane.onkeydown = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cmClose(); } };
+  async function cmLoad(id) {
+    CM.id = id; CM.list = []; CM.replyTo = null; const my = ++CM.seq; cmShell(id); $$('[data-cm]', box).forEach((x) => x.classList.toggle('on', x.dataset.cm === id));
+    try { const r = await api('GET', '/api/s/posts/' + encodeURIComponent(id)); if (my !== CM.seq) return; CM.list = (r.comments || []).slice(); cmPaint(); }
+    catch (x) { if (my === CM.seq) $('#rlc-cs').innerHTML = `<p class="nocs">${L('e_net')}</p>`; }
+  }
+  function cmOpen(id) {
+    const r = $(`.reel[data-id="${CSS.escape(id)}"]`, box);
+    pane.hidden = false; wrap.classList.add('cm-on'); $$('[data-cm]', box).forEach((x) => x.classList.toggle('on', x.dataset.cm === id));
+    if (CM.id !== id || !$('#rlc-cs', pane)) cmLoad(id);
+    if (r && r !== EX.curR) r.scrollIntoView({ block: 'start' });
+  }
+  function cmClose() { pane.hidden = true; wrap.classList.remove('cm-on'); CM.id = ''; CM.seq++; $$('[data-cm].on', box).forEach((x) => x.classList.remove('on')); box.focus({ preventScroll: true }); }
   const first = await exPage();
   if (!first.length) { b.innerHTML = `<p class="empty">${L('ex_none2')}</p>`; return; }
   add(first); box.focus({ preventScroll: true });
