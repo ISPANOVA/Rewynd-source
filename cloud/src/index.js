@@ -157,6 +157,43 @@ export default {
   async email(message, env, ctx) { try { await inboundEmail(message, env); } catch (e) { console.log('mail in failed', e && e.message); } },
   async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); ctx.waitUntil(warmGames(env, 40).catch(() => {})); },
 };
+
+// ---- 1.4.2 search engines: one address per language (/ar, /en), what each page is about, a sitemap ----
+const SEO = {
+  ar: { title: 'Qumrh — برنامج تصوير الألعاب وتسجيل الشاشة مجانًا للكمبيوتر',
+    desc: 'Qumrh برنامج مجاني لتصوير الألعاب وتسجيل الشاشة على ويندوز: يحفظ آخر لحظات لعبك بزر واحد أو حين تقول «ريويند»، مع محرر سريع وفيديو طولي ومشاركة برابط واحد. بالعربية بالكامل وبلا إعلانات.' },
+  en: { title: 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC',
+    desc: 'Qumrh is a free game clipping and screen recording app for Windows: press a key or say “Rewind” to save the last moments of your game, then trim it, make it vertical and share it with one link. No ads.' },
+};
+function seoHead(origin, l) {
+  const s = SEO[l], url = `${origin}/${l}`;
+  const ld = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Qumrh', url, image: `${origin}/og-8.png`, description: s.desc,
+    applicationCategory: 'MultimediaApplication', applicationSubCategory: l === 'ar' ? 'تصوير الألعاب وتسجيل الشاشة' : 'Game clipping and screen recording',
+    operatingSystem: 'Windows 10, Windows 11', inLanguage: ['ar', 'en'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    downloadUrl: 'https://apps.microsoft.com/detail/9PMR8SSR3MMV', publisher: { '@type': 'Organization', name: 'SMRH', url: origin } };
+  return `<link rel="canonical" href="${url}"><link rel="alternate" hreflang="ar" href="${origin}/ar"><link rel="alternate" hreflang="en" href="${origin}/en"><link rel="alternate" hreflang="x-default" href="${origin}/">`
+    + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+}
+async function seoPage(req, env, url, l) {
+  const page = await env.ASSETS.fetch(new Request(new URL('/', url.origin)));
+  const s = SEO[l], set = (a) => ({ element(e) { e.setAttribute('content', a); } });
+  return new HTMLRewriter()
+    .on('html', { element(e) { e.setAttribute('lang', l); e.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr'); e.setAttribute('data-l', l); } })
+    .on('title', { element(e) { e.setInnerContent(s.title); } })
+    .on('meta[name="description"]', set(s.desc))
+    .on('meta[property="og:title"]', set(s.title))
+    .on('meta[property="og:description"]', set(s.desc))
+    .on('meta[property="og:url"]', set(`${url.origin}/${l}`))
+    .on('head', { element(e) { e.append(seoHead(url.origin, l), { html: true }); } })
+    .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'content-language': l } }));
+}
+function sitemap(origin) {
+  const day = new Date().toISOString().slice(0, 10);
+  const alt = `<xhtml:link rel="alternate" hreflang="ar" href="${origin}/ar"/><xhtml:link rel="alternate" hreflang="en" href="${origin}/en"/><xhtml:link rel="alternate" hreflang="x-default" href="${origin}/"/>`;
+  const u = (p, pr, a = '') => `<url><loc>${origin}${p}</loc><lastmod>${day}</lastmod><priority>${pr}</priority>${a}</url>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">`
+    + u('/', '1.0', alt) + u('/ar', '1.0', alt) + u('/en', '1.0', alt) + u('/explore', '0.6') + u('/privacy.html', '0.2') + u('/terms.html', '0.2') + '</urlset>';
+}
 async function handle(req, env, ctx) {
   {
     const url = new URL(req.url);
@@ -380,6 +417,14 @@ async function handle(req, env, ctx) {
       }
 
       if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
+      if ((p === '/ar' || p === '/en') && req.method === 'GET') return seoPage(req, env, url, p.slice(1));
+      if (p === '/sitemap.xml') return new Response(sitemap(url.origin), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+      if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+      if (p === '/' && req.method === 'GET') { // the home: tell search engines which address holds each language
+        const page = await env.ASSETS.fetch(req);
+        if (!/text\/html/.test(page.headers.get('content-type') || '')) return page;
+        return new HTMLRewriter().on('head', { element(e) { e.append(`<link rel="alternate" hreflang="ar" href="${url.origin}/ar"><link rel="alternate" hreflang="en" href="${url.origin}/en"><link rel="alternate" hreflang="x-default" href="${url.origin}/">`, { html: true }); } }).transform(page);
+      }
       // everything else = static website
       return env.ASSETS.fetch(req);
     } catch (e) {

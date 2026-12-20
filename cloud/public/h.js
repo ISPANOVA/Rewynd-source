@@ -85,7 +85,7 @@ if (lite) document.documentElement.classList.add('lite');
 
 function render() {
   const de = document.documentElement; de.lang = lang; de.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  document.title = lang === 'ar' ? 'Qumrh — سجّل لعبك واحفظ لقطاتك' : 'Qumrh — record your games, keep your clips';
+  document.title = lang === 'ar' ? 'Qumrh — برنامج تصوير الألعاب وتسجيل الشاشة مجانًا للكمبيوتر' : 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC';
   $$('[data-t]').forEach((el) => { const v = L(el.dataset.t); if (v) el.textContent = v; });
   $$('[data-th]').forEach((el) => { el.innerHTML = L(el.dataset.th); });
   $$('#lang, #lang2').forEach((b) => (b.textContent = lang === 'ar' ? 'English' : 'العربية'));
@@ -94,7 +94,7 @@ function render() {
   $('#faqs').innerHTML = L('faq').map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
   bindFaq(); showVersion();
 }
-const flip = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (e) {} render(); setNav(false); };
+const flip = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (e) {} if (/^\/(ar|en)$/.test(location.pathname)) { location.href = '/' + lang + location.hash; return; } render(); setNav(false); }; // on /ar or /en the other address
 $('#lang').onclick = flip; $('#lang2').onclick = flip;
 
 const nav = $('#nav'), setNav = (on) => { nav.classList.toggle('open', on); $('#burger').setAttribute('aria-expanded', String(on)); document.body.style.overflow = on ? 'hidden' : ''; };
