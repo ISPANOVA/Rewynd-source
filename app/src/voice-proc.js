@@ -48,6 +48,12 @@ function hasWord(t) {
 async function loadModels() { if (!models) models = await E.Models.load(cfg.modelsDir); return models; }
 
 // ---------- speech-to-text: a small local server keeps the model loaded (fast); the command line is the fallback ----------
+// 1.4.3: the server (the biggest part of voice commands in memory) runs only while people talk: it starts at the
+// first speech and closes after a minute of quiet, so a quiet PC keeps none of it in memory.
+const IDLE_MS = Number(process.env.QV_IDLE_MS) || 60e3;
+let idleTimer = null;
+function wake() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (!working && !queue.length) stopServer(); else wake(); }, IDLE_MS); if (!server) startServer(); }
+async function waitReady(ms) { const end = Date.now() + ms; while (server && !serverReady && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); return !!(server && serverReady); }
 function startServer() {
   if (server || !cfg.whisperServer || !fs.existsSync(cfg.whisperServer) || !fs.existsSync(cfg.whisperModel)) return;
   serverPort = 41000 + Math.floor(Math.random() * 2000); serverReady = false;
@@ -58,9 +64,9 @@ function startServer() {
   const watch = (d) => { if (/listening|started|http/i.test(d.toString())) serverReady = true; };
   p.stdout.on('data', watch); p.stderr.on('data', watch);
   setTimeout(() => { serverReady = true; }, 6000);
-  p.on('exit', () => { if (server === p) { server = null; serverReady = false; setTimeout(() => { if (cfg && cfg.enabled) startServer(); }, 4000); } });
+  p.on('exit', () => { if (server === p) { server = null; serverReady = false; } }); // the next speech starts it again
 }
-function stopServer() { const p = server; server = null; serverReady = false; if (p) try { p.kill(); } catch {} }
+function stopServer() { clearTimeout(idleTimer); const p = server; server = null; serverReady = false; if (p) try { p.kill(); } catch {} }
 
 function wavBuffer(a) {
   const n = a.length, b = Buffer.alloc(44 + n * 2);
@@ -91,7 +97,7 @@ function viaCli(wav) {
 }
 async function transcribe(audio) {
   const wav = wavBuffer(audio);
-  if (server && serverReady) { try { return await viaServer(wav); } catch {} }
+  wake(); if (server && (serverReady || await waitReady(5000))) { try { return await viaServer(wav); } catch {} }
   // (both answers: { text, segs } — segs carry how sure the engine was, when it says)
   if (cfg.whisperCli && fs.existsSync(cfg.whisperCli) && fs.existsSync(cfg.whisperModel)) return viaCli(wav);
   return { text: '', segs: [] };
@@ -188,7 +194,7 @@ function startMic() {
         if (++n % 3 === 0) { if (cfg.debug) send({ type: 'level', v: Math.max(0, Math.min(100, Math.round((peak + 90) * 1.45))) }); peak = -150; }
         const prob = await models.speechProbability(vad, chunk);
         if (!speech) {
-          if (prob >= 0.5) { speech = [...recent, chunk]; quiet = 0; recent = []; }
+          if (prob >= 0.5) { speech = [...recent, chunk]; quiet = 0; recent = []; wake(); } // someone talks: get the speech-to-text ready now
           else { recent.push(chunk); if (recent.length > PRE) recent.shift(); }
           continue;
         }
@@ -217,7 +223,6 @@ port.on('message', async (e) => {
       else {
         if (!mic || micChanged) startMic();
         if (cfg.ignorePc && !loop) startLoop(); else if (!cfg.ignorePc) stopLoop();
-        startServer();
       }
       send({ type: 'ready' });
     } else if (m.type === 'remic') { if (mic && cfg) startMic(); // a microphone was plugged in or removed: open the chosen one again

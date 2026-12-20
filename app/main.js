@@ -69,7 +69,10 @@ function createWindow() {
 
 // ---- toast (small overlay that appears over games) ----
 // One window is created once and reused, so the notice appears instantly.
-let toastWin = null, toastTimer = null, toastReady = null;
+let toastWin = null, toastTimer = null, toastReady = null, toastUsed = Date.now();
+// 1.4.3: when no game is open and no notice came for 5 minutes, the notice window is closed (its memory goes back to
+// the PC); it opens again by itself, and as soon as a game starts, so the notices in a game stay instant
+setInterval(() => { if (toastWin && !toastWin.isDestroyed() && !toastWin.isVisible() && !play && Date.now() - toastUsed > 5 * 60e3) { try { toastWin.destroy(); } catch {} toastWin = null; } }, 60e3);
 const TW = 400, TH = 260; // room for the shortcuts list (the window lets every click through)
 let toastTop = null;
 // a short buzz on the game controller (felt even when a game hides everything on screen)
@@ -99,7 +102,7 @@ function toastWindow() {
 }
 // sound: false = silent, true = the kind's own sound, or a save type: 'clip' | 'shot' | 'rec'
 function toast(title, sub = '', kind = 'ok', sound = true) {
-  const s = settings.load();
+  const s = settings.load(); toastUsed = Date.now();
   const t = toastWindow();
   const type = typeof sound === 'string' ? sound : kind === 'err' ? 'err' : kind === 'rec' ? 'rec' : 'clip';
   const snd = s.soundCue && sound ? (kind === 'err' ? 'err' : (s.sounds || {})[type] || 'chime') : 'off';
@@ -490,6 +493,7 @@ async function updatePresence() {
 }
 function startPlay(exe, byGame, exePath) {
   setTimeout(() => reportAct('play'), 60e3); // a minute in: a real game, not a flash
+  setTimeout(toastWindow, 1500); // a game is on: the notice window gets ready again (if it was closed while idle)
   play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
   session.exe = exe; session.clips = 0; session.since = play.since;
   setTimeout(() => updatePresence().catch(() => {}), 50);
