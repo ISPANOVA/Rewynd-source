@@ -161,9 +161,9 @@ export default {
 // ---- 1.4.2 search engines: one address per language (/ar, /en), what each page is about, a sitemap ----
 const SEO = {
   ar: { title: 'Qumrh — برنامج تصوير الألعاب وتسجيل الشاشة مجانًا للكمبيوتر',
-    desc: 'Qumrh برنامج مجاني لتصوير الألعاب وتسجيل الشاشة على ويندوز: يحفظ آخر لحظات لعبك بزر واحد أو حين تقول «ريويند»، مع محرر سريع وفيديو طولي ومشاركة برابط واحد. بالعربية بالكامل وبلا إعلانات.' },
+    desc: 'Qumrh برنامج مجاني لتصوير الألعاب وتسجيل الشاشة على ويندوز: يحفظ آخر لحظات لعبك بزر واحد، مع محرر سريع ومشاركة برابط. بالعربية وبلا إعلانات.' },
   en: { title: 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC',
-    desc: 'Qumrh is a free game clipping and screen recording app for Windows: press a key or say “Rewind” to save the last moments of your game, then trim it, make it vertical and share it with one link. No ads.' },
+    desc: 'Free game clipping and screen recorder for Windows: press a key to save the last moments of your game, trim it and share it with one link. No ads.' },
 };
 function seoHead(origin, l) {
   const s = SEO[l], url = `${origin}/${l}`;
@@ -187,6 +187,31 @@ async function seoPage(req, env, url, l) {
     .on('head', { element(e) { e.append(seoHead(url.origin, l), { html: true }); } })
     .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'content-language': l } }));
 }
+// what Qumrh is, for AI assistants and answer engines (llms.txt)
+const LLMS = (o) => `# Qumrh
+
+> Qumrh is a free game clipping and screen recording app for Windows 10 and 11 (Arabic and English). It keeps the last minutes of your game in the background; press a hotkey (Alt+F10 by default) or say "Rewind" and the moment is saved. No ads.
+
+## What it does
+- Instant replay: keeps the last 1 to 20 minutes (up to an hour with Qumrh Pro) and saves the last 1, 5 or 10 minutes with one key
+- Voice command: say "Rewind" (Arabic or English, works offline)
+- Records the whole screen, one window or just the game; up to 240 fps, H.264 / HEVC / AV1 on the graphics card
+- Game sound, microphone and voice chat on separate audio tracks
+- Long recordings and screenshots too
+- Quick editor: trim, cut, join, slow motion, vertical 9:16 with a movable frame, automatic subtitles made on the PC
+- Share with one link that plays in any chat; post to the Qumrh community
+- Library sorted by game, with collections, tags and search
+
+## Price
+Free. Qumrh Pro is optional (no watermark, own cloud, up to the last hour, up to 100 Mbps), paid monthly or yearly through the Microsoft Store.
+
+## Links
+- Arabic: ${o}/ar
+- English: ${o}/en
+- Get it on the Microsoft Store: https://apps.microsoft.com/detail/9PMR8SSR3MMV
+- Community: ${o}/explore
+- Privacy: ${o}/privacy.html
+`;
 function sitemap(origin) {
   const day = new Date().toISOString().slice(0, 10);
   const alt = `<xhtml:link rel="alternate" hreflang="ar" href="${origin}/ar"/><xhtml:link rel="alternate" hreflang="en" href="${origin}/en"/><xhtml:link rel="alternate" hreflang="x-default" href="${origin}/"/>`;
@@ -418,6 +443,7 @@ async function handle(req, env, ctx) {
 
       if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
       if ((p === '/ar' || p === '/en') && req.method === 'GET') return seoPage(req, env, url, p.slice(1));
+      if (p === '/llms.txt') return new Response(LLMS(url.origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/sitemap.xml') return new Response(sitemap(url.origin), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/' && req.method === 'GET') { // the home: tell search engines which address holds each language

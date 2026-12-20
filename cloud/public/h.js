@@ -4,7 +4,7 @@ window.__h = 1; // the page script runs (index.html shows everything after a whi
 const T = {
   ar: {
     skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_dl: 'تحميل',
-    pill: 'مجاني للويندوز 10 و11', h1a: 'الدقيقة الماضية؟', h1b: 'ما زالت معك.',
+    pill: 'برنامج تصوير الألعاب وتسجيل الشاشة · مجاني لويندوز 10 و11', shot_alt: 'مكتبة لقطات Qumrh مرتبة حسب اللعبة', h1a: 'الدقيقة الماضية؟', h1b: 'ما زالت معك.',
     lead: 'يسجّل Qumrh في الخلفية طوال لعبك. حدث شيء يستحق؟ اضغط Alt+F10 أو قل «ريويند»، وتُحفظ آخر دقيقة فورًا.',
     dl: 'تحميل للويندوز', how: 'شاهد كيف', hf1: 'بلا إعلانات', hf2: 'بالعربية بالكامل', hf3: 'خفيف على الجهاز', jog: 'أدر العجلة إلى الوراء', soon: 'الرابط قريبًا',
     c1: 'الحفظ', s_t: 'حدث شيء؟<br><em>اضغط، وحُفظ.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'VALORANT · 1:00',
@@ -35,7 +35,7 @@ const T = {
   },
   en: {
     skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_dl: 'Download',
-    pill: 'Free for Windows 10 & 11', h1a: 'Missed that minute?', h1b: 'You still have it.',
+    pill: 'Game clipping & screen recorder · free for Windows 10 & 11', shot_alt: 'The Qumrh clip library, sorted by game', h1a: 'Missed that minute?', h1b: 'You still have it.',
     lead: 'Qumrh records in the background while you play. Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
     dl: 'Download for Windows', how: 'See how', hf1: 'No ads', hf2: 'Fully in Arabic too', hf3: 'Light on your PC', jog: 'Turn the wheel back', soon: 'Link coming soon',
     c1: 'Saving', s_t: 'Something happened?<br><em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'VALORANT · 1:00',
@@ -89,7 +89,7 @@ function render() {
   $$('[data-t]').forEach((el) => { const v = L(el.dataset.t); if (v) el.textContent = v; });
   $$('[data-th]').forEach((el) => { el.innerHTML = L(el.dataset.th); });
   $$('#lang, #lang2').forEach((b) => (b.textContent = lang === 'ar' ? 'English' : 'العربية'));
-  $$('[data-shot]').forEach((i) => (i.src = `/shots/${i.dataset.shot}-${lang}.webp?v=7`));
+  $$('[data-shot]').forEach((i) => { i.src = `/shots/${i.dataset.shot}-${lang}.webp?v=7`; i.alt = L('shot_alt'); });
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}?lang=${lang}`));
   $('#faqs').innerHTML = L('faq').map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
   bindFaq(); showVersion();
