@@ -4533,3 +4533,6 @@ html .pf3-stats > * { padding: 0; border: 0; background: none; border-radius: 0;
 .lq-lk { width: 13px; height: 13px; opacity: .8; }
 .lq .hint { margin: 0; }
 .pro-code-f[hidden] { display: none; }
+.pm-code:empty { display: none; }
+.pm-code .pro-code { margin-top: -4px; padding: 10px 12px; border-radius: 12px; background: rgba(255,201,60,.05); border: 1px solid rgba(255,201,60,.18); }
+.pm-code .pro-code .lnk { color: #ffc93c; text-decoration: none; font-weight: 600; font-size: 13px; }

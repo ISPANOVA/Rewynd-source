@@ -79,6 +79,7 @@ function proOpen(why) {
   const hot = why && (PRO_WHY[why] || why);
   const m = modal(`<div class="pm">
     <div class="pm-hd">${gemHtml(s0.active ? myTier() : 'clip', 'xl')}<div><h3>Qumrh Pro</h3><p>${why ? PL('هذا الخيار جزء من Pro.', 'That option is part of Pro.') : PL('كل ما هو مجاني في Qumrh سيبقى مجانيًا، وPro يضيف إليه.', 'Everything free in Qumrh stays free. Pro adds to it.')}</p></div></div>
+    <div class="pm-code" id="pm-code"></div>
     <div id="pm-st"></div>
     <div class="pm-lad" id="pm-lad"></div>
     <div class="pm-pk">${PRO_PERKS().map(([k, a, , d]) => `<div class="pm-p ${hot === k ? 'hot' : ''}"><i>${PRO_IC[k]}</i><div><b>${esc(a)}</b><span>${esc(d)}</span></div></div>`).join('')}</div>
@@ -103,6 +104,8 @@ function proOpen(why) {
   const paint = async () => {
     status();
     const s = S.pro || {};
+    const slot = $('#pm-code', m.el); // 1.4.1: "Have a Pro code?" sits at the top, always in sight (only when Pro is off and not blocked)
+    if (slot) { if (s.active || s.off) slot.innerHTML = ''; else if (!slot.firstChild) proCodeRow(slot, paint); }
     if (s.active) {
       box.innerHTML = `<div class="row"><span class="grow"></span>${s.src === 'store' || s.local ? `<button class="btn ghost" id="pro-manage">${PL('إدارة الاشتراك', 'Manage subscription')}</button>` : ''}<button class="btn" id="pro-cloud">${PRO_IC.cloud} ${PL('سحابتي', 'My cloud')}</button></div>`;
       if ($('#pro-manage', box)) $('#pro-manage', box).onclick = () => call('pro:manage');
@@ -115,17 +118,15 @@ function proOpen(why) {
         : PL('سيتوفر الاشتراك من Microsoft Store قريبًا جدًا.', 'Subscriptions open on the Microsoft Store very soon.')}</p>
         ${s.storeId ? `<div class="row"><span class="grow"></span><button class="btn brass" id="pro-store">${PL('افتح Microsoft Store', 'Open Microsoft Store')}</button></div>` : ''}`;
       if ($('#pro-store', box)) $('#pro-store', box).onclick = () => { m.close(); if (typeof moveOpen === 'function') moveOpen('pro'); else call('pro:storePage'); };
-      proCodeRow(box, paint);
       return;
     }
     box.innerHTML = '<div class="spin sm"></div>';
     const pr = await call('pro:products').catch(() => ({}));
     const list = (pr && pr.products) || [], pick = (id) => list.find((x) => String(x.id).toUpperCase() === String(id || '').toUpperCase());
     const mo = pick(pr.month), yr = pick(pr.year);
-    if (!mo && !yr) { box.innerHTML = `<p class="hint">${PL('الاشتراك قيد التجهيز في المتجر، قريبًا جدًا.', 'Subscriptions are still being set up in the Store — very soon.')}</p>`; proCodeRow(box, paint); return; }
+    if (!mo && !yr) { box.innerHTML = `<p class="hint">${PL('الاشتراك قيد التجهيز في المتجر، قريبًا جدًا.', 'Subscriptions are still being set up in the Store — very soon.')}</p>`; return; }
     const card = (x, k) => (x ? `<button class="pro-plan ${k === 'year' ? 'best' : ''}" data-plan="${k}">${k === 'year' ? `<em>${PL('الأوفر', 'Best value')}</em>` : ''}<b>${k === 'year' ? PL('سنوي', 'Yearly') : PL('شهري', 'Monthly')}</b><span class="num">${esc(x.price || '')}</span>${/trial/.test(x.period || '') ? `<small>${PL('يبدأ بفترة تجريبية مجانية', 'Starts with a free trial')}</small>` : ''}</button>` : '');
     box.innerHTML = `<div class="pro-plans">${card(mo, 'month')}${card(yr, 'year')}</div><p class="hint pro-fine">${PL('الدفع والإلغاء عبر Microsoft Store، ويمكنك الإلغاء في أي وقت من حساب مايكروسوفت.', 'Payment and cancelling are handled by the Microsoft Store. Cancel any time from your Microsoft account.')}</p>`;
-    proCodeRow(box, paint);
     $$('[data-plan]', box).forEach((b) => (b.onclick = async () => {
       $$('[data-plan]', box).forEach((x) => (x.disabled = true));
       const r = await call('pro:buy', b.dataset.plan).catch((e) => ({ error: e.message }));
