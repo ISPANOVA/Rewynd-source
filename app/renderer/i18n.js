@@ -231,7 +231,7 @@ Object.assign(I18N.ar, {
   copy_to: 'نسخ إلى…', move_to: 'نقل إلى…', moved: 'نُقلت', disk_low: 'المساحة على القرص قاربت على النفاد، افتح المكتبة لتفريغ مساحة.',
   hk_mark: 'وضع علامة', hk_mark_d: 'أثناء اللعب: تظهر العلامة على شريط اللقطة في المحرّر', hk_replay: 'إعادة آخر لقطة', hk_replay_d: 'تعرض آخر لقطة في نافذة صغيرة فوق اللعبة',
   tr1_h: 'احفظ اللحظة', tr1_d: 'Qumrh يحتفظ دائمًا بآخر دقائق من شاشتك. اضغط {k} أثناء اللعب فتُحفظ آخر دقيقة.',
-  tr2_h: 'أو قل «ريويند»', tr2_d: 'قل الكلمة أثناء اللعب فتُحفظ اللقطة دون لمس لوحة المفاتيح. حُفظت بالخطأ؟ اضغط {k} خلال 8 ثوانٍ.',
+  tr2_h: 'أو قل «ريويند»', tr2_d0: 'شغّل «الأوامر الصوتية» من الإعدادات، ثم قل الكلمة أثناء اللعب فتُحفظ اللقطة دون لمس لوحة المفاتيح.', tr2_d: 'قل الكلمة أثناء اللعب فتُحفظ اللقطة دون لمس لوحة المفاتيح. حُفظت بالخطأ؟ اضغط {k} خلال 8 ثوانٍ.',
   tr3_h: 'ماذا يصوّر', tr3_d: 'الشاشة كاملة، أو اللعبة وحدها، أو نافذة تختارها، وترى المصدر مباشرة قبل الحفظ.',
   tr4_h: 'اختصارات مفيدة', tr4_d: '{m} يضع علامة على لحظة أثناء اللعب، و{r} يعيد آخر لقطة فوق اللعبة، و{o} يفتح القائمة السريعة.',
   tr_skip: 'تخطٍّ', tr_back: 'السابق', tr_next: 'التالي', tr_done: 'ابدأ',
@@ -245,7 +245,7 @@ Object.assign(I18N.en, {
   copy_to: 'Copy to…', move_to: 'Move to…', moved: 'Moved', disk_low: 'The drive is almost full — open the Library to free up space.',
   hk_mark: 'Add marker', hk_mark_d: 'While playing: the marker shows on the clip timeline in the editor', hk_replay: 'Replay last clip', hk_replay_d: 'Plays the last clip in a small window over the game',
   tr1_h: 'Save the moment', tr1_d: 'Qumrh always keeps the last minutes of your screen. Press {k} while you play and the last minute is saved.',
-  tr2_h: 'Or say "Rewind"', tr2_d: 'Say the word while you play and the clip is saved, hands-free. Saved by mistake? Press {k} within 8 seconds.',
+  tr2_h: 'Or say "Rewind"', tr2_d0: 'Turn on Voice commands in Settings, then say the word while you play and the clip is saved, hands-free.', tr2_d: 'Say the word while you play and the clip is saved, hands-free. Saved by mistake? Press {k} within 8 seconds.',
   tr3_h: 'What it records', tr3_d: 'The whole screen, the game only, or a window you pick — with a live preview before you save.',
   tr4_h: 'Handy shortcuts', tr4_d: '{m} marks a moment while you play, {r} replays the last clip over the game, and {o} opens the quick menu.',
   tr_skip: 'Skip', tr_back: 'Back', tr_next: 'Next', tr_done: 'Start',
@@ -254,13 +254,13 @@ Object.assign(I18N.ar, { src_dbl: 'ضغطتان على أي مصدر تحفظه 
 Object.assign(I18N.en, { src_dbl: 'Double-click any source to save it at once', src_screens_cap: 'Your screens as they sit on your desk. Click a screen to add or remove it — pick one or several.', src_screen_cap1: 'This is what your clips will show.', src_game_now: 'Open right now:', src_search: 'Search windows', src_game_tag: 'Game', src_no_match: 'No window with that name', src_win_gone: 'This window was closed — pick another one' });
 // 1.1.5 design
 Object.assign(I18N.ar, { st_since: 'يسجّل منذ', latest: 'آخر لقطة', lt_edit: 'تعديل', em_ed_h: 'لا توجد لقطة مفتوحة', em_ed_d: 'اختر لقطة من المكتبة لتقصّها أو تضيف عليها نصًا أو تصغّرها لديسكورد.',
-  em_lib_h: 'لا توجد لقطات بعد', em_lib_d: 'العب كالمعتاد، وعندما تحدث لحظة تستحق اضغط {k} أو قل «ريويند».', f_len: 'المدة', f_sort: 'الترتيب',
+  em_lib_h: 'لا توجد لقطات بعد', em_lib_d0: 'العب كالمعتاد، وعندما تحدث لحظة تستحق اضغط {k}.', em_lib_d: 'العب كالمعتاد، وعندما تحدث لحظة تستحق اضغط {k} أو قل «ريويند».', f_len: 'المدة', f_sort: 'الترتيب',
   dur_all: 'كل المدد', dur_short: 'أقل من دقيقة', dur_mid: 'من دقيقة إلى 5', dur_long: 'أكثر من 5 دقائق', sort_new: 'الأحدث', sort_old: 'الأقدم', sort_big: 'الأكبر حجمًا', sort_long: 'الأطول',
   vm_grid: 'شبكة', vm_list: 'قائمة', fav_on: 'أُضيفت إلى المفضلة', fav_off: 'أُزيلت من المفضلة', undo: 'تراجع',
   q_title: 'الجودة', q_d: 'اختر واحدة جاهزة، أو عدّل التفاصيل في الأسفل', q_light: 'خفيف', q_light_d: 'لأجهزة متوسطة، ملفات صغيرة', q_bal: 'متوازن', q_bal_d: 'الأنسب لمعظم الأجهزة', q_high: 'أعلى جودة', q_high_d: 'بدقة شاشتك، ملفات أكبر',
   set_search: 'ابحث في الإعدادات', set_none: 'لا يوجد إعداد بهذا الاسم', done_h: 'تم الحفظ', copy_file: 'نسخ الملف' });
 Object.assign(I18N.en, { st_since: 'Rolling', latest: 'Latest clip', lt_edit: 'Edit', em_ed_h: 'No clip open', em_ed_d: 'Pick a clip from the Library to trim it, add text, or shrink it for Discord.',
-  em_lib_h: 'No clips yet', em_lib_d: 'Play as usual — when something worth keeping happens, press {k} or say "Rewind".', f_len: 'Length', f_sort: 'Sort',
+  em_lib_h: 'No clips yet', em_lib_d0: 'Play as usual — when something worth keeping happens, press {k}.', em_lib_d: 'Play as usual — when something worth keeping happens, press {k} or say "Rewind".', f_len: 'Length', f_sort: 'Sort',
   dur_all: 'Any length', dur_short: 'Under 1 min', dur_mid: '1–5 min', dur_long: 'Over 5 min', sort_new: 'Newest', sort_old: 'Oldest', sort_big: 'Largest', sort_long: 'Longest',
   vm_grid: 'Grid', vm_list: 'List', fav_on: 'Added to favorites', fav_off: 'Removed from favorites', undo: 'Undo',
   q_title: 'Quality', q_d: 'Pick a ready one, or fine-tune below', q_light: 'Light', q_light_d: 'For mid-range PCs, small files', q_bal: 'Balanced', q_bal_d: 'Best for most PCs', q_high: 'Highest', q_high_d: 'Your screen’s resolution, bigger files',

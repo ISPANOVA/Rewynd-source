@@ -61,11 +61,29 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   const reveal = () => { if (win && !win.isDestroyed()) { win.maximize(); win.show(); } }; // opens big
   win.once('ready-to-show', () => { if (showHeld) showHeld.then(reveal); else reveal(); });
-  win.on('closed', () => { win = null; }); // window is destroyed when closed -> its RAM is released; app stays in tray
+  win.on('closed', () => { win = null; setTimeout(() => trimMem(true), 4000); }); // window is destroyed when closed -> its RAM is released; app stays in tray
+  win.on('minimize', () => setTimeout(() => { if (win && !win.isDestroyed() && win.isMinimized()) { win.webContents.session.clearCache().catch(() => {}); trimMem(true); } }, 4000));
   win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => send('fullscreen', false));
 }
+
+// ---- memory (1.4.3) ----
+// Every few minutes while nobody is using the Qumrh window (in a game, or Qumrh in the tray), the memory Qumrh's
+// processes are not using right now goes back to Windows (the pages come back by themselves if needed). The
+// recording engine is included only every 10 minutes, so the recording is never disturbed.
+let trimRecAt = 0;
+function trimMem(force) {
+  if (process.platform !== 'win32' || !bin.has(bin.audioHelper())) return;
+  if (!force && win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()) return; // in use: leave it
+  const pids = new Set();
+  try { for (const m of app.getAppMetrics()) if (m.pid) pids.add(m.pid); } catch {}
+  try { if (fgWatch && fgWatch.pid) pids.add(fgWatch.pid); } catch {}
+  try { const e = recorder.engineProc; if (e && e.pid && recorder.running && !recorder.saving && Date.now() - trimRecAt > 10 * 60e3) { pids.add(e.pid); trimRecAt = Date.now(); } } catch {}
+  if (!pids.size) return;
+  try { const p = bin.start(bin.audioHelper(), ['trim', ...[...pids].map(String)], { priority: 10 }); p.on('error', () => {}); setTimeout(() => { try { p.kill(); } catch {} }, 10000); } catch {}
+}
+setInterval(() => trimMem(false), 3 * 60e3);
 
 // ---- toast (small overlay that appears over games) ----
 // One window is created once and reused, so the notice appears instantly.

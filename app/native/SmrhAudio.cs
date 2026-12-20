@@ -82,6 +82,7 @@ namespace Smrh
                 if (args[0] == "windows") { Smrh.OutFix.Utf8(); Console.WriteLine(WindowsJson()); return 0; }
                 if (args[0] == "fgwatch") return FgWatch();
                 if (args[0] == "foreground") { Smrh.OutFix.Utf8(); Console.WriteLine(Foreground()); return 0; }
+                if (args[0] == "trim") return Trim(args);
                 // --t0=<unix ms>: every track starts at the same instant (perfect sync between tracks and with the picture)
                 var plain = new System.Collections.Generic.List<string>();
                 foreach (var a in args) { if (a.StartsWith("--t0=")) { long t; if (long.TryParse(a.Substring(5), out t)) Wasapi.T0 = t; } else plain.Add(a); }
@@ -265,6 +266,22 @@ namespace Smrh
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref FgMon mi);
         [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr h);
+        // trim <pid>...: hands the memory these Qumrh processes are not using right now back to Windows
+        // (pages come back by themselves when they are needed again)
+        static int Trim(string[] args)
+        {
+            for (int i = 1; i < args.Length; i++)
+            {
+                int pid;
+                if (!int.TryParse(args[i], out pid) || pid <= 0) continue;
+                IntPtr h = OpenProcess(0x0400 | 0x0100, false, pid); // query information + set quota
+                if (h == IntPtr.Zero) continue;
+                try { EmptyWorkingSet(h); } catch { }
+                finally { CloseHandle(h); }
+            }
+            return 0;
+        }
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder buf, ref int size);
         // the program's full path, also for games that run as administrator or behind an anti-cheat (limited query rights are enough)
         static string ExePath(int pid)

@@ -694,7 +694,7 @@ function emptyHtml(kind) {
   const k = (S.settings.hotkeys[0] || {}).accel || '';
   const art = `<svg class="em-art" viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="14" width="104" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/><rect x="18" y="24" width="84" height="42" rx="6" fill="currentColor" opacity=".06"/><g transform="translate(46 30) scale(.11)" color="var(--gold)"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></g></svg>`;
   if (kind === 'editor') return `<div class="empty2">${art}<h3>${t('em_ed_h')}</h3><p>${t('em_ed_d')}</p><button class="btn brass" data-go="library">${icon('i-lib')} ${t('nav_library')}</button></div>`;
-  return `<div class="empty2">${art}<h3>${t('em_lib_h')}</h3><p>${t('em_lib_d').replace('{k}', k ? `<kbd>${esc(k)}</kbd>` : '')}</p>${kind === 'library' ? `<button class="btn" data-go="home">${icon('i-home')} ${t('nav_home')}</button>` : ''}</div>`;
+  return `<div class="empty2">${art}<h3>${t('em_lib_h')}</h3><p>${t(S.settings.voice && S.settings.voice.enabled ? 'em_lib_d' : 'em_lib_d0').replace('{k}', k ? `<kbd>${esc(k)}</kbd>` : '')}</p>${kind === 'library' ? `<button class="btn" data-go="home">${icon('i-home')} ${t('nav_home')}</button>` : ''}</div>`;
 }
 
 function renameClip(c) {
@@ -1108,7 +1108,7 @@ async function renderVoice() {
     <div class="card"><h2>${t('v_test')}</h2>
       <div class="grid2"><div class="field"><label>${t('v_level')}</label><div class="meter"><div id="v-level"></div></div></div>
       <div class="field"><label>${t('v_heard')}</label><div id="v-last">—</div></div></div></div>`;
-  $('#v-en').onchange = (e) => saveSettings({ voice: { ...S.settings.voice, enabled: e.target.checked } });
+  $('#v-en').onchange = (e) => saveSettings({ voice: { ...S.settings.voice, enabled: e.target.checked, byUser: true } });
   $('#v-secs').onchange = (e) => saveSettings({ voice: { ...S.settings.voice, seconds: Number(e.target.value) } });
   $('#v-pc').onchange = (e) => saveSettings({ voice: { ...S.settings.voice, ignorePc: e.target.checked } });
   call('voice:debug', true);
@@ -1610,7 +1610,7 @@ function showTour() {
   const s = S.settings, k = (a) => a ? `<kbd>${esc(a)}</kbd>` : '';
   const steps = [
     { el: '.hrec .save-buttons', h: t('tr1_h'), d: t('tr1_d').replace('{k}', k((s.hotkeys[0] || {}).accel)) },
-    { el: '.h-voice', h: t('tr2_h'), d: t('tr2_d').replace('{k}', k('Alt+Backspace')) },
+    { el: '.h-voice', h: t('tr2_h'), d: s.voice && s.voice.enabled ? t('tr2_d').replace('{k}', k('Alt+Backspace')) : t('tr2_d0') },
     { el: '#h-src', h: t('tr3_h'), d: t('tr3_d') },
     { el: '.h-keys', h: t('tr4_h'), d: t('tr4_d').replace('{m}', k(s.markHotkey)).replace('{r}', k(s.replayHotkey)).replace('{o}', k(s.overlayHotkey)) },
   ];
