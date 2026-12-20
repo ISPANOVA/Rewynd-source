@@ -536,3 +536,5 @@ Object.assign(I18N.ar, { lq_title: 'جودة الرابط', lq_orig: 'الأصل
   lq_orig_d: 'يُرفع الملف كما هو، بجودته الكاملة.', lq_pro_d: 'يُجهَّز بهذه الجودة أولًا (بضع ثوانٍ)، ثم يُرفع. لا تُرفع اللقطة أبدًا بأعلى من جودتها.', lq_making: 'جارٍ التجهيز', lq_finish: 'جارٍ تجهيز الرابط…' });
 Object.assign(I18N.en, { lq_title: 'Link quality', lq_orig: 'Original', lq_over: 'Higher than the clip itself', lq_free: 'Free links are 720p at 30 fps. With Pro you pick up to 4K at 60 fps, or the original file.',
   lq_orig_d: 'The file goes up as it is, in full quality.', lq_pro_d: 'Made in this quality first (a few seconds), then uploaded. A clip never goes up above its own quality.', lq_making: 'Preparing', lq_finish: 'Finishing the link…' });
+Object.assign(I18N.ar, { hx_rec_only_d: 'يُحفظ كل شيء حتى توقف التسجيل. التسجيل في الخلفية متوقف، ويمكنك تشغيله من الزر بجانبه.' });
+Object.assign(I18N.en, { hx_rec_only_d: 'Everything is kept until you stop recording. Instant replay is off; you can turn it on with the button beside it.' });

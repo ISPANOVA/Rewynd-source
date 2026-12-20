@@ -377,7 +377,7 @@ function renderChips() {
     else { l.textContent = (S.settings.captureMode || 'game') === 'game' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
     const hc = $('#h-clock'); if (hc) hc.textContent = c.textContent;
   };
-  clearInterval(chipTimer); tick(); if (st.running) chipTimer = setInterval(tick, 1000);
+  clearInterval(chipTimer); tick(); if (st.running || st.recording) chipTimer = setInterval(tick, 1000);
   $('[data-chip]', el).onclick = async () => { S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); };
 }
 
@@ -465,7 +465,7 @@ function renderHome(full) {
       <div class="hr-mid">
         <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : waitGame ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
         <h1 class="hx-t">${esc(t('hx_' + hxK).replace('{d}', durTxt(longest)))}</h1>
-        <p class="hx-d">${esc(t('hx_' + hxK + '_d').replace('{d}', durTxt(longest)))}</p>
+        <p class="hx-d">${esc(t('hx_' + hxK + (hxK === 'rec' && st.recOnly ? '_only' : '') + '_d').replace('{d}', durTxt(longest)))}</p>
         ${st.screen != null && st.screens > 1 ? `<div class="hx-scr"><span>${esc(t('hx_screen'))}</span><div class="seg">${Array.from({ length: st.screens }, (_, i) => `<button class="${st.screen === i ? 'on' : ''}" data-scr="${i}">${i + 1}</button>`).join('')}</div><kbd>${esc(s.screenHotkey || '')}</kbd></div>` : ''}
         <div class="hr-spec">${spec.map(([k, l, v, tip]) => `<button class="hr-sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}<i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
       </div>
