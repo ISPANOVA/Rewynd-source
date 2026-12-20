@@ -185,7 +185,9 @@ function startKeyHelper(list) {
   p.stdout.on('data', (d) => { buf += d.toString(); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line.startsWith('KEY ')) fireHotkey(line.slice(4)); } });
   p.on('close', () => { if (keyHelper === p) { keyHelper = null; setTimeout(registerHotkeys, 3000); } });
 }
+let moveLocked = false; // 1.3.12: the website version is locked until it moves to the Microsoft Store
 function registerHotkeys() {
+  if (moveLocked) { globalShortcut.unregisterAll(); return; }
   globalShortcut.unregisterAll();
   const s = settings.load(); const shared = [];
   hotkeyActions = {}; const list = [];
@@ -1030,6 +1032,16 @@ function ipc() {
   h('move:state', async () => { await loadCloudCfg(true).catch(() => {}); return move.state(); });
   h('move:open', () => move.openPage());
   h('move:installed', () => move.installed());
+  h('move:lock', async () => {
+    if (STORE) return false;
+    moveLocked = true;
+    try { globalShortcut.unregisterAll(); } catch {}
+    if (keyHelper) { const k = keyHelper; keyHelper = null; try { k.kill(); } catch {} }
+    try { if (recorder.running) { manualOn = false; await recorder.stop(); } } catch {}
+    if (!recorder._lockWrap) { const st = recorder.start.bind(recorder); recorder.start = async (...a) => (moveLocked ? undefined : st(...a)); recorder._lockWrap = true; }
+    buildTray(); send('status', recorder.status());
+    return true;
+  });
   h('move:finish', () => move.finish(() => { try { recorder.stop(); } catch {} }));
   h('move:old', () => move.oldCopy());
   h('move:apps', () => move.openInstalledApps());

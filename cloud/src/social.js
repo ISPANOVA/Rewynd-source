@@ -858,7 +858,9 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
   if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
-  if (p === '/api/s/config') return J({ storeId: env.MS_STORE_ID || '', storeLive: await storeLive(env), storePfn: env.MS_STORE_PFN || '', proMonth: env.MS_PRO_MONTH || '', proYear: env.MS_PRO_YEAR || '', proCloudGB: Number(env.PRO_CLOUD_GB || 100), discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) });
+  // 1.3.12 «storeMove»: the website version is locked and must move to the Microsoft Store. Older website copies are told the
+  // Store is not live, so they take the last website update (1.3.12, which carries the lock) instead of the soft «move later» window.
+  if (p === '/api/s/config') { const sm = !!(await sget(env)).storeMove; return J({ storeId: env.MS_STORE_ID || '', storeLive: sm ? false : await storeLive(env), storeMove: sm, storePfn: env.MS_STORE_PFN || '', proMonth: env.MS_PRO_MONTH || '', proYear: env.MS_PRO_YEAR || '', proCloudGB: Number(env.PRO_CLOUD_GB || 100), discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) }); }
   if (p === '/api/s/crash' && M === 'POST') return crashIn(env, req);
   if ((m = /^\/auth\/(yt|tiktok)\/(start|callback)$/.exec(p))) return m[2] === 'start' ? linkStart(env, m[1], url) : linkCallback(env, m[1], url);
   if (p === '/auth/link/poll') return linkPoll(env, url);
@@ -2091,6 +2093,11 @@ async function admin(req, env, url) {
     return J({ id: uid, own, level: lvObj(uid, u.xp), realLv: levelOf(u.xp).level, proTier: own ? ob.proTier || '' : '', tiers: PRO_TIERS,
       ach: ACH.map((a) => ({ id: a.id, tier: a.tier, got: at.has(a.id), at: at.get(a.id) || 0 })), seasons: seasons.map((k) => ({ id: k, got: at.has(k), at: at.get(k) || 0 })),
       trophies: tr.list.map((x) => ({ level: x.level, got: x.got, at: x.at })), clips: tr.clips, off: { ach: [...offA], tr: [...offT] } });
+  }
+  if (p === 'store/move') {
+    if (!isOwner) return no();
+    if (M === 'POST') { const b = await req.json().catch(() => ({})); await sput(env, { storeMove: !!b.on }); }
+    return J({ on: !!(await sget(env)).storeMove, live: await storeLive(env) });
   }
   if (p === 'pro/early') {
     if (!isOwner) return no();

@@ -28,7 +28,7 @@ function installed() {
 
 function state() {
   const c = cfg() || {};
-  return { store: STORE, live: !!(c.storeLive && c.storeId), storeId: c.storeId || '', pfn: c.storePfn || PFN_DEFAULT };
+  return { store: STORE, live: !!(c.storeLive && c.storeId), force: !!(c.storeMove && c.storeId), storeId: c.storeId || '', pfn: c.storePfn || PFN_DEFAULT };
 }
 
 /** Opens Qumrh's page in the Microsoft Store app (the website page when the Store app is missing). */

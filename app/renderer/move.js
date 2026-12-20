@@ -1,4 +1,4 @@
-/* global S, call, modal, flash, $ */
+/* global S, call, modal, flash, $, CM */
 // Qumrh 1.3.9 — Qumrh moves to the Microsoft Store. The version from the website shows the way there (once the listing is
 // live, and whenever an update is out); when the Store version is installed it finishes the move by itself.
 const ML = (ar, en) => (S.settings && S.settings.language === 'en' ? en : ar);
@@ -39,10 +39,52 @@ async function moveOpen(why) {
   };
 }
 
+// 1.3.12: the website version is locked — the owner switched «move everyone to the Store» on. A full page that cannot be
+// closed: recording and the shortcuts stop, and the only way on is the Store version (the move finishes by itself).
+const OWNER_ID = 'X6t3gn9eXyfw';
+async function moveLock() {
+  if (document.querySelector('.move-lock')) return;
+  document.querySelectorAll('.modal-bg, .modal').forEach((x) => x.remove());
+  call('move:lock').catch(() => {});
+  const w = document.createElement('div'); w.className = 'move-lock'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+  w.innerHTML = `<div class="ml-card"><div class="ml-logo">${MS_IC}</div>
+    <h2>${ML('Qumrh بقى على Microsoft Store', 'Qumrh now lives on the Microsoft Store')}</h2>
+    <p>${ML('النسخة دي اللي من الموقع اتقفلت. نزّل Qumrh من متجر مايكروسوفت عشان تكمّل — ببلاش، موقّع من مايكروسوفت وبيتحدّث لوحده.', 'This copy from the website is closed. Get Qumrh from the Microsoft Store to carry on — free, signed by Microsoft and updated by Windows.')}</p>
+    <ol class="move-steps"><li data-s="1"><b>${ML('نزّل Qumrh من المتجر', 'Get Qumrh from the Store')}</b><span>${ML('دوس الزرار، وفي المتجر دوس «تثبيت» أو «Get».', 'Press the button, then Install (Get) in the Store.')}</span></li>
+      <li data-s="2"><b>${ML('خلّص النقل', 'Finish the move')}</b><span>${ML('النسخة دي بتتشال لوحدها ونسخة المتجر تفتح. لقطاتك وإعداداتك وحسابك زي ما هم.', 'This copy removes itself and the Store version opens. Your clips, settings and account stay.')}</span></li></ol>
+    <div class="ml-msg" id="ml-msg"></div>
+    <button class="btn brass ml-go" id="ml-go">${MS_IC}<span>${ML('افتح Microsoft Store', 'Open Microsoft Store')}</span></button></div>`;
+  document.body.appendChild(w);
+  const step = (n) => w.querySelectorAll('.move-steps li').forEach((li) => { li.classList.toggle('on', Number(li.dataset.s) === n); li.classList.toggle('done', Number(li.dataset.s) < n); });
+  const msg = (t) => { $('#ml-msg', w).textContent = t; };
+  let poll = null;
+  const ready = () => {
+    clearInterval(poll); step(2); msg(ML('نسخة المتجر متثبتة ✓', 'The Store version is installed ✓'));
+    const b = $('#ml-go', w); b.innerHTML = `<span>${ML('خلّص النقل وافتحها', 'Finish and open it')}</span>`;
+    b.onclick = async () => { b.disabled = true; msg(ML('بيقفل ويفتح نسخة المتجر…', 'Closing and opening the Store version…')); const r = await call('move:finish').catch(() => null); if (!r || !r.ok) { b.disabled = false; msg(ML('افتح Qumrh (نسخة المتجر) من قايمة ابدأ.', 'Open Qumrh (the Store version) from the Start menu.')); } };
+  };
+  step(1);
+  if (await call('move:installed').catch(() => false)) return ready();
+  const watch = () => { clearInterval(poll); poll = setInterval(async () => { if (await call('move:installed').catch(() => false)) ready(); }, 5000); };
+  $('#ml-go', w).onclick = async () => {
+    const ok = await call('move:open').catch(() => false);
+    msg(ok ? ML('مستني التثبيت يخلص…', 'Waiting for the install to finish…') : ML('المتجر مش متاح دلوقتي، جرّب تاني بعد شوية.', "The Store isn't reachable right now — try again in a bit."));
+    if (ok) watch();
+  };
+  watch();
+  // the lock also holds against keys: nothing behind it can be reached
+  document.addEventListener('keydown', (e) => { if (document.querySelector('.move-lock') && !e.target.closest('.move-lock')) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
 // at start: the website version offers the move once a day after the listing is live; the Store version points at a
 // left-over website copy (Windows' Installed apps removes it)
 async function moveCheck() {
   let st = null; try { st = await call('move:state'); } catch (e) { return; }
+  if (st && !st.store && st.force) {
+    // the owner's own copy (his test builds) is never locked
+    for (let i = 0; i < 8 && S.settings && S.settings.signedIn && !(typeof CM !== 'undefined' && CM.me); i++) await new Promise((r) => setTimeout(r, 1500));
+    if (!(typeof CM !== 'undefined' && CM.me && (CM.me.owner || CM.me.id === OWNER_ID))) { moveLock(); return; }
+  }
   if (!st || !S.settings || S.settings.firstRun || !S.settings.signedIn) return;
   if (!st.store) {
     if (!st.live) return;
@@ -61,3 +103,5 @@ async function moveCheck() {
 }
 window.smrh.on('store-move', () => moveOpen('arrived'));
 setTimeout(moveCheck, 9000);
+// the lock is checked again every hour, so a copy left open learns it too
+setInterval(() => { if (!document.querySelector('.move-lock')) call('move:state').then((st) => { if (st && !st.store && st.force && !(typeof CM !== 'undefined' && CM.me && (CM.me.owner || CM.me.id === OWNER_ID))) moveLock(); }).catch(() => {}); }, 3600e3);

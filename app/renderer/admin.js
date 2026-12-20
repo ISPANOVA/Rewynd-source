@@ -576,6 +576,8 @@ async function adUpdates(el) {
     </div>
     <label class="ad-opt" style="margin-top:14px"><input type="checkbox" id="up-m" ${u.mandatory ? 'checked' : ''}><span>${A('تحديث إجباري — لا يُستخدم البرنامج قبل التحديث', 'Required — the app can’t be used until it updates')}</span></label>
     <div class="row" style="margin-top:16px"><button class="btn brass" id="up-go">${A('نشر التحديث', 'Publish update')}</button>${u.version ? `<button class="btn ghost" id="up-x">${A('إلغاء التحديث المنشور', 'Withdraw update')}</button>` : ''}</div></div>
+    <div class="ad-card"><h3>${A('انقل الكل لمتجر مايكروسوفت', 'Move everyone to the Microsoft Store')}</h3><p class="ad-note">${A('لما تشغّلها: نسخة الموقع بتتقفل (التسجيل والاختصارات بيقفوا) ومتفتحش غير لما الشخص ينزّل Qumrh من المتجر، وبعدها بتشيل نفسها لوحدها. النسخ الأقدم بتاخد تحديث الموقع الأخير الأول (لازم يكون إجباري) وبعدين تتقفل. نسختك إنت مش بتتقفل.', 'When on: the website version locks (recording and shortcuts stop) and only opens again as the Store version, then removes itself. Older copies first take the last website update (make it required), then lock. Your own copy never locks.')}</p>
+      <label class="ad-check"><input type="checkbox" id="up-sm"> <span>${A('اقفل نسخة الموقع وانقلهم للمتجر', 'Lock the website version and move them to the Store')}</span></label><div class="hint" id="up-sm-st"></div></div>
     <div class="ad-card"><h3>${A('رابط التحميل في الموقع', 'Website download link')}</h3><p class="ad-note">${A('اتركه فارغًا ليستخدم زر «تحميل» رابط آخر تحديث.', 'Leave empty to use the latest update’s link.')}</p>
       <div class="row"><input id="up-dl" dir="ltr" class="ad-in" placeholder="https://" value="${esc((s.site || {}).downloadUrl || '')}"><button class="btn" id="up-dlgo">${A('حفظ', 'Save')}</button></div></div>
     <div class="ad-card ad-table"><h3 class="ad-th">${A('سجل التحديثات', 'Update history')}</h3>${h.map((x) => `<div class="ad-row"><div class="ad-u"><b class="num" dir="ltr">${esc(x.version)}</b><span>${adDate(new Date(x.date).getTime(), true)}</span></div><div class="ad-acts"><span class="ad-tag ${x.mandatory ? 'hot' : ''}">${x.mandatory ? A('إجباري', 'Required') : A('اختياري', 'Optional')}</span></div></div>`).join('') || adEmpty(ICA.updates, A('لا يوجد سجل بعد', 'No history yet'))}</div>`;
@@ -584,6 +586,8 @@ async function adUpdates(el) {
     catch (e) { flash(friendly(e.message), 4000); }
   };
   if ($('#up-x', el)) $('#up-x', el).onclick = async () => { if (await adConfirm(A('إلغاء التحديث المنشور؟', 'Withdraw the published update?'))) { await oapi('update', 'DELETE'); adShow(); } };
+  sapi('store/move').then((r) => { const c = $('#up-sm', el); if (!c) return; c.checked = !!r.on; $('#up-sm-st', el).textContent = r.live ? A('Qumrh نازل على المتجر ✓', 'Qumrh is live on the Store ✓') : A('Qumrh لسه مش ظاهر على المتجر', 'Qumrh is not on the Store yet');
+    c.onchange = async () => { try { await sapi('store/move', 'POST', { on: c.checked }); flash(c.checked ? A('نسخة الموقع هتتقفل عند الكل', 'The website version will lock for everyone') : A('اتلغى القفل', 'Lock switched off'), 3000); } catch (e) { c.checked = !c.checked; flash(friendly(e.message), 3000, { kind: 'err' }); } }; }).catch(() => {});
   $('#up-dlgo', el).onclick = async () => { await oapi('site', 'POST', { downloadUrl: $('#up-dl', el).value.trim() }); flash(A('حُفظ', 'Saved')); };
 }
 
