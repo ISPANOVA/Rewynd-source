@@ -70,7 +70,7 @@ function proChip() {
   const on = !!(S.pro && S.pro.active);
   proStrip();
   b.className = 'tb-pro' + (on ? ' on' : '');
-  b.innerHTML = on ? `${gemHtml(myTier())}<span>Pro</span>` : `<svg class="tbp-sp" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/></svg><span>Pro</span>`;
+  b.innerHTML = on ? `${gemHtml(myTier())}<span>Pro</span>` : `<svg class="tbp-sp" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/></svg><span>${PL('احصل على Pro', 'Get Pro')}</span>`; // 1.4.1: says what it does when Pro is off
   b.title = on ? `Qumrh Pro · ${tierName(myTier())}` : PL('تعرّف على Qumrh Pro', 'Get Qumrh Pro');
 }
 /** The Pro window: opens at once with what is known, then fills in the Store prices. `why` = which locked thing sent you. */
