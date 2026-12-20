@@ -110,7 +110,7 @@ function showVersion() {
     if (ms) { b.href = ms; b.rel = 'noopener'; b.classList.remove('disabled'); b.classList.add('ms'); const t = b.querySelector('[data-t="dl"]'); if (t) { t.dataset.t = 'dl_ms'; t.textContent = L('dl_ms'); } }
     else if (ok) { b.href = latest.url; b.classList.remove('disabled'); } else if (latest) { b.removeAttribute('href'); b.classList.add('disabled'); }
   });
-  $$('[data-ver]').forEach((v) => (v.textContent = ok ? 'v' + latest.version + (ms ? ' · ' + L('ms_v') : '') : ms ? L('ms_v') : latest ? L('soon') : ''));
+  $$('[data-ver]').forEach((v) => (v.textContent = ms ? L('ms_v') : latest && !ok ? L('soon') : '')); // no version number: the Store keeps it up to date
 }
 function bindFaq() {
   $$('#faqs details').forEach((d) => { $('summary', d).onclick = (e) => { e.preventDefault(); const on = !d.classList.contains('on'); if (on) d.open = true; requestAnimationFrame(() => d.classList.toggle('on', on)); if (!on) setTimeout(() => (d.open = false), 340); }; });
