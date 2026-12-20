@@ -4532,3 +4532,4 @@ html .pf3-stats > * { padding: 0; border: 0; background: none; border-radius: 0;
 .lq-f { width: 50%; }
 .lq-lk { width: 13px; height: 13px; opacity: .8; }
 .lq .hint { margin: 0; }
+.pro-code-f[hidden] { display: none; }

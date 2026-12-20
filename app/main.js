@@ -1024,10 +1024,10 @@ function ipc() {
     } finally { if (marked !== file) try { fs.unlinkSync(marked); } catch {} }
   });
   // 1.3.8 Qumrh Pro
-  h('pro:state', async (force) => { await loadCloudCfg(force); await pro.refresh(!!force).catch(() => {}); return { ...pro.state(), free: pro.FREE, storeId: (STORE || cloudCfg.storeLive) ? (cloudCfg.storeId || '') : '', plans: { month: cloudCfg.proMonth || '', year: cloudCfg.proYear || '' } }; });
+  h('pro:state', async (force) => { await loadCloudCfg(force); await pro.refresh(!!force).catch(() => {}); return { ...pro.state(), free: pro.FREE, storeId: (STORE || cloudCfg.storeLive || cloudCfg.storeMove) ? (cloudCfg.storeId || '') : '', plans: { month: cloudCfg.proMonth || '', year: cloudCfg.proYear || '' } }; });
   h('pro:products', async () => { await loadCloudCfg(); return pro.products(); });
   h('pro:buy', async (plan) => { await loadCloudCfg(true); const id = plan === 'year' ? cloudCfg.proYear : cloudCfg.proMonth; if (!id) return { status: 'NotReady' }; return pro.buy(id, win); });
-  h('pro:storePage', async () => { await loadCloudCfg(); if (!cloudCfg.storeId || !(STORE || cloudCfg.storeLive)) return false; return move.openPage(); });
+  h('pro:storePage', async () => { await loadCloudCfg(); if (!cloudCfg.storeId || !(STORE || cloudCfg.storeLive || cloudCfg.storeMove)) return false; return move.openPage(); });
   h('pro:manage', () => shell.openExternal('https://account.microsoft.com/services'));
   h('pro:redeem', async (code) => { const r = await pro.redeem(code); return { ...r, state: pro.state() }; }); // 1.3.9 a Pro code from the owner
   h('cloud:list', () => community.api('GET', '/api/s/cloud'));
