@@ -1665,6 +1665,7 @@ export async function socialPage(req, env, url) {
   if ((m = /^\/i\/([A-Za-z0-9]{4,12})$/.exec(p)) && req.method === 'GET') return invitePage(env, url, m[1].toUpperCase());
   if (p === '/explore') m = ['', 'x', 'explore'];
   else if ((m = /^\/@([^/]{1,120})$/.exec(p))) m = ['', 'u', m[1]]; // qumrh.com/@handle: a player's page, the short way
+  else if (/^\/t\/[A-Za-z0-9]+\.jpg$/.test(p)) return null; // a shared clip's picture (/t/<id>.jpg), not a tag page — Discord showed "image failed to load"
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);

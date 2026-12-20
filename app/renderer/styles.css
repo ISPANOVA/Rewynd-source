@@ -4517,3 +4517,18 @@ html .pf3-stats > * { padding: 0; border: 0; background: none; border-radius: 0;
 .ml-go svg { width: 17px; height: 17px; }
 .ad-check { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .ad-check input { width: 18px; height: 18px; accent-color: #ffc93c; }
+
+/* 1.4.1: a public link's quality */
+#sh-q:empty { display: none; }
+#sh-q { margin-bottom: 10px; transition: opacity .2s; }
+#sh-q.off { opacity: .45; pointer-events: none; }
+.lq { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.lq-h { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.lq-s { grid-template-columns: repeat(var(--n, 4), 1fr); }
+.lq-s button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.lq-s button.on { background: var(--gold); color: #1a1405; }
+.lq-s button:disabled { opacity: .4; cursor: not-allowed; }
+.lq-s button.on:disabled { opacity: 1; cursor: default; }
+.lq-f { width: 50%; }
+.lq-lk { width: 13px; height: 13px; opacity: .8; }
+.lq .hint { margin: 0; }

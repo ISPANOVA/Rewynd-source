@@ -180,7 +180,7 @@ async function cloudOpen() {
       $$('[data-f]', pk).forEach((b) => (b.onclick = async () => {
         const c = (S.clips || []).find((x) => x.file === b.dataset.f); if (!c) return;
         $$('[data-f]', pk).forEach((x) => (x.disabled = true)); b.classList.add('up'); b.insertAdjacentHTML('beforeend', '<i class="cl-pr"><u></u></i>');
-        const off = window.smrh.on('progress', ({ kind, p }) => { if (kind === 'upload') { const u = $('.cl-pr u', b); if (u) u.style.width = Math.round((p || 0) * 100) + '%'; } });
+        const off = window.smrh.on('progress', ({ kind, stage, p }) => { if (kind === 'link' && stage === 'upload') { const u = $('.cl-pr u', b); if (u) u.style.width = Math.round((p || 0) * 100) + '%'; } });
         try { const res = await call('share:upload', c.file, c.name.replace(/\.mp4$/i, '')); if (res && res.url) { call('share:copyText', res.url); flash(PL('رُفعت ونُسخ الرابط ✓', 'Uploaded — link copied ✓'), 2500); } paint(); }
         catch (e) { flash(/cloud full/.test(e.message) ? PL('السحابة ممتلئة: احذف شيئًا أولًا', 'Your cloud is full: delete something first') : esc(e.message), 3500, { kind: 'err' }); paint(); }
         finally { off(); }

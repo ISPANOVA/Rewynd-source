@@ -544,7 +544,7 @@ async function closePlay() {
   sessionRecap(played);
   if (p.byGame) {
     gameRun = null;
-    if (!manualOn && gamesOnly() && recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
+    if (!manualOn && gamesOnly() && recorder.running && !recorder.rec) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
   }
   // a game window already in front (it opened while the other was closing): start for it now, no need to click it again
   const next = lastFgGame && lastFgGame.exe;
@@ -622,11 +622,27 @@ function runCommand(argv) {
   return did;
 }
 
+// 1.4.1: a long recording does not need instant replay: with replay off, the engine starts just for the recording
+// (the whole screen when no game is open) and stops again when the recording is saved
 async function toggleRecording(want) {
   if (want === 'start' && recorder.rec) return; if (want === 'stop' && !recorder.rec) return;
-  if (recorder.rec) { toast(L('جاري إنهاء التسجيل…', 'Finishing recording…'), '', 'busy', false); await recorder.recordStop(); toast(L('تم حفظ التسجيل', 'Recording saved'), '', 'ok'); }
-  else { if (!recorder.running) { toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), '', 'err'); return; } recorder.recordStart(); toast(L('بدأ التسجيل', 'Recording started'), '', 'rec', 'rec'); }
-  buildTray(); updatePresence().catch(() => {});
+  if (recorder.rec) {
+    toast(L('جارٍ إنهاء التسجيل…', 'Finishing recording…'), '', 'busy', false);
+    await recorder.recordStop(); toast(L('تم حفظ التسجيل', 'Recording saved'), '', 'ok');
+    if (recorder.recOnly && recorder.running) {
+      recorder.recOnly = false;
+      if (!manualOn && !gameRun) { await recorder.stop(); if (gamesOnly() && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame); } // a game opened meanwhile: its replay starts
+    }
+  } else {
+    if (!recorder.running) {
+      if (!signedIn()) { createWindow(); send('need-signin', true); return; }
+      recorder.recOnly = true; recorder.forceMode = gamesOnly() && !play ? 'screen' : '';
+      try { await recorder.start(); } catch (e) { recorder.recOnly = false; recorder.forceMode = ''; recorder.emit('log', 'record start failed ' + e.message); }
+      if (!recorder.running) { recorder.recOnly = false; recorder.forceMode = ''; toast(L('تعذّر بدء التسجيل', 'Could not start recording'), '', 'err'); send('status', recorder.status()); return; }
+    }
+    recorder.recordStart(); toast(L('بدأ التسجيل', 'Recording started'), '', 'rec', 'rec');
+  }
+  buildTray(); send('status', recorder.status()); updatePresence().catch(() => {});
 }
 
 // ---- tray ----
@@ -651,8 +667,8 @@ function buildTray() {
     ...s.hotkeys.map((h) => ({ label: `${L('احفظ آخر', 'Save last')} ${fmtDur(h.seconds)}  (${h.accel})`, click: () => saveClip(h.seconds, 'tray') })),
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
     ...(recorder.liveScreen != null && recorder.displays().length > 1 ? [{ label: L('الشاشة المسجّلة', 'Recorded screen'), submenu: recorder.displays().map((d) => ({ label: `${L('شاشة', 'Screen')} ${d.index + 1}${d.primary ? L(' (الرئيسية)', ' (main)') : ''}`, type: 'radio', checked: recorder.liveScreen === d.index, click: () => switchScreen(d.index) })) }] : []),
-    { label: recorder.running ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
-      click: async () => { if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
+    { label: recorder.running && !recorder.recOnly ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
+      click: async () => { if (recorder.running && recorder.recOnly) { await toggleBuffer(); } else if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
     { type: 'separator' },
     { label: L('إغلاق البرنامج', 'Quit'), click: () => { app.isQuitting = true; app.quit(); } }
   ]));
@@ -683,7 +699,7 @@ async function applySettings(patch) {
   if ('autoKills' in patch) { if (s.autoKills === false) kills.stop(); else startKills(); }
   const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
   if (modeCh) manualOn = false;
-  if (modeCh && gamesOnly() && recorder.running && !gameRun) await recorder.stop(); // game only, and no game open: wait for one
+  if (modeCh && gamesOnly() && recorder.running && !gameRun && !recorder.rec) await recorder.stop(); // game only, and no game open: wait for one
   else if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
   else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun && signedIn()) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
   if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
@@ -694,7 +710,8 @@ async function applySettings(patch) {
 }
 async function toggleBuffer() {
   if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); }
-  if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else { manualOn = true; await recorder.start(); }
+  if (recorder.running && recorder.recOnly) { recorder.recOnly = false; manualOn = true; if (recorder.forceMode) { recorder.forceMode = ''; if (gamesOnly()) manualOn = false; } }
+  else if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else { manualOn = true; await recorder.start(); }
   buildTray(); send('status', recorder.status()); return recorder.status();
 }
 function ipc() {
@@ -746,8 +763,9 @@ function ipc() {
   h('lib:compress', async (file, opts) => { const out = await library.compress(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'compress', p })); await library.register({ file: out, game: opts.game, source: 'compress' }); return out; });
 
   h('share:config', () => share.config());
-  h('share:upload', (file, title) => share.upload(file, { title, onProgress: (p) => send('progress', { kind: 'upload', p }), onStage: (st) => send('progress', { kind: st, p: 0 }) }));
+  h('share:upload', (file, title, quality) => { let st = 'upload'; return share.upload(file, { title, quality, onProgress: (p) => send('progress', { kind: 'link', stage: st, p }), onStage: (x) => { st = x; send('progress', { kind: 'link', stage: x, p: 0 }); } }); });
   h('share:unshare', (file) => share.unshare(file));
+  h('lib:qinfo', async (file) => { const p = await library.probe(file); return { h: p.height || 0, fps: Math.round(p.fps || 60) }; }); // a link's quality steps: never above the clip
   h('share:cancel', () => share.cancel());
   h('share:openDiscord', (file) => share.openDiscord(file));
   // Discord without Nitro takes files up to 10 MB: the clip is made to fit the size picked (or sent as it is), then
@@ -875,7 +893,7 @@ function ipc() {
       if (same(lastFgGame && lastFgGame.exe)) lastFgGame = null;
       if (play && play.names.has(exe.toLowerCase())) {
         const byGame = play.byGame; endPlay(); session.exe = ''; session.clips = 0;
-        if (byGame) { gameRun = null; if (!manualOn && gamesOnly() && recorder.running) { recorder.aimGame(''); await recorder.stop(); buildTray(); send('status', recorder.status()); } }
+        if (byGame) { gameRun = null; if (!manualOn && gamesOnly() && recorder.running && !recorder.rec) { recorder.aimGame(''); await recorder.stop(); buildTray(); send('status', recorder.status()); } }
       }
     }
     return games.detected();

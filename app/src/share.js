@@ -12,25 +12,28 @@ let CLOUD = '';
 try { CLOUD = (require('../config.json').cloudUrl || '').replace(/\/$/, ''); } catch {}
 const cloud = () => CLOUD;
 
-let cancelled = false, activeReq = null;
+// 1.4.1: every upload in flight is remembered, so "cancel" stops the one really sending (a question asked by another
+// part of the app in the meantime no longer takes its place — cancel used to work only sometimes)
+let cancelled = false; const sending = new Set();
 function begin() { cancelled = false; }
 function isCancelled() { return cancelled; }
 function cancel() {
   cancelled = true;
-  if (activeReq) try { activeReq.destroy(new Error('CANCELLED')); } catch {}
+  for (const r of sending) try { r.destroy(new Error('CANCELLED')); } catch {}
   if (bin.currentJob) try { bin.currentJob.kill(); } catch {}
 }
 function request(urlStr, { method = 'GET', headers = {}, body = null, stream = null, size = 0, onProgress } = {}) {
   return new Promise((resolve, reject) => {
     if (cancelled && stream) return reject(new Error('CANCELLED'));
     const u = new URL(urlStr);
-    const req = activeReq = https.request({ method, hostname: u.hostname, path: u.pathname + u.search, port: u.port || 443,
+    const req = https.request({ method, hostname: u.hostname, path: u.pathname + u.search, port: u.port || 443,
       headers: { 'user-agent': 'Qumrh', ...headers, ...(size ? { 'content-length': size } : {}) } }, (res) => {
       let data = ''; res.setEncoding('utf8');
       res.on('data', (d) => (data += d));
       res.on('end', () => resolve({ status: res.statusCode, text: data, json: () => { try { return JSON.parse(data); } catch { return null; } } }));
     });
-    req.on('error', reject);
+    if (stream) { sending.add(req); req.on('close', () => sending.delete(req)); }
+    req.on('error', (e) => reject(cancelled && stream ? new Error('CANCELLED') : e));
     // uploads may take long; a plain question to the server gives up after 20 s of silence (a PC that just started can
     // have a half-ready network, and an answer that never comes left the app waiting forever)
     req.setTimeout(stream ? 10 * 60 * 1000 : 20 * 1000, () => req.destroy(new Error('timeout')));
@@ -40,9 +43,21 @@ function request(urlStr, { method = 'GET', headers = {}, body = null, stream = n
       const next = (i) => {
         if (i >= parts.length) return req.end();
         const p = parts[i];
-        if (Buffer.isBuffer(p)) { req.write(p); sent += p.length; onProgress && size && onProgress(sent / size); return next(i + 1); }
+        if (Buffer.isBuffer(p)) { // sent in small steps: the bar follows what really left (it used to jump a whole piece ahead, then wait)
+          let o = 0; const CH = 256 * 1024;
+          const pump = () => {
+            while (o < p.length) {
+              if (cancelled) return req.destroy(new Error('CANCELLED'));
+              const c = p.subarray(o, Math.min(p.length, o + CH)); o += c.length; sent += c.length;
+              const ok = req.write(c); onProgress && size && onProgress(Math.max(0, sent - (req.writableLength || 0)) / size);
+              if (!ok) return req.once('drain', pump);
+            }
+            next(i + 1);
+          };
+          return pump();
+        }
         const rs = fs.createReadStream(p);
-        rs.on('data', (c) => { sent += c.length; if (!req.write(c)) { rs.pause(); req.once('drain', () => rs.resume()); } onProgress && size && onProgress(sent / size); });
+        rs.on('data', (c) => { if (cancelled) { rs.destroy(); return req.destroy(new Error('CANCELLED')); } sent += c.length; if (!req.write(c)) { rs.pause(); req.once('drain', () => rs.resume()); } onProgress && size && onProgress(Math.max(0, sent - (req.writableLength || 0)) / size); });
         rs.on('end', () => next(i + 1));
         rs.on('error', reject);
       };
@@ -125,7 +140,7 @@ async function uploadExternal(file, onProgress) {
 /** Upload a clip and get a public share link. Big clips are compressed first so they fit the free limits. */
 // 1.3.8 Qumrh Pro: the clip goes to the player's own cloud — the original quality, no mark, kept until they delete it.
 // Big files go up in pieces (the server takes up to ~100 MB per request).
-async function cloudUpload(file, { title, onProgress, onStage, bare } = {}) {
+async function cloudUpload(file, { title, onProgress, onStage, bare, src } = {}) {
   const community = require('./community');
   const meta = await library.probe(file).catch(() => ({}));
   const size = fs.statSync(file).size, name = title || path.basename(file, '.mp4');
@@ -150,21 +165,58 @@ async function cloudUpload(file, { title, onProgress, onStage, bare } = {}) {
   const fin = r.json(); if (r.status !== 200 || !fin || !fin.url) throw new Error((fin && fin.error) || `cloud ${r.status}`);
   const result = { ...fin, deleteToken: st.deleteToken, expires: 0, cloud: true };
   if (bare) return result; // 1.3.11: a full-quality post — the post itself gets its picture
-  result.poster = await sendPoster(result, file);
-  library.update(path.basename(file), { share: result });
+  onStage && onStage('finish'); // the link's picture (a few seconds)
+  result.poster = await sendPoster(result, src || file);
+  library.update(path.basename(src || file), { share: result });
   return result;
 }
 
-async function upload(file, { title, onProgress, onStage } = {}) {
+// 1.4.1 the quality a link goes out in (the same steps as a post). Free: 720p at 30 fps with the mark. Pro: the
+// original file, or 4K / 1440p / 1080p / 720p at 30 or 60 fps — never more than the clip itself has.
+const LINK_MBPS = { 720: [3.4, 5], 1080: [6, 9], 1440: [10, 14], 2160: [16, 24] }; // [30 fps, 60 fps]
+function linkQuality(meta, want, pro) {
+  const srcH = Number(meta.height) || 1080, srcF = Math.round(Number(meta.fps) || 60);
+  if (!pro) return { h: Math.min(720, srcH), fps: Math.min(30, srcF) };
+  if (!want || want.h === 'orig' || !want.h) return null; // the clip as it is
+  const steps = [720, 1080, 1440, 2160];
+  const h = steps.filter((x) => x <= Math.max(720, srcH)).filter((x) => x <= Number(want.h)).pop() || 720;
+  const fps = Number(want.fps) >= 60 && srcF >= 50 ? 60 : Math.min(30, srcF);
+  return { h, fps };
+}
+async function makeQuality(file, meta, q, cap, onProgress) {
+  const dur = Math.max(1, meta.duration || 1), mbps = (LINK_MBPS[q.h] || LINK_MBPS[720])[q.fps > 30 ? 1 : 0];
+  const targetMB = Math.max(3, Math.min(cap || 1e9, Math.round((mbps * dur) / 8 + 1)));
+  const out = path.join(require('os').tmpdir(), `qumrh-link-${Date.now()}.mp4`);
+  await library.exportClip(file, { start: 0, end: meta.duration, targetMB, height: q.h < (meta.height || 0) ? q.h : undefined, fps: q.fps < Math.round(meta.fps || 60) ? q.fps : undefined,
+    volumes: (meta.tracks || []).map(() => 1), keepTracks: false, encoder: require('./recorder').ffEncoder(), out }, onProgress).catch((e) => { throw cancelled ? new Error('CANCELLED') : e; });
+  if (cancelled) { try { fs.unlinkSync(out); } catch {} throw new Error('CANCELLED'); }
+  return out;
+}
+
+async function upload(file, { title, quality, onProgress, onStage } = {}) {
   cancelled = false;
-  try { const pro = require('./pro'); if (CLOUD && pro.active() && require('./community').signedIn()) return await cloudUpload(file, { title, onProgress, onStage }); } catch (e) { if (/CANCELLED/.test(e.message) || /cloud full/.test(e.message)) throw e; } // Pro: the own cloud (else the usual link)
+  const image = /\.png$/i.test(file);
+  let pro = false; try { pro = !!(CLOUD && require('./pro').active() && require('./community').signedIn()); } catch {}
+  if (pro) { // Pro: the own cloud, in the quality picked (else the usual link)
+    let tmp = null;
+    try {
+      const meta = image ? {} : await library.probe(file);
+      const q = image ? null : linkQuality(meta, quality, true);
+      if (q) { onStage && onStage('compress'); tmp = await makeQuality(file, meta, q, 0, onProgress); }
+      return await cloudUpload(tmp || file, { title: title || path.basename(file, path.extname(file)), onProgress, onStage, src: file });
+    } catch (e) { if (/CANCELLED/.test(e.message) || /cloud full/.test(e.message)) throw e; }
+    finally { if (tmp) try { fs.unlinkSync(tmp); } catch {} }
+  }
   const cfg = await config();
   const meta = await library.probe(file);
   let toSend = file;
   const sizeMB = fs.statSync(file).size / 1048576;
   // links: a clip is shrunk on the graphics card first (a few seconds) so the upload takes seconds, not many minutes
   const limit = cfg.storage === 'r2' && cfg.uploads ? (cfg.maxMB || 95) : Math.max(40, Math.min(90, Math.round((meta.duration || 60) * 0.75)));
-  if (sizeMB > limit) {
+  if (!image) { // free: 720p · 30 fps with Qumrh's mark
+    onStage && onStage('compress');
+    toSend = await makeQuality(file, meta, linkQuality(meta, null, false), Math.floor(limit * 0.9), onProgress);
+  } else if (sizeMB > limit) {
     onStage && onStage('compress');
     const recorder = require('./recorder');
     toSend = await library.compress(file, { out: path.join(require('os').tmpdir(), `rewynd-share-${Date.now()}.mp4`), targetMB: Math.floor(limit * 0.9), height: (meta.height || 1080) > 1080 ? 1080 : undefined, encoder: recorder.ffEncoder() }, onProgress).catch((e) => { throw cancelled ? new Error('CANCELLED') : e; });
@@ -194,8 +246,8 @@ async function upload(file, { title, onProgress, onStage } = {}) {
       result = j && j.url ? j : { url: ext.src, expires: ext.expires };
     } else result = { url: ext.src, expires: ext.expires };
   }
+  if (result && result.id && result.deleteToken) { onStage && onStage('finish'); result.poster = await sendPoster(result, toSend); }
   if (toSend !== file) try { fs.unlinkSync(toSend); } catch {}
-  if (result && result.id && result.deleteToken) result.poster = await sendPoster(result, file);
   library.update(path.basename(file), { share: result });
   return result;
 }

@@ -477,7 +477,7 @@ function renderHome(full) {
         </div>
         <div class="hr-acts">
           <button class="btn ${st.running ? '' : 'brass'}" id="btn-buffer" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
-          <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" ${st.running ? '' : 'disabled'} title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon('i-rec')}</button>
+          <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon('i-rec')}</button>
           ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
           <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
         </div>
@@ -888,38 +888,50 @@ async function refreshClips(force) {
 const UPQ = { list: [], busy: false };
 const upEmit = () => { drawQueue(); document.dispatchEvent(new CustomEvent('upq')); };
 function upJob(file) { return UPQ.list.find((x) => x.file === file && (x.state === 'wait' || x.state === 'up')); }
-function upEnqueue(c) {
+function upEnqueue(c, quality) {
   if (c.share && c.share.url) return Promise.resolve(c.share.url);
   let j = upJob(c.file);
-  if (!j) { j = { file: c.file, name: c.name, state: 'wait', p: 0, stage: '' }; j.promise = new Promise((res, rej) => { j.res = res; j.rej = rej; }); j.promise.catch(() => {}); UPQ.list.push(j); upEmit(); upRun(); }
+  if (!j) { j = { file: c.file, name: c.name, quality, state: 'wait', p: 0, stage: '' }; j.promise = new Promise((res, rej) => { j.res = res; j.rej = rej; }); j.promise.catch(() => {}); UPQ.list.push(j); upEmit(); upRun(); }
   return j.promise;
 }
+// 1.4.1: cancel answers at once (the box and the button update right away); the upload is stopped behind it
 function upCancel(file) {
   const j = upJob(file); if (!j) return;
-  if (j.state === 'up') call('share:cancel'); else { j.state = 'cancel'; j.rej(new Error('CANCELLED')); upEmit(); }
+  const was = j.state; j.state = 'cancel'; j.rej(new Error('CANCELLED')); upEmit();
+  if (was === 'up') call('share:cancel').catch(() => {});
 }
 async function upRun() {
   if (UPQ.busy) return; const j = UPQ.list.find((x) => x.state === 'wait'); if (!j) return;
   UPQ.busy = true; j.state = 'up'; upEmit();
   try {
-    const r = await call('share:upload', j.file, j.name.replace(/\.mp4$/i, ''));
+    const r = await call('share:upload', j.file, j.name.replace(/\.mp4$/i, ''), j.quality);
+    if (j.state === 'cancel') { call('share:unshare', j.file).catch(() => {}); throw new Error('CANCELLED'); } // finished just as it was cancelled
     j.state = 'done'; j.url = r.url; const c = S.clips.find((x) => x.file === j.file); if (c) c.share = r;
     j.res(r.url); flash(`${t('link_ready')} · ${j.name.replace(/\.mp4$/i, '').slice(0, 40)}`, 6000, { action: { label: t('copy'), run: () => { call('share:copyText', r.url); flash(t('copied')); } } });
     refreshClips();
-  } catch (e) { j.state = /CANCELLED/.test(e.message) ? 'cancel' : 'err'; j.err = friendly(e.message); j.rej(e); if (j.state === 'err') flash(t('error') + ': ' + j.err, 5000); }
+  } catch (e) { if (j.state !== 'cancel') { j.state = /CANCELLED/.test(e.message) ? 'cancel' : 'err'; j.err = friendly(e.message); j.rej(e); if (j.state === 'err') flash(t('error') + ': ' + j.err, 5000); } }
   UPQ.busy = false; upEmit(); upRun();
 }
-let upDrawT = 0;
+const upTxt = (j) => j.stage === 'compress' ? `${t('lq_making')} ${Math.round(j.p * 100)}%` : j.stage === 'finish' ? t('lq_finish') : Math.round(j.p * 100) + '%';
 function drawQueue() {
   let el = $('#upq');
   const show = UPQ.list.filter((x) => x.state !== 'cancel');
   const active = show.some((x) => x.state === 'wait' || x.state === 'up');
   if (!show.length) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'upq'; document.body.appendChild(el); }
+  // the list is drawn again only when something in it changes; the bar and the number are updated in place
+  // (redrawing it 5 times a second replaced the ✕ under the mouse, so a click often did nothing)
+  const sig = show.slice(-6).map((j) => j.file + ':' + j.state).join('|') + '|' + active;
+  if (el._sig === sig) {
+    show.slice(-6).forEach((j) => { if (j.state !== 'up') return; const row = [...el.querySelectorAll('.uq-i')].find((x) => x.dataset.f === j.file); if (!row) return;
+      const bar = row.querySelector('.bar > div'), num = row.querySelector('.num'); if (bar) bar.style.width = (j.stage === 'finish' ? 100 : j.p * 100).toFixed(1) + '%'; if (num) num.textContent = upTxt(j); });
+    return;
+  }
+  el._sig = sig;
   const n = show.filter((x) => x.state === 'wait' || x.state === 'up').length;
   el.innerHTML = `<div class="uq-h"><b>${active ? t('uq_title').replace('{n}', n) : t('uq_done')}</b><button class="uq-x" title="${t('cancel')}">✕</button></div>
     <div class="uq-l">${show.slice(-6).map((j) => `<div class="uq-i ${j.state}" data-f="${esc(j.file)}"><div class="uq-n">${esc(j.name.replace(/\.mp4$/i, ''))}</div>
-      <div class="uq-s">${j.state === 'up' ? `<div class="bar"><div style="width:${(j.p * 100).toFixed(1)}%"></div></div><span class="num">${j.stage === 'compress' ? t('compressing_upload') : Math.round(j.p * 100) + '%'}</span>`
+      <div class="uq-s">${j.state === 'up' ? `<div class="bar"><div style="width:${(j.stage === 'finish' ? 100 : j.p * 100).toFixed(1)}%"></div></div><span class="num">${upTxt(j)}</span>`
         : j.state === 'wait' ? `<span>${t('uq_wait')}</span>` : j.state === 'done' ? `<button class="btn sm" data-uc="${esc(j.url)}">${icon('i-copy')} ${t('copy')}</button>` : `<span class="er">${t('error')}</span>`}
         ${j.state === 'wait' || j.state === 'up' ? `<button class="uq-c" data-ux="${esc(j.file)}" title="${t('cancel_upload')}">✕</button>` : ''}</div></div>`).join('')}</div>`;
   $('.uq-x', el).onclick = () => { UPQ.list.filter((x) => x.state === 'wait' || x.state === 'up').forEach((x) => upCancel(x.file)); UPQ.list = UPQ.list.filter((x) => x.state === 'wait' || x.state === 'up'); drawQueue(); };
@@ -927,10 +939,11 @@ function drawQueue() {
   $$('[data-ux]', el).forEach((b) => (b.onclick = () => upCancel(b.dataset.ux)));
   clearTimeout(el._t); if (!active) el._t = setTimeout(() => { UPQ.list = UPQ.list.filter((x) => x.state === 'wait' || x.state === 'up'); drawQueue(); }, 12000);
 }
-window.smrh.on('progress', ({ kind, p }) => {
-  const j = UPQ.list.find((x) => x.state === 'up'); if (!j || (kind !== 'upload' && kind !== 'compress')) return;
-  j.p = kind === 'upload' ? p : 0; j.stage = kind;
-  if (Date.now() - upDrawT > 200) { upDrawT = Date.now(); upEmit(); }
+let upDrawT = 0;
+window.smrh.on('progress', ({ kind, stage, p }) => {
+  const j = UPQ.list.find((x) => x.state === 'up'); if (!j || kind !== 'link') return;
+  const ch = j.stage !== stage; j.stage = stage; j.p = Math.max(0, Math.min(1, p || 0));
+  if (ch || Date.now() - upDrawT > 150) { upDrawT = Date.now(); upEmit(); }
 });
 
 async function openShare(c) {
@@ -941,7 +954,7 @@ async function openShare(c) {
     <h2>${t('sh_title')}</h2><div class="hint">${esc(c.name)}</div>
     <h3 class="caps" style="color:var(--oxblood);margin:14px 0 8px">${icon('i-link')} ${t('sh_link')}</h3>
     <div id="sh-link-area">
-      ${link ? linkBox(link) : `<button class="btn" id="sh-get" style="width:100%">${icon('i-link')} ${t('get_link')}</button>`}
+      ${link ? linkBox(link) : `<div id="sh-q"></div><button class="btn" id="sh-get" style="width:100%">${icon('i-link')} ${t('get_link')}</button>`}
       <div class="hint" style="margin-top:8px">${t('link_expires')} ${ttl}. ${t('on_device')}</div>
       <div class="progress hidden" id="sh-prog"><div></div></div><div class="row"><div class="hint grow" id="sh-stage"></div><button class="btn sm hidden" id="sh-cancel">${t('cancel_upload')}</button></div>
     </div>
@@ -977,11 +990,38 @@ async function openShare(c) {
     if (!j) { pr.classList.add('hidden'); cb.classList.add('hidden'); stg.textContent = ''; if (btn) btn.disabled = false; return; }
     if (btn) btn.disabled = true; cb.classList.remove('hidden'); cb.onclick = () => upCancel(c.file);
     if (j.state === 'wait') { pr.classList.add('hidden'); const pos = UPQ.list.filter((x) => x.state === 'wait' || x.state === 'up').indexOf(j) + 1; stg.textContent = t('uq_pos').replace('{n}', pos); }
-    else { pr.classList.remove('hidden'); pr.firstElementChild.style.width = (j.p * 100).toFixed(1) + '%'; stg.textContent = j.stage === 'compress' ? t('compressing_upload') : t('uploading') + ' ' + Math.round(j.p * 100) + '%'; }
+    else { pr.classList.remove('hidden'); pr.firstElementChild.style.width = (j.stage === 'finish' ? 100 : j.p * 100).toFixed(1) + '%'; stg.textContent = j.stage === 'compress' || j.stage === 'finish' ? upTxt(j) : t('uploading') + ' ' + Math.round(j.p * 100) + '%'; }
+    const qb = $('#sh-q', el); if (qb) qb.classList.toggle('off', !!j);
   };
+  // 1.4.1 the link's quality: free 720p · 30 fps; Pro picks the original or 4K / 1440p / 1080p / 720p at 30 or 60 fps
+  let lq = { h: 'orig', fps: 60 }; try { const x = JSON.parse(localStorage.getItem('lkQ') || 'null'); if (x && x.h) lq = x; } catch {}
+  let srcH = 0, srcF = 60;
+  const qName = (h) => (h === 'orig' ? t('lq_orig') : h === 2160 ? '4K' : h + 'p');
+  const lockI = '<svg class="lq-lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const drawQ = () => {
+    const box = $('#sh-q', el); if (!box) return;
+    if (c.type !== 'video') { box.innerHTML = ''; return; }
+    const pro = !!(S.pro && S.pro.active), save = () => { try { localStorage.setItem('lkQ', JSON.stringify(lq)); } catch {} drawQ(); };
+    if (!pro) {
+      box.innerHTML = `<div class="lq"><div class="lq-h">${t('lq_title')}</div><div class="dcz-sizes lq-s" style="--n:4"><button class="on" type="button">720p · 30</button>${[1080, 1440, 2160].map((h) => `<button type="button" data-lk>${qName(h)}${lockI}</button>`).join('')}</div><div class="hint">${t('lq_free')}</div></div>`;
+      $$('[data-lk]', box).forEach((b) => (b.onclick = () => { if (typeof proOpen === 'function') proOpen('post'); }));
+      return;
+    }
+    const top = Math.max(720, srcH || 2160), hs = ['orig', 2160, 1440, 1080, 720];
+    if (lq.h !== 'orig' && srcH && lq.h > top) lq.h = [720, 1080, 1440, 2160].filter((x) => x <= top).pop();
+    const fpsOk = lq.h !== 'orig' && srcF >= 50;
+    box.innerHTML = `<div class="lq"><div class="lq-h">${t('lq_title')}</div>
+      <div class="dcz-sizes lq-s" style="--n:5">${hs.map((h) => `<button type="button" data-lh="${h}" class="${String(lq.h) === String(h) ? 'on' : ''}" ${h !== 'orig' && srcH && h > top ? `disabled title="${esc(t('lq_over'))}"` : ''}>${qName(h)}</button>`).join('')}</div>
+      <div class="dcz-sizes lq-s lq-f" style="--n:2">${[30, 60].map((f) => `<button type="button" data-lf="${f}" class="${lq.h !== 'orig' && (fpsOk ? lq.fps : 30) === f ? 'on' : ''}" ${lq.h === 'orig' || (f === 60 && !fpsOk) ? 'disabled' : ''}>${f} fps</button>`).join('')}</div>
+      <div class="hint">${lq.h === 'orig' ? t('lq_orig_d') : t('lq_pro_d')}</div></div>`;
+    $$('[data-lh]', box).forEach((b) => (b.onclick = () => { lq.h = b.dataset.lh === 'orig' ? 'orig' : Number(b.dataset.lh); save(); }));
+    $$('[data-lf]', box).forEach((b) => (b.onclick = () => { lq.fps = Number(b.dataset.lf); save(); }));
+  };
+  drawQ();
+  if (c.type === 'video' && !link) call('lib:qinfo', c.file).then((x) => { if (x) { srcH = Number(x.h) || 0; srcF = Number(x.fps) || 60; drawQ(); } }).catch(() => {});
   const off = () => document.removeEventListener('upq', paint); document.addEventListener('upq', paint);
   const obs = new MutationObserver(() => { if (!document.body.contains(el)) { off(); obs.disconnect(); } }); obs.observe($('#modal-root'), { childList: true });
-  const ensureLink = () => { const pr = upEnqueue(c); paint(); return pr; };
+  const ensureLink = () => { const pr = upEnqueue(c, (S.pro && S.pro.active) ? { h: lq.h, fps: lq.fps } : null); paint(); return pr; };
   const bindLink = () => {
     const cp = $('#sh-copy', el); if (cp) cp.onclick = () => { call('share:copyText', c.share.url); flash(t('copied')); };
     const op = $('#sh-open', el); if (op) op.onclick = () => call('sys:open', c.share.url);

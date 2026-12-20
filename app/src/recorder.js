@@ -298,7 +298,7 @@ class Recorder extends EventEmitter {
     const disp = (m) => all[m] || all[0];
     const outSize = (w, h) => { const oh = s.resolution === 'native' ? h : Math.min(h, Number(s.resolution) || h); return [Math.round(w * oh / h / 2) * 2, oh]; };
     const pics = [];
-    const mode = s.captureMode || 'screen';
+    const mode = this.forceMode || s.captureMode || 'screen'; // 1.4.1: a long recording with no game open records the screen
     if (mode === 'device') {
       // capture card: a 1080p picture (the card's own picture is fitted inside it)
       const [ow, oh] = outSize(1920, 1080);
@@ -391,7 +391,8 @@ class Recorder extends EventEmitter {
   }
 
   async stop() {
-    this.running = false;
+    if (this.rec && this.running) await this.recordStop().catch((e) => this.emit('log', 'recording save failed ' + e.message)); // never lose a long recording
+    this.running = false; this.recOnly = false; this.forceMode = '';
     clearInterval(this.retention); clearInterval(this.voiceWatch);
     for (const p of this.procs) { try { p.stdin.write(this.engine === 'obs' ? 'stop\n' : 'q'); } catch {} }
     await new Promise((r) => setTimeout(r, 600));
@@ -428,7 +429,7 @@ class Recorder extends EventEmitter {
   get format() { return /hevc|h265/.test(this.encoder || '') ? 'hevc' : /av1/.test(this.encoder || '') ? 'av1' : 'h264'; }
 
   status() {
-    return { running: this.running, engine: this.engine || 'ffmpeg', encoder: this.encoder, capture: this.capture, tracks: this.tracks.map((t) => this.trackName(t)), voiceName: this.voiceName || '',
+    return { running: this.running && !this.recOnly, recOnly: !!(this.running && this.recOnly), engine: this.engine || 'ffmpeg', encoder: this.encoder, capture: this.capture, tracks: this.tracks.map((t) => this.trackName(t)), voiceName: this.voiceName || '',
       recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid,
       screen: this.running && this.liveScreen != null ? this.liveScreen : null, screens: this.displays().length, format: this.format, formatWanted: this.fmtWanted(settings.load()) };
   }
@@ -512,17 +513,17 @@ class Recorder extends EventEmitter {
   }
 
   /** Join buffer pieces into one clip (stream copy = instant). The sound comes from the audio pieces of the same moments. */
-  async joinSegments(segs, finalOut, tag, wantSeconds = 0) {
+  async joinSegments(segs, finalOut, tag, wantSeconds = 0, limit = 0) {
     // written under a hidden .part name and renamed only when complete: the library never sees a half-made clip (no flicker)
     const out = finalOut + '.part';
-    try { await this.joinOnce(segs, out, tag, wantSeconds); }
+    try { await this.joinOnce(segs, out, tag, wantSeconds, limit); }
     catch (e) { // the newest piece may still be open for writing: try again without it
       if (!(segs.length > 1 && /\.mp4$/.test(segs[segs.length - 1].n))) throw e;
-      await this.joinOnce(segs.slice(0, -1), out, tag, wantSeconds);
+      await this.joinOnce(segs.slice(0, -1), out, tag, wantSeconds, limit);
     }
     try { fs.renameSync(out, finalOut); } catch (e) { fs.copyFileSync(out, finalOut); try { fs.unlinkSync(out); } catch {} }
   }
-  async joinOnce(segs, out, tag, wantSeconds = 0) {
+  async joinOnce(segs, out, tag, wantSeconds = 0, limit = 0) {
     const mk = (list) => { const f = path.join(os.tmpdir(), `rewynd_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
       fs.writeFileSync(f, list.map((x) => `file '${x.p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n')); return f; };
     const vList = mk(segs);
@@ -554,7 +555,7 @@ class Recorder extends EventEmitter {
     }
     let ts = aList ? [] : ['-fflags', '+genpts', '-avoid_negative_ts', 'make_zero'];
     const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', ...inputs, ...maps, '-c', 'copy', '-bsf:a', 'aac_adtstoasc',
-      ...ts, '-movflags', '+faststart', ...meta, '-f', 'mp4', out], { timeout: 120000 });
+      ...ts, ...(limit > 0 ? ['-t', limit.toFixed(3)] : []), '-movflags', '+faststart', ...meta, '-f', 'mp4', out], { timeout: 120000 });
     for (const f of [vList, aList]) if (f) try { fs.unlinkSync(f); } catch {}
     if (!r.ok) { try { fs.unlinkSync(out); } catch {} throw new Error(r.stderr || 'join failed'); }
     // exact length: pieces start on keyframes (every 2 s); the extra start is hidden with an mp4 edit list (no re-encode, ~1 s)
@@ -621,7 +622,7 @@ class Recorder extends EventEmitter {
     if (!this.running || this.rec) return;
     const start = {};
     for (const tag of this.tags) { const segs = this.segments(tag); start[tag] = segs.length ? segs[segs.length - 1].i : 0; }
-    this.rec = { start, since: Date.now(), ranges: [], pausedAt: null, ignore: {} };
+    this.rec = { start, since: Date.now(), ranges: [], pausedAt: null, ignore: {}, pausedMs: 0, pauseT: 0 };
     this.emit('status', this.status());
   }
 
@@ -629,10 +630,10 @@ class Recorder extends EventEmitter {
     if (!this.rec) return;
     const cur = {};
     for (const tag of this.tags) { const segs = this.segments(tag); cur[tag] = segs.length ? segs[segs.length - 1].i : 0; }
-    if (!this.rec.pausedAt) { this.rec.pausedAt = cur; }
+    if (!this.rec.pausedAt) { this.rec.pausedAt = cur; this.rec.pauseT = Date.now(); }
     else { // resume: drop the paused range
       for (const tag of this.tags) this.rec.ranges.push({ tag, from: this.rec.pausedAt[tag] + 1, to: cur[tag] - 1 });
-      this.rec.pausedAt = null;
+      this.rec.pausedMs += Date.now() - (this.rec.pauseT || Date.now()); this.rec.pausedAt = null;
     }
     this.emit('status', this.status());
   }
@@ -641,18 +642,30 @@ class Recorder extends EventEmitter {
     if (!this.rec) return [];
     const rec = this.rec; const s = settings.load();
     if (rec.pausedAt) this.recordPause();
+    const stopAt = Date.now();
     this.saving++;
     const files = [];
     try {
+      // 1.4.1: the recording is exactly from "start" to "stop". The piece being written when stop was pressed is still
+      // open: wait until it closes (the next piece begins) so the end is not lost, then cut the extra before the start
+      // and after the stop (pieces are 2 s long and begin on their own clock).
+      const born = (x) => { try { const st = fs.statSync(x.p); return st.birthtimeMs || st.ctimeMs || 0; } catch { return 0; } };
+      const until = Date.now() + SEG * 1000 + 2500;
+      const closed = () => this.tags.every((tag) => this.segments(tag).some((x) => born(x) > stopAt));
+      while (this.running && !closed() && Date.now() < until) await new Promise((r) => setTimeout(r, 150));
       const game = await this.gameName();
       for (const tag of this.tags) {
-        const segs = this.segments(tag).filter((x) => x.i >= rec.start[tag] &&
+        let segs = this.segments(tag).filter((x) => x.i >= rec.start[tag] &&
           !rec.ranges.some((r) => r.tag === tag && x.i >= r.from && x.i <= r.to));
+        segs = segs.filter((x, k) => k === 0 || born(x) <= stopAt); // a piece that began after stop is not part of it
         if (!segs.length) continue;
         const out = path.join(s.clipsDir, `${game} recording ${this.stamp()}${this.tags.length > 1 ? ' ' + tag : ''}.mp4`);
-        await this.joinSegments(segs, out, tag);
+        const b0 = born(segs[0]), head = b0 ? Math.max(0, Math.min(SEG + 1, (rec.since - b0) / 1000)) : 0;
+        const want = Math.max(1, (stopAt - rec.since - (rec.pausedMs || 0)) / 1000);
+        if (rec.ranges.length) await this.joinSegments(segs, out, tag); // paused in between: pieces are cut at their edges
+        else await this.joinSegments(segs, out, tag, want, head + want);
         files.push(out);
-        this.emit('clip', { file: out, game, seconds: Math.round((Date.now() - rec.since) / 1000), source: 'recording', endAt: Date.now(), startAt: rec.since, tracks: this.tracks.map((t) => this.trackName(t)) });
+        this.emit('clip', { file: out, game, seconds: Math.round(want), source: 'recording', endAt: stopAt, startAt: rec.since, tracks: this.tracks.map((t) => this.trackName(t)) });
       }
     } finally { this.rec = null; this.saving--; this.emit('status', this.status()); }
     return files;
