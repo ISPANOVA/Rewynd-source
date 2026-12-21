@@ -180,14 +180,32 @@ namespace Smrh
             hookOff = !on;
             IntPtr d = GameData(on ? gameWin : ""); O.obs_source_update(gameSrc, d); O.obs_data_release(d);
             SetFallback(true); // under the hook while it starts again; GameWatch switches it off once the hook gives a picture
-            Out(on ? "LOG game hook back on" : "LOG game hook gave a black picture -> game window captured the Windows way");
+            Out(on ? "HOOKON game hook back on" : "HOOKOFF game hook gave a black picture -> game window captured the Windows way");
+        }
+        static readonly DateTime meStart = DateTime.Now;
+        static bool StartedBeforeMe(string win)
+        {
+            try
+            {
+                string exe = win.Substring(win.LastIndexOf(':') + 1).Replace("#3A", ":").Replace("#22", "#");
+                if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe = exe.Substring(0, exe.Length - 4);
+                var ps = Process.GetProcessesByName(exe); if (ps.Length == 0) return false;
+                foreach (var p in ps) { try { if (p.StartTime >= meStart.AddSeconds(-2)) return false; } catch { } finally { p.Dispose(); } }
+                return true; // every copy is older than this engine (or can't be read, e.g. a game run as administrator)
+            }
+            catch { return false; }
         }
         static void SetGame(string win)
         {
             if (gameSrc == IntPtr.Zero || win == gameWin) return;
-            gameWin = win; hookOff = false; O.obs_source_update(gameSrc, GameData(win));
+            gameWin = win;
+            // 1.4.5: a game that was already running when this engine started may still hold the hook of an earlier Qumrh, which
+            // gives a black picture: such a game is captured the Windows way from the very first second (no waiting, no black part)
+            hookOff = win.Length > 0 && StartedBeforeMe(win);
+            IntPtr gd = GameData(hookOff ? "" : win); O.obs_source_update(gameSrc, gd); O.obs_data_release(gd);
             Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
             SetFallback(win.Length > 0); // from the first second the game's window is underneath; the hook covers it as soon as it works
+            if (hookOff) Out("HOOKOFF game was running before Qumrh -> game window captured the Windows way");
         }
         // 1.3.8: when the game hook gives no picture (the game runs as administrator, an anti-cheat blocks the hook, an unusual
         // graphics mode...), the game's window is captured the Windows way instead — never a black video with only sound.

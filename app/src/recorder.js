@@ -362,6 +362,8 @@ class Recorder extends EventEmitter {
             if (kind && /^app\d$/.test(kind)) { this.appNames[kind] = APP_LABELS[String(label || '').toLowerCase()] || label || kind; this.appActive[kind] = Date.now(); this.emit('log', `obs app track ${n} = ${label}`); this.emit('status', this.status()); }
           }
           else if (line.startsWith('LOG appactive ')) { const kind = this.tracks[Number(line.slice(14))]; if (kind) this.appActive[kind] = Date.now(); }
+          else if (line.startsWith('HOOKOFF')) { this.emit('log', 'obs ' + line.slice(8)); if (this.blackStep === 'hook') { this.blackStep = 'window'; this.blackHits = 0; this.blackUntil = Date.now() + 60000; } } // 1.4.5: the window capture is the picture: it is the one checked now
+          else if (line.startsWith('HOOKON')) this.emit('log', 'obs ' + line.slice(7));
           else if (line.startsWith('LOG')) this.emit('log', 'obs ' + line.slice(4));
         }
       });
