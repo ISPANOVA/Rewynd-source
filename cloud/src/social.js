@@ -621,7 +621,12 @@ async function deletePost(env, p) {
 
 // ---------------- media files (range requests for video seeking) ----------------
 async function serveMedia(env, req, key) {
-  if (!env.CLIPS || !/^s\/[A-Za-z0-9_\-\/.]+$/.test(key) || key.startsWith('s/logs/')) return new Response('not found', { status: 404 }); // logs are for the team only
+  if (!env.CLIPS || key.startsWith('s/logs/')) return new Response('not found', { status: 404 }); // logs are for the team only
+  // 1.4.5: a Pro full-quality post keeps its file in the owner's cloud ("cloud/<uid>/<id>.mp4"): it is served only while a post
+  // uses it (it used to answer "not found", so the clip showed 0:00 and never played)
+  const cloudKey = /^cloud\/[A-Za-z0-9]+\/[A-Za-z0-9]+\.mp4$/.test(key);
+  if (!cloudKey && !/^s\/[A-Za-z0-9_\-\/.]+$/.test(key)) return new Response('not found', { status: 404 });
+  if (cloudKey && !(await env.DB.prepare('SELECT 1 FROM posts WHERE vkey = ? LIMIT 1').bind(key).first().catch(() => null))) return new Response('not found', { status: 404 });
   const range = req.headers.get('range');
   let obj;
   if (range) {
