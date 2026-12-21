@@ -776,6 +776,16 @@ function ipc() {
   h('lib:export', async (file, opts) => { const out = await library.exportEdit(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'export', p })); await library.register({ file: out, game: opts.game, source: 'edit' }); reportAct(opts && opts.vertical ? 'vertical' : 'edit'); return out; });
   h('lib:replace', (orig, edited) => library.replaceClip(orig, edited));
   h('lib:exportAudio', (file, track, a, b) => library.exportAudio(file, track, a, b));
+  // 1.4.4 editor: a picture (element) or a sound (music) from the PC, picked by the person
+  const imgData = (f) => { const ext = path.extname(f).slice(1).toLowerCase().replace('jpg', 'jpeg'); const st = fs.statSync(f); if (st.size > 25 * 1024 * 1024) throw new Error('TOO_BIG'); return { src: `data:image/${ext};base64,${fs.readFileSync(f).toString('base64')}`, name: path.basename(f) }; };
+  h('ed:pickImage', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] }); if (r.canceled || !r.filePaths[0]) return null; return imgData(r.filePaths[0]); });
+  h('ed:readImage', async (f) => { if (!/\.(png|jpe?g|webp)$/i.test(String(f || '')) || !library.isOwnFile(f)) throw new Error('NOT_ALLOWED'); return imgData(f); });
+  h('ed:pickAudio', async () => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'wav', 'ogg', 'aac', 'flac', 'opus', 'mp4'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const f = r.filePaths[0]; let len = 0; try { len = (await library.probeFile(f)).duration || 0; } catch {}
+    return { file: f, url: pathToFileURL(f).href, name: path.basename(f), len };
+  });
   h('lib:montage', async (files, opts) => { const out = await library.montage(files, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'montage', p })); await library.register({ file: out, game: 'Montage', source: 'edit' }); reportAct('montage'); return out; });
   h('lib:whisper', () => library.whisperState());
   h('lib:captions', (file, opts) => library.captions(file, opts, (p) => send('progress', { kind: 'captions', p })));

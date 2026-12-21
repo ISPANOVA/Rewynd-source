@@ -4,12 +4,7 @@
 const FX_SOUNDS = ['boom', 'whoosh', 'ding', 'horn'];
 const FX_PRESETS = { orig: {}, dc10: { targetMB: 9.5, height: 720 }, dc50: { targetMB: 48, height: 1080 }, yt: { height: 1080 }, tt: { vertical: true } };
 // the same four sounds the export makes (library.js SFX), drawn here sample by sample for the preview
-const fxWave = {
-  boom: { d: 1.4, f: (t) => 0.95 * Math.sin(2 * Math.PI * (42 + 110 * Math.exp(-14 * t)) * t) * Math.exp(-3.2 * t) },
-  whoosh: { d: 0.7, f: (t) => (Math.random() * 2 - 1) * 0.55 * Math.sin(Math.PI * t / 0.7) ** 2, hp: 500, lp: 4500 },
-  ding: { d: 1.6, f: (t) => 0.42 * Math.sin(2 * Math.PI * 1568 * t) * Math.exp(-4 * t) + 0.22 * Math.sin(2 * Math.PI * 3136 * t) * Math.exp(-6.5 * t) + 0.12 * Math.sin(2 * Math.PI * 2349 * t) * Math.exp(-5 * t) },
-  horn: { d: 1.0, f: (t) => 0.2 * (Math.sign(Math.sin(2 * Math.PI * 415 * t)) + Math.sign(Math.sin(2 * Math.PI * 419 * t)) + Math.sign(Math.sin(2 * Math.PI * 523 * t))) * (t < 0.85 ? 1 : 0) * Math.min(1, t * 40), lp: 3200 },
-};
+const fxWave = Object.fromEntries(Object.entries(LookMath.SFX).map(([k, x]) => [k, { d: x.d, f: x.js, hp: x.hp, lp: x.lp }])); // the same sounds the export makes (lookmath.js)
 let fxCtx = null; const fxBufs = {};
 function fxPlay(kind, vol = 0.8) {
   try {
@@ -35,7 +30,7 @@ const EdFx = {
   },
   list(ed) {
     return [...ed.fx.punches.map((x, i) => ({ k: 'punch', i, at: x.at, lab: t('fx_punch') })), ...ed.fx.freezes.map((x, i) => ({ k: 'freeze', i, at: x.at, lab: `${t('fx_freeze')} · ${x.dur}${S.settings.language === 'en' ? 's' : 'ث'}` })),
-      ...ed.fx.sfx.map((x, i) => ({ k: 'sfx', i, at: x.at, lab: t('fx_' + x.kind) }))].sort((a, b) => a.at - b.at);
+      ...ed.fx.sfx.map((x, i) => ({ k: 'sfx', i, at: x.at, lab: FX_SOUNDS.includes(x.kind) ? t('fx_' + x.kind) : (typeof VX_SFX_NAME !== 'undefined' && VX_SFX_NAME[x.kind] ? LL(...VX_SFX_NAME[x.kind]) : x.kind) }))].sort((a, b) => a.at - b.at);
   },
   // the effects panel, the templates and the "smooth" switch of the speed parts
   draw(ed) {
@@ -85,7 +80,7 @@ const EdFx = {
   // markers on the speed lane: where each effect is
   marks(ed, pc) {
     if (!ed.fx) return '';
-    return this.list(ed).map((x) => `<i class="fxm k-${x.k}" style="left:${pc(x.at)}" title="${esc(x.lab)} · ${fmtTime(x.at)}"></i>`).join('');
+    return (typeof EdVfx !== 'undefined' ? EdVfx.marks(ed, pc) : '') + this.list(ed).map((x) => `<i class="fxm k-${x.k}" style="left:${pc(x.at)}" title="${esc(x.lab)} · ${fmtTime(x.at)}"></i>`).join('');
   },
   forExport(ed) {
     return { punches: ed.fx.punches.map((p) => ({ at: p.at })), freezes: ed.fx.freezes.map((f) => ({ at: f.at, dur: f.dur })), sfx: ed.fx.sfx.map((x) => ({ at: x.at, kind: x.kind })) };

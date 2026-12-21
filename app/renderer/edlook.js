@@ -1,115 +1,145 @@
-// Qumrh 1.4.4 — the editor's Color, Filters, Effects and Animation panels, and the clip's own volume and sound fades.
-// The preview uses exactly the maths of the export (library.js lookMatrix): one colour matrix drawn with an SVG filter
-// in sRGB, then contrast, then invert; blur / vignette / grain / mirror on top; the fades drawn over the picture.
-const LK_FILTERS = {
-  normal: {}, grayscale: { m: 'gray' }, sepia: { m: [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]] }, invert: { neg: 1 },
-  warm: { m: [[1.12, 0, 0], [0, 1.02, 0], [0, 0, 0.86]] }, cold: { m: [[0.88, 0, 0], [0, 1, 0], [0, 0, 1.14]] }, vibrant: { sat: 1.45, con: 1.08 },
-  dramatic: { sat: 0.85, con: 1.35, bri: 0.92 }, bright: { bri: 1.18, con: 0.95 }, faded: { sat: 0.7, con: 0.85, bri: 1.05 }, noir: { m: 'gray', con: 1.4 },
-  bluehour: { m: [[0.85, 0, 0], [0, 0.95, 0], [0, 0, 1.15]], sat: 1.1 }, golden: { m: [[1.15, 0.05, 0], [0.04, 1.05, 0], [0, 0, 0.8]], sat: 1.1 }, matrix: { m: [[0.6, 0.2, 0], [0.2, 1.15, 0.1], [0.1, 0.2, 0.6]], con: 1.1 },
-};
-const LK_FNAME = { normal: ['عادي', 'Normal'], grayscale: ['رمادي', 'Grayscale'], sepia: ['قديم', 'Sepia'], invert: ['معكوس', 'Invert'], warm: ['دافئ', 'Warm'], cold: ['بارد', 'Cold'], vibrant: ['حيوي', 'Vibrant'], dramatic: ['درامي', 'Dramatic'], bright: ['مشرق', 'Bright'], faded: ['باهت', 'Faded'], noir: ['نوار', 'Noir'], bluehour: ['الساعة الزرقاء', 'Blue hour'], golden: ['ذهبي', 'Golden'], matrix: ['ماتريكس', 'Matrix'] };
+// Qumrh 1.4.4 — the editor's right-hand panels: General (position), Audio (volume, fades, clean-up), Color, Filters, Effects,
+// Animation. The preview uses exactly the maths of the export (lookmath.js, shared with library.js): one colour matrix and one
+// tone curve drawn with an SVG filter in sRGB, then contrast, blur, pixels, colour split and glow; vignette, grain and bars
+// drawn over the picture; zoom / move / turn / flip as the player's own position.
+/* global LookMath */
+const LK_FILTERS = LookMath.FILTERS;
+const LK_FNAME = { normal: ['عادي', 'Normal'], grayscale: ['رمادي', 'Grayscale'], sepia: ['قديم', 'Sepia'], invert: ['معكوس', 'Invert'], warm: ['دافئ', 'Warm'], cold: ['بارد', 'Cold'], vibrant: ['حيوي', 'Vibrant'], dramatic: ['درامي', 'Dramatic'], bright: ['مشرق', 'Bright'], faded: ['باهت', 'Faded'], noir: ['نوار', 'Noir'], bluehour: ['الساعة الزرقاء', 'Blue hour'], golden: ['ذهبي', 'Golden'], matrix: ['ماتريكس', 'Matrix'], vintage: ['عتيق', 'Vintage'], cyber: ['سايبر', 'Cyber'], teal: ['فيروزي وبرتقالي', 'Teal & orange'], pastel: ['باستيل', 'Pastel'], sunset: ['غروب', 'Sunset'], frost: ['صقيع', 'Frost'], bronze: ['برونزي', 'Bronze'], punchy: ['قوي', 'Punchy'] };
 const LL = (ar, en) => (S.settings.language === 'en' ? en : ar);
-function lkMatrix(L) {
-  const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
-  const f = LK_FILTERS[L.filter] || {};
-  const sat = (Number(L.sat) || 1) * (f.sat || 1), hue = (Number(L.hue) || 0) * Math.PI / 180, bri = (L.bri == null ? 1 : Number(L.bri)) * (f.bri || 1);
-  const Sm = [[0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat], [0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat], [0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat]];
-  const c = Math.cos(hue), s = Math.sin(hue);
-  const H = [[0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928], [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283], [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072]];
-  const F = f.m === 'gray' ? [[0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722]] : f.m || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-  const C = [[L.r == null ? 1 : Number(L.r), 0, 0], [0, L.g == null ? 1 : Number(L.g), 0], [0, 0, L.b == null ? 1 : Number(L.b)]];
-  return { m: mul(C, mul(F, mul(Sm, H))).map((r) => r.map((x) => x * bri)), con: (L.con == null ? 1 : Number(L.con)) * (f.con || 1), neg: !!f.neg };
-}
 const lkSvgVals = (m) => `${m[0][0]} ${m[0][1]} ${m[0][2]} 0 0 ${m[1][0]} ${m[1][1]} ${m[1][2]} 0 0 ${m[2][0]} ${m[2][1]} ${m[2][2]} 0 0 0 0 0 1 0`;
-const LK_DEF = () => ({ r: 1, g: 1, b: 1, bri: 1, con: 1, sat: 1, hue: 0, filter: 'normal', fx: { blur: 0, vig: 0, sharp: 0, grain: 0, mirror: false }, ain: 'none', aout: 'none', adur: 0.6, vol: 1, afin: 0, afout: 0 });
+const LK_DEF = () => ({
+  r: 1, g: 1, b: 1, bri: 1, con: 1, sat: 1, hue: 0, exp: 0, temp: 0, tint: 0, hi: 0, sh: 0, fade: 0, gam: 1, filter: 'normal', fint: 1,
+  fx: { blur: 0, vig: 0, sharp: 0, grain: 0, pix: 0, rgb: 0, glow: 0, bars: 0 }, tf: { z: 1, x: 0, y: 0, rot: 0, fh: false, fv: false },
+  ain: 'none', aout: 'none', adur: 0.6, adur2: 0.6, vol: 1, afin: 0, afout: 0, au: { nr: 0, voice: false, bass: 0, treble: 0, echo: 0, norm: false },
+});
+// sliders shown in % (stored as 0..1 or as a factor)
+const LK_PCT = new Set(['vol', 'fint', 'tf.z', 'tf.x', 'tf.y', 'au.nr', 'au.echo', 'fx.blur', 'fx.vig', 'fx.sharp', 'fx.grain', 'fx.pix', 'fx.rgb', 'fx.glow', 'fx.bars']);
 const LK_ICONS = {
   color: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/></svg>',
   filt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/></svg>',
   vfx: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>',
   anim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l6 7-6 7"/><path d="M5 9h6M3 13h8M6 17h5"/></svg>',
 };
+const lkGet = (L, k) => (k.includes('.') ? (L[k.split('.')[0]] || {})[k.split('.')[1]] : L[k]);
+const lkSet = (L, k, v) => { if (k.includes('.')) { const [a, b] = k.split('.'); L[a] = L[a] || {}; L[a][b] = v; } else L[k] = v; };
+
 const EdLook = {
   reset(ed) { ed.look = LK_DEF(); },
   tabs() { return [['color', LK_ICONS.color, LL('الألوان', 'Color')], ['filt', LK_ICONS.filt, LL('الفلاتر', 'Filters')], ['vfx', LK_ICONS.vfx, LL('المؤثرات', 'Effects')], ['anim', LK_ICONS.anim, LL('الحركة', 'Animation')]]; },
   /** what goes to the export (null when nothing was changed) */
-  out(ed) { const L = ed.look; if (!L) return null; const d = LK_DEF(); return JSON.stringify(L) === JSON.stringify(d) ? null : JSON.parse(JSON.stringify(L)); },
+  out(ed) { const L = ed.look; if (!L) return null; return JSON.stringify(L) === JSON.stringify(LK_DEF()) ? null : JSON.parse(JSON.stringify(L)); },
   slider(k, label, min, max, step, val, unit = '') { return `<div class="lk-sl"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-elk="${k}"><input class="lk-num" type="number" min="${min}" max="${max}" step="${step}" value="${val}" data-elkn="${k}">${unit ? `<em>${unit}</em>` : ''}</div>`; },
+  sl(L, k, label, min, max, step, unit = '') { const v = lkGet(L, k); return this.slider(k, label, min, max, step, LK_PCT.has(k) ? Math.round(v * 100) : v, unit || (LK_PCT.has(k) ? '%' : '')); },
+  tog(L, k, label) { return `<label class="lk-sw"><span>${label}</span><input type="checkbox" data-lkc="${k}" ${lkGet(L, k) ? 'checked' : ''}><i></i></label>`; },
+  card(title, body, reset) { return `<div class="ed3-card lk-card"><h4>${title}${reset ? `<button type="button" class="lk-r1" data-lkr="${reset}" title="${LL('إعادة', 'Reset')}">↺</button>` : ''}</h4>${body}</div>`; },
+  /** General: where the picture sits (zoom, move, turn, flip) */
+  genHtml(ed) {
+    const L = ed.look || LK_DEF();
+    return this.card(LL('مكان الصورة', 'Position'), `${this.sl(L, 'tf.z', LL('التكبير', 'Zoom'), 20, 300, 1)}${this.sl(L, 'tf.x', LL('يمين / يسار', 'Move X'), -100, 100, 1)}${this.sl(L, 'tf.y', LL('أعلى / أسفل', 'Move Y'), -100, 100, 1)}${this.sl(L, 'tf.rot', LL('الدوران', 'Rotate'), -180, 180, 1, '°')}
+      <div class="lk-row2">${this.tog(L, 'tf.fh', LL('قلب أفقي', 'Flip ↔'))}${this.tog(L, 'tf.fv', LL('قلب رأسي', 'Flip ↕'))}</div>
+      <div class="lk-quick">${[[0, LL('0°', '0°')], [90, '90°'], [180, '180°'], [-90, '-90°']].map(([a, n]) => `<button type="button" data-lkrot="${a}">${n}</button>`).join('')}</div>`, 'tf');
+  },
   audioHtml(ed) {
     const L = ed.look || LK_DEF();
-    return `<div class="ed3-card lk-card"><h4>${LL('الصوت', 'Audio')}</h4>${this.slider('vol', LL('مستوى الصوت', 'Volume'), 0, 200, 1, Math.round(L.vol * 100), '%')}${this.slider('afin', LL('ظهور تدريجي', 'Fade in'), 0, 5, 0.1, L.afin, 's')}${this.slider('afout', LL('اختفاء تدريجي', 'Fade out'), 0, 5, 0.1, L.afout, 's')}</div>`;
+    return this.card(LL('الصوت', 'Audio'), `${this.sl(L, 'vol', LL('مستوى الصوت', 'Volume'), 0, 200, 1)}${this.sl(L, 'afin', LL('ظهور تدريجي', 'Fade in'), 0, 5, 0.1, 's')}${this.sl(L, 'afout', LL('اختفاء تدريجي', 'Fade out'), 0, 5, 0.1, 's')}`)
+      + this.card(LL('تحسين الصوت', 'Enhance'), `${this.sl(L, 'au.nr', LL('إزالة الضوضاء', 'Noise reduction'), 0, 100, 1)}${this.tog(L, 'au.voice', LL('توضيح الصوت البشري', 'Voice boost'))}${this.sl(L, 'au.bass', LL('الجهير (باس)', 'Bass'), -12, 12, 0.5, 'dB')}${this.sl(L, 'au.treble', LL('الحدّة (تريبل)', 'Treble'), -12, 12, 0.5, 'dB')}${this.sl(L, 'au.echo', LL('صدى', 'Echo'), 0, 100, 1)}${this.tog(L, 'au.norm', LL('توحيد مستوى الصوت', 'Even out loudness'))}
+        <p class="hint lk-hint">${LL('التحسين يظهر في الفيديو المحفوظ.', 'You hear the clean-up in the saved video.')}</p>`, 'au');
   },
   panes(ed) {
-    const L = ed.look || LK_DEF(), x = L.fx;
+    const L = ed.look || LK_DEF(), side = ed.lkSide || 'in';
     const tile = (k, on, html, name) => `<button type="button" class="lk-tile ${on ? 'on' : ''}" data-lkt="${k}"><span class="lk-th">${html}</span><b>${name}</b></button>`;
-    const fx = [['blur', LL('ضبابية', 'Blur')], ['vig', LL('إطار داكن', 'Vignette')], ['sharp', LL('حدّة', 'Sharpen')], ['grain', LL('حبيبات فيلم', 'Film grain')]];
-    const an = (side) => [['none', LL('بدون', 'None')], ['fade', side === 'in' ? LL('ظهور من الأسود', 'Fade from black') : LL('اختفاء إلى الأسود', 'Fade to black')], ['white', side === 'in' ? LL('ظهور من الأبيض', 'Flash in') : LL('اختفاء إلى الأبيض', 'Flash out')]];
+    const an = [['none', LL('بدون', 'None')], ['fade', side === 'in' ? LL('من الأسود', 'From black') : LL('إلى الأسود', 'To black')], ['white', side === 'in' ? LL('من الأبيض', 'From white') : LL('إلى الأبيض', 'To white')], ['zoom', side === 'in' ? LL('تكبير للداخل', 'Zoom in') : LL('تكبير للخارج', 'Zoom out')], ['blur', side === 'in' ? LL('من الضبابية', 'Unblur') : LL('إلى الضبابية', 'Blur out')]];
     return `
       <div class="ed2-pane ${ed.tab === 'color' ? '' : 'hidden'}" data-pane="color">
-        <div class="ed3-card lk-card"><h4>${LL('القنوات', 'Channels')}</h4>${this.slider('r', LL('الأحمر', 'Red'), 0, 2, 0.01, L.r)}${this.slider('g', LL('الأخضر', 'Green'), 0, 2, 0.01, L.g)}${this.slider('b', LL('الأزرق', 'Blue'), 0, 2, 0.01, L.b)}</div>
-        <div class="ed3-card lk-card"><h4>${LL('اللون', 'Color')}</h4>${this.slider('sat', LL('التشبّع', 'Saturation'), 0, 3, 0.01, L.sat)}${this.slider('hue', LL('درجة اللون', 'Hue'), -180, 180, 1, L.hue, '°')}${this.slider('bri', LL('السطوع', 'Brightness'), 0, 2, 0.01, L.bri)}${this.slider('con', LL('التباين', 'Contrast'), 0, 2, 0.01, L.con)}</div>
+        ${this.card(LL('الإضاءة', 'Light'), `${this.sl(L, 'exp', LL('التعريض', 'Exposure'), -2, 2, 0.05, 'EV')}${this.sl(L, 'bri', LL('السطوع', 'Brightness'), 0, 2, 0.01)}${this.sl(L, 'con', LL('التباين', 'Contrast'), 0, 2, 0.01)}${this.sl(L, 'hi', LL('الإضاءات العالية', 'Highlights'), -100, 100, 1)}${this.sl(L, 'sh', LL('الظلال', 'Shadows'), -100, 100, 1)}${this.sl(L, 'gam', LL('جاما', 'Gamma'), 0.3, 2.5, 0.01)}${this.sl(L, 'fade', LL('بهتان الأسود', 'Fade'), 0, 100, 1)}`)}
+        ${this.card(LL('اللون', 'Color'), `${this.sl(L, 'temp', LL('الحرارة', 'Temperature'), -100, 100, 1)}${this.sl(L, 'tint', LL('الصبغة', 'Tint'), -100, 100, 1)}${this.sl(L, 'sat', LL('التشبّع', 'Saturation'), 0, 3, 0.01)}${this.sl(L, 'hue', LL('درجة اللون', 'Hue'), -180, 180, 1, '°')}`)}
+        ${this.card(LL('القنوات', 'Channels'), `${this.sl(L, 'r', LL('الأحمر', 'Red'), 0, 2, 0.01)}${this.sl(L, 'g', LL('الأخضر', 'Green'), 0, 2, 0.01)}${this.sl(L, 'b', LL('الأزرق', 'Blue'), 0, 2, 0.01)}`)}
         <button class="btn sm ghost lk-reset" data-lkr="color">${LL('إعادة الألوان', 'Reset colors')}</button>
       </div>
       <div class="ed2-pane ${ed.tab === 'filt' ? '' : 'hidden'}" data-pane="filt">
+        <div class="ed3-card lk-card ${L.filter === 'normal' ? 'lk-dim' : ''}" id="lk-fint">${this.sl(L, 'fint', LL('قوة الفلتر', 'Strength'), 0, 100, 1)}</div>
         <div class="lk-grid" id="lk-fgrid">${Object.keys(LK_FILTERS).map((k) => tile('f:' + k, L.filter === k, `<i class="lk-shot" data-lkf="${k}"></i>`, LL(...LK_FNAME[k]))).join('')}</div>
       </div>
       <div class="ed2-pane ${ed.tab === 'vfx' ? '' : 'hidden'}" data-pane="vfx">
-        <div class="ed3-card lk-card"><h4>${LL('المؤثرات', 'Effects')}</h4>${fx.map(([k, n]) => this.slider('fx.' + k, n, 0, 100, 1, Math.round(x[k] * 100), '%')).join('')}
-          <label class="lk-sw"><span>${LL('عكس الصورة (مرآة)', 'Mirror')}</span><input type="checkbox" data-lkc="fx.mirror" ${x.mirror ? 'checked' : ''}><i></i></label></div>
+        ${this.card(LL('الوضوح', 'Detail'), `${this.sl(L, 'fx.blur', LL('ضبابية', 'Blur'), 0, 100, 1)}${this.sl(L, 'fx.sharp', LL('حدّة', 'Sharpen'), 0, 100, 1)}${this.sl(L, 'fx.pix', LL('بكسلة', 'Pixelate'), 0, 100, 1)}`)}
+        ${this.card(LL('الضوء واللون', 'Light & colour'), `${this.sl(L, 'fx.glow', LL('توهّج', 'Glow'), 0, 100, 1)}${this.sl(L, 'fx.rgb', LL('انفصال الألوان', 'RGB split'), 0, 100, 1)}`)}
+        ${this.card(LL('إطار السينما', 'Film look'), `${this.sl(L, 'fx.vig', LL('إطار داكن', 'Vignette'), 0, 100, 1)}${this.sl(L, 'fx.grain', LL('حبيبات فيلم', 'Film grain'), 0, 100, 1)}${this.sl(L, 'fx.bars', LL('أشرطة سينمائية', 'Cinema bars'), 0, 100, 1)}`)}
         <button class="btn sm ghost lk-reset" data-lkr="vfx">${LL('إزالة المؤثرات', 'Clear effects')}</button>
       </div>
       <div class="ed2-pane ${ed.tab === 'anim' ? '' : 'hidden'}" data-pane="anim">
-        <div class="lk-seg3" role="tablist"><button type="button" class="${(ed.lkSide || 'in') === 'in' ? 'on' : ''}" data-lks="in">${LL('بداية', 'In')}</button><button type="button" class="${ed.lkSide === 'out' ? 'on' : ''}" data-lks="out">${LL('نهاية', 'Out')}</button></div>
-        <div class="lk-grid an" id="lk-agrid">${an(ed.lkSide || 'in').map(([k, n]) => tile('a:' + k, (ed.lkSide === 'out' ? L.aout : L.ain) === k, `<i class="lk-an an-${k} ${ed.lkSide === 'out' ? 'out' : ''}"></i>`, n)).join('')}</div>
-        <div class="ed3-card lk-card">${this.slider('adur', LL('المدة', 'Duration'), 0.2, 2, 0.1, L.adur, 's')}</div>
+        <div class="lk-seg3" role="tablist"><button type="button" class="${side === 'in' ? 'on' : ''}" data-lks="in">${LL('بداية الفيديو', 'In')}</button><button type="button" class="${side === 'out' ? 'on' : ''}" data-lks="out">${LL('نهاية الفيديو', 'Out')}</button></div>
+        <div class="lk-grid an" id="lk-agrid">${an.map(([k, n]) => tile('a:' + k, (side === 'out' ? L.aout : L.ain) === k, `<i class="lk-an an-${k} ${side === 'out' ? 'out' : ''}"></i>`, n)).join('')}</div>
+        ${this.card('', side === 'out' ? this.sl(L, 'adur2', LL('المدة', 'Duration'), 0.2, 3, 0.1, 's') : this.sl(L, 'adur', LL('المدة', 'Duration'), 0.2, 3, 0.1, 's'))}
+        <p class="hint lk-hint">${LL('لحركة النصوص والعناصر: اخترها من لوحة النص أو العناصر.', 'For text and element animation, pick it in the Text or Elements panel.')}</p>
       </div>`;
   },
   bind(ed) {
     const L = ed.look || (ed.look = LK_DEF());
-    const setK = (k, v) => { if (k.startsWith('fx.')) L.fx[k.slice(3)] = v; else L[k] = v; };
-    const conv = (k, v) => (k === 'vol' || k.startsWith('fx.') ? Number(v) / 100 : Number(v));
-    $$('[data-elk]').forEach((r) => (r.oninput = () => { setK(r.dataset.elk, conv(r.dataset.elk, r.value)); const n = $(`[data-elkn="${r.dataset.elk}"]`); if (n) n.value = r.value; this.apply(ed); }));
-    $$('[data-elkn]').forEach((n) => (n.onchange = () => { const k = n.dataset.elkn, r = $(`[data-elk="${k}"]`); const v = Math.min(Number(n.max), Math.max(Number(n.min), Number(n.value) || 0)); n.value = v; if (r) r.value = v; setK(k, conv(k, v)); this.apply(ed); }));
-    $$('[data-lkc]').forEach((c) => (c.onchange = () => { setK(c.dataset.lkc, c.checked); this.apply(ed); }));
-    $$('[data-lkr]').forEach((b) => (b.onclick = () => { const d = LK_DEF(); if (b.dataset.lkr === 'color') ['r', 'g', 'b', 'bri', 'con', 'sat', 'hue'].forEach((k) => (L[k] = d[k])); else L.fx = d.fx; this.refresh(ed); }));
+    const conv = (k, v) => (LK_PCT.has(k) ? Number(v) / 100 : Number(v));
+    $$('[data-elk]').forEach((r) => (r.oninput = () => { lkSet(L, r.dataset.elk, conv(r.dataset.elk, r.value)); const n = $(`[data-elkn="${r.dataset.elk}"]`); if (n) n.value = r.value; this.apply(ed); }));
+    $$('[data-elkn]').forEach((n) => (n.onchange = () => { const k = n.dataset.elkn, r = $(`[data-elk="${k}"]`); const v = Math.min(Number(n.max), Math.max(Number(n.min), Number(n.value) || 0)); n.value = v; if (r) r.value = v; lkSet(L, k, conv(k, v)); this.apply(ed); }));
+    $$('[data-lkc]').forEach((c) => (c.onchange = () => { lkSet(L, c.dataset.lkc, c.checked); this.apply(ed); }));
+    $$('[data-lkrot]').forEach((b) => (b.onclick = () => { L.tf.rot = Number(b.dataset.lkrot); this.refresh(ed); }));
+    $$('[data-lkr]').forEach((b) => (b.onclick = () => {
+      const d = LK_DEF(), w = b.dataset.lkr;
+      if (w === 'color') ['r', 'g', 'b', 'bri', 'con', 'sat', 'hue', 'exp', 'temp', 'tint', 'hi', 'sh', 'fade', 'gam'].forEach((k) => (L[k] = d[k]));
+      else if (w === 'vfx') L.fx = d.fx; else if (w === 'tf') L.tf = d.tf; else if (w === 'au') L.au = d.au;
+      this.refresh(ed);
+    }));
     $$('[data-lks]').forEach((b) => (b.onclick = () => { ed.lkSide = b.dataset.lks; this.refresh(ed); }));
     $$('[data-lkt]').forEach((b) => (b.onclick = () => {
       const [kind, k] = b.dataset.lkt.split(':');
-      if (kind === 'f') L.filter = k; else if ((ed.lkSide || 'in') === 'out') L.aout = k; else L.ain = k;
+      if (kind === 'f') { L.filter = k; if (k !== 'normal' && L.fint < 0.05) L.fint = 1; const fi = $('#lk-fint'); if (fi) fi.classList.toggle('lk-dim', k === 'normal'); } else if ((ed.lkSide || 'in') === 'out') L.aout = k; else L.ain = k;
       $$(`[data-lkt^="${kind}:"]`).forEach((x) => x.classList.toggle('on', x === b)); this.apply(ed);
-      if (kind === 'a' && k !== 'none') { const v = $('#ed-video'); if (v) { v.currentTime = (ed.lkSide === 'out') ? Math.max(ed.start, ed.end - (L.adur || 0.6) - 0.6) : ed.start; v.play().catch(() => {}); } }
+      if (kind === 'a' && k !== 'none') { const v = $('#ed-video'); if (v) { v.currentTime = (ed.lkSide === 'out') ? Math.max(ed.start, ed.end - (L.adur2 || 0.6) - 0.6) : ed.start; v.play().catch(() => {}); } }
     }));
-    const ft = $('[data-tab="filt"]'); if (ft) ft.addEventListener('click', () => setTimeout(() => this.shots(ed), 50));
+    const ft = $('[data-tab="filt"]'); if (ft && !ft._lk) { ft._lk = 1; ft.addEventListener('click', () => setTimeout(() => this.shots(ed), 50)); }
     this.ensureDom(); this.apply(ed); this.shots(ed); this.loop(ed);
   },
-  /** redraw the four panes in place (keeps the rest of the editor as it is) */
+  /** redraw the panels in place (keeps the rest of the editor as it is) */
   refresh(ed) {
-    const host = $$('[data-pane="color"], [data-pane="filt"], [data-pane="vfx"], [data-pane="anim"]'); if (!host.length) return;
     const tmp = document.createElement('div'); tmp.innerHTML = this.panes(ed);
-    host.forEach((h) => { const n = tmp.querySelector(`[data-pane="${h.dataset.pane}"]`); if (n) h.replaceWith(n); });
-    const au = $('.lk-card [data-elk="vol"]'); if (au) { const c = au.closest('.lk-card'); const t2 = document.createElement('div'); t2.innerHTML = this.audioHtml(ed); c.replaceWith(t2.firstElementChild); }
+    $$('[data-pane="color"], [data-pane="filt"], [data-pane="vfx"], [data-pane="anim"]').forEach((h) => { const n = tmp.querySelector(`[data-pane="${h.dataset.pane}"]`); if (n) h.replaceWith(n); });
+    const swap = (sel, html) => { const host = $(sel); if (!host) return; host.innerHTML = html; };
+    swap('#lk-gen', this.genHtml(ed)); swap('#lk-audio', this.audioHtml(ed));
     this.bind(ed);
   },
   ensureDom() {
     const st = $('#ed-stage'); if (!st || $('#lk-svg', st)) return;
-    st.insertAdjacentHTML('afterbegin', `<svg id="lk-svg" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="edlk" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter></svg>`);
-    const v = $('#ed-video', st); if (v) v.insertAdjacentHTML('afterend', '<div class="lk-vig" id="lk-vig"></div><div class="lk-grain" id="lk-grain"></div><div class="lk-fade" id="lk-fade"></div>');
+    st.insertAdjacentHTML('afterbegin', `<svg id="lk-svg" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="edlk" color-interpolation-filters="sRGB"></filter><filter id="edlk2" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"></filter><filter id="edlk3" color-interpolation-filters="sRGB"></filter></svg>`);
+    const v = $('#ed-video', st); if (v) v.insertAdjacentHTML('afterend', '<div class="lk-vig" id="lk-vig"></div><div class="lk-grain" id="lk-grain"></div><div class="lk-bars" id="lk-bars"><i></i><i></i></div><canvas class="lk-trc" id="lk-trc"></canvas><div class="lk-fade" id="lk-fade"></div><div class="lk-flash" id="lk-flash"></div>');
+  },
+  /** colour split as SVG (red one way, blue the other) — the same as ffmpeg rgbashift */
+  rgbSvg(inp, d, res) {
+    return `<feColorMatrix in="${inp}" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="${res}r"/><feOffset in="${res}r" dx="${-d}" result="${res}ro"/>
+      <feColorMatrix in="${inp}" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="${res}g"/>
+      <feColorMatrix in="${inp}" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="${res}b"/><feOffset in="${res}b" dx="${d}" result="${res}bo"/>
+      <feComposite in="${res}ro" in2="${res}g" operator="arithmetic" k2="1" k3="1" result="${res}rg"/><feComposite in="${res}rg" in2="${res}bo" operator="arithmetic" k2="1" k3="1" result="${res}"/>`;
   },
   apply(ed) {
     const L = ed.look; const v = $('#ed-video'); if (!v || !L) return;
-    const { m, con, neg } = lkMatrix(L);
-    const fm = $('#edlk feColorMatrix'); if (fm) fm.setAttribute('values', lkSvgVals(m));
-    const id = m.every((r, i) => r.every((x, j) => Math.abs(x - (i === j ? 1 : 0)) < 0.002));
-    const h = v.getBoundingClientRect().height || 400;
+    const { m, con } = LookMath.matrix(L), id = LookMath.isId(m), cv = LookMath.curveActive(L);
+    const f1 = $('#edlk');
+    if (f1) f1.innerHTML = (id ? '' : `<feColorMatrix type="matrix" values="${lkSvgVals(m)}"/>`) + (cv ? (() => { const tv = LookMath.curvePts(L, 17).map(([, y]) => y.toFixed(4)).join(' '); return `<feComponentTransfer><feFuncR type="table" tableValues="${tv}"/><feFuncG type="table" tableValues="${tv}"/><feFuncB type="table" tableValues="${tv}"/></feComponentTransfer>`; })() : '');
+    const vh = v.offsetHeight || 400, vw = v.offsetWidth || 700, H = (ed.info && ed.info.height) || 1080, px = vh / H, x = L.fx;
+    // pixels, colour split and glow (in the player's own pixels)
+    let f2 = '', last = 'SourceGraphic';
+    if (x.pix > 0.01) { const n = Math.max(2, Math.round((2 + x.pix * 38) * H / 1080 * px)), h = Math.floor(n / 2); f2 += `<feFlood x="${h}" y="${h}" width="1" height="1"/><feComposite width="${n}" height="${n}"/><feTile result="pt"/><feComposite in="SourceGraphic" in2="pt" operator="in"/><feMorphology operator="dilate" radius="${h}" result="px"/>`; last = 'px'; }
+    if (x.rgb > 0.01) { const d = Math.max(1, Math.round(x.rgb * 14 * H / 1080)) * px; f2 += this.rgbSvg(last, d.toFixed(2), 'rgb'); last = 'rgb'; }
+    if (x.glow > 0.01) { const k = Math.min(1, x.glow); f2 += `<feGaussianBlur in="${last}" stdDeviation="${(0.02 * vh).toFixed(2)}" result="gb"/><feComposite in="${last}" in2="gb" operator="arithmetic" k1="${-k}" k2="1" k3="${k}" k4="0"/>`; }
+    const fe2 = $('#edlk2'); if (fe2) fe2.innerHTML = f2;
     const f = [];
-    if (!id) f.push('url(#edlk)');
+    if (!id || cv) f.push('url(#edlk)');
     if (Math.abs(con - 1) > 0.005) f.push(`contrast(${con.toFixed(3)})`);
-    if (neg) f.push('invert(1)');
-    if (L.fx.blur > 0.01) f.push(`blur(${(L.fx.blur * 0.008 * h).toFixed(2)}px)`);
-    if (L.fx.sharp > 0.01) f.push(`contrast(${(1 + L.fx.sharp * 0.06).toFixed(3)})`);
-    v.style.filter = f.join(' ');
-    v.style.scale = L.fx.mirror ? '-1 1' : '';
-    const vg = $('#lk-vig'); if (vg) vg.style.opacity = String(Math.min(1, L.fx.vig * 1.1));
-    const gr = $('#lk-grain'); if (gr) gr.style.opacity = String(L.fx.grain * 0.45);
+    if (x.blur > 0.01) f.push(`blur(${(x.blur * 0.008 * vh).toFixed(2)}px)`);
+    if (x.sharp > 0.01) f.push(`contrast(${(1 + x.sharp * 0.06).toFixed(3)})`);
+    if (f2) f.push('url(#edlk2)');
+    const tf = L.tf || {};
+    this._base = { filter: f.join(' '), tx: (tf.x || 0) * vw / 2, ty: (tf.y || 0) * vh / 2, rot: tf.rot || 0, sx: (tf.fh || x.mirror ? -1 : 1) * (tf.z || 1), sy: (tf.fv ? -1 : 1) * (tf.z || 1), vh };
+    const vg = $('#lk-vig'); if (vg) vg.style.opacity = String(Math.min(1, x.vig * 1.1));
+    const gr = $('#lk-grain'); if (gr) gr.style.opacity = String(x.grain * 0.45);
+    const bars = $('#lk-bars'); if (bars) bars.style.setProperty('--bh', (x.bars * 15).toFixed(2) + '%');
+    this.frame(ed, true);
   },
   /** small pictures of the current frame in each filter, like a phone's photo filters */
   shots(ed) {
@@ -120,29 +150,51 @@ const EdLook = {
       if (!url && ed.clip && ed.clip.thumbUrl) url = ed.clip.thumbUrl; // the picture can't be read from the player: the clip's own thumbnail
       if (!url) return;
       const svgs = []; cells.forEach((el) => {
-        const k = el.dataset.lkf, { m, con, neg } = lkMatrix({ filter: k });
+        const k = el.dataset.lkf, { m, con, neg } = LookMath.matrix({ filter: k });
         svgs.push(`<filter id="lkp-${k}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${lkSvgVals(m)}"/></filter>`);
         el.style.backgroundImage = `url("${url}")`;
-        el.style.filter = `url(#lkp-${k})${Math.abs(con - 1) > 0.005 ? ` contrast(${con})` : ''}${neg ? ' invert(1)' : ''}`;
+        el.style.filter = `url(#lkp-${k})${Math.abs(con - 1) > 0.005 ? ` contrast(${con})` : ''}${neg ? ` invert(${neg})` : ''}`;
       });
       let s = $('#lk-psvg'); if (!s) { s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.id = 'lk-psvg'; s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.style.position = 'absolute'; document.body.appendChild(s); }
       s.innerHTML = svgs.join('');
     };
     if (v.readyState >= 2) draw(); else v.addEventListener('loadeddata', draw, { once: true });
   },
-  /** the fades drawn over the picture while it plays */
+  /** the moving parts of the preview, every frame: the clip's way in / out, the short effects, the joins, the music */
+  frame(ed, force) {
+    const v = $('#ed-video'), L = ed.look, b = this._base; if (!v || !L || !b) return;
+    const t = v.currentTime, T0 = ed.start || 0, T1 = ed.end || v.duration || 0, din = Math.max(0.15, Number(L.adur) || 0.6), dout = Math.max(0.15, Number(L.adur2) || 0.6);
+    const pin = L.ain !== 'none' && t - T0 < din ? 1 - Math.max(0, t - T0) / din : 0, pout = L.aout !== 'none' && t > T1 - dout ? Math.min(1, (t - (T1 - dout)) / dout) : 0;
+    let fadeA = 0, fadeC = '#000', zk = 1, blurK = 0;
+    if (pin > 0) { if (L.ain === 'fade' || L.ain === 'white') { fadeA = pin; fadeC = L.ain === 'white' ? '#fff' : '#000'; } if (L.ain === 'zoom') zk += 0.3 * pin * pin; if (L.ain === 'blur') blurK = Math.max(blurK, pin); }
+    if (pout > 0) { if ((L.aout === 'fade' || L.aout === 'white') && pout > fadeA) { fadeA = pout; fadeC = L.aout === 'white' ? '#fff' : '#000'; } if (L.aout === 'zoom') zk += 0.3 * pout * pout; if (L.aout === 'blur') blurK = Math.max(blurK, pout); }
+    // short effects at their time (VFX panel)
+    const extra = []; let jx = 0, jy = 0, flash = 0, shZ = 0, glitch = 0;
+    for (const x of ed.tfx || []) {
+      if (t < x.from || t > x.to) continue;
+      const k = Math.max(0.1, Math.min(1, Number(x.k) || 0.6));
+      if (x.kind === 'bw') extra.push('grayscale(1)');
+      else if (x.kind === 'invert') extra.push('invert(1)');
+      else if (x.kind === 'blur') extra.push(`blur(${(k * 0.02 * b.vh).toFixed(1)}px)`);
+      else if (x.kind === 'flash') flash = Math.max(flash, k * (1 - (t - x.from) / Math.max(0.05, x.to - x.from)));
+      else if (x.kind === 'shake') { shZ = Math.max(shZ, 0.08 * k); const w = v.offsetWidth || 700; jx += w * 0.03 * k * Math.sin(t * 57); jy += b.vh * 0.03 * k * Math.cos(t * 43); }
+      else if (x.kind === 'glitch') glitch = Math.max(glitch, k);
+    }
+    if (glitch) { const H = (ed.info && ed.info.height) || 1080, d = Math.max(2, Math.round(glitch * 18 * H / 1080)) * b.vh / H; const f3 = $('#edlk3'); if (f3) f3.innerHTML = this.rgbSvg('SourceGraphic', (-d).toFixed(2), 'g'); extra.push('url(#edlk3)'); }
+    if (blurK > 0) extra.push(`blur(${(blurK * 0.03 * b.vh).toFixed(1)}px)`);
+    const filter = [b.filter, ...extra].filter(Boolean).join(' ');
+    const z = zk * (1 + shZ), scale = `${(b.sx * z).toFixed(4)} ${(b.sy * z).toFixed(4)}`, tr = `${(b.tx + jx).toFixed(1)}px ${(b.ty + jy).toFixed(1)}px`, rot = `${b.rot}deg`;
+    if (force || v.style.filter !== filter) v.style.filter = filter;
+    if (v.style.scale !== scale) v.style.scale = scale === '1.0000 1.0000' ? '' : scale;
+    if (v.style.translate !== tr) v.style.translate = tr === '0.0px 0.0px' ? '' : tr;
+    if (v.style.rotate !== rot) v.style.rotate = b.rot ? rot : '';
+    const fd = $('#lk-fade'); if (fd) { fd.style.background = fadeC; fd.style.opacity = fadeA.toFixed(3); }
+    const fl = $('#lk-flash'); if (fl) fl.style.opacity = Math.min(1, flash * 0.85).toFixed(3);
+    if (typeof EdVfx !== 'undefined') EdVfx.frame(ed, v);
+  },
   loop(ed) {
     cancelAnimationFrame(this.raf);
-    const step = () => {
-      const v = $('#ed-video'), f = $('#lk-fade'), L = ed.look;
-      if (!v || !f || S.view !== 'editor' || !L) return;
-      const d = Math.max(0.15, Number(L.adur) || 0.6), t = v.currentTime - (ed.start || 0), T = (ed.end || v.duration || 0) - (ed.start || 0);
-      let a = 0, col = '#000';
-      if (L.ain !== 'none' && t < d) { a = 1 - Math.max(0, t) / d; col = L.ain === 'white' ? '#fff' : '#000'; }
-      if (L.aout !== 'none' && t > T - d) { const b = Math.min(1, (t - (T - d)) / d); if (b > a) { a = b; col = L.aout === 'white' ? '#fff' : '#000'; } }
-      f.style.background = col; f.style.opacity = a.toFixed(3);
-      this.raf = requestAnimationFrame(step);
-    };
+    const step = () => { if (!$('#ed-video') || S.view !== 'editor' || !ed.look) { if (typeof EdVfx !== 'undefined') EdVfx.stopMusic(); return; } this.frame(ed, false); this.raf = requestAnimationFrame(step); };
     this.raf = requestAnimationFrame(step);
   },
 };

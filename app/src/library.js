@@ -1,5 +1,7 @@
 // Clip library: metadata, thumbnails, editor exports, compression. All local.
 const fs = require('fs');
+const LM = require('../renderer/lookmath.js');
+const lnum = LM.num;
 const path = require('path');
 const os = require('os');
 const { shell } = require('electron');
@@ -466,13 +468,8 @@ function addHolds(segs, holds) {
   }
   return segs;
 }
-// sound effects made here (no recordings from anywhere): a deep boom, a whoosh, a bright ding, a horn
-const SFX = {
-  boom: { d: 1.4, e: '0.95*sin(2*PI*(42+110*exp(-14*t))*t)*exp(-3.2*t)' },
-  whoosh: { d: 0.7, e: '(random(0)*2-1)*0.55*sin(PI*t/0.7)*sin(PI*t/0.7)', f: ',highpass=f=500,lowpass=f=4500' },
-  ding: { d: 1.6, e: '0.42*sin(2*PI*1568*t)*exp(-4*t)+0.22*sin(2*PI*3136*t)*exp(-6.5*t)+0.12*sin(2*PI*2349*t)*exp(-5*t)' },
-  horn: { d: 1.0, e: '0.2*(sgn(sin(2*PI*415*t))+sgn(sin(2*PI*419*t))+sgn(sin(2*PI*523*t)))*lt(t,0.85)*min(1,t*40)', f: ',lowpass=f=3200' },
-};
+// sound effects made here (no recordings from anywhere): shared with the editor's preview (renderer/lookmath.js)
+const SFX = LM.SFX;
 /** the picture "punches" in for a moment (zoom in fast, back out smoothly) at each time — before any speed change */
 function punchExpr(list, fps) {
   const t = `(in/${fps.toFixed(3)})`;
@@ -489,14 +486,23 @@ function overlayFilters(fc, args, job, v, list, W, H, cr, start, dur, next) {
     const w = Math.max(2, Math.round(o.w || 100)), h = Math.max(2, Math.round(o.h || 50));
     const cx = (cr ? ((o.x ?? 0.5) - cr.x) / cr.w : (o.x ?? 0.5)) * W, cy = (cr ? ((o.y ?? 0.5) - cr.y) / cr.h : (o.y ?? 0.5)) * H;
     const X = Math.round(cx - w / 2), Y = Math.round(cy - h / 2);
-    const P = (d) => `min(1,max(0,(t-${f3(S)})/${d}))`, an = o.anim || 'pop', L = E - S;
+    const P = (d) => `min(1,max(0,(t-${f3(S)})/${d}))`, Q = (d) => `min(1,max(0,(t-${f3(E - d)})/${d}))`, an = o.anim || 'pop', ao = o.aout || (an === 'none' ? 'none' : 'fade'), L = E - S;
+    // the same maths as the editor (edlayers.js elAnim): size, place and fade over time
+    const ks = [];
+    if (an === 'pop') ks.push(`(0.55+0.45*(1-pow(1-${P(0.28)},3))+0.08*sin(PI*${P(0.28)}))`);
+    if (an === 'zoom') ks.push(`(1+0.6*pow(1-${P(0.35)},3))`);
+    if (ao === 'shrink') ks.push(`(1-0.5*pow(${Q(0.3)},2))`);
+    const big = an === 'zoom' ? 1.65 : an === 'pop' ? 1.1 : 1;
     const chain = ['format=rgba'];
-    if (an === 'pop') chain.push(`scale=w='max(2,iw*(0.55+0.45*(1-pow(1-${P(0.28)},3))+0.08*sin(PI*${P(0.28)})))':h=-1:eval=frame`, `pad=w=${Math.ceil(w * 1.1)}:h=${Math.ceil(h * 1.1)}:x=(ow-iw)/2:y=(oh-ih)/2:color=0x00000000:eval=frame`);
-    if (an !== 'none') { const fi = Math.min(0.25, L / 3), fo = Math.min(0.3, L / 3); chain.push(`fade=t=in:st=${f3(S)}:d=${f3(fi)}:alpha=1`, `fade=t=out:st=${f3(E - fo)}:d=${f3(fo)}:alpha=1`); }
+    if (ks.length) chain.push(`scale=w='max(2,iw*${ks.join('*')})':h=-1:eval=frame`, `pad=w=${Math.ceil(w * big)}:h=${Math.ceil(h * big)}:x=(ow-iw)/2:y=(oh-ih)/2:color=0x00000000:eval=frame`);
+    if (an !== 'none') chain.push(`fade=t=in:st=${f3(S)}:d=${f3(Math.min(0.25, L / 3))}:alpha=1`);
+    if (ao !== 'none') { const fo = Math.min(0.3, L / 3); chain.push(`fade=t=out:st=${f3(E - fo)}:d=${f3(fo)}:alpha=1`); }
     const lab = `[ovs${i}]`, o2 = next();
     fc.push(`[${idx}:v]${chain.join(',')}${lab}`);
-    const ox = an === 'pop' ? Math.round(cx - w * 0.55) : an === 'side' ? `'${X}+${Math.round(W * 0.08)}*pow(1-${P(0.4)},3)'` : X;
-    const oy = an === 'pop' ? Math.round(cy - h * 0.55) : an === 'slide' ? `'${Y}+${Math.round(H * 0.06)}*pow(1-${P(0.4)},3)'` : Y;
+    const bx = ks.length ? Math.round(cx - w * big / 2) : X, by = ks.length ? Math.round(cy - h * big / 2) : Y;
+    const dx = an === 'side' ? `${Math.round(W * 0.08)}*pow(1-${P(0.4)},3)` : '';
+    const dy = [an === 'slide' ? `${Math.round(H * 0.06)}*pow(1-${P(0.4)},3)` : '', an === 'drop' ? `-${Math.round(H * 0.08)}*pow(1-${P(0.4)},3)` : '', ao === 'down' ? `${Math.round(H * 0.06)}*pow(${Q(0.35)},2)` : ''].filter(Boolean).join('+');
+    const ox = dx ? `'${bx}+${dx}'` : bx, oy = dy ? `'${by}+${dy}'` : by;
     fc.push(`${v}${lab}overlay=x=${ox}:y=${oy}:shortest=1:enable='between(t,${f3(S)},${f3(E)})'${o2}`);
     v = o2;
   });
@@ -530,53 +536,99 @@ function camRect(fc, W, H) {
 // ---------------- 1.4.4: the look of the whole clip (Color / Filters / Effects / Animation / sound fades) ----------------
 // Same maths as the editor's preview (edlook.js): one 3×3 colour matrix (channels × hue × saturation × filter × brightness),
 // then contrast, then invert. The preview draws it with an SVG colour matrix in sRGB, ffmpeg with colorchannelmixer.
-const LOOK_FILTERS = {
-  normal: {}, grayscale: { m: 'gray' }, sepia: { m: [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]] }, invert: { neg: 1 },
-  warm: { m: [[1.12, 0, 0], [0, 1.02, 0], [0, 0, 0.86]] }, cold: { m: [[0.88, 0, 0], [0, 1, 0], [0, 0, 1.14]] }, vibrant: { sat: 1.45, con: 1.08 },
-  dramatic: { sat: 0.85, con: 1.35, bri: 0.92 }, bright: { bri: 1.18, con: 0.95 }, faded: { sat: 0.7, con: 0.85, bri: 1.05 }, noir: { m: 'gray', con: 1.4 },
-  bluehour: { m: [[0.85, 0, 0], [0, 0.95, 0], [0, 0, 1.15]], sat: 1.1 }, golden: { m: [[1.15, 0.05, 0], [0.04, 1.05, 0], [0, 0, 0.8]], sat: 1.1 }, matrix: { m: [[0.6, 0.2, 0], [0.2, 1.15, 0.1], [0.1, 0.2, 0.6]], con: 1.1 },
-};
-function lookMatrix(L) {
-  const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
-  const f = LOOK_FILTERS[L.filter] || {};
-  const sat = (Number(L.sat) || 1) * (f.sat || 1), hue = (Number(L.hue) || 0) * Math.PI / 180, bri = (L.bri == null ? 1 : Number(L.bri)) * (f.bri || 1);
-  const S = [[0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat], [0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat], [0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat]];
-  const c = Math.cos(hue), s = Math.sin(hue);
-  const H = [[0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928], [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283], [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072]];
-  const F = f.m === 'gray' ? [[0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722]] : f.m || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-  const C = [[L.r == null ? 1 : Number(L.r), 0, 0], [0, L.g == null ? 1 : Number(L.g), 0], [0, 0, L.b == null ? 1 : Number(L.b)]];
-  return { m: mul(C, mul(F, mul(S, H))).map((r) => r.map((x) => x * bri)), con: (L.con == null ? 1 : Number(L.con)) * (f.con || 1), neg: !!f.neg };
-}
 function lookActive(L) {
   if (!L) return false;
-  const x = L.fx || {};
-  return !!((L.filter && L.filter !== 'normal') || [L.r, L.g, L.b, L.bri, L.con, L.sat].some((v) => v != null && Math.abs(Number(v) - 1) > 0.005) || Math.abs(Number(L.hue) || 0) > 0.5
-    || x.blur > 0.01 || x.vig > 0.01 || x.sharp > 0.01 || x.grain > 0.01 || x.mirror || (L.ain && L.ain !== 'none') || (L.aout && L.aout !== 'none'));
+  const x = L.fx || {}, tf = L.tf || {};
+  return !LM.isId(LM.matrix(L).m) || Math.abs(LM.matrix(L).con - 1) > 0.005 || LM.curveActive(L)
+    || ['blur', 'vig', 'sharp', 'grain', 'pix', 'rgb', 'glow', 'bars'].some((k) => lnum(x[k], 0) > 0.01) || x.mirror
+    || Math.abs(lnum(tf.z, 1) - 1) > 0.005 || Math.abs(lnum(tf.x, 0)) > 0.005 || Math.abs(lnum(tf.y, 0)) > 0.005 || Math.abs(lnum(tf.rot, 0)) > 0.2 || tf.fh || tf.fv
+    || (L.ain && L.ain !== 'none') || (L.aout && L.aout !== 'none');
 }
-/** colour + effects (on the picture, before anything is drawn on it) */
-function lookChain(L, W, H) {
-  if (!L) return [];
-  const out = [], x = L.fx || {};
-  if (x.mirror) out.push('hflip');
-  const { m, con, neg } = lookMatrix(L);
-  const id = m.every((r, i) => r.every((v, j) => Math.abs(v - (i === j ? 1 : 0)) < 0.002));
-  if (!id) out.push('format=gbrp', `colorchannelmixer=rr=${f3(m[0][0])}:rg=${f3(m[0][1])}:rb=${f3(m[0][2])}:gr=${f3(m[1][0])}:gg=${f3(m[1][1])}:gb=${f3(m[1][2])}:br=${f3(m[2][0])}:bg=${f3(m[2][1])}:bb=${f3(m[2][2])}`);
-  if (Math.abs(con - 1) > 0.005) out.push(`eq=contrast=${f3(con)}`);
-  if (neg) out.push('negate');
-  if (x.blur > 0.01) out.push(`gblur=sigma=${f3(Math.max(0.5, x.blur * 0.008 * H))}`);
-  if (x.sharp > 0.01) out.push(`unsharp=5:5:${f3(x.sharp * 1.6)}:5:5:0`);
-  if (x.grain > 0.01) out.push(`noise=alls=${Math.round(x.grain * 28)}:allf=t`);
-  if (x.vig > 0.01) out.push(`vignette=angle=${f3(0.25 + x.vig * 0.55)}`);
-  if (out.length) out.push('format=yuv420p');
-  return out;
+/** colour, effects and the picture's position (before anything is drawn on it). Pushes to the filter graph, returns the new label. */
+function lookGraph(fc, v, next, L, W, H) {
+  if (!L) return v;
+  const x = L.fx || {}, tf = L.tf || {}, k = (n) => lnum(x[n], 0), ev = (n) => Math.max(2, Math.round(n / 2) * 2);
+  const ch = [];
+  if (tf.fh || x.mirror) ch.push('hflip');
+  if (tf.fv) ch.push('vflip');
+  const { m, con } = LM.matrix(L);
+  ch.push('format=gbrp');
+  if (!LM.isId(m)) ch.push(`colorchannelmixer=rr=${f3(m[0][0])}:rg=${f3(m[0][1])}:rb=${f3(m[0][2])}:gr=${f3(m[1][0])}:gg=${f3(m[1][1])}:gb=${f3(m[1][2])}:br=${f3(m[2][0])}:bg=${f3(m[2][1])}:bb=${f3(m[2][2])}`);
+  if (LM.curveActive(L)) ch.push(`curves=all='${LM.curvePts(L).map(([a, b]) => `${a.toFixed(3)}/${Math.min(1, Math.max(0, b)).toFixed(4)}`).join(' ')}'`);
+  if (Math.abs(con - 1) > 0.005) ch.push(`eq=contrast=${f3(con)}`, 'format=gbrp');
+  if (k('blur') > 0.01) ch.push(`gblur=sigma=${f3(Math.max(0.5, k('blur') * 0.008 * H))}`);
+  if (k('sharp') > 0.01) ch.push(`unsharp=5:5:${f3(k('sharp') * 1.6)}:5:5:0`);
+  if (k('pix') > 0.01) { const n = Math.max(2, Math.round((2 + k('pix') * 38) * H / 1080)); ch.push(`scale=${Math.max(2, Math.ceil(W / n))}:${Math.max(2, Math.ceil(H / n))}:flags=neighbor`, `scale=${W}:${H}:flags=neighbor`); }
+  if (k('rgb') > 0.01) { const d = Math.max(1, Math.round(k('rgb') * 14 * H / 1080)); ch.push(`rgbashift=rh=${-d}:bh=${d}:edge=smear`); }
+  let o = next(); fc.push(`${v}${ch.join(',')}${o}`); v = o;
+  if (k('glow') > 0.01) { // soft light around bright parts: the picture + a blurred copy, screen-blended
+    const a = next(), b = next(), bb = next(); o = next();
+    fc.push(`${v}split${a}${b}`, `${b}gblur=sigma=${f3(Math.max(2, 0.02 * H))}${bb}`, `${a}${bb}blend=all_mode=screen:all_opacity=${f3(Math.min(1, k('glow')))}${o}`); v = o;
+  }
+  // position: flip, zoom, move, turn (what is outside the frame is black)
+  const z = Math.min(4, Math.max(0.2, lnum(tf.z, 1))), rot = lnum(tf.rot, 0), px = Math.max(-1, Math.min(1, lnum(tf.x, 0))), py = Math.max(-1, Math.min(1, lnum(tf.y, 0)));
+  if (Math.abs(z - 1) > 0.005 || Math.abs(rot) > 0.2 || Math.abs(px) > 0.005 || Math.abs(py) > 0.005) {
+    const Wz = ev(W * z), Hz = ev(H * z), ch2 = [`scale=${Wz}:${Hz}`];
+    let iw = Wz, ih = Hz;
+    if (Math.abs(rot) > 0.2) { const D = ev(Math.ceil(Math.hypot(Wz, Hz))); ch2.push(`rotate=${f3(rot * Math.PI / 180)}:ow=${D}:oh=${D}:c=black`); iw = D; ih = D; }
+    const PW = ev(Math.max(iw, W) + W), PH = ev(Math.max(ih, H) + H);
+    ch2.push(`pad=${PW}:${PH}:${Math.round((PW - iw) / 2)}:${Math.round((PH - ih) / 2)}:color=black`);
+    ch2.push(`crop=${W}:${H}:${Math.round((PW - W) / 2 - px * W / 2)}:${Math.round((PH - H) / 2 - py * H / 2)}`);
+    o = next(); fc.push(`${v}${ch2.join(',')}${o}`); v = o;
+  }
+  const ch3 = [];
+  if (k('grain') > 0.01) ch3.push(`noise=alls=${Math.round(k('grain') * 28)}:allf=t`);
+  if (k('vig') > 0.01) ch3.push(`vignette=angle=${f3(0.25 + k('vig') * 0.55)}`);
+  if (k('bars') > 0.01) { const bh = Math.round(k('bars') * 0.15 * H); ch3.push(`drawbox=x=0:y=0:w=iw:h=${bh}:color=black:t=fill`, `drawbox=x=0:y=ih-${bh}:w=iw:h=${bh}:color=black:t=fill`); }
+  ch3.push('format=yuv420p');
+  o = next(); fc.push(`${v}${ch3.join(',')}${o}`);
+  return o;
 }
-/** fade in / out of the whole clip (black or white), on the finished picture */
-function lookFades(L, outDur) {
-  if (!L) return [];
-  const d = Math.min(Math.max(0.15, Number(L.adur) || 0.6), outDur / 2.2), out = [];
-  if (L.ain === 'fade' || L.ain === 'white') out.push(`fade=t=in:st=0:d=${f3(d)}${L.ain === 'white' ? ':color=white' : ''}`);
-  if (L.aout === 'fade' || L.aout === 'white') out.push(`fade=t=out:st=${f3(Math.max(0, outDur - d))}:d=${f3(d)}${L.aout === 'white' ? ':color=white' : ''}`);
-  return out;
+/** the whole clip's way in and out (black / white fade, zoom, blur), on the finished picture */
+function lookAnims(fc, v, next, L, outDur, Wo, Ho, fps) {
+  if (!L) return v;
+  const din = Math.min(Math.max(0.15, lnum(L.adur, 0.6)), outDur / 2.2), dout = Math.min(Math.max(0.15, lnum(L.adur2, lnum(L.adur, 0.6))), outDur / 2.2);
+  const fades = [];
+  if (L.ain === 'fade' || L.ain === 'white') fades.push(`fade=t=in:st=0:d=${f3(din)}${L.ain === 'white' ? ':color=white' : ''}`);
+  if (L.aout === 'fade' || L.aout === 'white') fades.push(`fade=t=out:st=${f3(Math.max(0, outDur - dout))}:d=${f3(dout)}${L.aout === 'white' ? ':color=white' : ''}`);
+  const s0 = f3(outDur - dout), zin = L.ain === 'zoom' ? `0.3*pow(max(0,1-T/${f3(din)}),2)` : '', zout = L.aout === 'zoom' ? `0.3*pow(max(0,(T-${s0})/${f3(dout)}),2)` : '';
+  if (zin || zout) {
+    const T = `(in/${fps.toFixed(3)})`, ze = `1+${[zin, zout].filter(Boolean).join('+')}`.replace(/T/g, T), o = next();
+    fc.push(`${v}fps=${fps.toFixed(3)},zoompan=z='${ze}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${Wo}x${Ho}:fps=${fps.toFixed(3)}${o}`); v = o;
+  }
+  const bin_ = L.ain === 'blur' ? `max(0,1-T/${f3(din)})` : '', bout = L.aout === 'blur' ? `max(0,(T-${s0})/${f3(dout)})` : '';
+  if (bin_ || bout) {
+    const a = next(), b = next(), bb = next(), o = next();
+    fc.push(`${v}split${a}${b}`, `${b}gblur=sigma=${f3(Math.max(4, Ho * 0.03))}${bb}`, `${a}${bb}blend=all_expr='A+(B-A)*min(1,${[bin_, bout].filter(Boolean).join('+')})'${o}`); v = o;
+  }
+  if (fades.length) { const o = next(); fc.push(`${v}${fades.join(',')}${o}`); v = o; }
+  return v;
+}
+/** short effects at their own time (before any speed change): shake, flash, glitch, black & white, blur, invert */
+function timedFx(fc, v, next, list, W, H) {
+  const en = (x) => `enable='between(t,${f3(x.s)},${f3(x.e)})'`;
+  const ch = [];
+  for (const x of list) {
+    const k = Math.max(0.1, Math.min(1, lnum(x.k, 0.6)));
+    if (x.kind === 'bw') ch.push(`hue=s=0:${en(x)}`);
+    else if (x.kind === 'invert') ch.push(`negate=${en(x)}`);
+    else if (x.kind === 'blur') ch.push(`gblur=sigma=${f3(Math.max(1, k * 0.02 * H))}:${en(x)}`);
+    else if (x.kind === 'glitch') { const d = Math.max(2, Math.round(k * 18 * H / 1080)); ch.push(`rgbashift=rh=${d}:bh=${-d}:gv=${Math.round(d / 2)}:edge=smear:${en(x)}`, `noise=alls=${Math.round(10 + k * 30)}:allf=t:${en(x)}`); }
+  }
+  const fl = list.filter((x) => x.kind === 'flash');
+  if (fl.length) ch.push(`eq=brightness='min(1,${fl.map((x) => `${f3(Math.max(0.1, Math.min(1, lnum(x.k, 0.6))))}*between(t,${f3(x.s)},${f3(x.e)})*(1-(t-${f3(x.s)})/${f3(Math.max(0.05, x.e - x.s))})`).join('+')})':eval=frame`);
+  if (!ch.length) return v;
+  const o = next(); fc.push(`${v}${ch.join(',')}${o}`); return o;
+}
+/** shakes, done with the zoom punches in one zoompan: a little zoom while shaking leaves room to move */
+function shakeExpr(list, fps) {
+  const t = `(in/${fps.toFixed(3)})`;
+  const on = (x) => `between(${t},${f3(x.s)},${f3(x.e)})`, k = (x) => f3(Math.max(0.1, Math.min(1, lnum(x.k, 0.6))));
+  return {
+    z: list.map((x) => `0.08*${k(x)}*${on(x)}`).join('+'),
+    x: list.map((x) => `iw*0.03*${k(x)}*${on(x)}*sin(${t}*57)`).join('+'),
+    y: list.map((x) => `ih*0.03*${k(x)}*${on(x)}*cos(${t}*43)`).join('+'),
+  };
 }
 async function exportClip(file, opts, onProgress) {
   const p = await probe(file);
@@ -604,10 +656,15 @@ async function exportClip(file, opts, onProgress) {
   const offs = (opts.offsets || []).map((x) => Math.round((Number(x) || 0) * 1000) / 1000); // seconds each sound is moved (+ later, - earlier)
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
-  const look = opts.look || null, aLook = look && ((look.vol != null && Math.abs(Number(look.vol) - 1) > 0.005) || Number(look.afin) > 0.01 || Number(look.afout) > 0.01);
-  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0 || !!aLook;
+  const look = opts.look || null, au = (look && look.au) || {};
+  const aEnh = !!(lnum(au.nr, 0) > 0.01 || au.voice || Math.abs(lnum(au.bass, 0)) > 0.1 || Math.abs(lnum(au.treble, 0)) > 0.1 || au.norm || lnum(au.echo, 0) > 0.01);
+  const aLook = look && ((look.vol != null && Math.abs(Number(look.vol) - 1) > 0.005) || Number(look.afin) > 0.01 || Number(look.afout) > 0.01 || aEnh);
+  const tfx = (opts.tfx || []).map((x) => ({ ...x, s: Math.max(0, (Number(x.start) || 0) - start), e: Math.min(dur, (Number(x.end) || 0) - start) })).filter((x) => x.e - x.s > 0.03);
+  const shakes = tfx.filter((x) => x.kind === 'shake');
+  const music = (opts.music || []).filter((m) => m && m.file && fs.existsSync(m.file));
+  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0 || !!aLook || music.length > 0;
   const had = isMarked(file), wm = opts.watermark !== false && !had && !proOn(); // every video that leaves Qumrh carries its mark (once) — not with Pro
-  const needsEncode = !!(lookActive(look) || wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height || opts.fps);
+  const needsEncode = !!(lookActive(look) || tfx.length || wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height || opts.fps);
   const outDur = segsLen(segs);
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
@@ -622,7 +679,8 @@ async function exportClip(file, opts, onProgress) {
   const fc = []; let v = '[0:v]'; let n = 0;
   const next = () => `[v${++n}]`;
   if (cropF) { const o = next(); fc.push(`${v}${cropF}${o}`); v = o; }
-  { const lc = lookChain(look, W, H); if (lc.length) { const o = next(); fc.push(`${v}${lc.join(',')}${o}`); v = o; } } // 1.4.4: colour, filter, effects
+  if (lookActive(look)) v = lookGraph(fc, v, next, look, W, H); // 1.4.4: colour, filter, effects, position
+  v = timedFx(fc, v, next, tfx.filter((x) => x.kind !== 'shake'), W, H);
   // 1) blur boxes (only during their time range)
   for (const b of blurs) {
     const bw = Math.max(8, Math.round(b.w * W / 2) * 2), bh = Math.max(8, Math.round(b.h * H / 2) * 2), bx = Math.round(b.x * W), by = Math.round(b.y * H);
@@ -643,8 +701,12 @@ async function exportClip(file, opts, onProgress) {
   if (overlays.length) v = overlayFilters(fc, args, job, v, overlays, W, H, cr, start, dur, next);
   // 2c) zoom punches (meme style). A screen recording has gaps between frames when nothing moves: one frame every 1/fps first,
   // so the punch lands at its time and a frozen moment always has its picture
-  if (punches.length || holds.length) { const o = next(); fc.push(`${v}fps=${Math.min(120, Math.max(10, p.fps || 60)).toFixed(3)}${o}`); v = o; }
-  if (punches.length) { const o = next(), fps = Math.min(120, Math.max(10, p.fps || 60)); fc.push(`${v}zoompan=z='1+0.32*(${punchExpr(punches, fps)})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${even(W)}x${even(H)}:fps=${fps.toFixed(3)}${o}`); v = o; }
+  if (punches.length || holds.length || shakes.length) { const o = next(); fc.push(`${v}fps=${Math.min(120, Math.max(10, p.fps || 60)).toFixed(3)}${o}`); v = o; }
+  if (punches.length || shakes.length) {
+    const o = next(), fps = Math.min(120, Math.max(10, p.fps || 60)), sh = shakes.length ? shakeExpr(shakes, fps) : null;
+    const z = [punches.length ? `0.32*(${punchExpr(punches, fps)})` : '', sh ? sh.z : ''].filter(Boolean).join('+');
+    fc.push(`${v}zoompan=z='1+${z}':x='iw/2-(iw/zoom/2)${sh ? '+' + sh.x : ''}':y='ih/2-(ih/zoom/2)${sh ? '+' + sh.y : ''}':d=1:s=${even(W)}x${even(H)}:fps=${fps.toFixed(3)}${o}`); v = o;
+  }
   // 3) speed: the whole clip and/or parts of it (slow motion, fast forward), each part at its own rate; frozen moments
   const fps0 = Math.min(120, Math.max(10, p.fps || 60));
   const trimOf = (g, i, a) => (g.hold ? `${a}trim=start=${f3(Math.max(0, Math.min(g.a, dur - 1.5 / fps0)))}:end=${f3(Math.max(0, Math.min(g.a, dur - 1.5 / fps0)) + 1.5 / fps0)}` : `${a}trim=${f3(g.a)}${i < segs.length - 1 ? `:${f3(g.b)}` : ''}`);
@@ -690,7 +752,10 @@ async function exportClip(file, opts, onProgress) {
     v = o;
   }
 
-  { const fd = lookFades(look, outDur); if (fd.length) { const o = next(); fc.push(`${v}${fd.join(',')}${o}`); v = o; } } // 1.4.4: fade in / out
+  { // 1.4.4: the clip's way in and out
+    let Wa = W, Ha = H; if (vertical) { Wa = 1080; Ha = 1920; } else if (opts.height) { Ha = opts.height; Wa = even(W * opts.height / H); }
+    v = lookAnims(fc, v, next, look, outDur, Wa, Ha, Number(opts.fps) || fps0);
+  }
   // 6) the watermark, on the final picture
   if (wm) {
     let Wo = W, Ho = H;
@@ -725,12 +790,33 @@ async function exportClip(file, opts, onProgress) {
   }
   if (aOut && aLook) { // 1.4.4: the clip's own volume and sound fades
     const vol = look.vol == null ? 1 : Math.max(0, Math.min(3, Number(look.vol))), fi = Math.min(outDur / 2, Math.max(0, Number(look.afin) || 0)), fo = Math.min(outDur / 2, Math.max(0, Number(look.afout) || 0));
-    const ch = [`volume=${f3(vol)}`]; if (fi > 0.01) ch.push(`afade=t=in:st=0:d=${f3(fi)}`); if (fo > 0.01) ch.push(`afade=t=out:st=${f3(Math.max(0, outDur - fo))}:d=${f3(fo)}`);
+    const ch = [`volume=${f3(vol)}`];
+    if (lnum(au.nr, 0) > 0.01) ch.push(`afftdn=nr=${f3(6 + lnum(au.nr, 0) * 30)}:nf=-40`);
+    if (au.voice) ch.push('highpass=f=90', 'equalizer=f=3000:t=q:w=1.2:g=5', 'acompressor=threshold=0.125:ratio=3:attack=10:release=200:makeup=1.6');
+    if (Math.abs(lnum(au.bass, 0)) > 0.1) ch.push(`bass=g=${f3(lnum(au.bass, 0))}`);
+    if (Math.abs(lnum(au.treble, 0)) > 0.1) ch.push(`treble=g=${f3(lnum(au.treble, 0))}`);
+    if (lnum(au.echo, 0) > 0.01) ch.push(`aecho=0.8:0.85:${Math.round(60 + lnum(au.echo, 0) * 340)}:${f3(0.15 + lnum(au.echo, 0) * 0.35)}`);
+    if (au.norm) ch.push('dynaudnorm=f=200:g=15');
+    if (fi > 0.01) ch.push(`afade=t=in:st=0:d=${f3(fi)}`); if (fo > 0.01) ch.push(`afade=t=out:st=${f3(Math.max(0, outDur - fo))}:d=${f3(fo)}`);
     fc.push(`${aOut}${ch.join(',')}[alook]`); aOut = '[alook]';
+  }
+  if (aOut && music.length) { // 1.4.4: music / sounds from the PC, each from its place to the end (not sped up, not cut)
+    const mins = [];
+    music.forEach((m, i) => {
+      const idx = args.filter((a) => a === '-i').length; args.push('-i', m.file);
+      const at = Math.max(0, (Number(m.at) || 0) - start), ms = Math.round(retimeMap(segs, Math.min(dur, at)) * 1000), len = Math.max(0.1, outDur - ms / 1000);
+      const off = Math.max(0, Number(m.off) || 0), vol = Math.max(0, Math.min(2, lnum(m.vol, 0.8))), fi = Math.min(len / 2, Math.max(0, lnum(m.fin, 0))), fo = Math.min(len / 2, Math.max(0, lnum(m.fout, 0)));
+      const mlen = Math.min(len, Math.max(0.1, (Number(m.len) || 1e5) - off));
+      const c = [`atrim=start=${f3(off)}:duration=${f3(mlen)}`, 'asetpts=PTS-STARTPTS', 'aformat=sample_rates=48000:channel_layouts=stereo', `volume=${f3(vol)}`];
+      if (fi > 0.01) c.push(`afade=t=in:st=0:d=${f3(fi)}`); if (fo > 0.01) c.push(`afade=t=out:st=${f3(Math.max(0, mlen - fo))}:d=${f3(fo)}`);
+      c.push(`adelay=${ms}:all=1`);
+      fc.push(`[${idx}:a:0]${c.join(',')}[mu${i}]`); mins.push(`[mu${i}]`);
+    });
+    fc.push(`${aOut}aformat=sample_rates=48000:channel_layouts=stereo[amb]`, `[amb]${mins.join('')}amix=inputs=${mins.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[amus]`); aOut = '[amus]';
   }
   if (fc.length) args.push('-filter_complex', fc.join(';'));
   args.push('-map', v === '[0:v]' ? '0:v:0' : v);
-  if (segs.length > 1 || punches.length) args.push('-r', fps0.toFixed(3), '-fps_mode', 'cfr'); // a joined / frozen video keeps a known frame rate (see cutJoin)
+  if (segs.length > 1 || punches.length || shakes.length || (look && (look.ain === 'zoom' || look.aout === 'zoom'))) args.push('-r', (Number(opts.fps) || fps0).toFixed(3), '-fps_mode', 'cfr'); // a joined / frozen video keeps a known frame rate (see cutJoin)
   if (aOut) args.push('-map', aOut);
   if (opts.keepTracks && separate && !retimed && !moved) for (let i = 1; i < p.tracks.length; i++) args.push('-map', `0:a:${i}`);
 
@@ -757,7 +843,7 @@ async function exportClip(file, opts, onProgress) {
 }
 // ---------------- cut out parts: keep only these pieces, joined in order (frame-accurate) ----------------
 /** Joins the kept pieces [[from, to], ...] of a clip into one file with the same sound tracks (names kept). */
-async function cutJoin(file, ranges, encoder, onProgress) {
+async function cutJoin(file, ranges, encoder, onProgress, trans) {
   const p = await probe(file), nA = p.tracks.length, K = ranges.length;
   const out = path.join(require('os').tmpdir(), `qumrh-cut-${Date.now()}.mp4`);
   const fc = [];
@@ -768,9 +854,23 @@ async function cutJoin(file, ranges, encoder, onProgress) {
     fc.push(`[cs${k}]trim=start=${f3(a)}:end=${f3(b)},setpts=PTS-STARTPTS[cv${k}]`);
     for (let j = 0; j < nA; j++) fc.push(`[0:a:${j}]atrim=start=${f3(a)}:end=${f3(b)},asetpts=PTS-STARTPTS[ca${j}_${k}]`);
   });
-  fc.push(`${ranges.map((_, k) => `[cv${k}]`).join('')}concat=n=${K}:v=1:a=0[cvo]`);
-  for (let j = 0; j < nA; j++) fc.push(`${ranges.map((_, k) => `[ca${j}_${k}]`).join('')}concat=n=${K}:v=0:a=1[cao${j}]`);
-  const total = ranges.reduce((t, [a, b]) => t + (b - a), 0);
+  const tj = joinTrans(ranges, trans);
+  let total = ranges.reduce((t, [a, b]) => t + (b - a), 0);
+  if (!tj.some((x) => x.d > 0)) {
+    fc.push(`${ranges.map((_, k) => `[cv${k}]`).join('')}concat=n=${K}:v=1:a=0[cvo]`);
+    for (let j = 0; j < nA; j++) fc.push(`${ranges.map((_, k) => `[ca${j}_${k}]`).join('')}concat=n=${K}:v=0:a=1[cao${j}]`);
+  } else { // 1.4.4: a transition at each join that has one (the two parts overlap for its length)
+    let v = '[cv0]', len = ranges[0][1] - ranges[0][0];
+    const as = Array.from({ length: nA }, (_, j) => `[ca${j}_0]`);
+    for (let k = 1; k < K; k++) {
+      const x = tj[k - 1], o = k === K - 1 ? '[cvo]' : `[cx${k}]`;
+      if (x.d > 0) { fc.push(`${v}[cv${k}]xfade=transition=${x.type}:duration=${f3(x.d)}:offset=${f3(len - x.d)}${o}`); len += (ranges[k][1] - ranges[k][0]) - x.d; }
+      else { fc.push(`${v}[cv${k}]concat=n=2:v=1:a=0${o}`); len += ranges[k][1] - ranges[k][0]; }
+      v = o;
+      for (let j = 0; j < nA; j++) { const ao = k === K - 1 ? `[cao${j}]` : `[cy${j}_${k}]`; fc.push(x.d > 0 ? `${as[j]}[ca${j}_${k}]acrossfade=d=${f3(x.d)}${ao}` : `${as[j]}[ca${j}_${k}]concat=n=2:v=0:a=1${ao}`); as[j] = ao; }
+    }
+    total = len;
+  }
   // the frame rate said out loud: without it the encoder can take the joined video for a million frames a second and starve the first frames (grey)
   const args = ['-i', file, '-filter_complex', fc.join(';'), '-map', '[cvo]', '-r', F, '-fps_mode', 'cfr'];
   for (let j = 0; j < nA; j++) args.push('-map', `[cao${j}]`);
@@ -784,20 +884,44 @@ async function cutJoin(file, ranges, encoder, onProgress) {
   return { file: out, total };
 }
 /** An edit with parts cut out: join the kept pieces first, then the usual export on the joined file (all times moved along). */
+/** the transition at each join of kept parts: [{type, d}] (d = 0: a plain cut). Never longer than half of either part. */
+function joinTrans(ranges, trans) {
+  return ranges.slice(1).map((r, k) => {
+    const x = (trans || [])[k] || {}, type = LM.TRANS.includes(x.type) ? x.type : 'none';
+    if (type === 'none') return { type, d: 0 };
+    const lim = Math.min(ranges[k][1] - ranges[k][0], r[1] - r[0]) / 2 - 0.05;
+    const d = Math.min(Math.max(0.1, Number(x.d) || 0.5), 2, lim);
+    return d >= 0.1 ? { type, d } : { type: 'none', d: 0 };
+  });
+}
 async function exportEdit(file, opts, onProgress) {
+  const out = await exportEditOnly(file, opts, opts.append && opts.append.length ? (p) => onProgress && onProgress(p * 0.7) : onProgress);
+  const add = (opts.append || []).filter((f) => f && isOwnFile(f) && fs.existsSync(f)).slice(0, 10);
+  if (!add.length) return out;
+  // 1.4.4: other clips from the library put after this one (the same joins as a montage)
+  try {
+    const m = await montage([out, ...add], { transition: opts.appendTrans || 'fade', encoder: opts.encoder }, (p) => onProgress && onProgress(0.7 + p * 0.3));
+    try { fs.unlinkSync(out); } catch {}
+    fs.renameSync(m, out);
+    return out;
+  } catch (e) { return out; }
+}
+async function exportEditOnly(file, opts, onProgress) {
   const ranges = (opts.ranges || []).filter(([a, b]) => b - a > 0.04).sort((x, y) => x[0] - y[0]);
   if (ranges.length < 2) return exportClip(file, ranges.length ? { ...opts, start: ranges[0][0], end: ranges[0][1] } : opts, onProgress);
-  const at = (t) => { let acc = 0; for (const [a, b] of ranges) { if (t < a) return acc; if (t <= b) return acc + (t - a); acc += b - a; } return acc; };
+  const tj = joinTrans(ranges, opts.trans);
+  // time in the clip -> time in the joined file (each transition makes the rest come earlier by its length)
+  const at = (t) => { let acc = 0; for (let k = 0; k < ranges.length; k++) { const [a, b] = ranges[k]; if (t < a) return acc; if (t <= b) return acc + (t - a); acc += b - a - (tj[k] ? tj[k].d : 0); } return acc; };
   const span = (s, e) => { const ns = at(s), ne = at(e); return ne - ns > 0.04 ? [ns, ne] : null; };
   const moveAll = (list, ks = 'start', ke = 'end') => (list || []).map((x) => { const sp = span(x[ks] ?? 0, x[ke] ?? 1e9); return sp ? { ...x, [ks]: sp[0], [ke]: sp[1] } : null; }).filter(Boolean);
   const kept = (t) => ranges.some(([a, b]) => t >= a - 0.01 && t <= b + 0.01);
   const movePts = (list) => (list || []).filter((x) => kept(x.at)).map((x) => ({ ...x, at: at(x.at) }));
-  const cut = await cutJoin(file, ranges, opts.encoder, (p) => onProgress && onProgress(p * 0.5));
+  const cut = await cutJoin(file, ranges, opts.encoder, (p) => onProgress && onProgress(p * 0.5), opts.trans);
   try {
     const sl = opts.slow ? span(opts.slow.from, opts.slow.to) : null;
     const speeds = (opts.speeds || []).map((r) => { const sp = span(r.from, r.to); return sp ? { ...r, from: sp[0], to: sp[1] } : null; }).filter(Boolean);
     return await exportClip(cut.file, { ...opts, ranges: null, start: 0, end: cut.total, out: opts.out || file.replace(/\.mp4$/i, ` (edit ${Date.now().toString(36)}).mp4`),
-      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), captions: moveAll(opts.captions), overlays: moveAll(opts.overlays), speeds, punches: movePts(opts.punches), freezes: movePts(opts.freezes), sfx: movePts(opts.sfx), slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
+      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), captions: moveAll(opts.captions), overlays: moveAll(opts.overlays), speeds, punches: movePts(opts.punches), freezes: movePts(opts.freezes), sfx: movePts(opts.sfx), tfx: moveAll(opts.tfx), music: (opts.music || []).map((m) => ({ ...m, at: at(m.at || 0) })), slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
   } finally { try { fs.unlinkSync(cut.file); } catch {} }
 }
 function cleanErr(e) { const l = String(e || '').trim().split(/\r?\n/).filter(Boolean); return (l[l.length - 1] || 'failed').slice(0, 160); }
@@ -968,4 +1092,4 @@ async function importClips(items, _opts, onProgress) {
 
 // a file inside the clips folder (the only files Qumrh hands out by drag or sends anywhere)
 function isOwnFile(f) { try { const root = path.resolve(settings.load().clipsDir).toLowerCase() + path.sep; return path.resolve(String(f)).toLowerCase().startsWith(root); } catch { return false; } }
-module.exports = { cols, colsSave, meta, isOwnFile, parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+module.exports = { probeFile: probe, cols, colsSave, meta, isOwnFile, parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
