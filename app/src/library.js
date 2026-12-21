@@ -327,15 +327,29 @@ function rename(file, newBase) {
 async function replaceClip(orig, edited) {
   const d = loadDb(), on = path.basename(orig), en = path.basename(edited);
   const keep = { ...(d[on] || {}) }, fresh = { ...(d[en] || {}) };
-  const tmp = orig + '.old-' + Date.now();
-  let moved = false;
-  for (let i = 0; i < 8 && !moved; i++) { try { fs.renameSync(orig, tmp); moved = true; } catch { await new Promise((r) => setTimeout(r, 400)); } }
-  if (!moved) throw new Error('FILE_BUSY');
-  try { fs.renameSync(edited, orig); } catch (e) { try { fs.renameSync(tmp, orig); } catch {} throw e; }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // 1.4.5: Windows can keep the old name "in use" for a moment after a player lets go of the clip, and the save stopped with
+  // "file already exists" / "in use". Each step is now tried for a few seconds, and the edit is copied in when a rename is refused.
+  const tryMove = async (a, b, tries = 25) => {
+    for (let i = 0; i < tries; i++) { try { fs.renameSync(a, b); return true; } catch { await wait(200 + i * 40); } }
+    return false;
+  };
+  const tmp = orig + '.old-' + Date.now() + '.part';
+  let old = await tryMove(orig, tmp);
+  if (!old) { // the original is still open somewhere: put the edit over it instead (same name, same place)
+    let ok = false;
+    for (let i = 0; i < 20 && !ok; i++) { try { fs.copyFileSync(edited, orig); ok = true; } catch { await wait(250); } }
+    if (!ok) throw new Error(require('./settings').load().language === 'en' ? 'The clip is open in another program. Close it and save again.' : 'المقطع مفتوح في برنامج آخر. أغلقه ثم احفظ مرة أخرى.');
+    try { fs.unlinkSync(edited); } catch {}
+  } else if (!(await tryMove(edited, orig))) {
+    let ok = false;
+    try { fs.copyFileSync(edited, orig); ok = true; try { fs.unlinkSync(edited); } catch {} } catch {}
+    if (!ok) { await tryMove(tmp, orig, 10); throw new Error(require('./settings').load().language === 'en' ? 'Could not save over the clip. Try again.' : 'تعذّر الحفظ في نفس المقطع. حاول مرة أخرى.'); }
+  }
   if (keep.thumb && keep.thumb !== fresh.thumb) try { fs.unlinkSync(keep.thumb); } catch {}
   delete keep.share; delete keep.highlights; delete keep.markers;
   d[on] = { ...keep, ...fresh }; if (!fresh.thumb) delete d[on].thumb; delete d[en]; saveDb();
-  Promise.race([shell.trashItem(tmp), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => { if (fs.existsSync(tmp)) try { fs.unlinkSync(tmp); } catch {} });
+  if (old) Promise.race([shell.trashItem(tmp), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => { if (fs.existsSync(tmp)) try { fs.unlinkSync(tmp); } catch {} });
   return orig;
 }
 
