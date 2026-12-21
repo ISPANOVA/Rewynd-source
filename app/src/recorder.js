@@ -465,6 +465,43 @@ class Recorder extends EventEmitter {
     if (!force && win === this.gameWin) return; this.gameWin = win;
     const p = this.engineProc; if (!p || p.killed || (cfg().captureMode || 'screen') !== 'game') return;
     try { p.stdin.write('game ' + win + '\n'); } catch {}
+    this.watchBlack(win);
+  }
+
+  // 1.4.5: a game started before Qumrh can keep an old hook that records only black. For the first two minutes after a game
+  // is aimed at, the newest finished piece of the replay is checked; two black pieces in a row -> the game's window is
+  // captured the Windows way ("hookoff"). If that is black too, the hook comes back ("hookon") and nothing more is changed.
+  watchBlack(win) {
+    clearInterval(this.blackTimer); this.blackTimer = null;
+    this.blackHits = 0; this.blackSeg = ''; this.blackStep = win ? 'hook' : ''; this.blackUntil = Date.now() + 120000;
+    if (!win) return;
+    this.blackTimer = setInterval(() => { this.blackCheck().catch(() => {}); }, 5000);
+  }
+  async blackCheck() {
+    const stop = () => { clearInterval(this.blackTimer); this.blackTimer = null; this.blackStep = ''; };
+    if (!this.blackStep || !this.running || this.engine !== 'obs' || !this.gameWin || Date.now() > this.blackUntil) return stop();
+    if (this.blackBusy || this.saving) return;
+    const tag = this.tags && this.tags[0]; if (!tag) return;
+    const segs = this.segments(tag), seg = segs[segs.length - 2]; // the newest one may still be written
+    if (!seg || seg.n === this.blackSeg) return;
+    this.blackSeg = seg.n; this.blackBusy = true;
+    let black = false;
+    try {
+      const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostats', '-i', seg.p, '-map', '0:v:0', '-vf', 'blackdetect=d=1:pix_th=0.06:pic_th=0.98', '-an', '-f', 'null', '-'], { timeout: 15000 });
+      const m = /black_duration:\s*([\d.]+)/.exec(String(r.stderr || '') + String(r.stdout || ''));
+      black = !!(m && Number(m[1]) >= SEG * 0.75);
+    } catch {} finally { this.blackBusy = false; }
+    this.blackHits = black ? this.blackHits + 1 : 0;
+    if (this.blackHits < 2) return;
+    const p = this.engineProc; if (!p || p.killed) return stop();
+    this.blackHits = 0;
+    if (this.blackStep === 'hook') { // black with the hook: the window capture takes over (checked the same way)
+      try { p.stdin.write('hookoff\n'); } catch {}
+      this.emit('log', 'game picture black -> window capture'); this.blackStep = 'window'; this.blackUntil = Date.now() + 60000;
+    } else { // black the Windows way too (a black loading screen, a game that blocks it): the hook as before
+      try { p.stdin.write('hookon\n'); } catch {}
+      this.emit('log', 'window capture black too -> game hook again'); stop();
+    }
   }
 
   // ---------- buffer ----------

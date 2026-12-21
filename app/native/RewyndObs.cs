@@ -170,10 +170,22 @@ namespace Smrh
             O.obs_source_update(screenSrc, d); O.obs_data_release(d);
             Out("LOG screen now " + arg);
         }
+        // 1.4.5: a game that was already running before Qumrh started can keep an old hook that gives a black picture (its size
+        // looks fine, so the window capture underneath never showed). Qumrh checks the recorded picture and, when it stays black,
+        // sends "hookoff": the hook stops and the game's window is captured the Windows way. "hookon" brings the hook back.
+        static volatile bool hookOff = false;
+        static void SetHook(bool on)
+        {
+            if (gameSrc == IntPtr.Zero || string.IsNullOrEmpty(gameWin)) return;
+            hookOff = !on;
+            IntPtr d = GameData(on ? gameWin : ""); O.obs_source_update(gameSrc, d); O.obs_data_release(d);
+            SetFallback(true); // under the hook while it starts again; GameWatch switches it off once the hook gives a picture
+            Out(on ? "LOG game hook back on" : "LOG game hook gave a black picture -> game window captured the Windows way");
+        }
         static void SetGame(string win)
         {
             if (gameSrc == IntPtr.Zero || win == gameWin) return;
-            gameWin = win; O.obs_source_update(gameSrc, GameData(win));
+            gameWin = win; hookOff = false; O.obs_source_update(gameSrc, GameData(win));
             Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
             SetFallback(win.Length > 0); // from the first second the game's window is underneath; the hook covers it as soon as it works
         }
@@ -197,6 +209,7 @@ namespace Smrh
                 Thread.Sleep(1000);
                 bool hooked = O.obs_source_get_width(gameSrc) > 0;
                 if (string.IsNullOrEmpty(gameWin)) { noPic = 0; continue; }
+                if (hookOff) { noPic = 0; if (!gameFallback) SetFallback(true); continue; } // 1.4.5: the window capture is the picture now
                 if (hooked) { noPic = 0; if (gameFallback) SetFallback(false); continue; } // the hook's picture: the window capture rests
                 if (!gameFallback && ++noPic >= 2) { noPic = 0; SetFallback(true); } // the hook lost the picture (game restarted its graphics...)
             }
@@ -253,7 +266,7 @@ namespace Smrh
             {
                 Smrh.OutFix.Utf8();
                 foreach (var raw in File.ReadAllLines(args[0], Encoding.UTF8)) { int eq = raw.IndexOf('='); if (eq > 0) cfg[raw.Substring(0, eq).Trim()] = raw.Substring(eq + 1).Trim(); }
-                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
+                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "hookoff") SetHook(false); else if (l.Trim() == "hookon") SetHook(true); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
                 return Run();
             }
             catch (Exception e) { Out("ERROR " + e.Message.Replace('\n', ' ')); return 1; }
