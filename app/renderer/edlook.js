@@ -33,7 +33,7 @@ const EdLook = {
   tabs() { return [['color', LK_ICONS.color, LL('الألوان', 'Color')], ['filt', LK_ICONS.filt, LL('الفلاتر', 'Filters')], ['vfx', LK_ICONS.vfx, LL('المؤثرات', 'Effects')], ['anim', LK_ICONS.anim, LL('الحركة', 'Animation')]]; },
   /** what goes to the export (null when nothing was changed) */
   out(ed) { const L = ed.look; if (!L) return null; const d = LK_DEF(); return JSON.stringify(L) === JSON.stringify(d) ? null : JSON.parse(JSON.stringify(L)); },
-  slider(k, label, min, max, step, val, unit = '') { return `<div class="lk-sl"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-lk="${k}"><input class="lk-num" type="number" min="${min}" max="${max}" step="${step}" value="${val}" data-lkn="${k}">${unit ? `<em>${unit}</em>` : ''}</div>`; },
+  slider(k, label, min, max, step, val, unit = '') { return `<div class="lk-sl"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-elk="${k}"><input class="lk-num" type="number" min="${min}" max="${max}" step="${step}" value="${val}" data-elkn="${k}">${unit ? `<em>${unit}</em>` : ''}</div>`; },
   audioHtml(ed) {
     const L = ed.look || LK_DEF();
     return `<div class="ed3-card lk-card"><h4>${LL('الصوت', 'Audio')}</h4>${this.slider('vol', LL('مستوى الصوت', 'Volume'), 0, 200, 1, Math.round(L.vol * 100), '%')}${this.slider('afin', LL('ظهور تدريجي', 'Fade in'), 0, 5, 0.1, L.afin, 's')}${this.slider('afout', LL('اختفاء تدريجي', 'Fade out'), 0, 5, 0.1, L.afout, 's')}</div>`;
@@ -67,8 +67,8 @@ const EdLook = {
     const L = ed.look || (ed.look = LK_DEF());
     const setK = (k, v) => { if (k.startsWith('fx.')) L.fx[k.slice(3)] = v; else L[k] = v; };
     const conv = (k, v) => (k === 'vol' || k.startsWith('fx.') ? Number(v) / 100 : Number(v));
-    $$('[data-lk]').forEach((r) => (r.oninput = () => { setK(r.dataset.lk, conv(r.dataset.lk, r.value)); const n = $(`[data-lkn="${r.dataset.lk}"]`); if (n) n.value = r.value; this.apply(ed); }));
-    $$('[data-lkn]').forEach((n) => (n.onchange = () => { const k = n.dataset.lkn, r = $(`[data-lk="${k}"]`); const v = Math.min(Number(n.max), Math.max(Number(n.min), Number(n.value) || 0)); n.value = v; if (r) r.value = v; setK(k, conv(k, v)); this.apply(ed); }));
+    $$('[data-elk]').forEach((r) => (r.oninput = () => { setK(r.dataset.elk, conv(r.dataset.elk, r.value)); const n = $(`[data-elkn="${r.dataset.elk}"]`); if (n) n.value = r.value; this.apply(ed); }));
+    $$('[data-elkn]').forEach((n) => (n.onchange = () => { const k = n.dataset.elkn, r = $(`[data-elk="${k}"]`); const v = Math.min(Number(n.max), Math.max(Number(n.min), Number(n.value) || 0)); n.value = v; if (r) r.value = v; setK(k, conv(k, v)); this.apply(ed); }));
     $$('[data-lkc]').forEach((c) => (c.onchange = () => { setK(c.dataset.lkc, c.checked); this.apply(ed); }));
     $$('[data-lkr]').forEach((b) => (b.onclick = () => { const d = LK_DEF(); if (b.dataset.lkr === 'color') ['r', 'g', 'b', 'bri', 'con', 'sat', 'hue'].forEach((k) => (L[k] = d[k])); else L.fx = d.fx; this.refresh(ed); }));
     $$('[data-lks]').forEach((b) => (b.onclick = () => { ed.lkSide = b.dataset.lks; this.refresh(ed); }));
@@ -78,6 +78,7 @@ const EdLook = {
       $$(`[data-lkt^="${kind}:"]`).forEach((x) => x.classList.toggle('on', x === b)); this.apply(ed);
       if (kind === 'a' && k !== 'none') { const v = $('#ed-video'); if (v) { v.currentTime = (ed.lkSide === 'out') ? Math.max(ed.start, ed.end - (L.adur || 0.6) - 0.6) : ed.start; v.play().catch(() => {}); } }
     }));
+    const ft = $('[data-tab="filt"]'); if (ft) ft.addEventListener('click', () => setTimeout(() => this.shots(ed), 50));
     this.ensureDom(); this.apply(ed); this.shots(ed); this.loop(ed);
   },
   /** redraw the four panes in place (keeps the rest of the editor as it is) */
@@ -85,7 +86,7 @@ const EdLook = {
     const host = $$('[data-pane="color"], [data-pane="filt"], [data-pane="vfx"], [data-pane="anim"]'); if (!host.length) return;
     const tmp = document.createElement('div'); tmp.innerHTML = this.panes(ed);
     host.forEach((h) => { const n = tmp.querySelector(`[data-pane="${h.dataset.pane}"]`); if (n) h.replaceWith(n); });
-    const au = $('.lk-card [data-lk="vol"]'); if (au) { const c = au.closest('.lk-card'); const t2 = document.createElement('div'); t2.innerHTML = this.audioHtml(ed); c.replaceWith(t2.firstElementChild); }
+    const au = $('.lk-card [data-elk="vol"]'); if (au) { const c = au.closest('.lk-card'); const t2 = document.createElement('div'); t2.innerHTML = this.audioHtml(ed); c.replaceWith(t2.firstElementChild); }
     this.bind(ed);
   },
   ensureDom() {
@@ -116,11 +117,12 @@ const EdLook = {
     const draw = () => {
       let url = '';
       try { const c = document.createElement('canvas'); c.width = 160; c.height = 90; c.getContext('2d').drawImage(v, 0, 0, 160, 90); url = c.toDataURL('image/jpeg', 0.7); } catch {}
+      if (!url && ed.clip && ed.clip.thumbUrl) url = ed.clip.thumbUrl; // the picture can't be read from the player: the clip's own thumbnail
       if (!url) return;
       const svgs = []; cells.forEach((el) => {
         const k = el.dataset.lkf, { m, con, neg } = lkMatrix({ filter: k });
         svgs.push(`<filter id="lkp-${k}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${lkSvgVals(m)}"/></filter>`);
-        el.style.backgroundImage = `url(${url})`;
+        el.style.backgroundImage = `url("${url}")`;
         el.style.filter = `url(#lkp-${k})${Math.abs(con - 1) > 0.005 ? ` contrast(${con})` : ''}${neg ? ' invert(1)' : ''}`;
       });
       let s = $('#lk-psvg'); if (!s) { s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.id = 'lk-psvg'; s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.style.position = 'absolute'; document.body.appendChild(s); }

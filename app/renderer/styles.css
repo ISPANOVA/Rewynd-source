@@ -4705,3 +4705,4 @@ html .hf-sec > h2, html .hf-h h2, html .hf-t { font-size: 19px; font-weight: 800
 /* the side rail: plain icons, the page you are on in a soft square */
 html .nav-item.active, html .nav-item.on { box-shadow: none !important; }
 .ed3-rail { overflow-y: auto; scrollbar-width: none; } .ed3-rail::-webkit-scrollbar { display: none; }
+.lk-tile { align-items: stretch !important; width: 100%; min-width: 0; } .lk-th { width: 100% !important; aspect-ratio: 16 / 10; min-height: 44px; flex: none; }
