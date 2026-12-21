@@ -70,7 +70,7 @@ function proChip() {
   const on = !!(S.pro && S.pro.active);
   proStrip();
   b.className = 'tb-pro' + (on ? ' on' : '');
-  b.innerHTML = on ? `${gemHtml(myTier())}<span>Pro</span>` : `<svg class="tbp-sp" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/></svg><span>${PL('احصل على Pro', 'Get Pro')}</span>`; // 1.4.1: says what it does when Pro is off
+  b.innerHTML = on ? `${gemHtml(myTier())}<span>Pro</span>` : `<svg class="tbp-sp" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 5-9 11L3 9z"/></svg><span>${PL('احصل على Pro', 'Get Pro')}</span>`; // 1.4.1: says what it does when Pro is off
   b.title = on ? `Qumrh Pro · ${tierName(myTier())}` : PL('تعرّف على Qumrh Pro', 'Get Qumrh Pro');
 }
 /** The Pro window: opens at once with what is known, then fills in the Store prices. `why` = which locked thing sent you. */
@@ -195,7 +195,8 @@ async function cloudOpen() {
 // "Have a code?": a Pro code from Qumrh (a giveaway, a creator) turns Pro on for its length (or for life), for any signed-in account
 function proCodeRow(box, paint) {
   const w = document.createElement('div'); w.className = 'pro-code';
-  w.innerHTML = `<button class="lnk" type="button">${PL('لديك كود Pro؟', 'Have a Pro code?')}</button><div class="pro-code-f" hidden><input maxlength="32" dir="auto" spellcheck="false" autocomplete="off" placeholder="${PL('اكتب الكود', 'Enter the code')}"><button class="btn sm brass" type="button">${PL('فعّل', 'Redeem')}</button></div><span class="pro-code-m"></span>`;
+  // 1.4.4: one slim row, all of it clickable
+  w.innerHTML = `<button class="lnk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg><span>${PL('لديك كود Pro؟', 'Have a Pro code?')}</span><i>›</i></button><div class="pro-code-f" hidden><input maxlength="32" dir="auto" spellcheck="false" autocomplete="off" placeholder="${PL('اكتب الكود', 'Enter the code')}"><button class="btn sm brass" type="button">${PL('فعّل', 'Redeem')}</button></div><span class="pro-code-m"></span>`;
   box.appendChild(w);
   const f = $('.pro-code-f', w), inp = $('input', w), btn = $('.btn', w), msg = $('.pro-code-m', w);
   $('.lnk', w).onclick = () => { f.hidden = false; $('.lnk', w).hidden = true; inp.focus(); };

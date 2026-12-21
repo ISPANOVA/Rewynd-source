@@ -197,4 +197,26 @@ async function art() {
   for (const g of LIB) if (g.appid) out.push({ name: g.name, icon: '', cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg` });
   return out;
 }
-module.exports = { capturable, art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
+// 1.4.4: the game running on this PC right now (like Task Manager): every program with a window is checked, and the
+// best one that is really a game wins (seen as a game before, in a launcher's library or a game folder; the biggest).
+let runAt = 0, runVal = null;
+async function runningGame() {
+  if (Date.now() - runAt < 15000) return runVal;
+  const out = await ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName + '|' + $_.Path + '|' + $_.WorkingSet64 }");
+  let best = null;
+  for (const line of String(out || '').split(/\r?\n/)) {
+    const [n, p, ws] = line.split('|'); if (!n) continue;
+    const exe = n + '.exe';
+    if (userSaid(exe) === false || APP_EXE.test(exe) || NOT_GAME_EXE.test(exe)) continue;
+    if (p && (SYSTEM_PATH.test(p) || LAUNCHER_PATH.test(p))) continue;
+    const lib = p ? inLibrary(p) : null, known = knownGame(exe), folder = inGameFolder(p), pat = byPattern(exe.toLowerCase());
+    const score = (known ? 4 : 0) + (lib ? 3 : 0) + (pat ? 3 : 0) + (folder ? 1 : 0); if (!score) continue;
+    const g = byExe(exe), name = tidy((g && g.name && !GENERIC.test(g.name) && g.name) || pat || (lib && lib.name) || '');
+    if (!name) continue;
+    const mem = Number(ws) || 0;
+    if (!best || score > best.score || (score === best.score && mem > best.mem)) best = { exe, name, score, mem };
+  }
+  runAt = Date.now(); runVal = best ? { exe: best.exe, name: best.name } : null;
+  return runVal;
+}
+module.exports = { runningGame, capturable, art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };

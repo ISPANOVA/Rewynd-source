@@ -895,6 +895,7 @@ function ipc() {
   });
   h('cm:api', (method, p, body) => community.api(method, p, body));
   h('games:mine', () => require('./src/games').names());
+  h('games:running', () => games.runningGame().catch(() => null)); // 1.4.4: the game running now, for clips saved as "Desktop"
   h('games:local', () => games.local().catch(() => [])); // installed + played games for the game picker
   h('games:detected', () => games.detected());
   h('games:art', () => games.art().catch(() => []));

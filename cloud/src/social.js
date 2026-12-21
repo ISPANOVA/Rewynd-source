@@ -307,6 +307,12 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS verify_req (uid TEXT PRIMARY KEY, note TEXT, created INTEGER, status TEXT DEFAULT \'wait\', done INTEGER)'])
     await env.DB.prepare(q).run().catch(() => {});
   await env.DB.prepare("ALTER TABLE users ADD COLUMN gids TEXT DEFAULT ''").run().catch(() => {});
+  // 1.4.4: direct messages between players (who may write to you: everyone / people you follow / nobody)
+  for (const q of ['CREATE TABLE IF NOT EXISTS dms (id TEXT PRIMARY KEY, pair TEXT, sender TEXT, recip TEXT, body TEXT, created INTEGER, seen INTEGER DEFAULT 0)',
+    'CREATE INDEX IF NOT EXISTS dms_pair ON dms (pair, created)', 'CREATE INDEX IF NOT EXISTS dms_recip ON dms (recip, seen)',
+    'CREATE TABLE IF NOT EXISTS dm_hidden (uid TEXT, pair TEXT, at INTEGER, PRIMARY KEY (uid, pair))'])
+    await env.DB.prepare(q).run().catch(() => {});
+  await env.DB.prepare("ALTER TABLE users ADD COLUMN dm_mode TEXT DEFAULT 'all'").run().catch(() => {});
   // 1.3.2: your Discord channels (webhooks) follow your account to every PC you sign in on
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_hooks (uid TEXT PRIMARY KEY, data TEXT, updated INTEGER)').run().catch(() => {});
   // 1.3.7: achievements (one row per account and achievement), what the app reports (played today, made a montage…),
@@ -1170,6 +1176,54 @@ export async function social(req, env, url, ctx) {
     const { results } = await env.DB.prepare(q).bind(u.id).all();
     const mine = uid ? new Set(((await env.DB.prepare('SELECT b FROM follows WHERE a = ?').bind(uid).all()).results || []).map((x) => x.b)) : new Set();
     return J({ users: (results || []).map((x) => ({ ...userOut(x, origin), followed: mine.has(x.id), isMe: x.id === uid })) });
+  }
+  // ---------- direct messages (1.4.4) ----------
+  if (p === '/api/s/dm/count') { if (!uid) return J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM dms d WHERE d.recip = ? AND d.seen = 0 AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.a = ? AND k.b = d.sender)').bind(uid, uid).first(); return J({ unread: un.n }); }
+  if (p === '/api/s/dm/settings') {
+    if (!uid) return need();
+    if (M === 'POST') { const b = await req.json().catch(() => ({})); const mode = ['all', 'followers', 'none'].includes(b.mode) ? b.mode : 'all'; await env.DB.prepare('UPDATE users SET dm_mode = ? WHERE id = ?').bind(mode, uid).run(); return J({ mode }); }
+    const r = await env.DB.prepare('SELECT dm_mode FROM users WHERE id = ?').bind(uid).first(); return J({ mode: (r && r.dm_mode) || 'all' });
+  }
+  if (p === '/api/s/dm') {
+    if (!uid) return need();
+    const { results } = await env.DB.prepare(`SELECT d.pair, d.sender, d.recip, d.body, d.created, d.seen FROM dms d JOIN (SELECT pair, MAX(created) mc FROM dms WHERE sender = ? OR recip = ? GROUP BY pair) t ON t.pair = d.pair AND t.mc = d.created
+      LEFT JOIN dm_hidden h ON h.uid = ? AND h.pair = d.pair WHERE h.at IS NULL OR d.created > h.at ORDER BY d.created DESC LIMIT 100`).bind(uid, uid, uid).all();
+    const others = [...new Set((results || []).map((x) => (x.sender === uid ? x.recip : x.sender)))];
+    const users = {}; for (const id of others) { const u = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE u.id = ? AND ${OK_USER}`).bind(id).first(); if (u) users[id] = userOut(u, origin); }
+    const unread = {}; for (const x of ((await env.DB.prepare('SELECT sender, COUNT(*) n FROM dms WHERE recip = ? AND seen = 0 GROUP BY sender').bind(uid).all()).results || [])) unread[x.sender] = x.n;
+    const seen = new Set(), list = [];
+    for (const x of results || []) { const o = x.sender === uid ? x.recip : x.sender; if (seen.has(o) || !users[o]) continue; seen.add(o); list.push({ user: users[o], last: { body: x.body, created: x.created, mine: x.sender === uid }, unread: unread[o] || 0 }); }
+    return J({ chats: list });
+  }
+  if ((m = /^\/api\/s\/dm\/([^/]{1,120})$/.exec(p))) {
+    if (!uid) return need();
+    let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
+    const o = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role, u.dm_mode FROM users u WHERE u.handle = ? AND ${OK_USER}`).bind(hd).first();
+    if (!o) return J({ error: 'not found' }, 404);
+    if (o.id === uid) return J({ error: 'self' }, 400);
+    const pair = [uid, o.id].sort().join(':');
+    const blocked = await blockedBetween(env, uid, o.id);
+    const followsMe = !!(await env.DB.prepare('SELECT 1 x FROM follows WHERE a = ? AND b = ?').bind(o.id, uid).first());
+    const replied = !!(await env.DB.prepare('SELECT 1 x FROM dms WHERE pair = ? AND sender = ? LIMIT 1').bind(pair, o.id).first());
+    const mode = o.dm_mode || 'all';
+    // why you cannot write (none = you can): blocked / they closed their messages / they only take messages from people they follow
+    const why = blocked ? 'blocked' : mode === 'none' ? 'closed' : mode === 'followers' && !followsMe && !replied ? 'followers' : '';
+    if (M === 'POST') {
+      if (why) return J({ error: why }, 403);
+      const b = await req.json().catch(() => ({})); const body = clean(b.body, 1000); if (!body) return J({ error: 'empty' }, 400);
+      const recent = await env.DB.prepare('SELECT COUNT(*) n FROM dms WHERE sender = ? AND created > ?').bind(uid, now() - 60e3).first();
+      if (recent.n >= 30) return J({ error: 'slow down' }, 429);
+      const msg = { id: rnd(12), pair, sender: uid, recip: o.id, body, created: now() };
+      await env.DB.prepare('INSERT INTO dms (id, pair, sender, recip, body, created, seen) VALUES (?, ?, ?, ?, ?, ?, 0)').bind(msg.id, pair, uid, o.id, body, msg.created).run();
+      return J({ msg: { id: msg.id, body, created: msg.created, mine: true } });
+    }
+    if (M === 'DELETE') { await env.DB.prepare('INSERT OR REPLACE INTO dm_hidden (uid, pair, at) VALUES (?, ?, ?)').bind(uid, pair, now()).run(); return J({ ok: true }); }
+    const hid = await env.DB.prepare('SELECT at FROM dm_hidden WHERE uid = ? AND pair = ?').bind(uid, pair).first();
+    const after = Math.max(hid ? hid.at : 0, Number(url.searchParams.get('after')) || 0), before = Number(url.searchParams.get('before')) || 9e15;
+    const { results } = await env.DB.prepare('SELECT id, sender, body, created, seen FROM dms WHERE pair = ? AND created > ? AND created < ? ORDER BY created DESC LIMIT 60').bind(pair, after, before).all();
+    await env.DB.prepare('UPDATE dms SET seen = 1 WHERE pair = ? AND recip = ? AND seen = 0').bind(pair, uid).run();
+    const out = (results || []).reverse().map((x) => ({ id: x.id, body: x.body, created: x.created, mine: x.sender === uid, seen: !!x.seen }));
+    return J({ user: userOut(o, origin), msgs: out, can: !why, why });
   }
   // notifications
   if (p === '/api/s/notes') {

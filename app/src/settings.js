@@ -129,6 +129,8 @@ function load() {
   // 1.0.9: "a track per app" becomes the normal way once for everyone (it still switches itself off if the engine ever fails with it)
   // 1.1.9: 30 frames per second becomes the normal setting for everyone once (60 cost too much on many laptops)
   if (!cache.fps30On119) { if (Number(cache.fps) === 60) cache.fps = 30; cache.fps30On119 = true; writeOut(); }
+  // 1.4.4: the black look is now simply "Dark" (the old gray one is gone)
+  if (cache.theme === 'oled') { cache.theme = 'rewynd'; writeOut(); }
   // 1.4.3: voice commands are off for everyone who did not turn them on themselves (they were on by default before)
   if (!cache.voiceOff143) { if (!(cache.voice && cache.voice.byUser)) cache.voice.enabled = false; cache.voiceOff143 = true; writeOut(); }
   if (!cache.perAppOn109) { cache.audio.perApp = true; cache.perAppOn109 = true; writeOut(); }

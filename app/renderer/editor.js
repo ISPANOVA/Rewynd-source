@@ -59,7 +59,7 @@ const Editor = {
     this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
     this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.fut = []; this.rmMode = false; this.cropRect = null; this.cropEdit = false; this.vwin = { x: 0.5, y: 0.5, h: 1 }; this.solo = null;
-    EdLayers.reset(this);
+    EdLayers.reset(this); EdLook.reset(this);
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
     try {
@@ -106,7 +106,7 @@ const Editor = {
     const c = this.clip, inf = this.info, sep = this.separate();
     // left: things you add to the clip · right: the clip's own settings · the panel between them shows the one picked
     const left = [['ovl', ED_ICONS.text, t('tab_ovl')], ['caps', ED_ICONS.caps, t('tab_caps')], ['fx', ED_ICONS.fx, t('tab_fx')], ['vertical', ED_ICONS.vert, t('tab_vertical')]];
-    const right = [['gen', ED_ICONS.gen, t('ed_general')], ['audio', ED_ICONS.mix, t('tab_audio')], ['out', ED_ICONS.save, t('tab_out')]];
+    const right = [['gen', ED_ICONS.gen, t('ed_general')], ['audio', ED_ICONS.mix, t('tab_audio')], ...EdLook.tabs(), ['out', ED_ICONS.save, t('tab_out')]]; // 1.4.4: Color, Filters, Effects, Animation
     const label = Object.fromEntries([...left, ...right].map(([k, , l]) => [k, l]));
     if (!label[this.tab]) this.tab = 'gen';
     const railBtn = ([k, ic, lb]) => `<button data-tab="${k}" class="${this.tab === k && this.panel !== false ? 'on' : ''}" title="${esc(lb)}"><i>${ic}</i><span>${lb}</span></button>`;
@@ -151,6 +151,7 @@ const Editor = {
                 <p class="hint" style="margin:8px 0 0" dir="auto">${t('ed_keys')}</p></div>
             </div>
             <div class="ed2-pane ${this.tab === 'audio' ? '' : 'hidden'}" data-pane="audio">
+              ${EdLook.audioHtml(this)}
               <h3>${t('audio_tracks')}</h3><div class="hint" style="margin-top:0">${t('lanes_d')}</div>
               ${sep ? `<label class="row" style="margin-top:10px;font-size:14px"><input type="checkbox" id="ed-keep" ${this.keepTracks ? 'checked' : ''}> ${t('keep_tracks')}</label>` : `<div class="hint">${t('single_track')} ${t('single_track_how')}</div>`}
               <div class="spacer"></div><button class="btn sm" id="ed-offreset">${t('offs_reset')}</button>
@@ -178,6 +179,7 @@ const Editor = {
               <div class="cues" id="ed-cues"></div>
               <label class="row ${this.caps.length ? '' : 'hidden'}" id="ed-cburnl" style="font-size:14px;margin-top:6px"><input type="checkbox" id="ed-cburn" ${this.burnCaps ? 'checked' : ''}> ${t('caps_burn')}</label>
             </div>
+            ${EdLook.panes(this)}
             <div class="ed2-pane ${this.tab === 'out' ? '' : 'hidden'}" data-pane="out">
               <div class="ed-tiles">
                 <button class="ed-tile" id="ed-share">${icon('i-share')}<b>${t('share')}</b><span>${t('ed_t_share')}</span></button>
@@ -228,6 +230,7 @@ const Editor = {
       </div>`;
     edFit();
     this.bind();
+    EdLook.bind(this);
   },
 
   /** One sound = one lane (like a video editor): name of its source, level, mute, export, and a block you can drag to move it in time. */
@@ -738,7 +741,7 @@ const Editor = {
       const overlays = await EdLayers.forExport(this);
       const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null };
       const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
-        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, ...EdFx.preset(this, vertical) });
+        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdFx.preset(this, vertical) });
       ov.set(1);
       if (replace) {
         ov.label(t('ed_rend_rep'));

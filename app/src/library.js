@@ -527,6 +527,57 @@ function camRect(fc, W, H) {
  *         targetMB, height, encoder, out }
  * Without changes that need re-encoding we cut instantly with stream copy.
  */
+// ---------------- 1.4.4: the look of the whole clip (Color / Filters / Effects / Animation / sound fades) ----------------
+// Same maths as the editor's preview (edlook.js): one 3×3 colour matrix (channels × hue × saturation × filter × brightness),
+// then contrast, then invert. The preview draws it with an SVG colour matrix in sRGB, ffmpeg with colorchannelmixer.
+const LOOK_FILTERS = {
+  normal: {}, grayscale: { m: 'gray' }, sepia: { m: [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]] }, invert: { neg: 1 },
+  warm: { m: [[1.12, 0, 0], [0, 1.02, 0], [0, 0, 0.86]] }, cold: { m: [[0.88, 0, 0], [0, 1, 0], [0, 0, 1.14]] }, vibrant: { sat: 1.45, con: 1.08 },
+  dramatic: { sat: 0.85, con: 1.35, bri: 0.92 }, bright: { bri: 1.18, con: 0.95 }, faded: { sat: 0.7, con: 0.85, bri: 1.05 }, noir: { m: 'gray', con: 1.4 },
+  bluehour: { m: [[0.85, 0, 0], [0, 0.95, 0], [0, 0, 1.15]], sat: 1.1 }, golden: { m: [[1.15, 0.05, 0], [0.04, 1.05, 0], [0, 0, 0.8]], sat: 1.1 }, matrix: { m: [[0.6, 0.2, 0], [0.2, 1.15, 0.1], [0.1, 0.2, 0.6]], con: 1.1 },
+};
+function lookMatrix(L) {
+  const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const f = LOOK_FILTERS[L.filter] || {};
+  const sat = (Number(L.sat) || 1) * (f.sat || 1), hue = (Number(L.hue) || 0) * Math.PI / 180, bri = (L.bri == null ? 1 : Number(L.bri)) * (f.bri || 1);
+  const S = [[0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat], [0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat], [0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat]];
+  const c = Math.cos(hue), s = Math.sin(hue);
+  const H = [[0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928], [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283], [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072]];
+  const F = f.m === 'gray' ? [[0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722], [0.2126, 0.7152, 0.0722]] : f.m || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const C = [[L.r == null ? 1 : Number(L.r), 0, 0], [0, L.g == null ? 1 : Number(L.g), 0], [0, 0, L.b == null ? 1 : Number(L.b)]];
+  return { m: mul(C, mul(F, mul(S, H))).map((r) => r.map((x) => x * bri)), con: (L.con == null ? 1 : Number(L.con)) * (f.con || 1), neg: !!f.neg };
+}
+function lookActive(L) {
+  if (!L) return false;
+  const x = L.fx || {};
+  return !!((L.filter && L.filter !== 'normal') || [L.r, L.g, L.b, L.bri, L.con, L.sat].some((v) => v != null && Math.abs(Number(v) - 1) > 0.005) || Math.abs(Number(L.hue) || 0) > 0.5
+    || x.blur > 0.01 || x.vig > 0.01 || x.sharp > 0.01 || x.grain > 0.01 || x.mirror || (L.ain && L.ain !== 'none') || (L.aout && L.aout !== 'none'));
+}
+/** colour + effects (on the picture, before anything is drawn on it) */
+function lookChain(L, W, H) {
+  if (!L) return [];
+  const out = [], x = L.fx || {};
+  if (x.mirror) out.push('hflip');
+  const { m, con, neg } = lookMatrix(L);
+  const id = m.every((r, i) => r.every((v, j) => Math.abs(v - (i === j ? 1 : 0)) < 0.002));
+  if (!id) out.push('format=gbrp', `colorchannelmixer=rr=${f3(m[0][0])}:rg=${f3(m[0][1])}:rb=${f3(m[0][2])}:gr=${f3(m[1][0])}:gg=${f3(m[1][1])}:gb=${f3(m[1][2])}:br=${f3(m[2][0])}:bg=${f3(m[2][1])}:bb=${f3(m[2][2])}`);
+  if (Math.abs(con - 1) > 0.005) out.push(`eq=contrast=${f3(con)}`);
+  if (neg) out.push('negate');
+  if (x.blur > 0.01) out.push(`gblur=sigma=${f3(Math.max(0.5, x.blur * 0.008 * H))}`);
+  if (x.sharp > 0.01) out.push(`unsharp=5:5:${f3(x.sharp * 1.6)}:5:5:0`);
+  if (x.grain > 0.01) out.push(`noise=alls=${Math.round(x.grain * 28)}:allf=t`);
+  if (x.vig > 0.01) out.push(`vignette=angle=${f3(0.25 + x.vig * 0.55)}`);
+  if (out.length) out.push('format=yuv420p');
+  return out;
+}
+/** fade in / out of the whole clip (black or white), on the finished picture */
+function lookFades(L, outDur) {
+  if (!L) return [];
+  const d = Math.min(Math.max(0.15, Number(L.adur) || 0.6), outDur / 2.2), out = [];
+  if (L.ain === 'fade' || L.ain === 'white') out.push(`fade=t=in:st=0:d=${f3(d)}${L.ain === 'white' ? ':color=white' : ''}`);
+  if (L.aout === 'fade' || L.aout === 'white') out.push(`fade=t=out:st=${f3(Math.max(0, outDur - d))}:d=${f3(d)}${L.aout === 'white' ? ':color=white' : ''}`);
+  return out;
+}
 async function exportClip(file, opts, onProgress) {
   const p = await probe(file);
   const start = Math.max(0, opts.start || 0), end = Math.min(p.duration || 1e9, opts.end || p.duration);
@@ -553,9 +604,10 @@ async function exportClip(file, opts, onProgress) {
   const offs = (opts.offsets || []).map((x) => Math.round((Number(x) || 0) * 1000) / 1000); // seconds each sound is moved (+ later, - earlier)
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
-  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0;
+  const look = opts.look || null, aLook = look && ((look.vol != null && Math.abs(Number(look.vol) - 1) > 0.005) || Number(look.afin) > 0.01 || Number(look.afout) > 0.01);
+  const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0 || !!aLook;
   const had = isMarked(file), wm = opts.watermark !== false && !had && !proOn(); // every video that leaves Qumrh carries its mark (once) — not with Pro
-  const needsEncode = !!(wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height || opts.fps);
+  const needsEncode = !!(lookActive(look) || wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height || opts.fps);
   const outDur = segsLen(segs);
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
@@ -570,6 +622,7 @@ async function exportClip(file, opts, onProgress) {
   const fc = []; let v = '[0:v]'; let n = 0;
   const next = () => `[v${++n}]`;
   if (cropF) { const o = next(); fc.push(`${v}${cropF}${o}`); v = o; }
+  { const lc = lookChain(look, W, H); if (lc.length) { const o = next(); fc.push(`${v}${lc.join(',')}${o}`); v = o; } } // 1.4.4: colour, filter, effects
   // 1) blur boxes (only during their time range)
   for (const b of blurs) {
     const bw = Math.max(8, Math.round(b.w * W / 2) * 2), bh = Math.max(8, Math.round(b.h * H / 2) * 2), bx = Math.round(b.x * W), by = Math.round(b.y * H);
@@ -637,6 +690,7 @@ async function exportClip(file, opts, onProgress) {
     v = o;
   }
 
+  { const fd = lookFades(look, outDur); if (fd.length) { const o = next(); fc.push(`${v}${fd.join(',')}${o}`); v = o; } } // 1.4.4: fade in / out
   // 6) the watermark, on the final picture
   if (wm) {
     let Wo = W, Ho = H;
@@ -668,6 +722,11 @@ async function exportClip(file, opts, onProgress) {
       fc.push(`[aoutf]${sfx.map((_, i) => `[fx${i}]`).join('')}amix=inputs=${sfx.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[aoutx]`);
       aOut = '[aoutx]';
     }
+  }
+  if (aOut && aLook) { // 1.4.4: the clip's own volume and sound fades
+    const vol = look.vol == null ? 1 : Math.max(0, Math.min(3, Number(look.vol))), fi = Math.min(outDur / 2, Math.max(0, Number(look.afin) || 0)), fo = Math.min(outDur / 2, Math.max(0, Number(look.afout) || 0));
+    const ch = [`volume=${f3(vol)}`]; if (fi > 0.01) ch.push(`afade=t=in:st=0:d=${f3(fi)}`); if (fo > 0.01) ch.push(`afade=t=out:st=${f3(Math.max(0, outDur - fo))}:d=${f3(fo)}`);
+    fc.push(`${aOut}${ch.join(',')}[alook]`); aOut = '[alook]';
   }
   if (fc.length) args.push('-filter_complex', fc.join(';'));
   args.push('-map', v === '[0:v]' ? '0:v:0' : v);

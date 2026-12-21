@@ -186,9 +186,9 @@ Object.assign(I18N.ar, {
   v_err_short: 'قصيرة جدًّا أو صوتها منخفض، قلها مرة أخرى', v_err_long: 'طويلة؛ يجب أن تكون الجملة أقصر من ثانيتين ونصف',
   v_err_different: 'مختلفة عن المرات السابقة، قلها بالطريقة نفسها', v_err_notAlike: 'المرات غير متشابهة بما يكفي، قلها مرة أخرى', v_again: 'لم أسمعك، قلها مرة أخرى…'
 });
-Object.assign(I18N.ar, { tab_audio: 'الصوت', tab_vertical: 'طولي', tab_fx: 'مؤثرات', tab_caps: 'ترجمة', tab_out: 'حفظ', lane_video: 'الفيديو', lane_drag: 'اسحب لتحريك هذا الصوت في الزمن · نقرتان لإعادته',
+Object.assign(I18N.ar, { tab_audio: 'الصوت', tab_vertical: 'طولي', tab_fx: 'مؤثرات بصرية', tab_caps: 'ترجمة', tab_out: 'حفظ', lane_video: 'الفيديو', lane_drag: 'اسحب لتحريك هذا الصوت في الزمن · نقرتان لإعادته',
   lanes_d: 'كل صوت في مسار مستقل أسفل الفيديو: غيّر مستواه، اكتمه، صدّره، أو اسحب مساره يمينًا ويسارًا لتقديمه أو تأخيره.', offs_reset: 'أعد كل الأصوات إلى موضعها' });
-Object.assign(I18N.en, { tab_audio: 'Audio', tab_vertical: 'Vertical', tab_fx: 'Effects', tab_caps: 'Captions', tab_out: 'Save', lane_video: 'Video', lane_drag: 'Drag to move this sound in time · double-click to put it back',
+Object.assign(I18N.en, { tab_audio: 'Audio', tab_vertical: 'Vertical', tab_fx: 'VFX', tab_caps: 'Captions', tab_out: 'Save', lane_video: 'Video', lane_drag: 'Drag to move this sound in time · double-click to put it back',
   lanes_d: 'Each sound has its own lane under the video: set its level, mute it, export it, or drag its lane left or right to make it earlier or later.', offs_reset: 'Put every sound back in place' });
 Object.assign(I18N.ar, { s_perapp: 'مسار صوت مستقل لكل برنامج', s_perapp_d: 'يُسجَّل صوت كل برنامج تسمّيه في مسار باسمه، وباقي الأصوات (ومنها اللعبة) في مسار «اللعبة وباقي الأصوات». إن حدث خطأ يتوقف هذا الخيار تلقائيًّا ويستمر التسجيل.',
   s_apps: 'البرامج ذات المسار المستقل', s_apps_d: 'أسماء البرامج مفصولة بفاصلة، مثل: chrome, spotify. الحد الأقصى ستة مسارات مع المحادثة والميكروفون.', trk_other: 'اللعبة وكل برنامج لم تُسمِّه', trk_app: 'صوت هذا البرنامج وحده' });

@@ -168,6 +168,7 @@ function cmTb() {
   b.classList.toggle('in', !!CM.me);
   b.onclick = () => (CM.me ? cmMeMenu(b) : CM.pending ? cmLoadMe() : cmSignInModal());
   const bell = $('#tb-bell'); if (bell) { bell.hidden = !CM.me; bell.onclick = cmNotes; }
+  if (typeof dmButton === 'function') dmButton(); // 1.4.4: messages
   if (CM.me) cmPollNotes(); else cmSetUnread(0);
   if (typeof adRail === 'function') adRail();
 }
@@ -795,7 +796,7 @@ async function cmProfile(handle) {
             <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
           </div>
           <div class="pf2-acts">${u.isMe ? `${achShowcaseEmpty(u) ? `<button class="btn ic" id="pf-scedit" title="${AL('اعرض أفضل إنجازاتك ولقطة مميزة', 'Show off your best achievements and a featured clip')}">✦</button>` : ''}<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
-            : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
+            : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="pf-dm" title="${S.settings.language === 'en' ? 'Message' : 'مراسلة'}">${typeof DMI !== 'undefined' ? DMI.chat : ''}</button><button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
         ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : ''}
         <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>
@@ -816,6 +817,7 @@ async function cmProfile(handle) {
   if ($('#pf-lv')) $('#pf-lv').onclick = () => cmLevel(u);
   $$('[data-gid]', root).forEach((b) => (b.onclick = () => { call('share:copyText', b.dataset.gid); flash(cmT('gid_copied').replace('{n}', b.dataset.gid), 2200); }));
   if ($('#cm-umore')) $('#cm-umore').onclick = (e) => cmUserMenu(e.currentTarget, u);
+  if ($('#pf-dm')) $('#pf-dm').onclick = () => dmTo(u.handle); // 1.4.4
   $$('[data-ptab]', root).forEach((b) => (b.onclick = () => { $$('[data-ptab]', root).forEach((x) => x.classList.toggle('on', x === b)); if ($('#pf-tn')) $('#pf-tn').hidden = b.dataset.ptab !== 'saved'; $('.pf-grid', root).classList.remove('ach-grid-host'); if (b.dataset.ptab === 'ach') achInto($('.pf-grid', root), u); else if (b.dataset.ptab === 'saved') cmSavedInto($('.pf-grid', root)); else if (b.dataset.ptab === 'reposts') cmRepostsInto($('.pf-grid', root), u); else cmProfile(u.handle); }));
   cmBindFollow(root); achBindProfile(root, u);
   if ($('#cm-new3')) $('#cm-new3').onclick = () => cmPickClip();
@@ -1153,7 +1155,9 @@ async function cmPublish(c) {
   const PMAX = (CM.me && (CM.me.perms || []).includes('long_clips')) ? 180 : 60; // the owner can allow longer clips
   const long = (c.duration || 0) > PMAX + 0.5, L = (k) => t(k);
   const notGame = (x) => !x || /^(desktop|screenshots|imported)$/i.test(x);
-  const detected = notGame(c.game) ? '' : c.game;
+  let detected = notGame(c.game) ? '' : c.game;
+  // 1.4.4: a fresh clip saved without a game: the game running on the PC right now is picked for you
+  if (!detected && Date.now() - (c.created || 0) < 3 * 3600e3) { try { const r = await call('games:running'); if (r && r.name) detected = r.name; } catch {} }
   let vis = 'public'; try { vis = VIS_KEYS.includes(localStorage.getItem('pbVis')) ? localStorage.getItem('pbVis') : 'public'; } catch {}
   const m = modal(`<div class="pb2">
     <header class="pb2-h">${avatarHtml(CM.me, 34)}<b dir="auto">${esc(CM.me.name || CM.me.handle)}</b><span class="grow"></span><button class="pb2-x" data-close aria-label="✕">✕</button></header>

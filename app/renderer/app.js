@@ -366,18 +366,21 @@ const VIEW_NAME = { admin: 'nav_admin', home: 'nav_home', library: 'nav_library'
 let chipTimer = null;
 function renderChips() {
   const el = $('#tb-chips'); if (!el || !S.settings) return;
-  const st = S.status || {};
+  const st = S.status || {}, s = S.settings, HL = (ar, en) => (s.language === 'en' ? en : ar);
   const cls = st.recording ? 'rec' : st.running ? 'on' : '';
-  el.innerHTML = `<span class="tb-page">${t(VIEW_NAME[S.view] || 'nav_home')}</span><span class="tb-sep"></span>
-    <button class="chip-k st ${cls}" data-chip="toggle"><span class="dot"></span><span class="lb" id="tb-st"></span><b class="num" id="tb-clock"></b></button>`;
+  // 1.4.4: a quiet status like a game launcher's, then the keys to remember (no running clock)
+  const keys = (acc) => String(acc || '').split('+').filter(Boolean).map((k) => `<kbd>${esc(k.replace(/^Control$/i, 'Ctrl'))}</kbd>`).join('');
+  const hk = (s.hotkeys || []).slice(0, 1).filter((h) => h.accel).map((h) => `<span class="tbk" title="${esc(HL('احفظ آخر ', 'Save the last ') + durTxt(h.seconds))}">${keys(h.accel)}<i>${esc(HL('لقطة ', 'Clip ') + durTxt(h.seconds))}</i></span>`).join('');
+  const rk = s.recordHotkey ? `<span class="tbk">${keys(s.recordHotkey)}<i>${esc(HL('تسجيل طويل', 'Long recording'))}</i></span>` : '';
+  el.innerHTML = `<button class="tbs ${cls}" data-chip="toggle" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.recording ? 'i-rec' : 'i-pad')}<span class="lb" id="tb-st"></span><b class="num" id="tb-clock"></b></button>${hk}${rk}`;
   const tick = () => {
     const c = $('#tb-clock'), l = $('#tb-st'); if (!c) return;
     if (st.recording) { l.textContent = t('st_rec'); c.textContent = clock((Date.now() - st.recording.since) / 1000); }
-    else if (st.running) { l.textContent = t('st_since'); c.textContent = clock((Date.now() - (st.startedAt || Date.now())) / 1000); }
-    else { l.textContent = (S.settings.captureMode || 'game') === 'game' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
+    else if (st.running) { l.textContent = HL('الإعادة الفورية تعمل', 'Instant replay on'); c.textContent = ''; }
+    else { l.textContent = (s.captureMode || 'game') === 'game' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
     const hc = $('#h-clock'); if (hc) hc.textContent = c.textContent;
   };
-  clearInterval(chipTimer); tick(); if (st.running || st.recording) chipTimer = setInterval(tick, 1000);
+  clearInterval(chipTimer); tick(); if (st.recording) chipTimer = setInterval(tick, 1000);
   $('[data-chip]', el).onclick = async () => { S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); };
 }
 
@@ -449,40 +452,32 @@ function renderHome(full) {
   ];
   const home = $('#view-home');
   let fresh = false;
-  if (!$('#h-rec', home)) { home.innerHTML = '<div id="h-rec"></div><div id="view-community" class="hf-root"></div>'; fresh = true; }
+  // 1.4.4: the community fills the page; the recorder is a compact card at the side (like a launcher's home)
+  if (!$('#h-rec', home)) { home.innerHTML = '<div class="hm4"><div class="hm4-main"><div id="view-community" class="hf-root"></div></div><aside class="hm4-side"><div id="h-rec"></div></aside></div>'; fresh = true; }
+  const HL = (ar, en) => (s.language === 'en' ? en : ar);
   const waitGame = !st.running && (S.settings.captureMode || 'game') === 'game';
   const hxK = st.recording ? 'rec' : st.running ? 'run' : waitGame ? 'wait' : 'off';
   const longest = Math.max(Number(s.bufferSeconds) || 0, ...s.hotkeys.map((h) => Number(h.seconds) || 0));
+  const stateTxt = st.recording ? t('st_rec') : st.running ? HL('الإعادة الفورية تعمل', 'Instant replay on') : waitGame ? t('st_wait_game') : t('replay_off');
+  const subTxt = st.recording ? HL('يُحفظ كل شيء حتى تضغط إيقاف', 'Everything is kept until you stop') : st.running ? HL(`آخر ${durTxt(longest)} محفوظة دائمًا`, `The last ${durTxt(longest)} are always kept`) : waitGame ? HL('يبدأ وحده عندما تفتح لعبة', 'Starts by itself when a game opens') : HL('لن يُحفظ شيء حتى تشغّله', 'Nothing is kept until you start it');
   $('#h-rec', home).innerHTML = `
-    <div class="card hrec hx hx-${hxK}">
-      <div class="hx-glow" aria-hidden="true"></div>
-      <div class="hr-prev" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
+    <section class="hr4 hr4-${hxK}">
+      <div class="hr4-prev" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
         <div class="pic" id="h-pic">${mode === 'game' || mode === 'device' ? `<div class="g">${icon(mode === 'device' ? 'i-card' : 'i-pad')}</div>` : '<div class="ph"></div>'}</div>
-        ${st.running ? `<span class="hx-live ${st.recording ? 'rec' : ''}"><i></i>${st.recording ? 'REC' : 'LIVE'}</span>` : ''}
-        <span class="hr-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b><em>${esc(t('hm_change'))}</em></span>
-        <span class="hx-tape" aria-hidden="true"><i></i></span>
+        ${st.running ? `<span class="hr4-live ${st.recording ? 'rec' : ''}"><i></i>${st.recording ? 'REC' : 'LIVE'}</span>` : ''}
+        <span class="hr4-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b><em>${esc(t('hm_change'))}</em></span>
       </div>
-      <div class="hr-mid">
-        <span class="h-state ${st.recording ? 'rec' : st.running ? 'on' : ''}"><span class="dot"></span>${st.recording ? t('st_rec') : st.running ? t('st_since') : waitGame ? t('st_wait_game') : t('replay_off')}${st.running ? ' <b class="num" id="h-clock"></b>' : ''}</span>
-        <h1 class="hx-t">${esc(t('hx_' + hxK).replace('{d}', durTxt(longest)))}</h1>
-        <p class="hx-d">${esc(t('hx_' + hxK + (hxK === 'rec' && st.recOnly ? '_only' : '') + '_d').replace('{d}', durTxt(longest)))}</p>
-        ${st.screen != null && st.screens > 1 ? `<div class="hx-scr"><span>${esc(t('hx_screen'))}</span><div class="seg">${Array.from({ length: st.screens }, (_, i) => `<button class="${st.screen === i ? 'on' : ''}" data-scr="${i}">${i + 1}</button>`).join('')}</div><kbd>${esc(s.screenHotkey || '')}</kbd></div>` : ''}
-        <div class="hr-spec">${spec.map(([k, l, v, tip]) => `<button class="hr-sp" data-spec="${k}" title="${esc(tip || t('hm_go'))}">${icon({ buf: 'i-refresh', enc: 'r-chip', scr: 'i-mon', trk: 'i-sound' }[k])}<i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
+      <div class="hr4-state"><span class="dot"></span><span><b>${esc(stateTxt)}</b>${st.recording ? ' <b class="num" id="h-clock"></b>' : ''}<small>${esc(subTxt)}</small></span></div>
+      ${st.screen != null && st.screens > 1 ? `<div class="hr4-scr"><span>${esc(t('hx_screen'))}</span><div class="seg">${Array.from({ length: st.screens }, (_, i) => `<button class="${st.screen === i ? 'on' : ''}" data-scr="${i}">${i + 1}</button>`).join('')}</div></div>` : ''}
+      <div class="hr4-saves">${s.hotkeys.map((h) => `<button class="hr4-row" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}><span>${icon('i-refresh')}${esc(HL('احفظ آخر ', 'Save last ') + durTxt(h.seconds))}${h.monitor !== undefined && h.monitor !== 'all' ? ` · ${t('screen_n')} ${Number(h.monitor) + 1}` : ''}</span>${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}</div>
+      <div class="hr4-acts">
+        <button class="btn sm ${st.running ? '' : 'brass'} grow" id="btn-buffer">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
+        <button class="btn sm ic ${st.recording ? 'red' : ''}" id="btn-rec" title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon(st.recording ? 'i-recstop' : 'i-rec')}</button>
+        ${st.recording ? `<button class="btn sm ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
+        <button class="btn sm ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
       </div>
-      <div class="hx-bar">
-        <span class="hx-lab">${esc(t('hx_save'))}</span>
-        <div class="save-buttons hr-save" style="--n:${Math.max(1, s.hotkeys.length)}">
-          ${s.hotkeys.map((h) => `<button class="btn brass save-btn" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}><i class="sv-ic">${icon('i-refresh')}</i>
-              <span class="t">${durTxt(h.seconds)}</span>${h.monitor !== undefined && h.monitor !== 'all' ? `<span class="scr-tag">${t('screen_n')} ${Number(h.monitor) + 1}</span>` : ''}${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}
-        </div>
-        <div class="hr-acts">
-          <button class="btn ${st.running ? '' : 'brass'}" id="btn-buffer" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
-          <button class="btn ic ${st.recording ? 'red' : ''}" id="btn-rec" title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon(st.recording ? 'i-recstop' : 'i-rec')}</button>
-          ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
-          <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
-        </div>
-      </div>
-    </div>`;
+      <div class="hr4-spec">${spec.map(([k, l, v, tip]) => `<button data-spec="${k}" title="${esc(tip || t('hm_go'))}"><i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
+    </section>`;
   $$('[data-save]', home).forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
   $('#btn-buffer').onclick = async () => { const b = $('#btn-buffer'); b.disabled = true; S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); };
   $('#btn-rec').onclick = () => call('rec:toggleRecord');
@@ -1746,7 +1741,7 @@ function go(view) {
   moveInk();
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
   const root = $('#view-' + view);
-  let r; try { r = ({ home: () => renderHome(true), library: renderLibrary, editor: () => Editor.render(), admin: () => renderAdmin(), help: () => renderHelp(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
+  let r; try { r = ({ home: () => renderHome(true), library: renderLibrary, editor: () => Editor.render(), admin: () => renderAdmin(), help: () => renderHelp(), messages: () => renderMessages(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
   Promise.resolve(r).then(() => { if (view === 'settings') oneSection(); if (!['settings', 'hotkeys', 'voice', 'about'].includes(view)) stagger(root); else pop(root); }, (e) => console.error(e));
   $('#main').scrollTop = 0;
 }
