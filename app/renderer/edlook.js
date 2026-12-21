@@ -10,7 +10,7 @@ const lkSvgVals = (m) => `${m[0][0]} ${m[0][1]} ${m[0][2]} 0 0 ${m[1][0]} ${m[1]
 const LK_DEF = () => ({
   r: 1, g: 1, b: 1, bri: 1, con: 1, sat: 1, hue: 0, exp: 0, temp: 0, tint: 0, hi: 0, sh: 0, fade: 0, gam: 1, filter: 'normal', fint: 1,
   fx: { blur: 0, vig: 0, sharp: 0, grain: 0, pix: 0, rgb: 0, glow: 0, bars: 0 }, tf: { z: 1, x: 0, y: 0, rot: 0, fh: false, fv: false },
-  ain: 'none', aout: 'none', adur: 0.6, adur2: 0.6, vol: 1, afin: 0, afout: 0, au: { nr: 0, voice: false, bass: 0, treble: 0, echo: 0, norm: false },
+  ain: 'none', aout: 'none', adur: 0.6, adur2: 0.6, vol: 1, afin: 0, afout: 0, au: { nr: 0, voice: false, bass: 0, treble: 0, echo: 0, norm: false, voicefx: '' },
 });
 // sliders shown in % (stored as 0..1 or as a factor)
 const LK_PCT = new Set(['vol', 'fint', 'tf.z', 'tf.x', 'tf.y', 'au.nr', 'au.echo', 'fx.blur', 'fx.vig', 'fx.sharp', 'fx.grain', 'fx.pix', 'fx.rgb', 'fx.glow', 'fx.bars']);
@@ -37,11 +37,16 @@ const EdLook = {
     const L = ed.look || LK_DEF();
     return this.card(LL('مكان الصورة', 'Position'), `${this.sl(L, 'tf.z', LL('التكبير', 'Zoom'), 20, 300, 1)}${this.sl(L, 'tf.x', LL('يمين / يسار', 'Move X'), -100, 100, 1)}${this.sl(L, 'tf.y', LL('أعلى / أسفل', 'Move Y'), -100, 100, 1)}${this.sl(L, 'tf.rot', LL('الدوران', 'Rotate'), -180, 180, 1, '°')}
       <div class="lk-row2">${this.tog(L, 'tf.fh', LL('قلب أفقي', 'Flip ↔'))}${this.tog(L, 'tf.fv', LL('قلب رأسي', 'Flip ↕'))}</div>
-      <div class="lk-quick">${[[0, LL('0°', '0°')], [90, '90°'], [180, '180°'], [-90, '-90°']].map(([a, n]) => `<button type="button" data-lkrot="${a}">${n}</button>`).join('')}</div>`, 'tf');
+      <div class="lk-quick">${[[0, LL('0°', '0°')], [90, '90°'], [180, '180°'], [-90, '-90°']].map(([a, n]) => `<button type="button" data-lkrot="${a}">${n}</button>`).join('')}</div>`, 'tf')
+      + this.card(LL('حركة الكاميرا', 'Camera motion'), `<div class="ol-chips"><button type="button" class="ol-chip kf-add" data-tkfadd>◆ ${LL('أضف نقطة هنا', 'Add a key here')}</button>${(L.tf.kf || []).length ? `<button type="button" class="ol-chip" data-tkfclr>${LL('امسح الحركة', 'Clear motion')}</button>` : ''}</div>
+        ${(L.tf.kf || []).length ? `<div class="kf-list">${L.tf.kf.map((k, i) => `<span class="kf-chip"><button type="button" data-tkfgo="${i}" class="num" dir="ltr">◆ ${fmtTime(k.t)}<small>.${String(Math.floor((k.t % 1) * 10))}</small></button><button type="button" data-tkfdel="${i}">✕</button></span>`).join('')}</div>` : ''}
+        <p class="hint lk-hint">${LL('مثال: نقطة عند البداية بتكبير 100%، ثم اذهب لوقت آخر واجعل التكبير 180% وحرّك المكان: الصورة تقترب بسلاسة. (أثناء الحركة يكون التكبير 100% أو أكثر)', 'Example: a key at the start at 100% zoom, then go to another moment, set 180% and move it: the picture glides in. (Zoom is 100% or more while it moves.)')}</p>`);
   },
   audioHtml(ed) {
     const L = ed.look || LK_DEF();
     return this.card(LL('الصوت', 'Audio'), `${this.sl(L, 'vol', LL('مستوى الصوت', 'Volume'), 0, 200, 1)}${this.sl(L, 'afin', LL('ظهور تدريجي', 'Fade in'), 0, 5, 0.1, 's')}${this.sl(L, 'afout', LL('اختفاء تدريجي', 'Fade out'), 0, 5, 0.1, 's')}`)
+      + this.card(LL('تغيير الصوت', 'Voice changer'), `<div class="ol-chips">${[['', LL('بدون', 'None')], ['deep', LL('صوت عميق', 'Deep')], ['high', LL('صوت رفيع', 'High')], ['robot', LL('روبوت', 'Robot')], ['radio', LL('لاسلكي', 'Radio')], ['cave', LL('كهف', 'Cave')], ['alien', LL('فضائي', 'Alien')]].map(([k, n]) => `<button type="button" class="ol-chip ${(L.au.voicefx || '') === k ? 'on' : ''}" data-lkv="${k}">${n}</button>`).join('')}</div>
+        <p class="hint lk-hint">${LL('يتغيّر صوت الميكروفون فقط إذا كان مسجّلًا في مسار منفصل، وإلا يتغيّر الصوت كله. تسمعه في الفيديو المحفوظ.', 'Only the microphone changes when it was recorded on its own track, otherwise the whole sound. You hear it in the saved video.')}</p>`)
       + this.card(LL('تحسين الصوت', 'Enhance'), `${this.sl(L, 'au.nr', LL('إزالة الضوضاء', 'Noise reduction'), 0, 100, 1)}${this.tog(L, 'au.voice', LL('توضيح الصوت البشري', 'Voice boost'))}${this.sl(L, 'au.bass', LL('الجهير (باس)', 'Bass'), -12, 12, 0.5, 'dB')}${this.sl(L, 'au.treble', LL('الحدّة (تريبل)', 'Treble'), -12, 12, 0.5, 'dB')}${this.sl(L, 'au.echo', LL('صدى', 'Echo'), 0, 100, 1)}${this.tog(L, 'au.norm', LL('توحيد مستوى الصوت', 'Even out loudness'))}
         <p class="hint lk-hint">${LL('التحسين يظهر في الفيديو المحفوظ.', 'You hear the clean-up in the saved video.')}</p>`, 'au');
   },
@@ -76,10 +81,16 @@ const EdLook = {
   bind(ed) {
     const L = ed.look || (ed.look = LK_DEF());
     const conv = (k, v) => (LK_PCT.has(k) ? Number(v) / 100 : Number(v));
-    $$('[data-elk]').forEach((r) => (r.oninput = () => { lkSet(L, r.dataset.elk, conv(r.dataset.elk, r.value)); const n = $(`[data-elkn="${r.dataset.elk}"]`); if (n) n.value = r.value; this.apply(ed); }));
+    const tkf = (k) => /^tf\.[zxy]$/.test(k) && L.tf.kf && L.tf.kf.length;
+    $$('[data-elk]').forEach((r) => (r.oninput = () => { if (tkf(r.dataset.elk)) this.tfSync(L); lkSet(L, r.dataset.elk, conv(r.dataset.elk, r.value)); if (tkf(r.dataset.elk)) this.tfKey(L); const n = $(`[data-elkn="${r.dataset.elk}"]`); if (n) n.value = r.value; this.apply(ed); }));
     $$('[data-elkn]').forEach((n) => (n.onchange = () => { const k = n.dataset.elkn, r = $(`[data-elk="${k}"]`); const v = Math.min(Number(n.max), Math.max(Number(n.min), Number(n.value) || 0)); n.value = v; if (r) r.value = v; lkSet(L, k, conv(k, v)); this.apply(ed); }));
     $$('[data-lkc]').forEach((c) => (c.onchange = () => { lkSet(L, c.dataset.lkc, c.checked); this.apply(ed); }));
     $$('[data-lkrot]').forEach((b) => (b.onclick = () => { L.tf.rot = Number(b.dataset.lkrot); this.refresh(ed); }));
+    $$('[data-lkv]').forEach((b) => (b.onclick = () => { L.au.voicefx = b.dataset.lkv; $$('[data-lkv]').forEach((x) => x.classList.toggle('on', x === b)); }));
+    const ta = $('[data-tkfadd]'); if (ta) ta.onclick = () => { this.tfSync(L); this.tfKey(L); this.refresh(ed); };
+    const tc = $('[data-tkfclr]'); if (tc) tc.onclick = () => { this.tfSync(L); delete L.tf.kf; this.refresh(ed); };
+    $$('[data-tkfgo]').forEach((b) => (b.onclick = () => { const k = L.tf.kf[Number(b.dataset.tkfgo)], v = $('#ed-video'); if (k && v) { v.pause(); v.currentTime = k.t; setTimeout(() => this.refresh(ed), 80); } }));
+    $$('[data-tkfdel]').forEach((b) => (b.onclick = () => { L.tf.kf.splice(Number(b.dataset.tkfdel), 1); if (!L.tf.kf.length) delete L.tf.kf; this.refresh(ed); }));
     $$('[data-lkr]').forEach((b) => (b.onclick = () => {
       const d = LK_DEF(), w = b.dataset.lkr;
       if (w === 'color') ['r', 'g', 'b', 'bri', 'con', 'sat', 'hue', 'exp', 'temp', 'tint', 'hi', 'sh', 'fade', 'gam'].forEach((k) => (L[k] = d[k]));
@@ -96,8 +107,17 @@ const EdLook = {
     const ft = $('[data-tab="filt"]'); if (ft && !ft._lk) { ft._lk = 1; ft.addEventListener('click', () => setTimeout(() => this.shots(ed), 50)); }
     this.ensureDom(); this.apply(ed); this.shots(ed); this.loop(ed);
   },
+  /** the camera's keys: zoom (1× and more while it moves), place */
+  tfAt(L, t) { const K = L.tf.kf; const z = Math.max(1, LookMath.kfAt(K, t, 'z', 1)), lim = z - 1; return { z, x: Math.max(-lim, Math.min(lim, LookMath.kfAt(K, t, 'x', 0))), y: Math.max(-lim, Math.min(lim, LookMath.kfAt(K, t, 'y', 0))) }; },
+  tfSync(L) { if (!L.tf.kf || !L.tf.kf.length) return; const v = $('#ed-video'), p = this.tfAt(L, v ? v.currentTime : 0); L.tf.z = p.z; L.tf.x = p.x; L.tf.y = p.y; },
+  tfKey(L) {
+    const v = $('#ed-video'), t = v ? +v.currentTime.toFixed(3) : 0; L.tf.kf = L.tf.kf || [];
+    const k = { t, z: Math.max(1, L.tf.z || 1), x: L.tf.x || 0, y: L.tf.y || 0 }, i = L.tf.kf.findIndex((q) => Math.abs(q.t - t) < 0.06);
+    if (i >= 0) L.tf.kf[i] = k; else L.tf.kf.push(k); L.tf.kf.sort((a, b) => a.t - b.t);
+  },
   /** redraw the panels in place (keeps the rest of the editor as it is) */
   refresh(ed) {
+    if (ed.look && ed.look.tf) this.tfSync(ed.look);
     const tmp = document.createElement('div'); tmp.innerHTML = this.panes(ed);
     $$('[data-pane="color"], [data-pane="filt"], [data-pane="vfx"], [data-pane="anim"]').forEach((h) => { const n = tmp.querySelector(`[data-pane="${h.dataset.pane}"]`); if (n) h.replaceWith(n); });
     const swap = (sel, html) => { const host = $(sel); if (!host) return; host.innerHTML = html; };
@@ -183,7 +203,9 @@ const EdLook = {
     if (glitch) { const H = (ed.info && ed.info.height) || 1080, d = Math.max(2, Math.round(glitch * 18 * H / 1080)) * b.vh / H; const f3 = $('#edlk3'); if (f3) f3.innerHTML = this.rgbSvg('SourceGraphic', (-d).toFixed(2), 'g'); extra.push('url(#edlk3)'); }
     if (blurK > 0) extra.push(`blur(${(blurK * 0.03 * b.vh).toFixed(1)}px)`);
     const filter = [b.filter, ...extra].filter(Boolean).join(' ');
-    const z = zk * (1 + shZ), scale = `${(b.sx * z).toFixed(4)} ${(b.sy * z).toFixed(4)}`, tr = `${(b.tx + jx).toFixed(1)}px ${(b.ty + jy).toFixed(1)}px`, rot = `${b.rot}deg`;
+    let bsx = b.sx, bsy = b.sy, btx = b.tx, bty = b.ty;
+    if (L.tf && L.tf.kf && L.tf.kf.length) { const p = this.tfAt(L, t), fx = Math.sign(b.sx) || 1, fy = Math.sign(b.sy) || 1; bsx = fx * p.z; bsy = fy * p.z; btx = p.x * (v.offsetWidth || 700) / 2; bty = p.y * b.vh / 2; }
+    const z = zk * (1 + shZ), scale = `${(bsx * z).toFixed(4)} ${(bsy * z).toFixed(4)}`, tr = `${(btx + jx).toFixed(1)}px ${(bty + jy).toFixed(1)}px`, rot = `${b.rot}deg`;
     if (force || v.style.filter !== filter) v.style.filter = filter;
     if (v.style.scale !== scale) v.style.scale = scale === '1.0000 1.0000' ? '' : scale;
     if (v.style.translate !== tr) v.style.translate = tr === '0.0px 0.0px' ? '' : tr;
@@ -191,6 +213,7 @@ const EdLook = {
     const fd = $('#lk-fade'); if (fd) { fd.style.background = fadeC; fd.style.opacity = fadeA.toFixed(3); }
     const fl = $('#lk-flash'); if (fl) fl.style.opacity = Math.min(1, flash * 0.85).toFixed(3);
     if (typeof EdVfx !== 'undefined') EdVfx.frame(ed, v);
+    if (typeof EdCaps !== 'undefined') EdCaps.frame(ed, false);
   },
   loop(ed) {
     cancelAnimationFrame(this.raf);

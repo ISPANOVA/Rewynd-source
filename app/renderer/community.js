@@ -222,7 +222,7 @@ async function cmNotes() {
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
         : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="pgem t-clip">${proMark('clip')}</span></span><span class="nt-tx"><span>${n.body === 'life' ? AL('هدية: Qumrh Pro مدى الحياة 🎁', 'A gift: Qumrh Pro for life 🎁') : AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
-        : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${AL(`<b>${nameHtml(n.user)}</b> أنشأ حسابًا بكود دعوتك، وحصل كل منكما على ${esc(n.body)} نقطة`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`)}</span><em>${ago(n.created)}</em></span>`
+        : n.kind === 'invite' ? `<span class="nt-cele tr">${achMedal('invite_1', 'silver', 30)}</span><span class="nt-tx"><span>${(/\|pro$/.test(n.body || '') ? AL(`<b>${nameHtml(n.user)}</b> أنشأ حسابًا بكود دعوتك، وحصل كل منكما على ${esc(String(n.body).split('|')[0])} نقطة وأسبوع Pro`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(String(n.body).split('|')[0])} points and a Pro week`) : AL(`<b>${nameHtml(n.user)}</b> أنشأ حسابًا بكود دعوتك، وحصل كل منكما على ${esc(n.body)} نقطة`, `<b>${nameHtml(n.user)}</b> joined with your invite code — you both got ${esc(n.body)} points`))}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'react' ? `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)} ${[n.body, ...n.more.map(() => '')].filter(Boolean).slice(0, 1).map((e) => `<i class="nt-rx">${REACT[e] || ''}</i>`).join('')}</span><em>${ago(n.created)}</em></span>`
@@ -582,7 +582,9 @@ async function cmOpenPost(id) {
       <div class="cm-pv-s">
         <header class="cm-ph" data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 40)}<div class="cm-who"><b>${nameHtml(p.user)}</b><span><bdi dir="ltr">@${esc(p.user.handle)}</bdi> · ${ago(p.created)}</span></div></header>
         ${p.title ? `<p class="cm-title" dir="auto">${cmTitle(p.title)}</p>` : ''}${p.game ? `<span class="cm-game">${ICO.pad}${esc(p.game)}</span>` : ''}
+        ${p.replyTo ? `<button type="button" class="cm-rto-link" data-openpost="${esc(p.replyTo.id)}">↩ ${cmT('rclip_to').replace('{h}', `<bdi dir="ltr">@${esc(p.replyTo.handle)}</bdi>`)}</button>` : ''}
         ${cmRxBar(p)}
+        <div class="cm-rcl"><div class="cm-rcl-h"><b>${cmT('rclips')}${p.replies ? ` <span class="num">${nfmt(p.replies)}</span>` : ''}</b><span class="grow"></span><button type="button" class="btn sm" id="pv-rclip">🎬 ${cmT('rclip')}</button></div>${p.replies ? '<div class="cm-rcl-l" id="cm-rcl-l"><div class="spin"></div></div>' : ''}</div>
         <div class="cm-act"><button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button><span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span><button class="cm-a sv ${p.saved ? 'on' : ''}" data-save="${p.id}" title="${cmT(p.saved ? 'saved' : 'save')}">${ICO.save}</button>${!CM.me || p.user.id !== CM.me.id ? `<button class="cm-a rp ${p.reposted ? 'on' : ''}" id="pv-rp" title="${cmT(p.reposted ? 'rp_undo' : 'rp')}" ${p.vis !== 'public' ? 'hidden' : ''}>${ICO.repost}<span class="num">${p.reposts ? nfmt(p.reposts) : ''}</span></button>` : p.reposts ? `<span class="cm-a ro" title="${cmT('rp_n')}">${ICO.repost}<span class="num">${nfmt(p.reposts)}</span></span>` : ''}${CM.me && p.user.id === CM.me.id ? `<button class="cm-a" id="pv-cover" title="${cmT('cover_set')}">${ICO.pic}</button>` : ''}${CM.me && p.user.id === CM.me.id ? `<div class="pb2-vw up"><button type="button" class="cm-a pv-vis" id="pv-vis"></button><div class="pb2-vm hidden" id="pv-vm" role="menu"></div></div>` : ''}<span class="grow"></span><button class="cm-a dc" data-dshare="${p.id}" title="${cmT('share_dc')}">${ICO.discord}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>${CM.me && p.user.id !== CM.me.id ? `<button class="cm-a" data-rep="${p.id}" title="${cmT('report')}">${FLAG}</button>` : ''}</div>
         <div class="cm-cs" id="cm-cs">${cmThread(r.comments) || `<p class="cm-nocs">${cmT('no_comments')}</p>`}</div>
         ${CM.me ? `<div class="cm-rto" id="cm-rto" hidden><span></span><button type="button" class="cm-x" id="cm-rto-x">✕</button></div><form class="cm-cf" id="cm-cf">${avatarHtml(CM.me, 32)}<input type="text" maxlength="500" placeholder="${cmT('comment_ph')}" dir="auto"><button class="cm-emo-b" type="button" id="cm-emo" title="${cmT('emoji')}" aria-label="${cmT('emoji')}">😊</button><button class="btn brass sm" type="submit">${cmT('send')}</button></form>` : `<button class="btn brass cm-cf-in" id="cm-cf-in">${cmT('signin_comment')}</button>`}
@@ -620,6 +622,14 @@ async function cmOpenPost(id) {
       b.disabled = false;
     };
     if ($('[data-rep]', el)) $('[data-rep]', el).onclick = () => cmReport('post', p.id);
+    // 1.4.4: answers with a clip
+    $('#pv-rclip', el).onclick = () => { if (!CM.me) { m.close(); return cmSignInModal(); } m.close(); cmPickClip({ id: p.id, handle: p.user.handle }); };
+    $$('[data-openpost]', el).forEach((b) => (b.onclick = () => { m.close(); cmOpenPost(b.dataset.openpost); }));
+    if (p.replies) call('cm:api', 'GET', `/api/s/posts/${p.id}/replies`).then((rr) => {
+      const box = $('#cm-rcl-l', el); if (!box) return;
+      box.innerHTML = (rr.posts || []).map((q) => `<button type="button" class="cm-rcl-i" data-openpost="${esc(q.id)}" title="${esc(q.title || '')}"><img src="${esc(q.thumb)}" alt="" loading="lazy"><span>${avatarHtml(q.user, 18)}<bdi dir="ltr">@${esc(q.user.handle)}</bdi></span></button>`).join('');
+      $$('[data-openpost]', box).forEach((b) => (b.onclick = () => { m.close(); cmOpenPost(b.dataset.openpost); }));
+    }).catch(() => { const box = $('#cm-rcl-l', el); if (box) box.remove(); });
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-crep]'); if (b) cmReport('comment', b.dataset.crep); });
     $$('[data-prof]', el).forEach((x) => (x.onclick = () => { m.close(); cmProfile(x.dataset.prof); }));
     const bindDel = () => $$('[data-cdel]', el).forEach((b) => (b.onclick = async () => { if (b.classList.contains('mod') && !(await confirmBox(cmT('c_del_q')))) return; try { await call('cm:api', 'DELETE', `/api/s/comments/${b.dataset.cdel}`); const c = b.closest('.cm-c'); const kids = c.nextElementSibling && c.nextElementSibling.classList.contains('cm-replies') ? c.nextElementSibling : null; if (kids && !c.classList.contains('rp')) kids.remove(); c.remove(); } catch (e) { flash(friendly(e.message)); } }));
@@ -1059,11 +1069,11 @@ function cmSignInModal(then) {
 }
 
 // ---------- posting a clip ----------
-function cmPickClip() {
+function cmPickClip(reply) {
   const vids = S.clips.filter((c) => c.type === 'video').slice(0, 40);
-  const m = modal(`<h3>${cmT('pick')}</h3><p class="hint">${cmT('pick_d')}</p>
+  const m = modal(`<h3>${reply ? cmT('rclip') : cmT('pick')}</h3><p class="hint">${reply ? cmT('rclip_d') : cmT('pick_d')}</p>
     <div class="cm-pick">${vids.length ? vids.map((c) => `<button class="cm-pk" data-f="${esc(c.file)}">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" loading="lazy">` : '<span></span>'}<b>${esc(c.name.replace(/\.mp4$/i, ''))}</b><i class="num">${c.duration ? fmtTime(c.duration) : ''}</i></button>`).join('') : `<p class="muted">${cmT('no_clips')}</p>`}</div>`);
-  $$('[data-f]', m.el).forEach((b) => (b.onclick = () => { m.close(); const c = S.clips.find((x) => x.file === b.dataset.f); if (c) cmPublish(c); }));
+  $$('[data-f]', m.el).forEach((b) => (b.onclick = () => { m.close(); const c = S.clips.find((x) => x.file === b.dataset.f); if (c) cmPublish(c, reply); }));
 }
 // ---------- who can see a clip ----------
 const VIS_KEYS = ['public', 'unlisted', 'followers', 'private'];
@@ -1150,8 +1160,8 @@ function gamePicker(host, { value = '', detected = '' } = {}) {
   return { value: () => val };
 }
 
-async function cmPublish(c) {
-  if (!CM.me) { await cmLoadMe(); if (!CM.me) return cmSignInModal(() => cmPublish(c)); }
+async function cmPublish(c, reply) {
+  if (!CM.me) { await cmLoadMe(); if (!CM.me) return cmSignInModal(() => cmPublish(c, reply)); }
   const PMAX = (CM.me && (CM.me.perms || []).includes('long_clips')) ? 180 : 60; // the owner can allow longer clips
   const long = (c.duration || 0) > PMAX + 0.5, L = (k) => t(k);
   const notGame = (x) => !x || /^(desktop|screenshots|imported)$/i.test(x);
@@ -1159,7 +1169,7 @@ async function cmPublish(c) {
   // 1.4.4: a fresh clip saved without a game: the game running on the PC right now is picked for you
   if (!detected && Date.now() - (c.created || 0) < 3 * 3600e3) { try { const r = await call('games:running'); if (r && r.name) detected = r.name; } catch {} }
   let vis = 'public'; try { vis = VIS_KEYS.includes(localStorage.getItem('pbVis')) ? localStorage.getItem('pbVis') : 'public'; } catch {}
-  const m = modal(`<div class="pb2">
+  const m = modal(`<div class="pb2">${reply ? `<div class="pb2-reply">↩ ${cmT('rclip_to').replace('{h}', `<bdi dir="ltr">@${esc(reply.handle)}</bdi>`)}</div>` : ''}
     <header class="pb2-h">${avatarHtml(CM.me, 34)}<b dir="auto">${esc(CM.me.name || CM.me.handle)}</b><span class="grow"></span><button class="pb2-x" data-close aria-label="✕">✕</button></header>
     <div class="pb2-media"><video id="pb-v" src="${esc(c.url)}" muted playsinline preload="metadata" ${long ? '' : 'autoplay loop'}></video><span class="cm-dur num" id="pb-dur">${long ? '0:00 – ' + fmtTime(PMAX) : fmtTime(c.duration || 0)}</span></div>
     <div class="pb2-body">
@@ -1276,7 +1286,7 @@ async function cmPublish(c) {
     const at = whenAt(); if ($('#pb-when', m.el).value === 'later' && !(at > Date.now() + 60000)) { flash(cmT('when_bad'), 3000); return; }
     stop(); busy(true); prog(0); $('#pb-st', m.el).textContent = t('pb_compress');
     try {
-      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, max: PMAX, start: long ? from : 0, end: long ? from + PMAX : undefined, cover: cover >= 0 ? cover : undefined, at: at || undefined, quality: pq });
+      const r = await call('cm:publish', c.file, { title, game: gp.value(), vis, max: PMAX, start: long ? from : 0, end: long ? from + PMAX : undefined, cover: cover >= 0 ? cover : undefined, at: at || undefined, quality: pq, reply: reply ? reply.id : undefined });
       if (dr) cmDrafts.del(dr.id);
       const dc = $('#pb-dc', m.el).getAttribute('aria-pressed') === 'true';
       off(); m.close(); if (window.rwSpin) rwSpin();

@@ -563,6 +563,7 @@ async function closePlay() {
   } else if (keep > 0) recorder.emit('log', `game ${closed}: open only ${Math.round(played / 1000)}s (a launcher or a loading screen) -> no clip`);
   if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
   recorder.aimGame(''); // capture nothing until the next game
+  recorder.setProfile(null); // its own settings end with it (used again at the next start)
   sessionRecap(played);
   if (p.byGame) {
     gameRun = null;
@@ -572,9 +573,24 @@ async function closePlay() {
   const next = lastFgGame && lastFgGame.exe;
   if (next && !p.names.has(next.toLowerCase())) { const run = await runningExes(); if (run && run.has(next.toLowerCase())) gameInFront(lastFgGame); }
 }
+// 1.4.4: a game's own settings (quality, buffer, sound levels), set in Settings → Per-game settings
+function profileFor(exe) {
+  const k = String(exe || '').toLowerCase().replace(/\.exe$/, ''); if (!k) return null;
+  const p = (settings.load().gameProfiles || []).find((x) => x && String(x.exe || '').toLowerCase().replace(/\.exe$/, '') === k);
+  if (!p || p.on === false) return null;
+  const { exe: _e, name: _n, on: _o, ...rest } = p; return rest;
+}
+async function applyProfile(exe) {
+  const changed = recorder.setProfile(profileFor(exe));
+  if (changed && recorder.running && !recorder.rec && !recorder.saving) {
+    recorder.emit('log', 'per-game settings for ' + exe + ' -> replay restarts');
+    try { await recorder.restart(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'restart failed ' + e.message); }
+  }
+}
 // a game window came to the front
 function gameInFront(w) {
   lastFgGame = w;
+  if (recorder.running) applyProfile(w.exe); else recorder.setProfile(profileFor(w.exe));
   const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
   recorder.aimGame(`${enc(w.title)}:${enc(w.cls)}:${enc(w.exe)}.exe`); // game only: aim the capture at this window
   recorder.lastGame = w.exe; recorder.lastGameAt = Date.now();
@@ -584,7 +600,7 @@ function gameInFront(w) {
 }
 async function onGameSeen(exe, exePath) {
   if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
-  gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start');
+  gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start'); recorder.setProfile(profileFor(exe));
   if (!play) startPlay(exe, true, exePath); else { play.byGame = true; followPlay(exe, exePath); }
   if (onBattery()) { pausedForBattery = true; recorder.emit('log', 'on battery -> replay waits for the charger'); return; }
   ovUsed = Date.now(); setTimeout(() => { try { warmOverlay(); } catch {} }, 3000); // the menu is ready while the game runs
@@ -773,7 +789,16 @@ function ipc() {
   h('lib:extract', async (file) => { const r = await library.extractTracks(file); return { ...r, trackFiles: r.trackFiles.map((t) => ({ ...t, url: pathToFileURL(t.file).href, waveUrl: t.wave ? pathToFileURL(t.wave).href : '' })) }; });
   h('rec:devHold', (on) => recorder.devHold(!!on));
   h('lib:strip', async (file, dur) => { const f = await library.filmstrip(file, dur); return f ? { url: pathToFileURL(f.file).href, n: f.n, cols: f.cols, rows: f.rows, every: f.every } : null; });
-  h('lib:export', async (file, opts) => { const out = await library.exportEdit(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'export', p })); await library.register({ file: out, game: opts.game, source: 'edit' }); reportAct(opts && opts.vertical ? 'vertical' : 'edit'); return out; });
+  h('ed:track', (file, a, b) => library.trackAction(file, Number(a) || 0, Number(b) || 0)); // 1.4.4: vertical frame that follows the action
+  h('lib:export', async (file, opts) => {
+    // 1.4.4: GIF stickers are fetched first (only from the GIF service's own hosts) and laid on the video like the other stickers
+    const gifs = [];
+    try {
+      for (const o of (opts && opts.overlays) || []) if (o && o.gif) { const buf = await community.fetchGif(String(o.gif)); if (buf.slice(0, 4).toString('latin1') !== 'GIF8') throw new Error('GIF'); const f = path.join(require('os').tmpdir(), `qumrh-gif-${Date.now()}-${gifs.length}.gif`); fs.writeFileSync(f, buf); gifs.push(f); o.gifFile = f; delete o.gif; }
+      return await exportOne(file, opts);
+    } finally { for (const f of gifs) { try { fs.unlinkSync(f); } catch {} } }
+  });
+  const exportOne = async (file, opts) => { const out = await library.exportEdit(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'export', p })); await library.register({ file: out, game: opts.game, source: 'edit' }); reportAct(opts && opts.vertical ? 'vertical' : 'edit'); return out; };
   h('lib:replace', (orig, edited) => library.replaceClip(orig, edited));
   h('lib:exportAudio', (file, track, a, b) => library.exportAudio(file, track, a, b));
   // 1.4.4 editor: a picture (element) or a sound (music) from the PC, picked by the person

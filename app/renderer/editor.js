@@ -59,7 +59,7 @@ const Editor = {
     this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
     this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.fut = []; this.rmMode = false; this.cropRect = null; this.cropEdit = false; this.vwin = { x: 0.5, y: 0.5, h: 1 }; this.solo = null;
-    EdLayers.reset(this); EdLook.reset(this); EdVfx.reset(this);
+    EdLayers.reset(this); EdLook.reset(this); EdVfx.reset(this); EdCaps.reset(this); this.vtrack = null;
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
     try {
@@ -165,6 +165,7 @@ const Editor = {
               <div class="item ${this.vmode === 'cam' ? '' : 'hidden'}" id="ed-camopts" style="margin-top:8px"><span class="muted">${t('s_cam_corner')}</span>
                 <select id="ed-camc">${['br', 'bl', 'tr', 'tl'].map((k) => `<option value="${k}" ${this.camCorner === k ? 'selected' : ''}>${t('c_' + k)}</option>`).join('')}</select>
                 <select id="ed-cams">${[16, 20, 24, 30, 36].map((x) => `<option value="${x}" ${this.camSize === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></div>
+              <div class="ed3-card lk-card" style="margin-top:10px" id="ed-vtrackc"></div>
             </div>
             <div class="ed2-pane ${this.tab === 'fx' ? '' : 'hidden'}" data-pane="fx">
               <div class="sec"><h3>${LL('مؤثرات في لحظة معينة', 'Effects at a moment')}</h3><div id="ed-tfx"></div></div>
@@ -173,15 +174,7 @@ const Editor = {
               <div class="sec"><h3>${t('fx_title')}</h3><div id="ed-meme"></div></div>
               <div class="sec"><h3>${t('ed_blur')}</h3><div id="ed-blurs"></div><button class="btn sm" id="ed-badd">${t('blur_add')}</button></div>
             </div>
-            <div class="ed2-pane ${this.tab === 'caps' ? '' : 'hidden'}" data-pane="caps">
-              <h3>${t('ed_caps')}</h3>
-              <div class="item"><select id="ed-clang">${['auto', 'ar', 'en'].map((l) => `<option value="${l}" ${this.capLang === l ? 'selected' : ''}>${t('lang_' + l)}</option>`).join('')}</select>
-                ${inf.tracks.length > 1 ? `<select id="ed-ctrack" title="${t('track_src')}">${inf.tracks.map((n, i) => `<option value="${i}" ${/^Micro(phone)?$/i.test(n) ? 'selected' : ''}>${esc(trName(n))}</option>`).join('')}</select>` : ''}
-                <button class="btn sm" id="ed-cgo">${t('caps_make')}</button></div>
-              <div class="progress hidden" id="ed-cprog"><div></div></div><div class="hint" id="ed-cmsg"></div>
-              <div class="cues" id="ed-cues"></div>
-              <label class="row ${this.caps.length ? '' : 'hidden'}" id="ed-cburnl" style="font-size:14px;margin-top:6px"><input type="checkbox" id="ed-cburn" ${this.burnCaps ? 'checked' : ''}> ${t('caps_burn')}</label>
-            </div>
+            <div class="ed2-pane ${this.tab === 'caps' ? '' : 'hidden'}" data-pane="caps">${EdCaps.paneHtml(this, inf)}</div>
             ${EdLook.panes(this)}
             <div class="ed2-pane ${this.tab === 'out' ? '' : 'hidden'}" data-pane="out">
               <div class="ed-tiles">
@@ -620,7 +613,7 @@ const Editor = {
 
   // ---------------- tools: vertical, slow part, text, blur, captions ----------------
   bindTools(v) {
-    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; this.placeFrames(); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode === 'none' ? 'none' : 'v'; };
+    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; this.placeFrames(); EdVfx.drawTrack(this); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode === 'none' ? 'none' : 'v'; };
     $('#ed-camc').onchange = (e) => (this.camCorner = e.target.value);
     $('#ed-cams').onchange = (e) => (this.camSize = Number(e.target.value));
     const sel = () => ({ start: this.start, end: this.end });
@@ -649,12 +642,12 @@ const Editor = {
     // captions
     const drawCues = () => {
       $('#ed-cues').innerHTML = this.caps.map((c, i) => `<div class="cue"><span class="mono muted" style="cursor:pointer" data-cseek="${i}">${c.start.toFixed(1)}</span><input type="text" value="${esc(c.text)}" data-ci="${i}"><button class="btn sm" data-cdel="${i}">✕</button></div>`).join('');
-      $$('[data-ci]').forEach((inp) => (inp.oninput = () => (this.caps[Number(inp.dataset.ci)].text = inp.value)));
+      $$('[data-ci]').forEach((inp) => (inp.oninput = () => { this.caps[Number(inp.dataset.ci)].text = inp.value; EdCaps.frame(this, true); }));
       $$('[data-cdel]').forEach((b) => (b.onclick = () => { this.caps.splice(Number(b.dataset.cdel), 1); drawCues(); }));
       $$('[data-cseek]').forEach((b) => (b.onclick = () => { v.currentTime = this.caps[Number(b.dataset.cseek)].start; }));
       $('#ed-cburnl').classList.toggle('hidden', !this.caps.length);
     };
-    $('#ed-cburn').onchange = (e) => (this.burnCaps = e.target.checked);
+    $('#ed-cburn').onchange = (e) => { this.burnCaps = e.target.checked; EdCaps.frame(this, true); };
     $('#ed-clang').onchange = (e) => (this.capLang = e.target.value);
     $('#ed-cgo').onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true;
@@ -664,12 +657,12 @@ const Editor = {
       const off = window.smrh.on('progress', ({ kind, p }) => { if (kind !== 'captions' || !$('#ed-cprog')) return; $('#ed-cprog div').style.width = (p * 100).toFixed(1) + '%'; if (p >= 0.5) $('#ed-cmsg').textContent = t('caps_working'); });
       try {
         const tr = $('#ed-ctrack') ? Number($('#ed-ctrack').value) : 0;
-        this.caps = await call('lib:captions', this.clip.file, { start: this.start, end: this.end, lang: this.capLang, track: tr });
+        this.caps = await call('lib:captions', this.clip.file, { start: this.start, end: this.end, lang: this.capLang, track: tr, translate: !!this.capTr });
         $('#ed-cmsg').textContent = this.caps.length ? '' : t('caps_none'); drawCues();
       } catch (er) { $('#ed-cmsg').textContent = t('error') + ': ' + er.message.slice(0, 160); }
-      off(); if ($('#ed-cprog')) $('#ed-cprog').classList.add('hidden'); b.disabled = false;
+      off(); if ($('#ed-cprog')) $('#ed-cprog').classList.add('hidden'); b.disabled = false; EdCaps.frame(this, true);
     };
-    drawCues();
+    drawCues(); EdCaps.bind(this);
     new ResizeObserver(() => this.drawBoxes()).observe($('#ed-stage'));
     v.addEventListener('loadedmetadata', () => this.drawBoxes());
   },
@@ -742,9 +735,9 @@ const Editor = {
     try {
       const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
       const overlays = await EdLayers.forExport(this);
-      const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null };
+      const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null, track: this.vmode !== 'blur' && this.vtrack ? this.vtrack : undefined };
       const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
-        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdVfx.forExport(this), ...EdFx.preset(this, vertical) });
+        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdVfx.forExport(this), ...EdCaps.forExport(this), ...EdFx.preset(this, vertical) });
       ov.set(1);
       if (replace) {
         ov.label(t('ed_rend_rep'));

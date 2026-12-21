@@ -741,6 +741,16 @@ function dayLabel(ts) {
   return d.toLocaleDateString(S.settings.language === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** 1.4.4: while a clip or a recording is being saved the library says so (it shows up a moment later, ready) */
+function libSaving() {
+  const v = $('#view-library'); if (!v) return;
+  const n = (S.status && S.status.saving) || 0, rec = !!(S.status && S.status.recording); let b = $('#lib-saving', v);
+  if (!n && !rec) { if (b) b.remove(); return; }
+  const kind = n ? 'save' : 'rec';
+  if (b && b.dataset.k === kind) return; if (b) b.remove();
+  v.insertAdjacentHTML('afterbegin', kind === 'save' ? `<div class="lib-saving" id="lib-saving" data-k="save" role="status"><i class="spin"></i><b>${LL('جارٍ حفظ الفيديو…', 'Saving your video…')}</b><span>${LL('سيظهر هنا خلال لحظات.', 'It will show up here in a moment.')}</span></div>`
+    : `<div class="lib-saving rec" id="lib-saving" data-k="rec" role="status"><i class="dot"></i><b>${LL('جارٍ التسجيل', 'Recording')}</b><span>${LL('سيظهر الفيديو هنا عند إيقاف التسجيل.', 'The video shows up here when you stop recording.')}</span></div>`);
+}
 function renderLibrary() {
   const games = [...new Set(S.clips.map((c) => c.game))];
   let list = S.clips;
@@ -801,7 +811,7 @@ function renderLibrary() {
     ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : S.libView === 'compact' ? 'as-compact' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
       : emptyHtml('library')}`;
   $$('.chip[data-f]', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
-  orgBind($('#view-library'));
+  orgBind($('#view-library')); libSaving();
   loadGameArt();
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
@@ -1638,10 +1648,10 @@ function stagger(root) {
 }
 const SUB = () => [
   ['grp', t('grp_rec')], ['hotkeys', t('nav_hotkeys'), 'i-key'], ['voice', t('nav_voice'), 'i-voice'],
-  ['set:0', t('s_capture'), 'i-cam'], ['set:1', t('s_audio'), 'i-voice'], ['set:2', t('s_storage'), 'i-folder'],
+  ['set:0', t('s_capture'), 'i-cam'], ['set:1', t('s_audio'), 'i-voice'], ['set:8', t('s_pergame'), 'i-pad'], ['set:2', t('s_storage'), 'i-folder'],
   ['set:4', t('s_facecam'), 'i-cam'], ['set:5', t('s_phone'), 'i-phone'],
   ['grp', t('grp_app')], ['set:7', t('s_account'), 'i-user'], ['set:6', t('s_general'), 'i-gear'], ['about', t('nav_about'), 'i-info']];
-const SET_ICON = ['i-cam', 'i-voice', 'i-folder', 'i-full', 'i-cam', 'i-phone', 'i-gear', 'i-user'];
+const SET_ICON = ['i-cam', 'i-voice', 'i-folder', 'i-full', 'i-cam', 'i-phone', 'i-gear', 'i-user', 'i-pad'];
 function renderSub(view) {
   const on = ['settings', 'hotkeys', 'voice', 'about'].includes(view);
   document.body.classList.toggle('has-sub', on);
@@ -1773,7 +1783,7 @@ addEventListener('error', (e) => { try { call('sys:log', 'error: ' + (e.error &&
 addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection: ' + (e.reason && e.reason.stack || e.reason)).catch(() => {}); } catch {} });
 (async function init() {
   // listen first: a status sent while the page was still loading (engine just started) is never missed
-  window.smrh.on('status', (st) => { S.status = st; if (S.settings) renderStatus(); const vn = document.getElementById('vfmt-note'); if (vn && S.settings) vn.textContent = vfmtNote(); });
+  window.smrh.on('status', (st) => { S.status = st; libSaving(); if (S.settings) renderStatus(); const vn = document.getElementById('vfmt-note'); if (vn && S.settings) vn.textContent = vfmtNote(); });
   S.settings = await call('settings:get');
   if (S.settings.encoder && S.settings.encoder !== 'auto') { const r0 = await call('settings:set', { encoder: 'auto' }).catch(() => null); if (r0 && r0.settings) S.settings = r0.settings; }
   applyTheme(S.settings.theme); applyMotion(S.settings.motion || 'on');

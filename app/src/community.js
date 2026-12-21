@@ -125,7 +125,7 @@ function postQuality(info, want) {
 }
 
 /** Post a clip: made smaller (free 720p30, Pro up to 4K60), sent, then its picture. */
-async function publish(file, { title, game, vis, max, start = 0, end, cover, at, quality }, onProgress, onStage) {
+async function publish(file, { title, game, vis, max, start = 0, end, cover, at, quality, reply }, onProgress, onStage) {
   share.begin();
   const info = await library.probe(file);
   const q = postQuality(info, quality);
@@ -143,6 +143,7 @@ async function publish(file, { title, game, vis, max, start = 0, end, cover, at,
   const outInfo = await library.probe(tmp).catch(() => ({}));
   const qs = new URLSearchParams({ title: title || path.basename(file, '.mp4'), game: game || '', vis: ['public', 'unlisted', 'followers', 'private'].includes(vis) ? vis : 'public', dur: String(Math.round(dur)), w: String(outInfo.width || 1280), h: String(outInfo.height || q.h) });
   if (Number(at) > Date.now()) qs.set('at', String(Math.round(Number(at)))); // scheduled: it shows up by itself at that time
+  if (/^[A-Za-z0-9]{4,20}$/.test(String(reply || ''))) qs.set('reply', String(reply)); // 1.4.4: an answer to another clip
   onStage && onStage('upload');
   try {
     let r;
@@ -266,4 +267,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { postQuality, cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };
+module.exports = { fetchGif, postQuality, cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };

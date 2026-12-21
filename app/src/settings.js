@@ -13,6 +13,7 @@ function defaults() {
     clipsDir: videos,
     bufferDir: app.getPath('temp'),
     bufferSeconds: 600,          // keep the last 10 minutes on DISK (not RAM)
+    gameProfiles: [],            // 1.4.4: a game's own settings [{ exe, name, on, bufferSeconds, fps, resolution, bitrate, gameVolume, micVolume, voiceVolume }]
     fps: 30,                     // 30 is light on the graphics card while playing; 60+ is a choice (with a warning)
     resolution: 'native',        // native | 1440 | 1080 | 720
     bitrate: 16,                 // Mbps

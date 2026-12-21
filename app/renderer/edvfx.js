@@ -9,8 +9,8 @@ const VX_ICONS = {
 };
 const VX_KINDS = [['shake', '〰', ['اهتزاز', 'Shake']], ['flash', '✦', ['وميض', 'Flash']], ['glitch', '▚', ['تشويش', 'Glitch']], ['bw', '◐', ['أبيض وأسود', 'Black & white']], ['blur', '◌', ['ضبابية', 'Blur']], ['invert', '◑', ['ألوان معكوسة', 'Invert']]];
 const VX_TR_NAME = { none: ['بدون', 'Cut'], fade: ['تلاشي', 'Fade'], fadeblack: ['عبر الأسود', 'Through black'], fadewhite: ['عبر الأبيض', 'Through white'], dissolve: ['ذوبان', 'Dissolve'], slideleft: ['انزلاق يسار', 'Slide left'], slideright: ['انزلاق يمين', 'Slide right'], slideup: ['انزلاق لأعلى', 'Slide up'], wipeleft: ['مسح', 'Wipe'], circleopen: ['دائرة', 'Circle'], radial: ['دوران', 'Clock'], zoomin: ['تكبير', 'Zoom'], pixelize: ['بكسلة', 'Pixelate'], hblur: ['ضبابية', 'Blur'] };
-const VX_SFX_NAME = { boom: ['انفجار', 'Boom'], whoosh: ['هواء', 'Whoosh'], ding: ['رنّة', 'Ding'], horn: ['بوق', 'Horn'], pop: ['فرقعة', 'Pop'], laser: ['ليزر', 'Laser'], riser: ['تصاعد', 'Riser'], drop: ['هبوط', 'Drop'], coin: ['عملة', 'Coin'], click: ['نقرة', 'Click'], bell: ['جرس', 'Bell'], kick: ['طبلة', 'Kick'], fail: ['فشل', 'Fail'] };
-const VX_SFX_IC = { boom: '💥', whoosh: '💨', ding: '🔔', horn: '📯', pop: '🫧', laser: '🔫', riser: '📈', drop: '⬇️', coin: '🪙', click: '🖱️', bell: '🛎️', kick: '🥁', fail: '🎺' };
+const VX_SFX_NAME = { doum: ['دُم (طبلة)', 'Doum'], tek: ['تَك (طبلة)', 'Tek'], darbuka: ['إيقاع دربكة', 'Darbuka beat'], oud: ['نغمة عود', 'Oud pluck'], mizmar: ['مزمار', 'Mizmar'], trill: ['زغرودة', 'Trill'], boom: ['انفجار', 'Boom'], whoosh: ['هواء', 'Whoosh'], ding: ['رنّة', 'Ding'], horn: ['بوق', 'Horn'], pop: ['فرقعة', 'Pop'], laser: ['ليزر', 'Laser'], riser: ['تصاعد', 'Riser'], drop: ['هبوط', 'Drop'], coin: ['عملة', 'Coin'], click: ['نقرة', 'Click'], bell: ['جرس', 'Bell'], kick: ['طبلة', 'Kick'], fail: ['فشل', 'Fail'] };
+const VX_SFX_IC = { doum: '🥁', tek: '🪘', darbuka: '🪘', oud: '🪕', mizmar: '🎶', trill: '🎉', boom: '💥', whoosh: '💨', ding: '🔔', horn: '📯', pop: '🫧', laser: '🔫', riser: '📈', drop: '⬇️', coin: '🪙', click: '🖱️', bell: '🛎️', kick: '🥁', fail: '🎺' };
 const vxL = (p) => LL(p[0], p[1]);
 let vxId = 0;
 
@@ -24,9 +24,24 @@ const EdVfx = {
     const p = (k, html) => `<div class="ed2-pane ${ed.tab === k ? '' : 'hidden'}" data-pane="${k}">${html}</div>`;
     return p('lib', '<div id="ed-lib"></div>') + p('elm', '<div id="ed-elm-side"></div>') + p('tr', '<div id="ed-trans"></div>') + p('snd', '<div id="ed-snd"></div>');
   },
-  bind(ed) { this.drawTfx(ed); this.drawTrans(ed); this.drawSnd(ed); this.drawLib(ed); const tb = $('[data-tab="tr"]'); if (tb && !tb._vx) { tb._vx = 1; tb.addEventListener('click', () => this.drawTrans(ed)); } },
+  bind(ed) { this.drawTrack(ed); this.drawTfx(ed); this.drawTrans(ed); this.drawSnd(ed); this.drawLib(ed); const tb = $('[data-tab="tr"]'); if (tb && !tb._vx) { tb._vx = 1; tb.addEventListener('click', () => this.drawTrans(ed)); } },
   now() { const v = $('#ed-video'); return v ? v.currentTime || 0 : 0; },
 
+  // ---------- vertical: the frame follows the action ----------
+  drawTrack(ed) {
+    const host = $('#ed-vtrackc'); if (!host) return;
+    const on = !!(ed.vtrack && ed.vtrack.length), usable = ed.vmode === 'center' || ed.vmode === 'cam';
+    host.innerHTML = `<h4>${LL('تتبّع تلقائي', 'Auto follow')}</h4>
+      <p class="hint lk-hint">${LL('الإطار العمودي يتحرك وحده مع مكان الحركة في الفيديو (مثل الاشتباك أو اللاعب)، بدل أن يبقى ثابتًا في المنتصف.', 'The vertical frame moves by itself to where the action is (a fight, the player), instead of staying in the middle.')}</p>
+      ${usable ? `<div class="ol-chips"><button type="button" class="ol-chip ${on ? '' : 'kf-add'}" id="vt-go">${on ? LL('أعد التحليل', 'Analyse again') : '◎ ' + LL('تتبّع الحركة', 'Follow the action')}</button>${on ? `<button type="button" class="ol-chip" id="vt-off">${LL('أوقف التتبّع', 'Stop following')}</button>` : ''}</div><div class="hint" id="vt-msg">${on ? LL('التتبّع يعمل — شغّل الفيديو لترى الإطار يتحرك.', 'Following — play the video to see the frame move.') : ''}</div>`
+        : `<div class="hint">${LL(`اختر «${t('v_center')}» أو «${t('v_cam')}» أولًا.`, `Pick “${t('v_center')}” or “${t('v_cam')}” first.`)}</div>`}`;
+    const go = $('#vt-go', host); if (go) go.onclick = async () => {
+      go.disabled = true; $('#vt-msg', host).textContent = LL('جارٍ تحليل الحركة…', 'Looking for the action…');
+      try { ed.vtrack = await call('ed:track', ed.clip.file, ed.start, ed.end); this.drawTrack(ed); }
+      catch (e) { $('#vt-msg', host).textContent = t('error') + ': ' + e.message; go.disabled = false; }
+    };
+    const off = $('#vt-off', host); if (off) off.onclick = () => { ed.vtrack = null; this.drawTrack(ed); };
+  },
   // ---------- short effects at a time ----------
   drawTfx(ed) {
     const host = $('#ed-tfx'); if (!host) return;
@@ -74,7 +89,9 @@ const EdVfx = {
   // ---------- sounds: effects made here + music from the PC ----------
   drawSnd(ed) {
     const host = $('#ed-snd'); if (!host) return;
-    host.innerHTML = `<div class="ol-sec"><h4>${LL('مؤثرات صوتية', 'Sound effects')}</h4><div class="vx-sfx">${Object.keys(LookMath.SFX).map((k) => `<button type="button" data-sfx="${k}" title="${LL('اضغط للإضافة عند المؤشر · كليك يمين للاستماع', 'Click to add at the playhead · right-click to listen')}"><i>${VX_SFX_IC[k]}</i><span>${vxL(VX_SFX_NAME[k])}</span><em data-sfxp="${k}">▶</em></button>`).join('')}</div>
+    const arab = ['doum', 'tek', 'darbuka', 'oud', 'mizmar', 'trill'], sfxBtn = (k) => `<button type="button" data-sfx="${k}" title="${LL('اضغط للإضافة عند المؤشر · كليك يمين للاستماع', 'Click to add at the playhead · right-click to listen')}"><i>${VX_SFX_IC[k]}</i><span>${vxL(VX_SFX_NAME[k])}</span><em data-sfxp="${k}">▶</em></button>`;
+    host.innerHTML = `<div class="ol-sec"><h4>${LL('أصوات عربية', 'Arabic sounds')}</h4><div class="vx-sfx">${arab.map(sfxBtn).join('')}</div></div>
+      <div class="ol-sec"><h4>${LL('مؤثرات صوتية', 'Sound effects')}</h4><div class="vx-sfx">${Object.keys(LookMath.SFX).filter((k) => !arab.includes(k)).map((k) => `<button type="button" data-sfx="${k}" title="${LL('اضغط للإضافة عند المؤشر · كليك يمين للاستماع', 'Click to add at the playhead · right-click to listen')}"><i>${VX_SFX_IC[k]}</i><span>${vxL(VX_SFX_NAME[k])}</span><em data-sfxp="${k}">▶</em></button>`).join('')}</div>
       <div class="hint" style="margin:6px 0 0">${LL('الأصوات المضافة تظهر في لوحة المؤثرات وعلى الخط الزمني.', 'Added sounds show in the VFX panel and on the timeline.')}</div></div>
       <div class="ol-sec"><h4>${LL('موسيقى وأصوات من جهازك', 'Music & sounds from your PC')}</h4><button class="btn sm brass" id="snd-add" style="width:100%">${VX_ICONS.snd} ${LL('أضف ملف صوت', 'Add an audio file')}</button>
       ${ed.music.map((m) => `<div class="ed3-card vx-mu"><h4><span dir="auto" class="vx-mn">${esc(m.name)}</span><button type="button" class="fx-x" data-mudel="${m.id}">✕</button></h4>
@@ -145,6 +162,11 @@ const EdVfx = {
       }
     }
     this._lastT = t0;
+    // vertical frame following the action
+    if (ed.vtrack && ed.vtrack.length && (ed.vmode === 'center' || ed.vmode === 'cam') && ed.vwin) {
+      const x = LookMath.kfAt(ed.vtrack, t0, 'x', 0.5), nx = Math.min(1 - ed.vwin.w, Math.max(0, x - ed.vwin.w / 2));
+      if (Math.abs(nx - ed.vwin.x) > 0.0005) { ed.vwin.x = nx; if (ed.placeFrames) ed.placeFrames(); }
+    }
     // music: each file from its place, in time with the picture
     this._aud = this._aud || {};
     for (const m of ed.music || []) {

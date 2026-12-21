@@ -117,7 +117,16 @@ const nfxOk = (fx, xp, uid, proUntil) => (fx && NFX[fx] && (uid === OWNER_ID || 
 const dayOf = (t = now()) => new Date(t).toISOString().slice(0, 10);
 const weekStart = (t = now()) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.getTime(); };
 const seasonOf = (t = now()) => { const d = new Date(t), q = Math.floor(d.getUTCMonth() / 3); return { id: `s${d.getUTCFullYear()}q${q + 1}`, n: (d.getUTCFullYear() - 2026) * 4 + q - 2, from: Date.UTC(d.getUTCFullYear(), q * 3, 1), to: Date.UTC(d.getUTCFullYear(), q * 3 + 3, 1) }; };
-function weekChallenges(ws) { const keys = Object.keys(CHAL); let h = Math.floor(ws / 864e5); const out = []; while (out.length < 3) { h = (h * 1103515245 + 12345) % 2147483648; const k = keys[h % keys.length]; if (!out.includes(k)) out.push(k); } return out; }
+function weekChallenges(ws) {
+  const keys = Object.keys(CHAL); let h = Math.floor(ws / 864e5); const out = [];
+  // 1.4.4 fix: the number sequence can get stuck on fewer than 3 different challenges (it did for the week of 21 Dec 2026 and
+  // hung every request that checks achievements) — after a few hundred tries the rest are taken in order
+  for (let i = 0; out.length < 3; i++) {
+    if (i > 400) { for (const k of keys) if (out.length < 3 && !out.includes(k)) out.push(k); break; }
+    h = (h * 1103515245 + 12345) % 2147483648; const k = keys[h % keys.length]; if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
 // the numbers an account's achievements and challenges are measured on
 async function achStats(env, uid) {
   const ws = weekStart(), q = (sql, ...b) => env.DB.prepare(sql).bind(...b).first().catch(() => null);
@@ -239,7 +248,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.4.4-a'; // 1.4.4: direct messages
+const SCHEMA_V = '1.4.4-b'; // 1.4.4: direct messages, replies with a clip, a Pro week for invites
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -313,6 +322,10 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS dm_hidden (uid TEXT, pair TEXT, at INTEGER, PRIMARY KEY (uid, pair))'])
     await env.DB.prepare(q).run().catch(() => {});
   await env.DB.prepare("ALTER TABLE users ADD COLUMN dm_mode TEXT DEFAULT 'all'").run().catch(() => {});
+  // 1.4.4: a clip can answer another clip (reply_to = that post); invites now give both a week of Pro (counted per inviter)
+  await env.DB.prepare("ALTER TABLE posts ADD COLUMN reply_to TEXT DEFAULT ''").run().catch(() => {});
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS posts_reply ON posts (reply_to)').run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE users ADD COLUMN inv_pro INTEGER DEFAULT 0').run().catch(() => {});
   // 1.3.2: your Discord channels (webhooks) follow your account to every PC you sign in on
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_hooks (uid TEXT PRIMARY KEY, data TEXT, updated INTEGER)').run().catch(() => {});
   // 1.3.7: achievements (one row per account and achievement), what the app reports (played today, made a montage…),
@@ -548,10 +561,10 @@ function cleanLinks(b) {
   return r;
 }
 function postOut(p, origin) {
-  return { id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked, saved: !!p.saved, vis: p.vis || 'public', rx: rxParse(p.rx),
+  return { replyTo: p.reply_to && p.rhandle ? { id: p.reply_to, handle: p.rhandle } : null, replies: Number(p.nrep) || 0, id: p.id, title: p.title, game: p.game, video: media(origin, p.vkey), thumb: media(origin, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked, saved: !!p.saved, vis: p.vis || 'public', rx: rxParse(p.rx),
     user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: obLv(p.uid, p.xp), nfx: nfxOk(p.nfx, p.xp, p.uid, p.pro_until), pro: isPro(p.pro_until), ...proBadge({ id: p.uid, pro_until: p.pro_until, pro_since: p.pro_since, created: p.ucreated }) } };
 }
-const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.nfx, u.pro_until, u.pro_since, u.created ucreated`;
+const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.nfx, u.pro_until, u.pro_since, u.created ucreated, (SELECT ru.handle FROM posts rp JOIN users ru ON ru.id = rp.uid WHERE rp.id = p.reply_to) rhandle, (SELECT COUNT(*) FROM posts r2 WHERE r2.reply_to = p.id AND r2.vis = 'public') nrep`;
 // who can see a clip: everyone (public), anyone with the link (unlisted: never listed anywhere, opens by its link),
 // the owner's followers, or only the owner (private)
 const VIS = ['public', 'unlisted', 'followers', 'private'];
@@ -727,6 +740,13 @@ async function login(env, req, origin) {
 
 // ---------------- 1.3.7: crash reports (only what the player agreed to send) ----------------
 const INVITE_XP = 150;
+const INVITE_PRO_MAX = 10; // 1.4.4: an inviter earns a Pro week for each of their first 10 friends
+/** seven more days of Pro: added on top of the time left (a Store subscription keeps its own source and plan) */
+async function proWeek(env, uid, src) {
+  const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_plan FROM users WHERE id = ?').bind(uid).first(); if (!u) return null;
+  const on = isPro(u.pro_until), until = Math.max(now(), Number(u.pro_until || 0)) + 7 * 864e5;
+  return proGrant(env, uid, until, on && u.pro_src ? u.pro_src : src, on && u.pro_plan ? u.pro_plan : 'week');
+}
 const crashHits = new Map();
 async function crashIn(env, req) {
   const ip = req.headers.get('cf-connecting-ip') || '', t = now();
@@ -992,7 +1012,7 @@ export async function social(req, env, url, ctx) {
     if (!r.invite) { for (let i = 0; i < 5; i++) { const c = rnd(6).toUpperCase(); const ok = await env.DB.prepare("UPDATE users SET invite = ? WHERE id = ? AND COALESCE(invite, '') = '' AND NOT EXISTS (SELECT 1 FROM users WHERE invite = ?)").bind(c, uid, c).run().catch(() => null); if (ok && ok.meta && ok.meta.changes) break; } r = await env.DB.prepare('SELECT invite, invited_by, created FROM users WHERE id = ?').bind(uid).first(); }
     const n = await env.DB.prepare('SELECT COUNT(*) n FROM users WHERE invited_by = ?').bind(uid).first();
     const by = r.invited_by ? await env.DB.prepare('SELECT handle, name FROM users WHERE id = ?').bind(r.invited_by).first() : null;
-    return J({ code: r.invite, link: `${env.SITE_URL || origin}/i/${r.invite}`, count: n ? n.n : 0, xp: INVITE_XP, canEnter: !r.invited_by && now() - r.created < 7 * 864e5, invitedBy: by ? { handle: by.handle, name: by.name } : null });
+    return J({ code: r.invite, link: `${env.SITE_URL || origin}/i/${r.invite}`, count: n ? n.n : 0, xp: INVITE_XP, proDays: 7, proMax: INVITE_PRO_MAX, canEnter: !r.invited_by && now() - r.created < 7 * 864e5, invitedBy: by ? { handle: by.handle, name: by.name } : null });
   }
   if (p === '/api/s/me/invite' && M === 'POST') {
     if (!uid) return need();
@@ -1005,10 +1025,12 @@ export async function social(req, env, url, ctx) {
     if (from.id === uid) return J({ error: 'own code' }, 400);
     const ch = await env.DB.prepare("UPDATE users SET invited_by = ? WHERE id = ? AND COALESCE(invited_by, '') = ''").bind(from.id, uid).run();
     if (!ch.meta || !ch.meta.changes) return J({ error: 'already' }, 409);
+    // 1.4.4: a week of Pro for both (the inviter: for their first INVITE_PRO_MAX friends)
+    const pro = await Promise.all([proWeek(env, uid, 'invite'), env.DB.prepare('UPDATE users SET inv_pro = COALESCE(inv_pro, 0) + 1 WHERE id = ? AND COALESCE(inv_pro, 0) < ?').bind(from.id, INVITE_PRO_MAX).run().then((r) => (r.meta && r.meta.changes ? proWeek(env, from.id, 'invite') : null)).catch(() => null)]);
     await Promise.all([addXp(env, uid, INVITE_XP), addXp(env, from.id, INVITE_XP),
-      env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), from.id, uid, 'invite', '', String(INVITE_XP), now()).run().catch(() => {})]);
+      env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), from.id, uid, 'invite', '', String(INVITE_XP) + (pro[1] ? '|pro' : ''), now()).run().catch(() => {})]);
     await Promise.all([achCheck(env, uid), achCheck(env, from.id)]);
-    return J({ ok: true, from: { handle: from.handle, name: from.name }, xp: INVITE_XP });
+    return J({ ok: true, from: { handle: from.handle, name: from.name }, xp: INVITE_XP, proDays: pro[0] ? 7 : 0, inviterPro: !!pro[1] });
   }
 
   // 1.3.7: what the app did today (a game played, a montage, a vertical video, an edit) → achievements and challenges
@@ -1299,6 +1321,14 @@ export async function social(req, env, url, ctx) {
     let game = clean(url.searchParams.get('game'), 60);
     if (game) { const gm = await gameMeta(env, game).catch(() => null); game = gm && gm.ok === 1 ? gm.name : gm && gm.ok === -1 ? game : ''; }
     const vis = VIS.includes(url.searchParams.get('vis')) ? url.searchParams.get('vis') : 'public';
+    // 1.4.4: an answer to another clip — only one this account can see, from an account that has not blocked it
+    let replyTo = '', replyOwner = '';
+    const rq = url.searchParams.get('reply') || '';
+    if (/^[A-Za-z0-9]{4,20}$/.test(rq)) {
+      const t0 = await seePost(env, rq, uid);
+      if (!t0 || (t0.uid !== uid && (await blockedBetween(env, uid, t0.uid)))) return J({ error: 'reply target' }, 404);
+      replyTo = rq; replyOwner = t0.uid;
+    }
     const at = Number(url.searchParams.get('at')) || 0, when = at > now() + 60000 && at < now() + 30 * 864e5 ? Math.round(at) : now(); // scheduled: shows up by itself at that time
     const removed = cl ? 0 : await makeRoom(env, len);
     const id = rnd(10), vkey = cl ? cl.r2key : `s/v/${id}.mp4`;
@@ -1306,6 +1336,10 @@ export async function social(req, env, url, ctx) {
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis, hq) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis, cl ? 1 : 0).run();
     if (cl) await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(cl.id).run(); // the file now belongs to the post (deleted with it)
+    if (replyTo) {
+      await env.DB.prepare('UPDATE posts SET reply_to = ? WHERE id = ?').bind(replyTo, id).run();
+      if (replyOwner && replyOwner !== uid) await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), replyOwner, uid, 'replyclip', id, '', now()).run().catch(() => {});
+    }
     if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid).then(() => achCheck(env, uid))); else { await trophyCheck(env, uid); await achCheck(env, uid); }
     await addXp(env, uid, XP.post);
     await setTags(env, id, url.searchParams.get('title') || '', when);
@@ -1405,6 +1439,12 @@ export async function social(req, env, url, ctx) {
     const [tr, ach] = await Promise.all([trophiesOf(env, u.id), achOf(env, u.id, false)]);
     const scPost = ach.showcase.post ? (posts.results || []).find((x) => x.id === ach.showcase.post) : null;
     return J({ user: { ...userOut(u, origin), nfx: ach.nfx, ach: { list: ach.list.filter((x) => x.got), seasons: ach.seasons, showcase: { ach: ach.showcase.ach, post: scPost ? postOut(scPost, origin) : null } }, level: lvObj(u.id, u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: fi.n, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
+  }
+  // 1.4.4: the clips that answer a clip (newest first)
+  if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/replies$/.exec(p)) && M === 'GET') {
+    const t0 = await seePost(env, m[1], uid); if (!t0) return J({ error: 'not found' }, 404);
+    const { results } = await env.DB.prepare(`SELECT ${POST_COLS}${mineCols(uid)} FROM posts p JOIN users u ON u.id = p.uid WHERE p.reply_to = ? AND ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} ORDER BY p.created DESC LIMIT 40`).bind(m[1]).all();
+    return J({ posts: await withRx(env, uid, (results || []).map((x) => postOut(x, origin))) });
   }
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)$/.exec(p))) {
     const id = m[1];
@@ -1671,8 +1711,8 @@ async function invitePage(env, url, code) {
   await schema(env);
   const u = await env.DB.prepare('SELECT name, handle, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
   const name = u ? u.name : 'Qumrh', av = u && u.avatar ? media(url.origin, u.avatar) : `${url.origin}/icon.png`;
-  const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أجمل لحظاتك في الألعاب مجانًا. أنشئ حسابًا في البرنامج وأدخل هذا الكود خلال أسبوع، وسيحصل كل منكما على نقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← أدخل الكود'],
-    en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
+  const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أجمل لحظاتك في الألعاب مجانًا. أنشئ حسابًا في البرنامج وأدخل هذا الكود خلال أسبوع، وسيحصل كل منكما على أسبوع مجاني من Qumrh Pro ونقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← أدخل الكود'],
+    en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get a free week of Qumrh Pro, points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
 <meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png">
 <style>@font-face{font-family:Q;src:url(/fonts/alexandria.woff) format('woff');font-display:swap}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(80% 60% at 50% 0%,rgba(255,201,60,.16),transparent 60%),#0b0b0d;color:#f4f4f5;font-family:Q,system-ui,sans-serif;padding:24px}

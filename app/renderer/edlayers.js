@@ -16,6 +16,13 @@ const EL_FONTS = {
   script: { fam: '"Segoe Script", "QF Amiri"', w: 700, ar: 'خط يد', en: 'Script' },
   trebuchet: { fam: '"Trebuchet MS", "QF Plex"', w: 700, ar: 'تريبوشيه', en: 'Trebuchet' },
   verdana: { fam: 'Verdana, "QF Plex"', w: 700, ar: 'فيردانا', en: 'Verdana' },
+  // Arabic fonts that come with Windows (a PC without one falls back to the app's own Arabic fonts)
+  aldhabi: { fam: 'Aldhabi, "QF Amiri"', w: 400, ar: 'الذهبي', en: 'Aldhabi', arab: 1 },
+  tradar: { fam: '"Traditional Arabic", "QF Amiri"', w: 700, ar: 'عربي تقليدي', en: 'Traditional Arabic', arab: 1 },
+  majalla: { fam: '"Sakkal Majalla", "QF Amiri"', w: 700, ar: 'مجلة', en: 'Sakkal Majalla', arab: 1 },
+  arabtype: { fam: '"Arabic Typesetting", "QF Amiri"', w: 400, ar: 'نسخ', en: 'Arabic Typesetting', arab: 1 },
+  simpar: { fam: '"Simplified Arabic", "QF Plex"', w: 700, ar: 'عربي مبسّط', en: 'Simplified Arabic', arab: 1 },
+  andalus: { fam: 'Andalus, "QF Plex"', w: 400, ar: 'أندلس', en: 'Andalus', arab: 1 },
 };
 const EL_STYLES = ['plain', 'outline', 'shadow', 'box', 'neon', 'grad'];
 const EL_COLORS = ['#ffffff', '#ffd400', '#ff5b3a', '#ff3b6b', '#3bd1ff', '#6dff8a', '#b18cff', '#111111'];
@@ -47,6 +54,12 @@ const EL_PRESETS = [
   { id: 'clean', font: 'alex', style: 'plain', color: '#ffffff', shb: 0.6, size: 0.07, anim: 'fade', y: 0.5, ar: 'بسيط', en: 'Clean' },
   { id: 'arab', font: 'amiri', style: 'shadow', color: '#ffd400', size: 0.08, anim: 'fade', y: 0.5, ar: 'خط عربي', en: 'Arabic' },
   { id: 'meme', font: 'impact', style: 'outline', color: '#ffffff', size: 0.085, anim: 'none', up: 1, y: 0.12, ar: 'ميم', en: 'Meme' },
+  // Arabic looks
+  { id: 'arRoyal', font: 'aldhabi', style: 'grad', color: '#ffc83d', size: 0.12, anim: 'zoom', y: 0.3, ar: 'عنوان فخم', en: 'Royal', sample: 'أسطوري' },
+  { id: 'arTrad', font: 'tradar', style: 'shadow', color: '#ffffff', size: 0.09, anim: 'fade', y: 0.8, ar: 'تقليدي', en: 'Traditional', sample: 'لقطة العمر' },
+  { id: 'arBox', font: 'majalla', style: 'box', color: '#0e7a4f', size: 0.085, anim: 'slide', y: 0.78, ar: 'صندوق عربي', en: 'Arabic box', sample: 'شاهد هذا' },
+  { id: 'arNeon', font: 'alex', style: 'neon', color: '#ff3b6b', size: 0.08, anim: 'pop', y: 0.4, ar: 'نيون عربي', en: 'Arabic neon', sample: 'يا سلام' },
+  { id: 'arGold', font: 'amiri', style: 'outline', color: '#ffd400', sc: '#3a2600', size: 0.1, anim: 'drop', y: 0.3, ar: 'ذهبي', en: 'Gold', sample: 'فوز' },
 ];
 const EL_RATES = [0.25, 0.5, 0.75, 1.5, 2, 3];
 const EL_FONTS_READY = (async () => {
@@ -203,7 +216,7 @@ const EdLayers = {
   },
 
   // ---------- side panels ----------
-  side(ed) { this.textSide(ed); this.elmSide(ed); },
+  side(ed) { const o = this.sel(ed, 'ov'); if (o) this.kfSync(o); this.textSide(ed); this.elmSide(ed); },
   // ---- generic controls for the selected item (data-op* attributes, bound once in ctlBind) ----
   ctlSl(k, label, min, max, step, val, fmt = (v) => v) { return `<div class="ol-sl"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-op="${k}"><b class="num" data-opv="${k}">${fmt(val)}</b></div>`; },
   ctlChips(k, list, cur) { return `<div class="ol-chips">${list.map(([v, lab]) => `<button type="button" class="ol-chip ${String(cur) === String(v) ? 'on' : ''}" data-opc="${k}" data-v="${v}">${lab}</button>`).join('')}</div>`; },
@@ -213,7 +226,7 @@ const EdLayers = {
   ctlBind(ed, host, o) {
     const re = () => { this.lanes(ed); this.paint(ed, true); };
     const fm = { size: (v) => Math.round(v * 100), op: this.ctlFmt.pct, rot: this.ctlFmt.deg, sw: this.ctlFmt.pct, shb: this.ctlFmt.pct, bga: this.ctlFmt.pct, ls: this.ctlFmt.pct, lh: this.ctlFmt.x, ar: this.ctlFmt.x, rad: this.ctlFmt.pct, bw: this.ctlFmt.pct };
-    $$('[data-op]', host).forEach((r) => (r.oninput = () => { const k = r.dataset.op; o[k] = Number(r.value); const b = $(`[data-opv="${k}"]`, host); if (b) b.textContent = (fm[k] || ((v) => v))(o[k]); re(); }));
+    $$('[data-op]', host).forEach((r) => (r.oninput = () => { const k = r.dataset.op; if (o.kf && o.kf.length && ['size', 'rot', 'op'].includes(k)) this.kfSync(o); o[k] = Number(r.value); if (o.kf && o.kf.length && ['size', 'rot', 'op'].includes(k)) this.kfSet(o); const b = $(`[data-opv="${k}"]`, host); if (b) b.textContent = (fm[k] || ((v) => v))(o[k]); re(); }));
     $$('[data-opc]', host).forEach((b) => (b.onclick = () => {
       const k = b.dataset.opc, v = b.dataset.v; o[k] = v === 'true' ? true : v === 'false' ? false : v; this.side(ed); re();
       if (k === 'anim' || k === 'aout') { const vd = $('#ed-video'); if (vd) { vd.currentTime = k === 'aout' ? Math.max(o.from, o.to - 0.8) : o.from; vd.play().catch(() => {}); } }
@@ -222,6 +235,10 @@ const EdLayers = {
     $$('[data-oppick]', host).forEach((p) => (p.oninput = () => { o[p.dataset.oppick] = p.value; re(); }));
     $$('[data-opt]', host).forEach((c) => (c.onchange = () => { o[c.dataset.opt] = c.checked; re(); }));
     const del = $('[data-oldel]', host); if (del) del.onclick = () => this.del(ed);
+    const ka = $('[data-kfadd]', host); if (ka) ka.onclick = () => { this.kfSync(o); this.kfSet(o); this.side(ed); re(); };
+    const kc = $('[data-kfclr]', host); if (kc) kc.onclick = () => { this.kfSync(o); delete o.kf; this.side(ed); re(); };
+    $$('[data-kfgo]', host).forEach((b) => (b.onclick = () => { const k = o.kf[Number(b.dataset.kfgo)], v = $('#ed-video'); if (k && v) { v.pause(); v.currentTime = k.t; setTimeout(() => this.side(ed), 80); } }));
+    $$('[data-kfdel]', host).forEach((b) => (b.onclick = () => { o.kf.splice(Number(b.dataset.kfdel), 1); if (!o.kf.length) delete o.kf; this.side(ed); re(); }));
     const dup = $('[data-oldup]', host); if (dup) dup.onclick = () => { const n = { ...o, id: ++this.uid, y: Math.min(0.92, o.y + 0.08) }; ed.ovs.push(n); this.select(ed, 'ov', n.id); };
     const ta = $('[data-oltxt]', host); if (ta) ta.oninput = () => { o.text = ta.value; re(); };
     const now = () => ($('#ed-video') || {}).currentTime || 0;
@@ -248,7 +265,8 @@ const EdLayers = {
       <div class="ol-sec"><h4>${LL('أشكال جاهزة', 'Text styles')}</h4><div class="ol-pre">${EL_PRESETS.map((p) => `<button type="button" data-pre="${p.id}" title="${esc(ar ? p.ar : p.en)}"><canvas></canvas><span>${esc(ar ? p.ar : p.en)}</span></button>`).join('')}</div></div>
       ${o ? `<div class="ol-edit">${this.ctlHead(o, t('ol_text'))}
         <textarea data-oltxt rows="2" dir="auto" placeholder="${t('text_ph')}">${esc(o.text || '')}</textarea>
-        <div class="ol-grp"><h5>${t('ol_font')}</h5><div class="ol-chips ol-fonts">${Object.entries(EL_FONTS).map(([k, f]) => `<button type="button" class="ol-chip ${o.font === k ? 'on' : ''}" data-opc="font" data-v="${k}"><span style="font-family:${esc(f.fam)};font-weight:${f.w}">${ar ? f.ar : f.en}</span></button>`).join('')}</div>
+        <div class="ol-grp"><h5>${t('ol_font')}</h5><div class="ol-chips ol-fonts">${Object.entries(EL_FONTS).filter(([, f]) => !f.arab).map(([k, f]) => `<button type="button" class="ol-chip ${o.font === k ? 'on' : ''}" data-opc="font" data-v="${k}"><span style="font-family:${esc(f.fam)};font-weight:${f.w}">${ar ? f.ar : f.en}</span></button>`).join('')}</div>
+          <label>${LL('خطوط عربية', 'Arabic fonts')}</label><div class="ol-chips ol-fonts">${Object.entries(EL_FONTS).filter(([, f]) => f.arab).map(([k, f]) => `<button type="button" class="ol-chip ${o.font === k ? 'on' : ''}" data-opc="font" data-v="${k}"><span style="font-family:${esc(f.fam)};font-weight:${f.w}">${ar ? f.ar : f.en}</span></button>`).join('')}</div>
           <div class="ol-row3">${this.ctlTogBtn('up', 'AA', LL('أحرف كبيرة', 'Uppercase'), o.up)}${this.ctlTogBtn('it', '<i>I</i>', LL('مائل', 'Italic'), o.it)}
           ${['l', 'c', 'r'].map((a) => `<button type="button" class="ol-chip ${(o.align || 'c') === a ? 'on' : ''}" data-opc="align" data-v="${a}" title="${LL('محاذاة', 'Align')}">${{ l: '⇤', c: '↔', r: '⇥' }[a]}</button>`).join('')}</div></div>
         <div class="ol-grp"><h5>${t('ol_style')}</h5>${this.ctlChips('style', EL_STYLES.map((k) => [k, k === 'plain' ? LL('عادي', 'Plain') : t('ols_' + k)]), o.style || 'outline')}</div>
@@ -262,16 +280,32 @@ const EdLayers = {
           ${this.ctlSl('bga', LL('قوة الخلفية', 'Background'), 0, 1, 0.01, o.bga != null ? o.bga : ((o.style || '') === 'box' ? 1 : 0), F.pct)}
           <label>${LL('لون الخلفية', 'Background color')}</label>${this.ctlCol('bgc', o.bgc || o.color || '#111111', ['#111111', '#ffffff', '#ff5b3a', '#ff3b6b', '#ffd400', '#3bd1ff', '#23c55e'])}
           ${this.ctlSl('rad', LL('تدوير الزوايا', 'Corners'), 0, 0.6, 0.01, o.rad != null ? o.rad : 0.42, F.pct)}</div>
+        ${this.ctlKf(o)}
         <div class="ol-grp"><h5>${LL('المسافات', 'Spacing')}</h5>${this.ctlSl('ls', LL('بين الحروف', 'Letters'), -0.1, 0.6, 0.01, o.ls || 0, F.pct)}${this.ctlSl('lh', LL('بين السطور', 'Lines'), 0.8, 2.2, 0.02, o.lh || 1.22, F.x)}</div>
         ${this.ctlTime(o)}
         <div class="hint">${t('ol_hint')}</div></div>` : `<div class="hint" style="margin-top:10px">${LL('اختر شكلًا جاهزًا أو أضف نصًا، ثم اسحبه على الفيديو.', 'Pick a style or add text, then drag it on the video.')}</div>`}`;
     $('#ol-addtxt').onclick = () => this.addOv(ed, { kind: 'text', text: '' });
     EL_FONTS_READY.then(() => $$('[data-pre]', host).forEach((b) => {
-      const p = EL_PRESETS.find((q) => q.id === b.dataset.pre), c = elCanvas({ kind: 'text', ...p, text: p.id === 'arab' ? 'نص عربي' : (ar ? p.ar : p.en), size: 0.24, anim: 'none' }, 110), cv = b.querySelector('canvas');
+      const p = EL_PRESETS.find((q) => q.id === b.dataset.pre), c = elCanvas({ kind: 'text', ...p, text: p.sample || (p.id === 'arab' ? 'نص عربي' : (ar ? p.ar : p.en)), size: 0.24, anim: 'none' }, 110), cv = b.querySelector('canvas');
       cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0);
     }));
-    $$('[data-pre]', host).forEach((b) => (b.onclick = () => { const p = EL_PRESETS.find((q) => q.id === b.dataset.pre); const { id, ar: _a, en: _e, ...rest } = p; this.addOv(ed, { kind: 'text', text: LL('نصّك هنا', 'Your text'), ...rest }); }));
+    $$('[data-pre]', host).forEach((b) => (b.onclick = () => { const p = EL_PRESETS.find((q) => q.id === b.dataset.pre); const { id, ar: _a, en: _e, sample, ...rest } = p; this.addOv(ed, { kind: 'text', text: sample || LL('نصّك هنا', 'Your text'), ...rest }); }));
     if (o) this.ctlBind(ed, host, o);
+  },
+  /** GIF stickers: the same search as the profile pictures (the service's own moving pictures) */
+  gifs(ed, host) {
+    const box = $('#ol-gifs', host), inp = $('#ol-gq', host); if (!box) return;
+    const draw = (items) => { box.innerHTML = items.length ? items.map((g, i) => `<button type="button" data-gif="${i}" title="${esc(g.title || '')}"><img loading="lazy" src="${esc(g.preview)}" alt=""></button>`).join('') : `<div class="hint">${LL('لا توجد نتائج.', 'Nothing found.')}</div>`;
+      $$('[data-gif]', box).forEach((b) => (b.onclick = () => { const g = items[Number(b.dataset.gif)]; this.addOv(ed, { kind: 'gif', src: g.url, gw: g.w || 1, gh: g.h || 1, text: 'GIF', size: 0.14, anim: 'pop' }); })); };
+    const load = async () => {
+      if (!CM.me) { box.innerHTML = `<div class="hint">${LL('سجّل الدخول لاستخدام صور GIF.', 'Sign in to use GIFs.')}</div>`; return; }
+      const q = ed.gifQ || '', key = 'q:' + q; if (this._gc && this._gc[key]) return draw(this._gc[key]);
+      box.innerHTML = '<div class="gp-spin"></div>';
+      try { const r = await call('cm:gifs', q, 1); (this._gc = this._gc || {})[key] = (r.items || []).slice(0, 24); if ((ed.gifQ || '') === q) draw(this._gc[key]); }
+      catch (e) { box.innerHTML = `<div class="hint">${/gifs off/.test(e.message) ? LL('البحث عن GIF غير متاح الآن.', 'GIF search is not available right now.') : LL('تعذّر تحميل الصور، تأكد من الاتصال.', 'Could not load GIFs. Check your connection.')}</div>`; }
+    };
+    let tm = null; inp.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { ed.gifQ = inp.value.trim(); load(); }, 400); };
+    load();
   },
   ctlTogBtn(k, lab, title, on) { return `<button type="button" class="ol-chip ${on ? 'on' : ''}" data-opc="${k}" data-v="${on ? 'false' : 'true'}" title="${title}">${lab}</button>`; },
   /** the Elements panel: stickers, badges, shapes, pictures; then the selected one */
@@ -284,8 +318,9 @@ const EdLayers = {
         <div class="ol-emoji">${EL_EMOJI[cat].map((e) => `<button type="button" data-emo="${e}">${e}</button>`).join('')}</div></div>
       <div class="ol-sec"><h4>${t('ol_stickers')}</h4><div class="ol-badges">${EL_BADGES.map(([b, c], i) => `<button type="button" data-bdg="${i}" style="--c:${c}" dir="auto">${esc(b)}</button>`).join('')}</div></div>
       <div class="ol-sec"><h4>${LL('أشكال', 'Shapes')}</h4><div class="ol-shapes">${EL_SHAPES.map((k) => `<button type="button" data-shp="${k}" title="${shapeName[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${EL_SHAPE_SVG[k]}</svg></button>`).join('')}</div></div>
+      <div class="ol-sec"><h4>GIF</h4><label class="gp-q ol-gq">${icon('i-search')}<input id="ol-gq" type="search" autocomplete="off" placeholder="${LL('ابحث عن GIF…', 'Search GIFs…')}" value="${esc(ed.gifQ || '')}"></label><div class="ol-gifs" id="ol-gifs"></div></div>
       <div class="ol-sec"><h4>${LL('صورة', 'Picture')}</h4><button class="btn sm grow" id="ol-addimg" style="width:100%">${icon('i-folder')} ${LL('صورة من جهازك', 'Picture from your PC')}</button></div>
-      ${o ? `<div class="ol-edit">${this.ctlHead(o, o.kind === 'shape' ? shapeName[o.shape] || LL('شكل', 'Shape') : o.kind === 'image' ? LL('صورة', 'Picture') : t('ol_sticker'))}
+      ${o ? `<div class="ol-edit">${this.ctlHead(o, o.kind === 'shape' ? shapeName[o.shape] || LL('شكل', 'Shape') : o.kind === 'image' ? LL('صورة', 'Picture') : o.kind === 'gif' ? 'GIF' : t('ol_sticker'))}
         ${o.kind === 'badge' ? `<textarea data-oltxt rows="1" dir="auto">${esc(o.text || '')}</textarea><div class="ol-grp"><h5>${t('ol_color')}</h5>${this.ctlCol('color', o.color)}</div>` : ''}
         ${o.kind === 'emoji' ? `<div class="hint" style="margin:0 0 6px">${t('ol_emoji_swap')}</div>` : ''}
         ${o.kind === 'shape' ? `<div class="ol-grp"><h5>${LL('الشكل', 'Shape')}</h5>${this.ctlChips('shape', EL_SHAPES.map((k) => [k, shapeName[k]]), o.shape)}</div>
@@ -293,11 +328,13 @@ const EdLayers = {
           <div class="ol-grp"><h5>${LL('المقاس', 'Size')}</h5>${this.ctlSl('sw', LL('سُمك الخط', 'Line width'), 0.02, 0.3, 0.01, o.sw == null ? 0.08 : o.sw, F.pct)}${this.ctlSl('ar', LL('العرض', 'Width'), 0.3, 5, 0.05, o.ar || (o.shape === 'arrow' || o.shape === 'line' ? 2.2 : o.shape === 'rect' || o.shape === 'bubble' ? 1.5 : 1), F.x)}${o.shape === 'rect' ? this.ctlSl('rad', LL('تدوير الزوايا', 'Corners'), 0, 1, 0.01, o.rad == null ? 0.1 : o.rad, F.pct) : ''}</div>` : ''}
         ${o.kind === 'image' ? `<div class="ol-grp"><h5>${LL('الإطار', 'Frame')}</h5>${this.ctlSl('rad', LL('تدوير الزوايا', 'Corners'), 0, 1, 0.01, o.rad || 0, F.pct)}${this.ctlSl('bw', LL('سُمك الإطار', 'Border'), 0, 0.1, 0.005, o.bw || 0, F.pct)}<label>${LL('لون الإطار', 'Border color')}</label>${this.ctlCol('color', o.color || '#ffffff')}</div>` : ''}
         <div class="ol-grp"><h5>${LL('الشكل', 'Look')}</h5>${this.ctlLook(o)}</div>
+        ${this.ctlKf(o)}
         ${this.ctlTime(o)}</div>` : `<div class="hint" style="margin-top:10px">${LL('اضغط أي عنصر ليظهر على الفيديو، ثم اسحبه وغيّر حجمه.', 'Tap any element to put it on the video, then drag and resize it.')}</div>`}`;
     $$('[data-ecat]', host).forEach((b) => (b.onclick = () => { ed.emoCat = b.dataset.ecat; this.elmSide(ed); }));
     $$('[data-emo]', host).forEach((b) => (b.onclick = () => { if (o && o.kind === 'emoji') { o.text = b.dataset.emo; this.lanes(ed); this.paint(ed, true); } else this.addOv(ed, { kind: 'emoji', text: b.dataset.emo }); }));
     $$('[data-bdg]', host).forEach((b) => (b.onclick = () => { const [tx, c] = EL_BADGES[Number(b.dataset.bdg)]; this.addOv(ed, { kind: 'badge', text: tx, color: c, font: /[؀-ۿ]/.test(tx) ? 'alex' : 'black', anim: 'pop' }); }));
     $$('[data-shp]', host).forEach((b) => (b.onclick = () => this.addOv(ed, { kind: 'shape', shape: b.dataset.shp, color: '#ff3b6b', size: 0.08, anim: 'pop', text: b.dataset.shp })));
+    this.gifs(ed, host);
     $('#ol-addimg').onclick = async () => { try { const r = await call('ed:pickImage'); if (r && r.src) this.addOv(ed, { kind: 'image', src: r.src, text: r.name || 'image', size: 0.15, anim: 'fade' }); } catch (e) { flash(t('error') + ': ' + e.message, 3000); } };
     if (o) this.ctlBind(ed, host, o);
   },
@@ -324,7 +361,7 @@ const EdLayers = {
     [...ed.ovs].sort((a, b) => a.from - b.from).forEach((o) => { let r = rows.findIndex((end) => end <= o.from + 0.001); if (r < 0) { r = rows.length; rows.push(0); } rows[r] = o.to; rowOf.set(o.id, r); });
     const nR = Math.max(1, Math.min(4, rows.length));
     hov.closest('.lane').style.setProperty('--rows', nR);
-    const lab = (o) => (o.kind === 'emoji' ? o.text : o.kind === 'shape' ? '◆ ' + LL('شكل', 'Shape') : o.kind === 'image' ? '▣ ' + LL('صورة', 'Picture') : esc((o.text || '').split('\n')[0] || t('ol_text')));
+    const lab = (o) => (o.kind === 'emoji' ? o.text : o.kind === 'shape' ? '◆ ' + LL('شكل', 'Shape') : o.kind === 'image' ? '▣ ' + LL('صورة', 'Picture') : o.kind === 'gif' ? '▶ GIF' : esc((o.text || '').split('\n')[0] || t('ol_text')));
     hov.innerHTML = ed.ovs.map((o) => `<div class="xb xo ${o.kind} ${this.sel(ed, 'ov') === o ? 'sel' : ''}" data-xb="ov:${o.id}" style="left:${pc(o.from)};width:${wd(o.from, o.to)};top:calc(${Math.min(3, rowOf.get(o.id))} * var(--rh))"><i class="h l"></i><span dir="auto">${lab(o)}</span><i class="h r"></i></div>`).join('');
     hsp.innerHTML = ed.speeds.map((s) => `<div class="xb sp ${s.rate < 1 ? 'slow' : 'fast'} ${s.ramp ? 'ramp' : ''} ${this.sel(ed, 'sp') === s ? 'sel' : ''}" data-xb="sp:${s.id}" style="left:${pc(s.from)};width:${wd(s.from, s.to)}"><i class="h l"></i><span>${s.ramp ? '∿ ' : ''}${s.rate}×</span><i class="h r"></i></div>`).join('') + (typeof EdFx !== 'undefined' ? EdFx.marks(ed, pc) : '');
     $$('.xb', hov.parentElement.parentElement.parentElement).forEach((b) => (b.onmousedown = (e) => this.drag(ed, e, b)));
@@ -353,6 +390,31 @@ const EdLayers = {
     window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
   },
 
+  // ---------- keyframes: an item moves, grows, turns and fades from key to key ----------
+  props(o, t) {
+    const kf = o.kf && o.kf.length ? o.kf : null, d = { x: o.x, y: o.y, size: o.size || 0.08, rot: Number(o.rot) || 0, op: o.op == null ? 1 : o.op };
+    if (!kf) return d;
+    const at = (k, def) => LookMath.kfAt(kf, t, k, def);
+    return { x: at('x', d.x), y: at('y', d.y), size: at('size', d.size), rot: at('rot', d.rot), op: at('op', d.op) };
+  },
+  kfMax(o) { return Math.max(o.size || 0.08, ...(o.kf || []).map((k) => k.size || 0.08)); },
+  now() { const v = $('#ed-video'); return v ? v.currentTime || 0 : 0; },
+  /** the item's own values become what it shows now (so a slider or a drag starts from there) */
+  kfSync(o) { if (!o.kf || !o.kf.length) return; Object.assign(o, this.props(o, this.now())); },
+  /** a key at this moment with the item's values (one close by is replaced) */
+  kfSet(o, t = this.now()) {
+    if (!o.kf) o.kf = [];
+    const v = { t: +t.toFixed(3), x: o.x, y: o.y, size: o.size || 0.08, rot: Number(o.rot) || 0, op: o.op == null ? 1 : o.op };
+    const i = o.kf.findIndex((k) => Math.abs(k.t - t) < 0.06); if (i >= 0) o.kf[i] = v; else o.kf.push(v);
+    o.kf.sort((a, b) => a.t - b.t);
+  },
+  ctlKf(o) {
+    const L = o.kf || [];
+    return `<div class="ol-grp"><h5>${LL('حركة عبر الزمن', 'Motion (keyframes)')}</h5>
+      <div class="ol-chips"><button type="button" class="ol-chip kf-add" data-kfadd>◆ ${LL('أضف نقطة هنا', 'Add a key here')}</button>${L.length ? `<button type="button" class="ol-chip" data-kfclr>${LL('امسح الحركة', 'Clear motion')}</button>` : ''}</div>
+      ${L.length ? `<div class="kf-list">${L.map((k, i) => `<span class="kf-chip"><button type="button" data-kfgo="${i}" class="num" dir="ltr">◆ ${fmtTime(k.t)}<small>.${String(Math.floor((k.t % 1) * 10))}</small></button><button type="button" data-kfdel="${i}" title="${t('del')}">✕</button></span>`).join('')}</div>` : ''}
+      <p class="hint" style="margin:0">${L.length > 1 ? LL('اذهب لأي وقت ثم حرّك العنصر أو غيّر حجمه أو دورانه أو شفافيته: تُضاف نقطة وحدها ويتحرك بينها بسلاسة.', 'Go to any moment and move, resize, turn or fade the item: a key is added by itself and it glides between them.') : LL('أضف نقطة، ثم اذهب لوقت آخر وحرّك العنصر: سيتحرك من مكان لآخر.', 'Add a key, then go to another moment and move the item: it will travel between them.')}</p></div>`;
+  },
   // ---------- the player: items drawn on the picture, moved with the mouse ----------
   paint(ed, force) {
     const layer = $('#ed-ovl'), v = $('#ed-video'); if (!layer || !v || !ed.info) return;
@@ -365,15 +427,23 @@ const EdLayers = {
       if (o.kind === 'text' && !String(o.text || '').trim() && o !== sel) continue;
       seen.add(o.id);
       let el = layer.querySelector(`[data-ov="${o.id}"]`);
-      if (!el) { el = document.createElement('div'); el.className = 'ov'; el.dataset.ov = o.id; el.innerHTML = '<canvas></canvas><i class="rz"></i>'; layer.appendChild(el); this.bindItem(ed, el); }
-      const { x: _x, y: _y, from: _f, to: _t, id: _i, anim: _a, aout: _o, ...vis } = o, key = JSON.stringify([vis, Math.round(r.height * dpr)]);
+      if (!el) { el = document.createElement('div'); el.className = 'ov'; el.dataset.ov = o.id; el.innerHTML = o.kind === 'gif' ? '<img alt="" draggable="false"><i class="rz"></i>' : '<canvas></canvas><i class="rz"></i>'; layer.appendChild(el); this.bindItem(ed, el); }
+      const kf = o.kf && o.kf.length ? o.kf : null, P = this.props(o, t0), base = kf ? this.kfMax(o) : P.size;
+      const { x: _x, y: _y, from: _f, to: _t, id: _i, anim: _a, aout: _o, kf: _k, ...vis } = o, key = JSON.stringify([vis, kf ? base : 0, Math.round(r.height * dpr)]);
       if (force || el._key !== key) {
-        el._key = key; const c = elCanvas({ ...o, text: o.kind === 'text' && !String(o.text || '').trim() ? t('text_ph') : o.text }, r.height * dpr, () => { el._key = ''; this.paint(ed, false); }), cv = el.firstChild;
-        cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); cv.style.width = c.width / dpr + 'px'; cv.style.height = c.height / dpr + 'px';
+        el._key = key;
+        if (o.kind === 'gif') { const im = el.firstChild; if (im.getAttribute('src') !== o.src) im.src = o.src; const h = base * r.height * 2; im.style.height = h + 'px'; im.style.width = h * (o.gw || 1) / (o.gh || 1) + 'px'; }
+        else {
+          const c = elCanvas({ ...o, size: base, ...(kf ? { rot: 0, op: 1 } : {}), text: o.kind === 'text' && !String(o.text || '').trim() ? t('text_ph') : o.text }, r.height * dpr, () => { el._key = ''; this.paint(ed, false); }), cv = el.firstChild;
+          cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); cv.style.width = c.width / dpr + 'px'; cv.style.height = c.height / dpr + 'px';
+        }
       }
       const a = on ? elAnim(o, t0) : { op: 0.35, k: 1, dx: 0, dy: 0 };
-      el.style.left = (r.left - sb.left + (o.x + a.dx) * r.width) + 'px'; el.style.top = (r.top - sb.top + (o.y + a.dy) * r.height) + 'px';
-      el.style.opacity = a.op; el.style.transform = `translate(-50%,-50%) scale(${a.k})`;
+      // keyframes (or a GIF): size, turn and see-through are done here; a drawn sticker already has them in its picture
+      const live = kf || o.kind === 'gif', k = a.k * (kf ? P.size / base : 1), rot = live ? P.rot : 0, op = a.op * (live ? P.op : 1);
+      el.style.left = (r.left - sb.left + (P.x + a.dx) * r.width) + 'px'; el.style.top = (r.top - sb.top + (P.y + a.dy) * r.height) + 'px';
+      el.style.opacity = op; el.style.transform = `translate(-50%,-50%) scale(${k})${rot ? ` rotate(${rot}deg)` : ''}`;
+      el.classList.toggle('haskf', !!kf);
       el.classList.toggle('sel', o === sel); el.classList.toggle('ghost', !on);
     }
     layer.querySelectorAll('.ov').forEach((el) => { if (!seen.has(Number(el.dataset.ov))) el.remove(); });
@@ -383,6 +453,7 @@ const EdLayers = {
       if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
       const o = ed.ovs.find((q) => q.id === Number(el.dataset.ov)); if (!o) return;
       if (this.sel(ed, 'ov') !== o) this.select(ed, 'ov', o.id);
+      this.kfSync(o);
       const r = ed.videoRect(), x0 = e.clientX, y0 = e.clientY, ox = o.x, oy = o.y, s0 = o.size, rz = e.target.classList.contains('rz');
       const cx = r.left + ox * r.width, cy = r.top + oy * r.height, d0 = Math.hypot(x0 - cx, y0 - cy) || 1;
       const guide = $('#ed-guides');
@@ -393,6 +464,7 @@ const EdLayers = {
           const snapX = Math.abs(nx - 0.5) < 0.012, snapY = Math.abs(ny - 0.5) < 0.015; if (snapX) nx = 0.5; if (snapY) ny = 0.5;
           o.x = nx; o.y = ny; if (guide) { guide.classList.toggle('vx', snapX); guide.classList.toggle('hy', snapY); }
         }
+        if (o.kf && o.kf.length) this.kfSet(o);
         this.paint(ed, rz);
       };
       const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); if (guide) guide.className = 'guides'; this.lanes(ed); };
@@ -417,8 +489,11 @@ const EdLayers = {
     const H = ed.info.height || $('#ed-video').videoHeight || 1080;
     for (const o of ed.ovs) if (o.kind === 'image') { const im = elImage(o.src); if (!im.complete) await new Promise((r) => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }); }
     return ed.ovs.filter((o) => (o.kind !== 'text' || String(o.text || '').trim()) && o.to - o.from > 0.05).map((o) => {
-      const c = elCanvas(o, H);
-      return { png: c.toDataURL('image/png'), w: c.width, h: c.height, x: o.x, y: o.y, start: o.from, end: o.to, anim: o.anim, aout: o.aout || ((o.anim || 'pop') === 'none' ? 'none' : 'fade') };
+      const kf = o.kf && o.kf.length ? o.kf.map((k) => ({ ...k })) : null, base = kf ? this.kfMax(o) : (o.size || 0.08);
+      const common = { x: o.x, y: o.y, start: o.from, end: o.to, anim: o.anim, aout: o.aout || ((o.anim || 'pop') === 'none' ? 'none' : 'fade'), kf, kbase: base };
+      if (o.kind === 'gif') { const ev = (n) => Math.max(2, Math.round(n / 2) * 2), h = ev(base * H * 2), w = ev(h * (o.gw || 1) / (o.gh || 1)); return { ...common, gif: o.src, w, h, rot: Number(o.rot) || 0, op: o.op == null ? 1 : o.op }; }
+      const c = elCanvas({ ...o, size: base, ...(kf ? { rot: 0, op: 1 } : {}) }, H);
+      return { ...common, png: c.toDataURL('image/png'), w: c.width, h: c.height };
     });
   }
 };

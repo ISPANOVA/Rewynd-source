@@ -56,9 +56,40 @@
     bell: { d: 2.2, e: '0.35*sin(2*PI*880*t)*exp(-2.2*t)+0.2*sin(2*PI*2217*t)*exp(-3*t)+0.12*sin(2*PI*1320*t)*exp(-2.6*t)', js: (t) => 0.35 * Math.sin(2 * Math.PI * 880 * t) * Math.exp(-2.2 * t) + 0.2 * Math.sin(2 * Math.PI * 2217 * t) * Math.exp(-3 * t) + 0.12 * Math.sin(2 * Math.PI * 1320 * t) * Math.exp(-2.6 * t) },
     kick: { d: 0.5, e: '0.95*sin(2*PI*(50+130*exp(-25*t))*t)*exp(-7*t)', js: (t) => 0.95 * Math.sin(2 * Math.PI * (50 + 130 * Math.exp(-25 * t)) * t) * Math.exp(-7 * t) },
     fail: { d: 1.6, e: '0.3*(sin(2*PI*(311-18*floor(t*2.5))*t)+0.5*sin(4*PI*(311-18*floor(t*2.5))*t))*exp(-0.8*t)', f: ',lowpass=f=2500', lp: 2500, js: (t) => { const f = 311 - 18 * Math.floor(t * 2.5); return 0.3 * (Math.sin(2 * Math.PI * f * t) + 0.5 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-0.8 * t); } },
+    // Arabic-style sounds, made here from plain waves (no recordings)
+    doum: { d: 0.6, e: '0.9*sin(2*PI*(70+60*exp(-18*t))*t)*exp(-6*t)', js: (t) => 0.9 * Math.sin(2 * Math.PI * (70 + 60 * Math.exp(-18 * t)) * t) * Math.exp(-6 * t) },
+    tek: { d: 0.25, e: '0.6*sin(2*PI*820*t)*exp(-38*t)+0.3*sin(2*PI*1630*t)*exp(-45*t)', js: (t) => 0.6 * Math.sin(2 * Math.PI * 820 * t) * Math.exp(-38 * t) + 0.3 * Math.sin(2 * Math.PI * 1630 * t) * Math.exp(-45 * t) },
+    darbuka: { d: 1.2, e: '0.85*sin(2*PI*(70+60*exp(-18*t))*t)*exp(-6*t)+0.5*sin(2*PI*820*(t-0.3))*exp(-38*(t-0.3))*gte(t,0.3)+0.5*sin(2*PI*820*(t-0.45))*exp(-38*(t-0.45))*gte(t,0.45)+0.75*sin(2*PI*(70+60*exp(-18*(t-0.6)))*(t-0.6))*exp(-6*(t-0.6))*gte(t,0.6)',
+      js: (t) => { const D = (x) => (x < 0 ? 0 : Math.sin(2 * Math.PI * (70 + 60 * Math.exp(-18 * x)) * x) * Math.exp(-6 * x)), K = (x) => (x < 0 ? 0 : Math.sin(2 * Math.PI * 820 * x) * Math.exp(-38 * x)); return 0.85 * D(t) + 0.5 * K(t - 0.3) + 0.5 * K(t - 0.45) + 0.75 * D(t - 0.6); } },
+    oud: { d: 1.6, e: '0.4*(sin(2*PI*196*t)+0.5*sin(2*PI*392*t)*exp(-2*t)+0.3*sin(2*PI*588*t)*exp(-4*t)+0.15*sin(2*PI*784*t)*exp(-6*t))*exp(-2.6*t)*min(1,t*300)',
+      js: (t) => 0.4 * (Math.sin(2 * Math.PI * 196 * t) + 0.5 * Math.sin(2 * Math.PI * 392 * t) * Math.exp(-2 * t) + 0.3 * Math.sin(2 * Math.PI * 588 * t) * Math.exp(-4 * t) + 0.15 * Math.sin(2 * Math.PI * 784 * t) * Math.exp(-6 * t)) * Math.exp(-2.6 * t) * Math.min(1, t * 300) },
+    mizmar: { d: 1.6, e: '0.22*(sgn(sin(2*PI*(293.7+(311.1-293.7)*gte(t,0.4)+(370-311.1)*gte(t,0.8)+(392-370)*gte(t,1.2))*t+0.6*sin(2*PI*6*t)))+0.6*sin(2*PI*2*(293.7+(311.1-293.7)*gte(t,0.4)+(370-311.1)*gte(t,0.8)+(392-370)*gte(t,1.2))*t))*min(1,t*30)*min(1,(1.6-t)*10)',
+      f: ',lowpass=f=2800', lp: 2800, js: (t) => { const f = 293.7 + (311.1 - 293.7) * (t >= 0.4) + (370 - 311.1) * (t >= 0.8) + (392 - 370) * (t >= 1.2); return 0.22 * (Math.sign(Math.sin(2 * Math.PI * f * t + 0.6 * Math.sin(2 * Math.PI * 6 * t))) + 0.6 * Math.sin(2 * Math.PI * 2 * f * t)) * Math.min(1, t * 30) * Math.min(1, (1.6 - t) * 10); } },
+    trill: { d: 1.8, e: '0.3*sin(2*PI*1150*t+25*sin(2*PI*14*t))*min(1,t*12)*min(1,(1.8-t)*6)', js: (t) => 0.3 * Math.sin(2 * Math.PI * 1150 * t + 25 * Math.sin(2 * Math.PI * 14 * t)) * Math.min(1, t * 12) * Math.min(1, (1.8 - t) * 6) },
+  };
+  /** a value of a keyframed item at time t (eased between keyframes) — the export builds the same curve (library.js kfExpr) */
+  const ease = (p) => p * p * (3 - 2 * p);
+  function kfAt(list, t, key, def) {
+    if (!list || !list.length) return def;
+    if (t <= list[0].t) return list[0][key] ?? def;
+    for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i]; if (t <= b.t) { const p = (t - a.t) / Math.max(1e-6, b.t - a.t); return (a[key] ?? def) + ((b[key] ?? def) - (a[key] ?? def)) * ease(p); } }
+    return list[list.length - 1][key] ?? def;
+  }
+  // animated captions, word by word (the editor's preview draws the same with HTML, the export writes an .ass file)
+  // font: one of the fonts shipped with the app. colours #RRGGBB. act: the word being said. past / next: the others.
+  const CAPS = {
+    classic: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 3 },
+    yellow: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 3, act: { col: '#ffd400' } },
+    pop: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 3, act: { col: '#39ff6a', k: 1.22 } },
+    karaoke: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 3, act: { col: '#ffd400' }, next: '#b4b4b4' },
+    one: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 4, one: true, size: 1.45, act: { pop: true } },
+    box: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 3, act: { box: '#ff3b6b' } },
+    neon: { font: 'IBM Plex Sans Arabic', col: '#d9f6ff', ol: '#3bd1ff', olw: 2, glow: 1, act: { col: '#ffffff', k: 1.12 } },
+    gold: { font: 'Amiri', col: '#ffd27a', ol: '#3a2600', olw: 3, size: 1.6, act: { col: '#ffffff' } },
+    clean: { font: 'IBM Plex Sans Arabic', col: '#ffffff', ol: '#000000', olw: 0, shadow: 1, act: { col: '#ffd400' } },
   };
   // joins between kept parts (ffmpeg xfade names)
   const TRANS = ['none', 'fade', 'fadeblack', 'fadewhite', 'dissolve', 'slideleft', 'slideright', 'slideup', 'wipeleft', 'circleopen', 'radial', 'zoomin', 'pixelize', 'hblur'];
-  root.LookMath = { FILTERS, matrix, isId, curve, curveActive, curvePts, SFX, TRANS, num };
+  root.LookMath = { FILTERS, matrix, isId, curve, curveActive, curvePts, SFX, TRANS, num, kfAt, CAPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.LookMath;
 })(typeof window !== 'undefined' ? window : globalThis);

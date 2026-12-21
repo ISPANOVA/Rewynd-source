@@ -104,7 +104,7 @@ async function achInvite(box) {
     box.className = 'inv-card';
     box.innerHTML = `<div class="inv-ic">${achMedal('invite_1', 'silver', 54)}</div>
       <div class="inv-main"><b>${AL('ادعُ صديقك', 'Invite a friend')}</b>
-        <span>${AL(`أرسل له الرابط. عندما ينشئ حسابًا ويدخل كودك، يحصل كل منكما على ${r.xp} نقطة وشارة.`, `Send them the link. When they sign up and enter your code, you both get ${r.xp} points and a badge.`)}</span>
+        <span>${r.proDays ? AL(`أرسل له الرابط. عندما ينشئ حسابًا ويدخل كودك، يحصل كل منكما على <b>أسبوع مجاني من Qumrh Pro</b> و${r.xp} نقطة وشارة.`, `Send them the link. When they sign up and enter your code, you both get <b>a free week of Qumrh Pro</b>, ${r.xp} points and a badge.`) : AL(`أرسل له الرابط. عندما ينشئ حسابًا ويدخل كودك، يحصل كل منكما على ${r.xp} نقطة وشارة.`, `Send them the link. When they sign up and enter your code, you both get ${r.xp} points and a badge.`)}${r.proMax ? `<small class="inv-max">${AL(`(أسبوع Pro لك عن كل صديق، حتى ${r.proMax} أصدقاء)`, `(a Pro week for you for each friend, up to ${r.proMax})`)}</small>` : ''}</span>
         <div class="inv-row"><code class="inv-code" dir="ltr">${esc(r.code)}</code><input class="inv-link" dir="ltr" readonly value="${esc(r.link)}"><button class="btn sm brass" id="inv-copy">${AL('انسخ الرابط', 'Copy link')}</button></div>
         <em class="inv-n">${r.count ? AL(`دعوت <b class="num">${nfmt(r.count)}</b> ${r.count === 1 ? 'صديقًا' : 'أصدقاء'}`, `You invited <b class="num">${nfmt(r.count)}</b> ${r.count === 1 ? 'friend' : 'friends'}`) : AL('لم تدعُ أحدًا بعد', 'You haven’t invited anyone yet')}${r.invitedBy ? ` · ${AL('انضممت بدعوة من', 'You were invited by')} <b dir="auto">${esc(r.invitedBy.name)}</b>` : ''}</em>
         ${r.canEnter ? `<div class="inv-enter"><span>${AL('دعاك صديق؟ أدخل كوده:', 'A friend invited you? Enter their code:')}</span><input id="inv-in" dir="ltr" maxlength="12" placeholder="ABC123" autocomplete="off" spellcheck="false"><button class="btn sm" id="inv-go">${AL('تأكيد', 'Confirm')}</button></div>` : ''}
@@ -118,7 +118,8 @@ async function achInvite(box) {
         $('#inv-go', box).disabled = true;
         try {
           const x = await call('cm:api', 'POST', '/api/s/me/invite', { code });
-          flash(AL(`تم! حصلت أنت و${x.from.name} على ${x.xp} نقطة`, `Done! You and ${x.from.name} got ${x.xp} points`), 3500);
+          flash(x.proDays ? AL(`تم! حصلت أنت و${x.from.name} على أسبوع Pro و${x.xp} نقطة`, `Done! You and ${x.from.name} got a Pro week and ${x.xp} points`) : AL(`تم! حصلت أنت و${x.from.name} على ${x.xp} نقطة`, `Done! You and ${x.from.name} got ${x.xp} points`), 3500);
+          if (x.proDays && typeof proLoad === 'function') proLoad(true).then(() => { if (typeof renderStatus === 'function') renderStatus(); });
           r = await call('cm:api', 'GET', '/api/s/me/invite'); paint(); if (typeof achPoll === 'function') achPoll();
         } catch (e) {
           const m = String(e.message || '');

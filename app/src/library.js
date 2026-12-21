@@ -96,9 +96,9 @@ async function probe(file) {
   } catch { return { duration: 0, tracks: [], fps: 60 }; }
 }
 
-async function thumb(file) {
+async function thumb(file, as) {
   fs.mkdirSync(thumbsDir(), { recursive: true });
-  const out = path.join(thumbsDir(), path.basename(file) + '.jpg');
+  const out = path.join(thumbsDir(), (as || path.basename(file)) + '.jpg');
   if (bin.has(out)) return out;
   if (/\.png$/i.test(file)) {
     await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vf', 'scale=384:-2', out], { timeout: 15000 });
@@ -112,24 +112,30 @@ const safeDir = (g) => String(g || 'Desktop').replace(/[\\/:*?"<>|.]/g, '').trim
 async function register(info) {
   let file = info.file;
   const s = settings.load();
-  // one folder per game (made at save time; edits stay next to their original)
-  if (s.organizeByGame && path.dirname(file) === path.resolve(s.clipsDir) && info.source !== 'edit' && info.source !== 'compress') {
-    const dir = path.join(s.clipsDir, safeDir(info.game));
-    try {
-      fs.mkdirSync(dir, { recursive: true });
-      const to = path.join(dir, path.basename(file));
-      for (let i = 0; i < 5; i++) { try { fs.renameSync(file, to); file = to; break; } catch { await new Promise((r) => setTimeout(r, 300)); } }
-    } catch {}
+  // 1.4.4: a new clip arrives under its unfinished ".part" name: its details and picture are made first, then it moves to its
+  // final place (game folder, length in the name) in ONE step — the library never shows it half-ready or moving
+  const part = /\.part$/i.test(file), real = info.final || (part ? file.replace(/\.part$/i, '') : file);
+  let dir = path.dirname(real), base = path.basename(real);
+  if (s.organizeByGame && path.resolve(dir) === path.resolve(s.clipsDir) && info.source !== 'edit' && info.source !== 'compress') {
+    const gd = path.join(s.clipsDir, safeDir(info.game));
+    try { fs.mkdirSync(gd, { recursive: true }); dir = gd; } catch {}
   }
-  let p = /\.png$/i.test(file) ? { duration: 0, tracks: [] } : await probe(file);
+  const p = /\.png$/i.test(real) ? { duration: 0, tracks: [] } : await probe(file);
   // smart name: "Game 2026-11-21 18-13-05 (1m05s).mp4" -> the length is in the name too
-  if (p.duration && ['hotkey', 'voice', 'phone', 'recording', 'overlay', 'kill'].includes(info.source) && !/\(\d+m?\d*s?\)\.mp4$/i.test(file)) {
+  if (p.duration && ['hotkey', 'voice', 'phone', 'recording', 'overlay', 'kill'].includes(info.source) && !/\(\d+m?\d*s?\)\.mp4$/i.test(base)) {
     const d = Math.round(p.duration), lab = d >= 60 ? `${Math.floor(d / 60)}m${d % 60 ? String(d % 60).padStart(2, '0') + 's' : ''}` : `${d}s`;
-    const to = file.replace(/\.mp4$/i, ` (${lab}).mp4`);
-    if (!fs.existsSync(to)) for (let i = 0; i < 5; i++) { try { fs.renameSync(file, to); file = to; break; } catch { await new Promise((r) => setTimeout(r, 300)); } }
+    base = base.replace(/\.mp4$/i, ` (${lab}).mp4`);
+  }
+  let to = path.join(dir, base);
+  if (to !== file && fs.existsSync(to)) { const ext = path.extname(base), st = base.slice(0, -ext.length); for (let i = 2; i < 50 && fs.existsSync(to); i++) to = path.join(dir, `${st} (${i})${ext}`); }
+  const t = await thumb(file, path.basename(to));
+  if (to !== file) {
+    let moved = false;
+    for (let i = 0; i < 8 && !moved; i++) { try { fs.renameSync(file, to); moved = true; } catch { await new Promise((r) => setTimeout(r, 300)); } }
+    if (!moved && part) { try { fs.copyFileSync(file, to); fs.unlinkSync(file); moved = true; } catch {} }
+    if (moved) file = to;
   }
   const name = path.basename(file);
-  const t = await thumb(file);
   const entry = update(name, { game: info.game, source: info.source, created: Date.now(), ...p, thumb: t, ...(info.facecam ? { facecam: info.facecam } : {}) });
   enforceLimit().catch(() => {}); cleanup().catch(() => {});
   return { name, file, ...entry };
@@ -475,38 +481,131 @@ function punchExpr(list, fps) {
   const t = `(in/${fps.toFixed(3)})`;
   return list.map((T) => `if(between(${t},${f3(T)},${f3(T + 0.07)}),(${t}-${f3(T)})/0.07,if(between(${t},${f3(T + 0.07)},${f3(T + 0.55)}),pow(1-(${t}-${f3(T + 0.07)})/0.48,2),0))`).join('+');
 }
-/** text / stickers drawn in the app (PNG, any language and emoji) laid on the picture with their entry animation */
+/** A keyframed value as an ffmpeg expression of time T: eased between the keys (the same curve as lookmath.js kfAt). */
+function kfExpr(list, key, def, T = 't', map = (v) => v) {
+  const v = (k) => f3(map(k[key] ?? def));
+  if (!list || !list.length) return f3(map(def));
+  let e = v(list[list.length - 1]);
+  for (let i = list.length - 1; i >= 1; i--) {
+    const a = list[i - 1], b = list[i], d = Math.max(0.001, b.t - a.t), P = `((${T}-${f3(a.t)})/${f3(d)})`;
+    e = `if(lte(${T},${f3(b.t)}),${v(a)}+(${v(b)}-${v(a)})*${P}*${P}*(3-2*${P}),${e})`;
+  }
+  return `if(lte(${T},${f3(list[0].t)}),${v(list[0])},${e})`;
+}
+/** text / stickers / shapes / pictures drawn in the app (PNG, any language and emoji) and GIF stickers, laid on the picture
+ *  with their way in and out, and — when they have keyframes — moving, growing, turning and fading over time. */
 function overlayFilters(fc, args, job, v, list, W, H, cr, start, dur, next) {
   list.forEach((o, i) => {
-    const f = path.join(job, `ov${i}.png`);
-    try { fs.writeFileSync(f, Buffer.from(String(o.png || '').replace(/^data:image\/png;base64,/, ''), 'base64')); } catch { return; }
     const idx = args.filter((a) => a === '-i').length;
-    args.push('-loop', '1', '-framerate', '30', '-t', f3(dur + 0.5), '-i', f);
+    if (o.gifFile) args.push('-ignore_loop', '0', '-t', f3(dur + 0.5), '-i', o.gifFile);
+    else {
+      const f = path.join(job, `ov${i}.png`);
+      try { fs.writeFileSync(f, Buffer.from(String(o.png || '').replace(/^data:image\/png;base64,/, ''), 'base64')); } catch { return; }
+      args.push('-loop', '1', '-framerate', '30', '-t', f3(dur + 0.5), '-i', f);
+    }
     const S = Math.max(0, (o.start ?? 0) - start), E = Math.min(dur, (o.end ?? dur) - start); if (E - S < 0.05) { fc.push(`[${idx}:v]nullsink`); return; }
     const w = Math.max(2, Math.round(o.w || 100)), h = Math.max(2, Math.round(o.h || 50));
-    const cx = (cr ? ((o.x ?? 0.5) - cr.x) / cr.w : (o.x ?? 0.5)) * W, cy = (cr ? ((o.y ?? 0.5) - cr.y) / cr.h : (o.y ?? 0.5)) * H;
-    const X = Math.round(cx - w / 2), Y = Math.round(cy - h / 2);
+    const mx = (x) => (cr ? (x - cr.x) / cr.w : x) * W, my = (y) => (cr ? (y - cr.y) / cr.h : y) * H;
+    const kf = (o.kf || []).map((k) => ({ ...k, t: Number(k.t) - start })).sort((a, b) => a.t - b.t);
     const P = (d) => `min(1,max(0,(t-${f3(S)})/${d}))`, Q = (d) => `min(1,max(0,(t-${f3(E - d)})/${d}))`, an = o.anim || 'pop', ao = o.aout || (an === 'none' ? 'none' : 'fade'), L = E - S;
     // the same maths as the editor (edlayers.js elAnim): size, place and fade over time
     const ks = [];
     if (an === 'pop') ks.push(`(0.55+0.45*(1-pow(1-${P(0.28)},3))+0.08*sin(PI*${P(0.28)}))`);
     if (an === 'zoom') ks.push(`(1+0.6*pow(1-${P(0.35)},3))`);
     if (ao === 'shrink') ks.push(`(1-0.5*pow(${Q(0.3)},2))`);
+    const sMax = kf.length ? Number(o.kbase) || Math.max(...kf.map((k) => Number(k.size) || 0.08)) : 0;
+    if (kf.length && kf.some((k) => Math.abs((Number(k.size) || 0.08) - sMax) > 1e-4)) ks.push(`(${kfExpr(kf, 'size', 0.08)}/${f3(sMax)})`);
     const big = an === 'zoom' ? 1.65 : an === 'pop' ? 1.1 : 1;
-    const chain = ['format=rgba'];
-    if (ks.length) chain.push(`scale=w='max(2,iw*${ks.join('*')})':h=-1:eval=frame`, `pad=w=${Math.ceil(w * big)}:h=${Math.ceil(h * big)}:x=(ow-iw)/2:y=(oh-ih)/2:color=0x00000000:eval=frame`);
+    const rotK = kf.length && kf.some((k) => Math.abs(Number(k.rot) || 0) > 0.1), opK = kf.length && kf.some((k) => (k.op ?? 1) < 0.999);
+    const rotS = o.gifFile && Math.abs(Number(o.rot) || 0) > 0.1 ? Number(o.rot) : 0, opS = o.gifFile ? Math.max(0.05, Math.min(1, o.op ?? 1)) : 1;
+    const chain = [];
+    if (o.gifFile) chain.push(`scale=${w}:${h}:flags=bicubic`);
+    chain.push('format=rgba');
+    let bw = w, bh = h;
+    if (ks.length) { bw = Math.ceil(w * big); bh = Math.ceil(h * big); chain.push(`scale=w='max(2,iw*${ks.join('*')})':h=-1:eval=frame`, `pad=w=${bw}:h=${bh}:x=(ow-iw)/2:y=(oh-ih)/2:color=0x00000000:eval=frame`); }
+    if (rotK || rotS) { const D = Math.ceil(Math.hypot(bw, bh)) + 2; chain.push(`rotate=a='${rotK ? kfExpr(kf, 'rot', 0) : f3(rotS)}*PI/180':c=none:ow=${D}:oh=${D}`); bw = D; bh = D; }
+    if (opK) chain.push(`geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(${kfExpr(kf, 'op', 1, 'T')})'`);
+    else if (opS < 0.999) chain.push(`colorchannelmixer=aa=${f3(opS)}`);
     if (an !== 'none') chain.push(`fade=t=in:st=${f3(S)}:d=${f3(Math.min(0.25, L / 3))}:alpha=1`);
     if (ao !== 'none') { const fo = Math.min(0.3, L / 3); chain.push(`fade=t=out:st=${f3(E - fo)}:d=${f3(fo)}:alpha=1`); }
     const lab = `[ovs${i}]`, o2 = next();
     fc.push(`[${idx}:v]${chain.join(',')}${lab}`);
-    const bx = ks.length ? Math.round(cx - w * big / 2) : X, by = ks.length ? Math.round(cy - h * big / 2) : Y;
-    const dx = an === 'side' ? `${Math.round(W * 0.08)}*pow(1-${P(0.4)},3)` : '';
-    const dy = [an === 'slide' ? `${Math.round(H * 0.06)}*pow(1-${P(0.4)},3)` : '', an === 'drop' ? `-${Math.round(H * 0.08)}*pow(1-${P(0.4)},3)` : '', ao === 'down' ? `${Math.round(H * 0.06)}*pow(${Q(0.35)},2)` : ''].filter(Boolean).join('+');
-    const ox = dx ? `'${bx}+${dx}'` : bx, oy = dy ? `'${by}+${dy}'` : by;
+    // where its middle is (keyframes move it), then the way-in offsets
+    const cxE = kf.length ? kfExpr(kf, 'x', 0.5, 't', mx) : f3(mx(o.x ?? 0.5)), cyE = kf.length ? kfExpr(kf, 'y', 0.5, 't', my) : f3(my(o.y ?? 0.5));
+    const dx = an === 'side' ? `+${Math.round(W * 0.08)}*pow(1-${P(0.4)},3)` : '';
+    const dy = [an === 'slide' ? `+${Math.round(H * 0.06)}*pow(1-${P(0.4)},3)` : '', an === 'drop' ? `-${Math.round(H * 0.08)}*pow(1-${P(0.4)},3)` : '', ao === 'down' ? `+${Math.round(H * 0.06)}*pow(${Q(0.35)},2)` : ''].join('');
+    const ox = kf.length || dx ? `'${cxE}-${(bw / 2).toFixed(1)}${dx}'` : Math.round(mx(o.x ?? 0.5) - bw / 2), oy = kf.length || dy ? `'${cyE}-${(bh / 2).toFixed(1)}${dy}'` : Math.round(my(o.y ?? 0.5) - bh / 2);
     fc.push(`${v}${lab}overlay=x=${ox}:y=${oy}:shortest=1:enable='between(t,${f3(S)},${f3(E)})'${o2}`);
     v = o2;
   });
   return v;
+}
+/** time for an .ass file: h:mm:ss.cc */
+const assTime = (t) => { t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60; return `${h}:${String(m).padStart(2, '0')}:${sec.toFixed(2).padStart(5, '0')}`; };
+const assCol = (hex, a = 0) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || '') || [0, 'ffffff']; const n = m[1]; return `&H${a.toString(16).padStart(2, '0').toUpperCase()}${n.slice(4, 6)}${n.slice(2, 4)}${n.slice(0, 2)}`.toUpperCase(); };
+const assEsc = (x) => String(x || '').replace(/[{}\\]/g, '').replace(/\r?\n/g, ' ');
+/** 1.4.4 vertical video that follows the action: where things move in each moment (small grey frames, 6 a second;
+ *  the middle of what changed, the HUD at the top and bottom left out), smoothed so the frame glides. -> [{ t, x }] x = 0..1 */
+async function trackAction(file, start = 0, end = 0) {
+  const p = await probe(file), e0 = end || p.duration, dur = Math.max(0.2, e0 - start), FW = 96, FH = 54, FPS = 6;
+  const buf = await new Promise((res, rej) => {
+    const cp = require('child_process').spawn(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-ss', start.toFixed(3), '-t', dur.toFixed(3), '-i', file, '-an', '-vf', `fps=${FPS},scale=${FW}:${FH},format=gray`, '-f', 'rawvideo', 'pipe:1'], { windowsHide: true });
+    const parts = []; cp.stdout.on('data', (d) => parts.push(d)); cp.on('error', rej); cp.on('close', () => res(Buffer.concat(parts)));
+    setTimeout(() => { try { cp.kill(); } catch {} }, 180000);
+  });
+  const n = Math.floor(buf.length / (FW * FH)), out = []; let x = 0.5, prev = null;
+  const y0 = Math.round(FH * 0.12), y1 = Math.round(FH * 0.88);
+  for (let i = 0; i < n; i++) {
+    const f = buf.subarray(i * FW * FH, (i + 1) * FW * FH);
+    if (prev) {
+      let sum = 0, mom = 0;
+      for (let c = 0; c < FW; c++) { let e = 0; for (let r = y0; r < y1; r++) { const d = Math.abs(f[r * FW + c] - prev[r * FW + c]); if (d > 12) e += d; } sum += e; mom += e * (c + 0.5) / FW; }
+      const want = sum > FW * FH * 2 ? mom / sum : 0.5 * 0.1 + x * 0.9; // little movement: drift slowly back toward the middle
+      const step = Math.max(-0.06, Math.min(0.06, (want - x) * 0.35)); x = Math.min(1, Math.max(0, x + step));
+    }
+    prev = f; out.push({ t: +(start + i / FPS).toFixed(3), x: +x.toFixed(4) });
+  }
+  return out;
+}
+/** the words of a caption with their times: from speech recognition, or shared out by length when the text was edited */
+function capWords(c) {
+  const ws = Array.isArray(c.words) ? c.words.filter((w) => w && String(w.w || '').trim()) : [];
+  if (ws.length && ws.map((w) => String(w.w).trim()).join(' ') === String(c.text || '').trim().split(/\s+/).join(' ')) return ws.map((w) => ({ w: String(w.w).trim(), s: Number(w.s), e: Number(w.e) }));
+  const parts = String(c.text || '').trim().split(/\s+/).filter(Boolean), tot = parts.reduce((n, w) => n + w.length + 1, 0) || 1, out = [];
+  let t = c.start; for (const w of parts) { const d = (c.end - c.start) * (w.length + 1) / tot; out.push({ w, s: t, e: t + d }); t += d; }
+  return out;
+}
+/** animated captions, word by word, as an .ass file the subtitles filter draws (same looks as the editor, lookmath.js CAPS) */
+function writeAss(file, caps, st, Wo, Ho, vert) {
+  const S0 = LM.CAPS[st.style] || LM.CAPS.classic, sz = Math.max(0.5, Math.min(2.5, Number(st.size) || 1));
+  const fs0 = Math.round(Ho * (vert ? 0.042 : 0.062) * (S0.size || 1) * sz), pos = st.pos || 'bottom';
+  const al = pos === 'top' ? 8 : pos === 'mid' ? 5 : 2, mv = Math.round(Ho * (pos === 'mid' ? 0 : vert ? 0.16 : 0.08));
+  const head = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${Wo}\nPlayResY: ${Ho}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n`
+    + `Style: Q,${S0.font},${fs0},${assCol(S0.col)},${assCol(S0.col)},${assCol(S0.ol)},${assCol('#000000', 96)},1,0,0,0,100,100,0,0,1,${Math.round((S0.olw || 0) * fs0 / 40 * 10) / 10},${S0.shadow ? Math.max(1, Math.round(fs0 / 30)) : 0},${al},${Math.round(Wo * 0.06)},${Math.round(Wo * 0.06)},${mv},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+  const A = S0.act || {}, up = (w) => (st.upper ? w.toUpperCase() : w), glow = S0.glow ? `\\blur${Math.max(2, Math.round(fs0 / 10))}` : '';
+  const actTags = `${A.col ? `\\c${assCol(A.col)}` : ''}${A.k ? `\\fscx${Math.round(A.k * 100)}\\fscy${Math.round(A.k * 100)}` : ''}${A.box ? `\\3c${assCol(A.box)}\\bord${Math.max(4, Math.round(fs0 / 5))}` : ''}`;
+  const lines = [];
+  // a line never wraps (wrapping mixes up the order of Arabic words): long lines are shown a few words at a time
+  const maxCh = Math.max(8, Math.floor((vert ? 17 : 34) / sz / (S0.size || 1)));
+  const chunks = [];
+  for (const c of caps) {
+    const all = capWords(c); let cur = [];
+    for (const w of all) { const len = cur.reduce((n, x) => n + x.w.length + 1, 0); if (cur.length && len + w.w.length > maxCh) { chunks.push(cur); cur = []; } cur.push(w); }
+    if (cur.length) chunks.push(cur);
+    chunks.forEach((ch, k) => { if (!ch.c) { ch.c = c; } });
+    for (let k = chunks.length - 1; k >= 0 && chunks[k].c === c; k--) { const ch = chunks[k], nx = chunks[k + 1]; ch.start = ch === chunks.find((q) => q.c === c) ? c.start : ch[0].s; ch.end = nx && nx.c === c ? nx[0].s : c.end; }
+  }
+  for (const ws of chunks) {
+    const c = { start: ws.start, end: ws.end };
+    ws.forEach((w, i) => {
+      const s = i === 0 ? c.start : w.s, e = i < ws.length - 1 ? ws[i + 1].s : c.end; if (e - s < 0.02) return;
+      let txt;
+      if (S0.one) txt = `{${glow}${A.pop ? '\\fscx70\\fscy70\\t(0,110,\\fscx100\\fscy100)' : ''}}${assEsc(up(w.w))}`;
+      else txt = `{${glow}}` + ws.map((x, j) => (j === i ? `{${actTags}}${assEsc(up(x.w))}{\\r${glow ? `{${glow}}` : ''}}` : j > i && S0.next ? `{\\c${assCol(S0.next)}}${assEsc(up(x.w))}{\\r}` : assEsc(up(x.w)))).join(' ').replace(/\{\\r\{([^}]*)\}\}/g, '{\\r$1}');
+      lines.push(`Dialogue: 0,${assTime(s)},${assTime(e)},Q,,0,0,0,,${txt}`);
+    });
+  }
+  fs.writeFileSync(file, '\ufeff' + head + lines.join('\n') + '\n', 'utf8');
 }
 function srtTime(t) { t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = Math.floor(t) % 60, ms = Math.round((t % 1) * 1000) % 1000; const z = (n, k = 2) => String(n).padStart(k, '0'); return `${z(h)}:${z(m)}:${z(s)},${z(ms, 3)}`; }
 function writeSrt(file, cues, offset = 0, endLimit = Infinity) {
@@ -541,11 +640,11 @@ function lookActive(L) {
   const x = L.fx || {}, tf = L.tf || {};
   return !LM.isId(LM.matrix(L).m) || Math.abs(LM.matrix(L).con - 1) > 0.005 || LM.curveActive(L)
     || ['blur', 'vig', 'sharp', 'grain', 'pix', 'rgb', 'glow', 'bars'].some((k) => lnum(x[k], 0) > 0.01) || x.mirror
-    || Math.abs(lnum(tf.z, 1) - 1) > 0.005 || Math.abs(lnum(tf.x, 0)) > 0.005 || Math.abs(lnum(tf.y, 0)) > 0.005 || Math.abs(lnum(tf.rot, 0)) > 0.2 || tf.fh || tf.fv
+    || (tf.kf && tf.kf.length) || Math.abs(lnum(tf.z, 1) - 1) > 0.005 || Math.abs(lnum(tf.x, 0)) > 0.005 || Math.abs(lnum(tf.y, 0)) > 0.005 || Math.abs(lnum(tf.rot, 0)) > 0.2 || tf.fh || tf.fv
     || (L.ain && L.ain !== 'none') || (L.aout && L.aout !== 'none');
 }
 /** colour, effects and the picture's position (before anything is drawn on it). Pushes to the filter graph, returns the new label. */
-function lookGraph(fc, v, next, L, W, H) {
+function lookGraph(fc, v, next, L, W, H, fps = 60) {
   if (!L) return v;
   const x = L.fx || {}, tf = L.tf || {}, k = (n) => lnum(x[n], 0), ev = (n) => Math.max(2, Math.round(n / 2) * 2);
   const ch = [];
@@ -567,7 +666,15 @@ function lookGraph(fc, v, next, L, W, H) {
   }
   // position: flip, zoom, move, turn (what is outside the frame is black)
   const z = Math.min(4, Math.max(0.2, lnum(tf.z, 1))), rot = lnum(tf.rot, 0), px = Math.max(-1, Math.min(1, lnum(tf.x, 0))), py = Math.max(-1, Math.min(1, lnum(tf.y, 0)));
-  if (Math.abs(z - 1) > 0.005 || Math.abs(rot) > 0.2 || Math.abs(px) > 0.005 || Math.abs(py) > 0.005) {
+  const kf = (tf.kf || []).filter((k) => Number.isFinite(Number(k.t))).sort((a, b) => a.t - b.t);
+  if (kf.length) { // 1.4.4: the picture moves from key to key (zoom 1× and more, a still turn)
+    const T = `(in/${fps.toFixed(3)})`, cl = (k) => ({ ...k, z: Math.min(4, Math.max(1, lnum(k.z, 1))) });
+    const K = kf.map(cl), zE = kfExpr(K, 'z', 1, T), xE = kfExpr(K, 'x', 0, T), yE = kfExpr(K, 'y', 0, T);
+    const ch2 = [];
+    if (Math.abs(rot) > 0.2) ch2.push(`rotate=${f3(rot * Math.PI / 180)}:c=black`);
+    ch2.push(`fps=${fps.toFixed(3)}`, `zoompan=z='${zE}':x='iw/2-iw/zoom/2-(${xE})*iw/2/zoom':y='ih/2-ih/zoom/2-(${yE})*ih/2/zoom':d=1:s=${ev(W)}x${ev(H)}:fps=${fps.toFixed(3)}`);
+    o = next(); fc.push(`${v}${ch2.join(',')}${o}`); v = o;
+  } else if (Math.abs(z - 1) > 0.005 || Math.abs(rot) > 0.2 || Math.abs(px) > 0.005 || Math.abs(py) > 0.005) {
     const Wz = ev(W * z), Hz = ev(H * z), ch2 = [`scale=${Wz}:${Hz}`];
     let iw = Wz, ih = Hz;
     if (Math.abs(rot) > 0.2) { const D = ev(Math.ceil(Math.hypot(Wz, Hz))); ch2.push(`rotate=${f3(rot * Math.PI / 180)}:ow=${D}:oh=${D}:c=black`); iw = D; ih = D; }
@@ -630,6 +737,15 @@ function shakeExpr(list, fps) {
     y: list.map((x) => `ih*0.03*${k(x)}*${on(x)}*cos(${t}*43)`).join('+'),
   };
 }
+// 1.4.4: voice changer (on the microphone when it has its own track, else on the whole sound)
+const VOICE_FX = {
+  deep: 'aresample=48000,asetrate=37440,aresample=48000,atempo=1.2821',
+  high: 'aresample=48000,asetrate=67200,aresample=48000,atempo=0.7143',
+  robot: "afftfilt=real='hypot(re,im)*sin(0)':imag='hypot(re,im)*cos(0)':win_size=512:overlap=0.75",
+  radio: 'highpass=f=400,lowpass=f=3200,acompressor=threshold=0.1:ratio=6:makeup=2',
+  cave: 'aecho=0.8:0.9:500|900:0.4|0.25',
+  alien: 'aresample=48000,asetrate=60000,aresample=48000,atempo=0.8,aphaser=type=t:speed=2:decay=0.6',
+};
 async function exportClip(file, opts, onProgress) {
   const p = await probe(file);
   const start = Math.max(0, opts.start || 0), end = Math.min(p.duration || 1e9, opts.end || p.duration);
@@ -657,14 +773,16 @@ async function exportClip(file, opts, onProgress) {
   const moved = offs.some((x) => x !== 0);
   const shift = (i) => { const o = offs[i] || 0; return o > 0 ? `,adelay=${Math.round(o * 1000)}:all=1` : o < 0 ? `,atrim=start=${f3(-o)},asetpts=PTS-STARTPTS` : ''; };
   const look = opts.look || null, au = (look && look.au) || {};
-  const aEnh = !!(lnum(au.nr, 0) > 0.01 || au.voice || Math.abs(lnum(au.bass, 0)) > 0.1 || Math.abs(lnum(au.treble, 0)) > 0.1 || au.norm || lnum(au.echo, 0) > 0.01);
+  const aEnh = !!((au.voicefx && VOICE_FX[au.voicefx]) || lnum(au.nr, 0) > 0.01 || au.voice || Math.abs(lnum(au.bass, 0)) > 0.1 || Math.abs(lnum(au.treble, 0)) > 0.1 || au.norm || lnum(au.echo, 0) > 0.01);
+  const vfx = VOICE_FX[au.voicefx || ''] || '', micI = p.tracks.findIndex((n, i) => i > 0 && /^Micro(phone)?$/i.test(n || ''));
+  const voiceMic = !!(vfx && p.tracks.length > 1 && micI > 0);
   const aLook = look && ((look.vol != null && Math.abs(Number(look.vol) - 1) > 0.005) || Number(look.afin) > 0.01 || Number(look.afout) > 0.01 || aEnh);
   const tfx = (opts.tfx || []).map((x) => ({ ...x, s: Math.max(0, (Number(x.start) || 0) - start), e: Math.min(dur, (Number(x.end) || 0) - start) })).filter((x) => x.e - x.s > 0.03);
   const shakes = tfx.filter((x) => x.kind === 'shake');
   const music = (opts.music || []).filter((m) => m && m.file && fs.existsSync(m.file));
   const audioTouched = vols.some((v, i) => i > 0 && v !== 1) || vols[0] !== 1 || moved || sfx.length > 0 || !!aLook || music.length > 0;
   const had = isMarked(file), wm = opts.watermark !== false && !had && !proOn(); // every video that leaves Qumrh carries its mark (once) — not with Pro
-  const needsEncode = !!(lookActive(look) || tfx.length || wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || opts.targetMB || opts.height || opts.fps);
+  const needsEncode = !!(lookActive(look) || tfx.length || wm || cropF || vertical || retimed || punches.length || overlays.length || texts.length || blurs.length || caps.length || (opts.capTrack && opts.capTrack.states && opts.capTrack.states.length) || opts.targetMB || opts.height || opts.fps);
   const outDur = segsLen(segs);
   const gpu = /nvenc|amf|qsv/.test(opts.encoder || '');
   const job = jobDir();
@@ -679,7 +797,7 @@ async function exportClip(file, opts, onProgress) {
   const fc = []; let v = '[0:v]'; let n = 0;
   const next = () => `[v${++n}]`;
   if (cropF) { const o = next(); fc.push(`${v}${cropF}${o}`); v = o; }
-  if (lookActive(look)) v = lookGraph(fc, v, next, look, W, H); // 1.4.4: colour, filter, effects, position
+  if (lookActive(look)) v = lookGraph(fc, v, next, look.tf && look.tf.kf ? { ...look, tf: { ...look.tf, kf: look.tf.kf.map((k) => ({ ...k, t: Number(k.t) - start })) } } : look, W, H, Math.min(120, Math.max(10, p.fps || 60))); // 1.4.4: colour, filter, effects, position
   v = timedFx(fc, v, next, tfx.filter((x) => x.kind !== 'shake'), W, H);
   // 1) blur boxes (only during their time range)
   for (const b of blurs) {
@@ -728,6 +846,13 @@ async function exportClip(file, opts, onProgress) {
       let ch = Math.max(16, win.h * H), cw = ch * A; if (cw > W) { cw = W; ch = cw / A; } ch = Math.min(H, ch);
       const ev = (x) => Math.max(16, Math.floor(x / 2) * 2); cw = ev(Math.min(W, cw)); ch = ev(Math.min(H, ch));
       const cx = Math.round(Math.min(W - cw, Math.max(0, win.x * W + (win.w * W - cw) / 2))), cy = Math.round(Math.min(H - ch, Math.max(0, win.y * H + (win.h * H - ch) / 2)));
+      // 1.4.4: the frame follows the action (its place over time, worked out in the editor) — sent to the crop as it plays
+      const tr = (vertical.track || []).map((k) => ({ t: retimeMap(segs, Math.max(0, Math.min(dur, Number(k.t) - start))), x: Number(k.x) })).filter((k) => Number.isFinite(k.t) && Number.isFinite(k.x));
+      if (tr.length > 1) {
+        const px = (x) => Math.round(Math.min(W - cw, Math.max(0, x * W - cw / 2)));
+        fs.writeFileSync(path.join(job, 'vt.cmd'), tr.map((k) => `${k.t.toFixed(3)} crop@vt x ${px(k.x)};`).join('\n') + '\n');
+        return `sendcmd=f=vt.cmd,crop@vt=${cw}:${ch}:${px(tr[0].x)}:${cy}`;
+      }
       return `crop=${cw}:${ch}:${cx}:${cy}`;
     };
     if (vertical.mode === 'cam' && vertical.facecam) {
@@ -743,12 +868,38 @@ async function exportClip(file, opts, onProgress) {
   if (opts.height && !vertical) { const o = next(); fc.push(`${v}scale=-2:${opts.height}${o}`); v = o; }
   if (opts.fps) { const o = next(); fc.push(`${v}fps=${Number(opts.fps)}${o}`); v = o; } // 1.3.11: posts at a set frame rate (free 30, Pro up to 60)
   // 5) captions burned in (big, bold, centred low - TikTok / Reels style)
-  if (caps.length) {
+  const ct = opts.capTrack && Array.isArray(opts.capTrack.states) && opts.capTrack.states.length ? opts.capTrack : null;
+  if (ct) {
+    // 1.4.4: animated captions drawn by the app (exactly what the editor shows, Arabic word order always right): one picture
+    // per moment (the lit word changes), played as one see-through video over the picture
+    const Wo = vertical ? 1080 : opts.height ? even(W * opts.height / H) : W, Ho = vertical ? 1920 : opts.height || H;
+    const imgs = (ct.imgs || []).map((d, i) => { const f = path.join(job, `cap${i}.png`); fs.writeFileSync(f, Buffer.from(String(d).replace(/^data:image\/png;base64,/, ''), 'base64')); return f; });
+    const blank = path.join(job, 'cap-blank.png'); fs.copyFileSync(imgs[0], blank);
+    const map = (x) => retimeMap(segs, Math.max(0, Math.min(dur, x - start)));
+    const st = ct.states.map((x) => ({ s: map(x.s), e: map(x.e), i: x.i })).filter((x) => x.e - x.s > 0.01 && imgs[x.i]).sort((a, b) => a.s - b.s);
+    const lines = ['ffconcat version 1.0']; let t = 0; const q = (f) => `file '${f.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`;
+    const put = (f, d) => { if (d > 0.005) { lines.push(q(f), `duration ${d.toFixed(3)}`); t += d; } };
+    for (const x of st) { const s0 = Math.max(t, x.s); put(blank, s0 - t); put(imgs[x.i], x.e - Math.max(t, s0)); }
+    put(blank, Math.max(0.1, outDur - t + 0.5)); lines.push(q(blank));
+    fs.writeFileSync(path.join(job, 'caps.txt'), lines.join('\n') + '\n');
+    const idx = args.filter((a) => a === '-i').length; args.push('-f', 'concat', '-safe', '0', '-i', path.join(job, 'caps.txt'));
+    const bh = even(Wo * (Number(ct.h) || 0.2)), y = Math.round(Ho * (Number(ct.y) || 0)), o = next();
+    fc.push(`[${idx}:v]format=rgba,scale=${Wo}:${bh}[capv]`, `${v}[capv]overlay=x=0:y=${y}:eof_action=pass:format=auto${o}`); v = o;
+  } else if (caps.length) {
     // caption times follow the new timing (slow part stretched / whole clip sped up)
     const map = (x) => retimeMap(segs, x - start);
-    writeSrt(path.join(job, 'cap.srt'), caps.map((c) => ({ ...c, start: map(Math.max(start, c.start)), end: map(Math.min(end, c.end)) })), 0, outDur);
     const vert = !!vertical, o = next();
-    fc.push(`${v}subtitles=cap.srt:fontsdir=.:force_style='FontName=Alexandria,Bold=1,Fontsize=${vert ? 15 : 20},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=${vert ? 70 : 24}'${o}`);
+    if (opts.capStyle) { // 1.4.4: animated captions, word by word
+      for (const f of ['Amiri-Bold.ttf', 'IBMPlexSansArabic-SemiBold.ttf']) { try { fs.copyFileSync(path.join(__dirname, '..', 'renderer', 'fonts', f), path.join(job, f)); } catch {} }
+      const Wo = vertical ? 1080 : opts.height ? even(W * opts.height / H) : W, Ho = vertical ? 1920 : opts.height || H;
+      const mc = caps.map((c) => ({ ...c, start: map(Math.max(start, c.start)), end: map(Math.min(end, c.end)), words: capWords(c).filter((w) => w.e > start && w.s < end).map((w) => ({ ...w, s: map(Math.max(start, w.s)), e: map(Math.min(end, w.e)) })) }));
+      writeAss(path.join(job, 'cap.ass'), mc.map((c) => ({ ...c, text: c.words.map((w) => w.w).join(' ') })), opts.capStyle, Wo, Ho, vert);
+      fc.push(`${v}subtitles=cap.ass:fontsdir=.${o}`);
+    } else {
+      try { fs.copyFileSync(path.join(__dirname, '..', 'renderer', 'fonts', 'IBMPlexSansArabic-SemiBold.ttf'), path.join(job, 'IBMPlexSansArabic-SemiBold.ttf')); } catch {}
+      writeSrt(path.join(job, 'cap.srt'), caps.map((c) => ({ ...c, start: map(Math.max(start, c.start)), end: map(Math.min(end, c.end)) })), 0, outDur);
+      fc.push(`${v}subtitles=cap.srt:fontsdir=.:force_style='FontName=IBM Plex Sans Arabic,Bold=1,Fontsize=${vert ? 15 : 20},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=${vert ? 70 : 24}'${o}`);
+    }
     v = o;
   }
 
@@ -768,9 +919,9 @@ async function exportClip(file, opts, onProgress) {
   const separate = p.tracks.length > 1;
   let aOut = null;
   if (p.tracks.length) {
-    if (separate && (vols.slice(1).some((x) => x !== 1) || moved)) {
+    if (separate && (vols.slice(1).some((x) => x !== 1) || moved || voiceMic)) {
       const ins = [];
-      for (let i = 1; i < p.tracks.length; i++) { fc.push(`[0:a:${i}]volume=${vols[i] ?? 1}${shift(i)}[a${i}]`); ins.push(`[a${i}]`); }
+      for (let i = 1; i < p.tracks.length; i++) { fc.push(`[0:a:${i}]volume=${vols[i] ?? 1}${shift(i)}${voiceMic && i === micI ? ',' + vfx : ''}[a${i}]`); ins.push(`[a${i}]`); }
       fc.push(`${ins.join('')}amix=inputs=${ins.length}:normalize=0:duration=longest,atrim=0:${f3(dur)},asetpts=PTS-STARTPTS[amx]`);
     } else fc.push(`[0:a:0]volume=${vols[0] ?? 1}${shift(0)}${moved ? `,atrim=0:${f3(dur)},asetpts=PTS-STARTPTS` : ''}[amx]`);
     const tempo = (r) => (Math.abs(r - 1) > 1e-3 ? ',' + atempoChain(r) : '');
@@ -791,6 +942,7 @@ async function exportClip(file, opts, onProgress) {
   if (aOut && aLook) { // 1.4.4: the clip's own volume and sound fades
     const vol = look.vol == null ? 1 : Math.max(0, Math.min(3, Number(look.vol))), fi = Math.min(outDur / 2, Math.max(0, Number(look.afin) || 0)), fo = Math.min(outDur / 2, Math.max(0, Number(look.afout) || 0));
     const ch = [`volume=${f3(vol)}`];
+    if (vfx && !voiceMic) ch.push(vfx); // no separate microphone: the whole sound
     if (lnum(au.nr, 0) > 0.01) ch.push(`afftdn=nr=${f3(6 + lnum(au.nr, 0) * 30)}:nf=-40`);
     if (au.voice) ch.push('highpass=f=90', 'equalizer=f=3000:t=q:w=1.2:g=5', 'acompressor=threshold=0.125:ratio=3:attack=10:release=200:makeup=1.6');
     if (Math.abs(lnum(au.bass, 0)) > 0.1) ch.push(`bass=g=${f3(lnum(au.bass, 0))}`);
@@ -816,7 +968,7 @@ async function exportClip(file, opts, onProgress) {
   }
   if (fc.length) args.push('-filter_complex', fc.join(';'));
   args.push('-map', v === '[0:v]' ? '0:v:0' : v);
-  if (segs.length > 1 || punches.length || shakes.length || (look && (look.ain === 'zoom' || look.aout === 'zoom'))) args.push('-r', (Number(opts.fps) || fps0).toFixed(3), '-fps_mode', 'cfr'); // a joined / frozen video keeps a known frame rate (see cutJoin)
+  if (segs.length > 1 || punches.length || shakes.length || (look && (look.ain === 'zoom' || look.aout === 'zoom' || (look.tf && look.tf.kf && look.tf.kf.length)))) args.push('-r', (Number(opts.fps) || fps0).toFixed(3), '-fps_mode', 'cfr'); // a joined / frozen video keeps a known frame rate (see cutJoin)
   if (aOut) args.push('-map', aOut);
   if (opts.keepTracks && separate && !retimed && !moved) for (let i = 1; i < p.tracks.length; i++) args.push('-map', `0:a:${i}`);
 
@@ -921,7 +1073,11 @@ async function exportEditOnly(file, opts, onProgress) {
     const sl = opts.slow ? span(opts.slow.from, opts.slow.to) : null;
     const speeds = (opts.speeds || []).map((r) => { const sp = span(r.from, r.to); return sp ? { ...r, from: sp[0], to: sp[1] } : null; }).filter(Boolean);
     return await exportClip(cut.file, { ...opts, ranges: null, start: 0, end: cut.total, out: opts.out || file.replace(/\.mp4$/i, ` (edit ${Date.now().toString(36)}).mp4`),
-      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), captions: moveAll(opts.captions), overlays: moveAll(opts.overlays), speeds, punches: movePts(opts.punches), freezes: movePts(opts.freezes), sfx: movePts(opts.sfx), tfx: moveAll(opts.tfx), music: (opts.music || []).map((m) => ({ ...m, at: at(m.at || 0) })), slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
+      texts: moveAll(opts.texts), blurs: moveAll(opts.blurs), overlays: moveAll(opts.overlays).map((o) => (o.kf ? { ...o, kf: o.kf.filter((k) => kept(k.t)).map((k) => ({ ...k, t: at(k.t) })) } : o)),
+      capTrack: opts.capTrack ? { ...opts.capTrack, states: (opts.capTrack.states || []).map((x) => { const sp = span(x.s, x.e); return sp ? { ...x, s: sp[0], e: sp[1] } : null; }).filter(Boolean) } : undefined,
+      captions: (opts.captions || []).map((c) => { const sp = span(c.start, c.end); if (!sp) return null; const words = capWords(c).map((w) => { const ws = span(w.s, w.e); return ws ? { ...w, s: ws[0], e: ws[1] } : null; }).filter(Boolean); return { ...c, start: sp[0], end: sp[1], words, text: words.map((w) => w.w).join(' ') }; }).filter(Boolean),
+      vertical: opts.vertical && opts.vertical.track ? { ...opts.vertical, track: opts.vertical.track.filter((k) => kept(k.t)).map((k) => ({ ...k, t: at(k.t) })) } : opts.vertical,
+      look: opts.look && opts.look.tf && opts.look.tf.kf ? { ...opts.look, tf: { ...opts.look.tf, kf: opts.look.tf.kf.filter((k) => kept(k.t)).map((k) => ({ ...k, t: at(k.t) })) } } : opts.look, speeds, punches: movePts(opts.punches), freezes: movePts(opts.freezes), sfx: movePts(opts.sfx), tfx: moveAll(opts.tfx), music: (opts.music || []).map((m) => ({ ...m, at: at(m.at || 0) })), slow: sl ? { ...opts.slow, from: sl[0], to: sl[1] } : null }, (p) => onProgress && onProgress(0.5 + p * 0.5));
   } finally { try { fs.unlinkSync(cut.file); } catch {} }
 }
 function cleanErr(e) { const l = String(e || '').trim().split(/\r?\n/).filter(Boolean); return (l[l.length - 1] || 'failed').slice(0, 160); }
@@ -1004,7 +1160,20 @@ function parseSrt(txt) {
   return String(txt).replace(/\r/g, '').split(/\n\n+/).map((b) => { const l = b.trim().split('\n'); const i = l.findIndex((x) => x.includes('-->')); if (i < 0) return null; const [a, z] = l[i].split('-->'); return { start: t(a), end: t(z), text: l.slice(i + 1).join(' ').trim() }; }).filter((c) => c && c.text);
 }
 /** Speech -> timed captions (times are in the clip's own time). lang: 'auto' | 'ar' | 'en' */
-async function captions(file, { start = 0, end = 0, lang = 'auto', track = 0 } = {}, onProgress) {
+/** words from speech recognition (one per line of its output) -> caption lines of a few words, each word with its own time */
+function groupWords(words, maxWords = 5, maxChars = 30) {
+  const out = []; let cur = null;
+  for (const w0 of words) {
+    const w = String(w0.text || '').trim(); if (!w) continue;
+    if (/^[.,!?؟،:;…"'»«)\]-]+$/.test(w) && cur && cur.words.length) { const last = cur.words[cur.words.length - 1]; last.w += w; last.e = Math.max(last.e, w0.end); cur.end = Math.max(cur.end, w0.end); continue; }
+    const gap = cur ? w0.start - cur.end : 0, len = cur ? cur.words.reduce((n, x) => n + x.w.length + 1, 0) : 0;
+    const stop = cur && (cur.words.length >= maxWords || len + w.length > maxChars || gap > 0.7 || /[.!?؟]$/.test(cur.words[cur.words.length - 1].w));
+    if (!cur || stop) { cur = { start: w0.start, end: w0.end, words: [] }; out.push(cur); }
+    cur.words.push({ w, s: w0.start, e: w0.end }); cur.end = Math.max(cur.end, w0.end);
+  }
+  return out.map((c) => ({ start: c.start, end: c.end, text: c.words.map((x) => x.w).join(' '), words: c.words }));
+}
+async function captions(file, { start = 0, end = 0, lang = 'auto', track = 0, translate = false } = {}, onProgress) {
   if (!bin.has(whisperCli())) throw new Error('NO_WHISPER');
   if (!bin.has(whisperModel())) await downloadWhisper((p) => onProgress && onProgress(p * 0.5));
   const p = await probe(file);
@@ -1016,12 +1185,17 @@ async function captions(file, { start = 0, end = 0, lang = 'auto', track = 0 } =
     if (!r1.ok) throw new Error(cleanErr(r1.stderr));
     if (onProgress) onProgress(0.55);
     const threads = String(Math.max(2, Math.min(8, require('os').cpus().length - 2)));
-    const r2 = await bin.run(whisperCli(), ['-m', whisperModel(), '-f', wav, '-l', lang || 'auto', '-t', threads, '-osrt', '-of', path.join(job, 'cap'), '-ml', '32', '-sow', '-np'],
-      { timeout: 1800000, cwd: path.dirname(whisperCli()), priority: 10 });
+    // 1.4.4: one word per line of output (its own time) -> grouped into short lines here, for captions that light up word by word.
+    // Arabic gets a short Arabic hint so the words come out in proper spelling; "translate" writes English whatever was spoken.
+    const args = ['-m', whisperModel(), '-f', wav, '-l', translate ? (lang === 'en' ? 'auto' : lang || 'auto') : lang || 'auto', '-t', threads, '-osrt', '-of', path.join(job, 'cap'), '-ml', '1', '-sow', '-np'];
+    if (translate) args.push('-tr');
+    if (!translate && lang === 'ar') args.push('--prompt', 'مرحبًا، هذا مقطع من لعبة.');
+    const r2 = await bin.run(whisperCli(), args, { timeout: 1800000, cwd: path.dirname(whisperCli()), priority: 10 });
     const srt = path.join(job, 'cap.srt');
     if (!bin.has(srt)) throw new Error(cleanErr(r2.stderr || r2.stdout) || 'WHISPER_FAILED');
     if (onProgress) onProgress(1);
-    return parseSrt(fs.readFileSync(srt, 'utf8')).map((c) => ({ ...c, start: c.start + start, end: c.end + start }));
+    const words = parseSrt(fs.readFileSync(srt, 'utf8')).map((c) => ({ ...c, start: c.start + start, end: c.end + start }));
+    return groupWords(words);
   } finally { rmJob(job); }
 }
 
@@ -1092,4 +1266,4 @@ async function importClips(items, _opts, onProgress) {
 
 // a file inside the clips folder (the only files Qumrh hands out by drag or sends anywhere)
 function isOwnFile(f) { try { const root = path.resolve(settings.load().clipsDir).toLowerCase() + path.sep; return path.resolve(String(f)).toLowerCase().startsWith(root); } catch { return false; } }
-module.exports = { probeFile: probe, cols, colsSave, meta, isOwnFile, parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
+module.exports = { writeAss, trackAction, groupWords, probeFile: probe, cols, colsSave, meta, isOwnFile, parseInfo, withMark, isMarked, exportEdit, importScan, importClips, replaceClip, gif, highlights, copyTo, disk, cleanup, exportAudio, montage, captions, whisperState, downloadWhisper, proxy, setOnThumbs, list, register, remove, rename, update, probe, extractTracks, filmstrip, exportClip, compress, thumb };
