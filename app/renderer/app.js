@@ -515,7 +515,7 @@ function clipCard(c) {
   const d = c.duration ? fmtTime(c.duration) : '';
   const selN = S.selecting ? S.picked.indexOf(c.file) + 1 : 0, del = S.delSel && S.delSel.has(c.file);
   return `<div class="clip ${selN || del ? 'picked' : ''}" data-file="${esc(c.file)}">${S.selecting && c.type === 'video' ? `<span class="pick">${selN || ''}</span>` : ''}${!S.selecting ? `<span class="pick chk ${S.delSel ? 'show' : ''}" data-act="pick" title="${t('sel_many')}">${del ? '✓' : ''}</span>` : ''}
-    <div class="thumb">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" loading="lazy">` : `<div class="prep"><i></i><span>${t('preparing')}</span></div>`}${isImg ? '' : '<div class="sprockets top"></div><div class="sprockets bot"></div>'}
+    <div class="thumb">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" loading="lazy" decoding="async">` : `<div class="prep"><i></i><span>${t('preparing')}</span></div>`}${isImg ? '' : '<div class="sprockets top"></div><div class="sprockets bot"></div>'}
       ${isImg ? `<span class="dur img">${icon('i-cam')}</span>` : d ? `<span class="dur">${d}</span>` : ''}${c.share && c.share.url ? `<span class="shared">${t('shared')}</span>` : ''}</div>
     ${c.favorite ? '<span class="fav">★</span>' : ''}${orgCardHtml(c)}
     <div class="acts">

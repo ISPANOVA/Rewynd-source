@@ -4812,3 +4812,10 @@ html .nav-item.active, html .nav-item.on { box-shadow: none !important; }
 .inv-max { display: block; margin-top: 3px; opacity: .75; font-size: 11.5px; }
 canvas.cap-live { position: absolute; z-index: 6; pointer-events: none; display: none; }
 .cap-pv canvas { display: block; max-height: 44px; }
+
+/* 1.4.5: a smooth library at any size — days off screen are not drawn until you scroll to them, and the cards' hover
+   moves only the picture layer (no repaint of the whole grid) */
+#view-library .clips { content-visibility: auto; contain-intrinsic-size: auto 420px; padding: 6px 4px 28px; margin: -6px -4px -28px; }
+#view-library .clip { transition: border-color .25s, box-shadow .3s; }
+#view-library .clip .thumb img { will-change: auto; backface-visibility: hidden; }
+#view-library .clip:hover .thumb img { transform: scale(1.04); }

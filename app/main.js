@@ -77,7 +77,11 @@ function trimMem(force) {
   if (process.platform !== 'win32' || !bin.has(bin.audioHelper())) return;
   if (!force && win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()) return; // in use: leave it
   const pids = new Set();
-  try { for (const m of app.getAppMetrics()) if (m.pid) pids.add(m.pid); } catch {}
+  // 1.4.5: the window's own page is never trimmed while it is on screen (even when another window has the focus): its
+  // pictures had to come back from disk the moment you moved the mouse over it, and the library stuttered
+  const shown = win && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+  let keepPid = 0; try { if (shown) keepPid = win.webContents.getOSProcessId(); } catch {}
+  try { for (const m of app.getAppMetrics()) if (m.pid && m.pid !== keepPid && !(shown && m.type === 'GPU')) pids.add(m.pid); } catch {}
   try { if (fgWatch && fgWatch.pid) pids.add(fgWatch.pid); } catch {}
   try { const e = recorder.engineProc; if (e && e.pid && recorder.running && !recorder.saving && Date.now() - trimRecAt > 10 * 60e3) { pids.add(e.pid); trimRecAt = Date.now(); } } catch {}
   if (!pids.size) return;
@@ -1192,7 +1196,7 @@ function watchClips() {
   try {
     const dir = settings.load().clipsDir; fs.mkdirSync(dir, { recursive: true });
     folderWatch = fs.watch(dir, { recursive: true }, (ev, name) => {
-      if (name && (/(^|[\\/])\.smrh([\\/]|$)/.test(name) || /\.part$/i.test(name))) return; // our own notes / unfinished files
+      if (name && (/(^|[\\/])\.[^\\/]+([\\/]|$)/.test(name) || /\.part$/i.test(name))) return; // our own notes, the replay buffer (a new piece every 2 s when it sits in this folder), unfinished files
       if (name && /\.[a-z0-9]{2,4}$/i.test(name) && !/\.(mp4|png)$/i.test(name)) return;   // other files; folders still count
       clearTimeout(folderTimer); folderTimer = setTimeout(() => { send('thumbs', true); phone.changed(); }, 350);
     });
