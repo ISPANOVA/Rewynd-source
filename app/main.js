@@ -61,7 +61,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   const reveal = () => { if (win && !win.isDestroyed()) { win.maximize(); win.show(); } }; // opens big
   win.once('ready-to-show', () => { if (showHeld) showHeld.then(reveal); else reveal(); });
-  win.on('closed', () => { win = null; trimSoon(); }); // window is destroyed when closed -> its RAM is released; app stays in tray
+  win.on('closed', () => { require('./src/usage').stop(); win = null; trimSoon(); }); // window is destroyed when closed -> its RAM is released; app stays in tray
   win.on('minimize', trimSoon); // (the pictures kept on the drive stay there: emptying them meant downloading and writing them all again)
   win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
   win.on('enter-full-screen', () => send('fullscreen', true));
@@ -1066,18 +1066,16 @@ function ipc() {
   h('sys:pickFolder', async (cur) => { const r = await dialog.showOpenDialog(win, { defaultPath: cur, properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
   h('sys:version', () => app.getVersion());
   // help & support: the app's logs with this PC's basics (no sign-in, keys, passwords or links)
-  // how much of the PC Qumrh is using right now: each of its windows, and its own programs (the recording engine, sound helpers)
-  h('sys:metrics', async () => {
-    const kind = new Map();
-    const tag = (w, k) => { try { if (w && !w.isDestroyed()) kind.set(w.webContents.getOSProcessId(), k); } catch {} };
-    tag(win, 'window'); tag(toastWin, 'notices'); tag(ovWin, 'overlay'); tag(replayWin, 'replay');
-    const parts = app.getAppMetrics().map((m) => ({ k: kind.get(m.pid) || ({ Browser: 'core', GPU: 'gpu', Utility: 'service' }[m.type] || 'other'), mb: Math.round((m.memory.workingSetSize || 0) / 1024), cpu: Math.round((m.cpu.percentCPUUsage || 0) * 10) / 10 }));
-    const helpers = await new Promise((res) => require('child_process').execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, maxBuffer: 1 << 22 }, (e, out) => {
-      const r = []; if (!e) for (const line of String(out).split(/\r?\n/)) { const c = line.match(/"([^"]*)"/g); if (!c || c.length < 5) continue; const name = c[0].slice(1, -1).toLowerCase(); if (!/^(qumrh-(record|audio|voice)|ffmpeg|whisper-(cli|server))\.exe$/.test(name)) continue; r.push({ k: name.replace(/\.exe$/, ''), mb: Math.round(Number(c[4].replace(/[^0-9]/g, '')) / 1024) }); }
-      res(r); }));
-    const all = [...parts, ...helpers], sum = (l) => l.reduce((a, x) => a + x.mb, 0);
-    return { parts: all, total: sum(all), app: sum(parts), cpu: Math.round(parts.reduce((a, x) => a + x.cpu, 0) * 10) / 10 };
+  // how much of the PC Qumrh is using (Help → PC usage): measured only from the moment that page asks (src/usage.js)
+  const usage = require('./src/usage');
+  h('usage:on', () => {
+    const s = settings.load();
+    const st = usage.start({ dirs: [s.clipsDir, s.bufferDir], back: inBack, saving: () => recorder.saving > 0, send: (d) => send('usage', d),
+      kinds: () => { const k = new Map(app.getAppMetrics().map((m) => [m.pid, m.type === 'GPU' ? 'gpu' : 'core'])); try { if (win && !win.isDestroyed()) k.set(win.webContents.getOSProcessId(), 'window'); } catch {} return k; } });
+    return { st, pc: usage.pc(), version: app.getVersion(), encoder: recorder.encoder || s.lastEncoder || '', running: recorder.running, mode: s.captureMode, fps: s.fps, resolution: s.resolution, minutes: Math.round((s.bufferSeconds || 0) / 60) };
   });
+  h('usage:off', () => { usage.stop(); return true; });
+  h('usage:copy', (png) => { const im = nativeImage.createFromDataURL(String(png)); if (im.isEmpty()) throw new Error('no picture'); clipboard.writeImage(im); return true; });
   h('sys:logs', async () => {
     const os = require('os'), s = settings.load(), lf = path.join(app.getPath('userData'), 'engine.log');
     let tail = ''; try { const st = fs.statSync(lf), n = Math.min(st.size, 1_200_000), fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString('utf8'); } catch {}
@@ -1266,7 +1264,7 @@ app.on('second-instance', (_e, argv) => {
   if (!runCommand(argv)) createWindow();
 });
 app.on('window-all-closed', () => { /* stay in tray */ });
-app.on('will-quit', () => { phone.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
+app.on('will-quit', () => { require('./src/usage').stop(); phone.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
 
 // ---- the update window: the same look as Qumrh's setup; the setup window opens in its place to finish ----
 function updateWindow(lang, u) {

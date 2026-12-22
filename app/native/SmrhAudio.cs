@@ -78,6 +78,7 @@ namespace Smrh
                 if (args[0] == "list-mics") { Smrh.OutFix.Utf8(); Console.WriteLine(Wasapi.ListDevices(1)); return 0; }
                 if (args[0] == "voice-apps") { Console.WriteLine(VoiceAppsJson()); return 0; }
                 if (args[0] == "keys") return Keys(args);
+                if (args[0] == "usage") return PcUse.Run(args);
                 if (args[0] == "rumble") return Rumble(args);
                 if (args[0] == "windows") { Smrh.OutFix.Utf8(); Console.WriteLine(WindowsJson()); return 0; }
                 if (args[0] == "fgwatch") return FgWatch();
@@ -191,9 +192,44 @@ namespace Smrh
         }
         // args: keys <id>=<vk>,<mods>  ...   mods bits: 1 Ctrl, 2 Alt, 4 Shift, 8 Win
         //   vk 4/5/6 = middle / side mouse buttons;  vk >= 0x10000 = controller buttons (mask = vk - 0x10000, all held together)
+        // 1.4.7 "keys on the video" (off until it is turned on, and only while a game is in front): the same loop also notes when the
+        // usual game keys go down and up. Only these keys, nothing else is looked at. One line each: IN <unix ms> <key> <1|0>
+        static readonly string[] RecName = { "Tab", "1", "2", "3", "4", "5", "Q", "W", "E", "R", "A", "S", "D", "F", "G", "Shift", "Z", "X", "C", "V", "Ctrl", "Alt", "Space", "ML", "MR", "MM", "M4", "M5" };
+        static readonly int[] RecVk = { 9, 0x31, 0x32, 0x33, 0x34, 0x35, 0x51, 0x57, 0x45, 0x52, 0x41, 0x53, 0x44, 0x46, 0x47, 0x10, 0x5A, 0x58, 0x43, 0x56, 0x11, 0x12, 0x20, 1, 2, 4, 5, 6 };
+        static readonly string[] PadName = { "pU", "pD", "pL", "pR", "pSt", "pBk", "pL3", "pR3", "pLB", "pRB", "pLT", "pRT", "pA", "pB", "pX", "pY" };
+        static volatile bool recOn = false;
+        static int Dir(short x, short y) // a stick: 0 = at rest, 1-8 = up, then clockwise
+        {
+            double m = Math.Sqrt((double)x * x + (double)y * y); if (m < 12000) return 0;
+            return (int)Math.Round(((Math.Atan2(x, y) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 4)) % 8 + 1;
+        }
+        static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        static void RecPoll(bool[] held, ref int padWas, ref int lsWas, ref int rsWas, ref int padAt, ref int padI, bool on)
+        {
+            StringBuilder sb = null; long ms = 0;
+            Action<string, int> put = (n, v) => { if (sb == null) { sb = new StringBuilder(); ms = (long)(DateTime.UtcNow - Epoch).TotalMilliseconds; } sb.Append("IN ").Append(ms).Append(' ').Append(n).Append(' ').Append(v).Append('\n'); };
+            for (int i = 0; i < RecVk.Length; i++) { bool d = on && Down(RecVk[i]); if (d != held[i]) { held[i] = d; put(RecName[i], d ? 1 : 0); } }
+            int b = 0, ls = 0, rs = 0;
+            if (on && xinputDll >= 0)
+            {
+                // the connected controller only: asking for one that is not there is slow, so an empty place is looked at once every 2 seconds
+                int now = Environment.TickCount; if (padI < 0 && now - padAt > 2000) { padAt = now; for (int i = 0; i < 4 && padI < 0; i++) { XState t; if (PadGet(i, out t) == 0) padI = i; } }
+                if (padI >= 0) { XState st; if (PadGet(padI, out st) == 0) { b = st.Buttons; if (st.LT > 60) b |= 0x400; if (st.RT > 60) b |= 0x800; ls = Dir(st.LX, st.LY); rs = Dir(st.RX, st.RY); } else { padI = -1; padAt = now; } }
+            }
+            if (b != padWas) { for (int i = 0; i < 16; i++) if (((b ^ padWas) >> i & 1) != 0) put(PadName[i], b >> i & 1); padWas = b; }
+            if (ls != lsWas) { put("sL", ls); lsWas = ls; } if (rs != rsWas) { put("sR", rs); rsWas = rs; }
+            if (sb != null) { Console.Out.Write(sb.ToString()); Console.Out.Flush(); }
+        }
+        static int PadGet(int i, out XState st)
+        {
+            try { if (xinputDll != 2) { int r = XGet14(i, out st); xinputDll = 1; return r; } return XGet91(i, out st); }
+            catch { if (xinputDll == 2) { xinputDll = -1; st = new XState(); return -1; } xinputDll = 2; try { return XGet91(i, out st); } catch { xinputDll = -1; st = new XState(); return -1; } }
+        }
+
         static int Keys(string[] args)
         {
-            new Thread(() => { try { Console.In.ReadToEnd(); } catch { } Environment.Exit(0); }) { IsBackground = true }.Start();
+            new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.StartsWith("rec ")) recOn = l.Trim() == "rec 1"; } } catch { } Environment.Exit(0); }) { IsBackground = true }.Start();
+            var recHeld = new bool[RecVk.Length]; int padWas = 0, lsWas = 0, rsWas = 0, padAt = Environment.TickCount - 5000, padI = -1; bool recWas = false;
             var ids = new System.Collections.Generic.List<string>(); var vks = new System.Collections.Generic.List<int>(); var mods = new System.Collections.Generic.List<int>();
             for (int i = 1; i < args.Length; i++)
             {
@@ -211,7 +247,7 @@ namespace Smrh
             Console.Out.WriteLine("READY " + ids.Count); Console.Out.Flush();
             while (true)
             {
-                Thread.Sleep(25);
+                bool rec = recOn; Thread.Sleep(rec ? 15 : 25);
                 // "down now" OR "pressed since the last look" (catches very quick taps between two looks)
                 int now = (Hit(0x11) ? 1 : 0) | (Hit(0x12) ? 2 : 0) | (Hit(0x10) ? 4 : 0) | ((Hit(0x5B) || Hit(0x5C)) ? 8 : 0);
                 if (anyPad) pad = PadButtons();
@@ -228,6 +264,7 @@ namespace Smrh
                     if ((d || tapped) && !was[i] && now == mods[i]) { Console.Out.WriteLine("KEY " + ids[i]); Console.Out.Flush(); }
                     was[i] = d;
                 }
+                if (rec || recWas) { RecPoll(recHeld, ref padWas, ref lsWas, ref rsWas, ref padAt, ref padI, rec); recWas = rec; } // turned off: everything held is let go
             }
         }
 

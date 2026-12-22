@@ -44,6 +44,7 @@ async function renderHelp() {
       <button class="hp2-tool" id="hp-tour"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></i><span><b>${HL('جولة في البرنامج', 'Tour of the app')}</b><em>${HL('تشرح لك أهم الأماكن في دقيقة.', 'Shows you the main places in a minute.')}</em></span></button>
       <button class="hp2-tool" id="hp-fix"><i>${HELP_IC.repair}</i><span><b>${HL('وضع الإصلاح', 'Repair mode')}</b><em>${HL('يعيد تشغيل التسجيل نظيفًا. لقطاتك وإعداداتك لا تتأثر.', 'Restarts recording clean. Your clips and settings stay safe.')}</em></span></button>
       <button class="hp2-tool" id="hp-logs"><i>${HELP_IC.logs}</i><span><b>${HL('أرسل السجلات', 'Send logs')}</b><em>${HL('عندما يطلبها الفريق ليعرف سبب المشكلة.', 'When the team asks, so they can find the cause.')}</em></span></button>
+      <button class="hp2-tool" id="hp-use"><i><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></i><span><b>${HL('استهلاك الجهاز', 'PC usage')}</b><em>${HL('كم يأخذ Qumrh من المعالج والذاكرة والقرص، في صورة واحدة.', 'What Qumrh takes from the processor, memory and drive, in one picture.')}</em></span></button>
       <button class="hp2-tool" id="hp-mail"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></i><span><b>${HL('راسلنا بالبريد', 'E-mail us')}</b><em dir="ltr">support@qumrh.com</em></span></button>
     </section>
     <section class="hp2-faq">
@@ -58,6 +59,7 @@ async function renderHelp() {
   $('#hp-logs').onclick = helpSendLogs;
   $('#hp-fix').onclick = helpRepair;
   $('#hp-mine').onclick = () => helpMine();
+  $('#hp-use').onclick = () => PU.open();
   $('#hp-mail').onclick = () => call('sys:open', 'mailto:support@qumrh.com');
   // questions open and close smoothly (height + fade), one at a time
   $$('.hp2-item', root).forEach((d) => {

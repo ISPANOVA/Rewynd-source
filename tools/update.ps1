@@ -43,7 +43,7 @@ Write-Host "[1c] Native helpers" -ForegroundColor Yellow
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $native = Join-Path $App 'native'
 $speech = Get-ChildItem (Join-Path $env:WINDIR 'Microsoft.NET') -Recurse -Filter 'System.Speech.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Bin\qumrh-audio.exe" "$native\Wasapi.cs" "$native\SmrhAudio.cs"
+& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Bin\qumrh-audio.exe" "$native\Wasapi.cs" "$native\SmrhAudio.cs" "$native\SmrhPc.cs"
 $ref = @(); if ($speech) { $ref = @("/r:$($speech.FullName)") }
 & $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" @ref "/out:$Bin\qumrh-voice.exe" "$native\Wasapi.cs" "$native\SmrhVoice.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'helpers rebuilt' }
