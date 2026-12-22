@@ -190,9 +190,9 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
   const now = Date.now();
   if (source === 'voice' && now < voiceBusyUntil) return;            // phrase said again: one clip only
   if (now - lastTrigger.at < cool && lastTrigger.key === key) return; // (another clip still being written is no reason to lose this one: it waits for its turn)
-  if (recorder.coming || !recorder.running) { if (!(await replaySoon())) return; }
+  lastTrigger = { key, at: now }; // before any waiting: pressed twice while it is starting is still one clip
+  if (recorder.coming || !recorder.running) { if (!(await replaySoon())) { lastTrigger = { key: '', at: 0 }; return; } }
   else if (Date.now() - (recorder.startedAt || 0) < 10000 && recorder.bufferedSeconds() < 2) await untilBuffered();
-  lastTrigger = { key, at: now };
   if (source === 'voice') voiceBusyUntil = now + 600000;             // blocked until this save is done (+ cooldown below)
   // The moment is already safe on disk, so say so at once; the file is put together quietly in the background.
   // the length the clip will really have: never more than the replay holds (a replay that started 40 s ago gives 40 s, not "5 minutes")
