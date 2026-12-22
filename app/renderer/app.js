@@ -44,6 +44,7 @@ function flash(msg, ms = 2400, opts = {}) {
   setTimeout(close, opts.action ? Math.max(ms, 6000) : ms);
 }
 
+const whenLoaded = (fn) => (document.readyState === 'complete' ? fn() : addEventListener('load', () => fn(), { once: true })); // every script of the page is there
 async function saveSettings(patch, quiet) {
   const r = await call('settings:set', patch);
   S.settings = r.settings;
@@ -510,14 +511,22 @@ function gameChipArt(name) {
   if (name === 'Desktop' || name === 'سطح المكتب') return `<i class="gc-art ph">${icon('i-mon')}</i>`;
   return u ? `<i class="gc-art ${a.cloud || a.icon ? '' : 'wide'}" style="background-image:url('${esc(u)}')"></i>` : `<i class="gc-art ph">${esc(String(name || '?').trim().slice(0, 1).toUpperCase())}</i>`;
 }
+// a clip saved by itself is called "Game 2026-12-22 08-11-38 (22s)": the card says the game, then the time under it
+const CLIP_AUTO = /^(.+?) \d{4}-\d\d-\d\d (\d\d)-(\d\d)-\d\d(?: \(\d+s\))?$/;
+function clipName(c) {
+  const base = String(c.name || '').replace(/\.(mp4|png|gif)$/i, ''), m = CLIP_AUTO.exec(base), g = String(c.game || '');
+  if (!m || (g && m[1].toLowerCase() !== g.toLowerCase())) return { title: base, sub: g };
+  return { title: m[1], sub: new Date(2000, 0, 1, +m[2], +m[3]).toLocaleTimeString(S.settings.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { hour: 'numeric', minute: '2-digit' }) };
+}
 function clipCard(c) {
+  const nm = clipName(c);
   const isImg = c.type === 'image';
   const d = c.duration ? fmtTime(c.duration) : '';
   const selN = S.selecting ? S.picked.indexOf(c.file) + 1 : 0, del = S.delSel && S.delSel.has(c.file);
   return `<div class="clip ${selN || del ? 'picked' : ''}" data-file="${esc(c.file)}">${S.selecting && c.type === 'video' ? `<span class="pick">${selN || ''}</span>` : ''}${!S.selecting ? `<span class="pick chk ${S.delSel ? 'show' : ''}" data-act="pick" title="${t('sel_many')}">${del ? '✓' : ''}</span>` : ''}
     <div class="thumb">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" loading="lazy" decoding="async">` : `<div class="prep"><i></i><span>${t('preparing')}</span></div>`}${isImg ? '' : '<div class="sprockets top"></div><div class="sprockets bot"></div>'}
       ${isImg ? `<span class="dur img">${icon('i-cam')}</span>` : d ? `<span class="dur">${d}</span>` : ''}${c.share && c.share.url ? `<span class="shared">${t('shared')}</span>` : ''}</div>
-    ${c.favorite ? '<span class="fav">★</span>' : ''}${orgCardHtml(c)}
+    ${c.favorite ? `<span class="fav" title="${t('favorites')}">${icon('i-star')}</span>` : ''}${orgCardHtml(c)}
     <div class="acts">
       ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button><button class="btn" data-act="vert" title="${t('x_v_h')}">${icon('i-vert')}</button>`}<button class="btn" data-act="dc" title="${t('x_dc_send')}">${icon('i-discord')}</button><button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
       <button class="btn" data-act="fav" title="${t('fav')}">${icon('i-star')}</button>
@@ -526,8 +535,8 @@ function clipCard(c) {
       <button class="btn" data-act="ren" title="${t('rename')}">${icon('i-edit')}</button>
       <button class="btn" data-act="del" title="${t('del')}">${icon('i-trash')}</button>
     </div>
-    <div class="title" title="${esc(c.name)}">${esc(c.name.replace(/\.(mp4|png)$/i, ''))}</div>
-    <div class="sub"><span>${esc(c.game)}</span><span>·</span><span class="num">${fmtSize(c.size)}</span><span class="lst-only">·</span><span class="lst-only num">${d || ''}</span><span class="lst-only">·</span><span class="lst-only">${dayLabel(c.created)}</span></div>
+    <div class="title" dir="auto" title="${esc(c.name)}">${esc(nm.title)}</div>
+    <div class="sub"><span class="cs-g">${esc(nm.sub)}</span><span>·</span><span class="num">${fmtSize(c.size)}</span><span class="lst-only">·</span><span class="lst-only num">${d || ''}</span><span class="lst-only">·</span><span class="lst-only">${dayLabel(c.created)}</span></div>
   </div>`;
 }
 
@@ -688,6 +697,9 @@ function bindLatest() {
 function emptyHtml(kind) {
   const k = (S.settings.hotkeys[0] || {}).accel || '';
   const art = `<svg class="em-art" viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="14" width="104" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/><rect x="18" y="24" width="84" height="42" rx="6" fill="currentColor" opacity=".06"/><g transform="translate(46 30) scale(.11)" color="var(--gold)"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></g></svg>`;
+  const vids = kind === 'editor' ? (S.clips || []).filter((c) => c.type === 'video').slice(0, 8) : [];
+  if (vids.length) return `<section class="ed-start"><div class="ed-start-h"><h2>${LL('اختر لقطة لتعديلها', 'Pick a clip to edit')}</h2><button class="btn sm" data-go="library">${icon('i-lib')} ${LL('كل اللقطات', 'All clips')}</button></div>
+    <div class="ed-start-g">${vids.map((c) => { const n = clipName(c); return `<button class="ed-pick" data-edopen="${esc(c.file)}"><span class="th">${c.thumbUrl ? `<img src="${esc(c.thumbUrl)}" alt="" loading="lazy" decoding="async">` : ''}<em class="num">${c.duration ? fmtTime(c.duration) : ''}</em><i>${icon('i-edit')}</i></span><b dir="auto">${esc(n.title)}</b><small>${esc([n.sub, dayLabel(c.created)].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div></section>`;
   if (kind === 'editor') return `<div class="empty2">${art}<h3>${t('em_ed_h')}</h3><p>${t('em_ed_d')}</p><button class="btn brass" data-go="library">${icon('i-lib')} ${t('nav_library')}</button></div>`;
   return `<div class="empty2">${art}<h3>${t('em_lib_h')}</h3><p>${t(S.settings.voice && S.settings.voice.enabled ? 'em_lib_d' : 'em_lib_d0').replace('{k}', k ? `<kbd>${esc(k)}</kbd>` : '')}</p>${kind === 'library' ? `<button class="btn" data-go="home">${icon('i-home')} ${t('nav_home')}</button>` : ''}</div>`;
 }
@@ -738,7 +750,7 @@ function dayLabel(ts) {
   if (k(d) === k(now)) return t('today');
   const y = new Date(now); y.setDate(now.getDate() - 1);
   if (k(d) === k(y)) return t('yesterday');
-  return d.toLocaleDateString(S.settings.language === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(S.settings.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /** 1.4.4: while a clip or a recording is being saved the library says so (it shows up a moment later, ready) */
@@ -774,7 +786,7 @@ function renderLibrary() {
         <button class="btn sm ${S.delSel ? 'brass' : 'ghost'}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
         <button class="btn sm ${S.selecting ? 'brass' : 'ghost'}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
         <button class="btn sm ghost" id="lib-sess">${icon('i-list')} ${t('ss_list')}</button>
-        <button class="btn sm ghost lib-rcp" id="lib-recap">✦ ${t('rc_btn')}</button>
+        <button class="btn sm ghost lib-rcp" id="lib-recap">${icon('i-spark')} ${t('rc_btn')}</button>
         <button class="btn sm ghost" id="lib-cloud"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg> ${S.settings.language === 'en' ? 'My cloud' : 'سحابتي'}</button>
         <button class="btn sm ghost" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button>
         <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
@@ -785,14 +797,14 @@ function renderLibrary() {
       <span class="grow"></span>
       <select id="lib-dur" title="${t('f_len')}">${['all', 'short', 'mid', 'long'].map((k) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${t('dur_' + k)}</option>`).join('')}</select>
       <select id="lib-sort" title="${t('f_sort')}">${['new', 'old', 'big', 'long'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t('sort_' + k)}</option>`).join('')}</select>
-      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'compact' ? 'on' : ''}" data-vm="compact" title="${t('vm_compact')}"><svg class="ic" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="4" width="4.5" height="4" rx="1"/><rect x="9.75" y="4" width="4.5" height="4" rx="1"/><rect x="16" y="4" width="4.5" height="4" rx="1"/><rect x="3.5" y="10" width="4.5" height="4" rx="1"/><rect x="9.75" y="10" width="4.5" height="4" rx="1"/><rect x="16" y="10" width="4.5" height="4" rx="1"/><rect x="3.5" y="16" width="4.5" height="4" rx="1"/><rect x="9.75" y="16" width="4.5" height="4" rx="1"/><rect x="16" y="16" width="4.5" height="4" rx="1"/></g></svg></button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
+      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' && S.libView !== 'compact' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'compact' ? 'on' : ''}" data-vm="compact" title="${t('vm_compact')}"><svg class="ic" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="4" width="4.5" height="4" rx="1"/><rect x="9.75" y="4" width="4.5" height="4" rx="1"/><rect x="16" y="4" width="4.5" height="4" rx="1"/><rect x="3.5" y="10" width="4.5" height="4" rx="1"/><rect x="9.75" y="10" width="4.5" height="4" rx="1"/><rect x="16" y="10" width="4.5" height="4" rx="1"/><rect x="3.5" y="16" width="4.5" height="4" rx="1"/><rect x="9.75" y="16" width="4.5" height="4" rx="1"/><rect x="16" y="16" width="4.5" height="4" rx="1"/></g></svg></button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
     </div>
     <div class="chips lib-chips">
-      <span class="chip ${S.filter === 'all' ? 'active' : ''}" data-f="all">${t('all_games')}</span>
-      <span class="chip ${S.filter === 'fav' ? 'active' : ''}" data-f="fav">★ ${t('favorites')}</span>
-      <span class="chip ${S.filter === 'videos' ? 'active' : ''}" data-f="videos">${t('only_videos')}</span>
-      <span class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
-      ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span class="chip gchip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${gameChipArt(g)}${esc(g)}<em class="num">${S.clips.filter((c) => c.game === g).length}</em></span>`).join('')}
+      <span role="button" tabindex="0" class="chip ${S.filter === 'all' ? 'active' : ''}" data-f="all">${t('all_games')}</span>
+      <span role="button" tabindex="0" class="chip ${S.filter === 'fav' ? 'active' : ''}" data-f="fav">${icon('i-star')}${t('favorites')}</span>
+      <span role="button" tabindex="0" class="chip ${S.filter === 'videos' ? 'active' : ''}" data-f="videos">${t('only_videos')}</span>
+      <span role="button" tabindex="0" class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
+      ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span role="button" tabindex="0" class="chip gchip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${gameChipArt(g)}${esc(g)}<em class="num">${S.clips.filter((c) => c.game === g).length}</em></span>`).join('')}
     </div>
     ${S.clips.length ? orgChipsHtml() : ''}
     ${S.delSel ? `<div class="selbar"><b>${t('sel_n')}: ${S.delSel.size}</b><span class="grow"></span>
@@ -1098,7 +1110,7 @@ async function renderVoice() {
   const v = S.settings.voice, st = (await call('voice:state').catch(() => null)) || { model: true };
   const secs = [30, 60, 120, 180, 300, 600];
   $('#view-voice').innerHTML = `
-    <div class="page-head"><div><h1>${t('v_title')}</h1><div class="sub">${t('v_word_sub')}</div></div></div>
+    ${setHead('i-voice', t('v_title'), t('v_word_sub'))}
     <div class="card">
       ${wordHtml(true)}
       <div class="setting"><div class="txt"><b>${t('v_enable')}</b><span>${t('v_word_any')}</span></div>
@@ -1246,7 +1258,7 @@ async function renderHotkeys() {
   const other = [['rec', 'hk_record', '', s.recordHotkey], ['screen', 'hk_screen', 'hk_screen_d', s.screenHotkey], ['shot', 'hk_shot', 'hk_shot_d', s.screenshotHotkey], ['region', 'hk_region', 'hk_region_d', s.regionHotkey],
     ['menu', 'hk_menu', 'hk_menu_d', s.overlayHotkey], ['mark', 'hk_mark', 'hk_mark_d', s.markHotkey], ['replay', 'hk_replay', 'hk_replay_d', s.replayHotkey]];
   $('#view-hotkeys').innerHTML = `
-    <div class="page-head"><div><h1>${t('hk_title')}</h1><div class="sub">${t('hk_sub')}</div></div></div>
+    ${setHead('i-key', t('hk_title'), t('hk_sub'))}
     <div class="card hk2-card"><div class="hk2-h"><div><h2>${t('hk_save')}</h2><p>${t('hk_save_d')}</p></div><button class="btn sm" id="hk-add">${icon('i-plus')} ${t('hk_add')}</button></div>
       <div class="hk2-list">${s.hotkeys.map((h, i) => `<div class="hk2-row ${multi ? 'multi' : ''}"><span class="hk2-n num">${i + 1}</span>
         ${hkInput(h.accel, `data-i="${i}"`)}
@@ -1280,6 +1292,8 @@ const QPRE = [
   { id: 'bal', label: '1080p · 30 · 12 Mbps', v: { resolution: '1080', fps: 30, bitrate: 12 } },
   { id: 'high', label: 'Native · 60 · 40 Mbps', v: { resolution: 'native', fps: 60, bitrate: 40 } },
 ].map((q) => ({ ...q, match: (s) => s.resolution === q.v.resolution && Number(s.fps) === q.v.fps && Number(s.bitrate) === q.v.bitrate }));
+/** the heading every settings page shares */
+const setHead = (ic, title, desc) => `<div class="set-head"><svg class="big-ic" aria-hidden="true"><use href="#${ic}"/></svg><h1>${title}</h1><p>${desc || ''}</p></div>`;
 const setting = (title, desc, ctrl) => `<div class="setting"><div class="txt"><b>${title}</b>${desc ? `<span>${desc}</span>` : ''}</div>${ctrl}</div>`;
 
 // a new theme arrives like a rewind: Qumrh's logo turns back in the middle while the new colours spread out
@@ -1299,7 +1313,7 @@ function themeSwap(k, e) {
 }
 // 1.3.9 Qumrh Pro in Settings: locked choices say so, and the Pro panel sits on top
 const proOn = () => !!(S.pro && S.pro.active);
-const proTxt = (x) => (proOn() ? x : x + ' · 🔒 Pro');
+const proTxt = (x) => (proOn() ? x : x + ' · Pro');
 async function renderSettings() {
   const s = S.settings, a = s.audio;
   const fetchDM = () => Promise.all([call('sys:displays').catch(() => []), call('sys:mics').catch(() => [])]).then((r) => (S.dm = r));
@@ -1494,17 +1508,19 @@ async function renderSettings() {
 // ---------------- ABOUT / UPDATES ----------------
 async function renderAbout() {
   const ver = await call('sys:version'), store = await call('sys:store').catch(() => false);
+  const LK = (ic, id, h, d) => `<button class="ab-l" id="${id}"><i>${icon(ic)}</i><span><b>${h}</b><em>${d}</em></span>${icon('i-arrow')}</button>`;
   $('#view-about').innerHTML = `
-    <div class="page-head"><div><h1>${t('ab_title')}</h1><div class="sub">${t('ab_sub')}</div></div></div><div class="rule"></div>
-    <div class="card paper corner" style="text-align:center;padding:40px">
-      <svg style="width:90px;height:90px;color:var(--oxblood)"><use href="#reel"/></svg>
-      <h2 style="font-size:48px;margin-top:14px;font-weight:800;letter-spacing:-.05em">Qumrh</h2>
-      <div class="muted">${t('tagline')}</div><div class="spacer"></div>
-      <div>${t('version')} <b class="mono">${ver}</b></div><div class="spacer"></div>
-      <div class="row" style="justify-content:center"><button class="btn" id="ab-check">${t('check_upd')}</button>
-      ${S.cloud ? `<button class="btn" id="ab-site">${t('website')} ↗</button>` : ''}</div>
-      <div class="spacer"></div><div class="muted" id="ab-msg">${store ? t('upd_store') : ''}</div>
+    ${setHead('i-info', t('ab_title'), t('ab_sub'))}
+    <div class="ab-top"><svg class="ab-logo" aria-hidden="true"><use href="#reel"/></svg>
+      <div class="ab-n"><h2>Qumrh</h2><p>${t('tagline')}</p></div>
+      <div class="ab-v"><span>${t('version')} <b class="num">${ver}</b></span><button class="btn" id="ab-check">${icon('i-refresh')} ${t('check_upd')}</button><small id="ab-msg" role="status">${store ? t('upd_store') : ''}</small></div></div>
+    <div class="ab-links">
+      ${LK('i-play', 'ab-tour', LL('جولة في البرنامج', 'Tour of the app'), LL('أهم الأماكن في دقيقة', 'The main places, in a minute'))}
+      ${LK('r-help', 'ab-help', LL('المساعدة والدعم', 'Help & support'), LL('إجابات سريعة وتذاكر الدعم', 'Quick answers and support tickets'))}
+      ${S.cloud ? LK('i-link', 'ab-site', t('website'), 'qumrh.com') + LK('r-admin', 'ab-priv', LL('الخصوصية', 'Privacy'), LL('ما نحفظه وما لا نحفظه', 'What we keep and what we don’t')) + LK('i-list', 'ab-terms', LL('شروط الاستخدام', 'Terms of use'), LL('قواعد استخدام Qumrh', 'The rules for using Qumrh')) : ''}
     </div>`;
+  $('#ab-tour').onclick = () => showTour(true); $('#ab-help').onclick = () => go('help');
+  for (const [id, p] of [['ab-priv', '/privacy'], ['ab-terms', '/terms']]) if ($('#' + id)) $('#' + id).onclick = () => call('sys:open', String(S.cloud).replace(/\/+$/, '') + p);
   if ($('#ab-check')) $('#ab-check').onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true; $('#ab-msg').textContent = t('upd_checking');
     try { const u = await call('upd:check'); if (u) { $('#ab-msg').textContent = ''; showUpdate(u); } else $('#ab-msg').textContent = t('no_upd'); }
@@ -1531,112 +1547,7 @@ function showUpdate(u) {
   if (!u.mandatory) { $('#up-later', el).onclick = () => { off(); m.close(); }; $('#up-skip', el).onclick = () => { call('upd:skip', u.version); off(); m.close(); }; }
 }
 
-// ---------------- WELCOME: the first setup (after signing up) ----------------
-// language → quality → where clips go → the shortcuts → ready. Everything can be changed later in Settings.
-const WZ = { step: 0 };
-const WZ_STEPS = ['lang', 'quality', 'folder', 'keys', 'ready'];
-function showWelcome() {
-  if ($('#welcome')) return;
-  const w = document.createElement('div'); w.id = 'welcome'; w.className = 'wz';
-  document.body.appendChild(w); WZ.step = 0; wzDraw(w);
-}
-function wzDraw(w) {
-  const k = WZ_STEPS[WZ.step], n = WZ.step;
-  const names = [t('wz_s_lang'), t('wz_s_quality'), t('wz_s_folder'), t('wz_s_keys'), t('wz_s_ready')];
-  const head = `<div class="wz-top"><div class="wz-brand"><svg><use href="#reel"/></svg><b>Qumrh</b></div>
-    <ol class="wz-steps">${names.map((x, i) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"><i>${i < n ? '✓' : i + 1}</i><span>${x}</span></li>`).join('')}</ol></div>`;
-  const nav = (next = t('w_next'), back = n > 0) => `<div class="wz-nav">${back ? `<button class="btn ghost" id="wz-back">${t('wz_back')}</button>` : '<span></span>'}<button class="btn brass" id="wz-next">${next}</button></div>`;
-  let body = '';
-  if (k === 'lang') body = `<div class="wz-card"><h1>${t('wz_hello')}</h1><p class="muted">اختر لغتك · Choose your language</p>
-      <div class="langs"><button class="card lang ${S.settings.language === 'ar' ? 'on' : ''}" data-l="ar"><span class="glyph ar-g">ع</span><span class="big">العربية</span><span class="muted">Arabic</span></button>
-      <button class="card lang ${S.settings.language === 'en' ? 'on' : ''}" data-l="en"><span class="glyph">En</span><span class="big">English</span><span class="muted">الإنجليزية</span></button></div></div>`;
-  if (k === 'quality') {
-    const s = S.settings, weak = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4, rec = weak ? 'light' : 'bal';
-    body = `<div class="wz-card"><h1>${t('wz_q_h')}</h1><p class="muted">${t('wz_q_d')}</p>
-      <div class="wz-q">${QPRE.map((q) => `<button class="wz-qp ${q.match(s) ? 'on' : ''}" data-qp="${q.id}">${q.id === rec ? `<em>${t('wz_rec')}</em>` : ''}<b>${t('q_' + q.id)}</b><span>${t('q_' + q.id + '_d')}</span><i class="num">${q.label}</i></button>`).join('')}</div>
-      <p class="wz-note">${t('wz_q_note')}</p></div>`;
-  }
-  if (k === 'folder') body = `<div class="wz-card"><h1>${t('w_folder')}</h1><p class="muted">${t('w_folder_d')}</p>
-      <div class="wz-path"><svg><use href="#i-folder"/></svg><span class="mono" id="w-path" dir="ltr">${esc(S.settings.clipsDir)}</span><button class="btn sm" id="w-change">${t('change')}</button></div>
-      <p class="wz-note">${t('wz_f_note')}</p></div>`;
-  if (k === 'keys') {
-    const s = S.settings, h0 = (s.hotkeys || [])[0] || {};
-    const row = (id, label, desc, val) => `<div class="wz-key"><div><b>${label}</b><span>${desc}</span></div>${hkInput(val, `data-wk="${id}"`)}</div>`;
-    body = `<div class="wz-card"><h1>${t('wz_k_h')}</h1><p class="muted">${t('wz_k_d')}</p>
-      <div class="wz-keys">${row('clip', t('wz_k_clip'), durTxt(h0.seconds || 60), h0.accel)}${row('shot', t('wz_k_shot'), t('wz_k_shot_d'), s.screenshotHotkey)}${row('rec', t('wz_k_rec'), t('wz_k_rec_d'), s.recordHotkey)}</div>
-      <p class="wz-note" id="wz-kwarn">${t('wz_k_note')}</p></div>`;
-  }
-  if (k === 'ready') {
-    const s = S.settings, h0 = (s.hotkeys || [])[0] || {}, q = QPRE.find((x) => x.match(s));
-    body = `<div class="wz-card"><div class="logo-big"><svg><use href="#reel"/></svg></div><h1>${t('w_ready')}</h1><p class="muted">${t('w_ready_d')}</p>
-      <div class="wz-sum"><div><span>${t('wz_s_quality')}</span><b>${q ? t('q_' + q.id) : `${s.resolution} · ${s.fps}`}</b></div><div><span>${t('wz_s_folder')}</span><b class="mono" dir="ltr">${esc(s.clipsDir)}</b></div>
-        <div><span>${t('wz_k_clip')}</span><b><kbd>${esc(h0.accel || '—')}</kbd></b></div><div><span>${t('wz_k_shot')}</span><b><kbd>${esc(s.screenshotHotkey || '—')}</kbd></b></div></div></div>`;
-  }
-  w.innerHTML = head + `<div class="wz-body">${body}</div>` + nav(k === 'ready' ? t('w_go') : t('w_next'), n > 0);
-  const next = $('#wz-next', w), back = $('#wz-back', w);
-  if (back) back.onclick = () => { WZ.step--; wzDraw(w); };
-  if (k === 'lang') {
-    $$('.lang', w).forEach((c) => (c.onclick = async () => { await saveSettings({ language: c.dataset.l }, true); applyLang(); WZ.step = 1; wzDraw(w); }));
-    next.onclick = () => { WZ.step = 1; wzDraw(w); };
-  }
-  if (k === 'quality') {
-    $$('[data-qp]', w).forEach((b) => (b.onclick = async () => { const q = QPRE.find((x) => x.id === b.dataset.qp); await saveSettings(q.v, true); $$('[data-qp]', w).forEach((x) => x.classList.toggle('on', x === b)); }));
-    next.onclick = async () => { if (!QPRE.some((q) => q.match(S.settings))) { const weak = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4; await saveSettings(QPRE.find((x) => x.id === (weak ? 'light' : 'bal')).v, true); } WZ.step = 2; wzDraw(w); };
-  }
-  if (k === 'folder') {
-    $('#w-change', w).onclick = async () => { const p = await call('sys:pickFolder', S.settings.clipsDir); if (p) { await saveSettings({ clipsDir: p }, true); $('#w-path', w).textContent = p; } };
-    next.onclick = () => { WZ.step = 3; wzDraw(w); };
-  }
-  if (k === 'keys') {
-    const warn = $('#wz-kwarn', w);
-    const set = async (id, a) => {
-      const s = S.settings; let r;
-      if (id === 'clip') { const h = JSON.parse(JSON.stringify(s.hotkeys || [])); if (!h.length) h.push({ accel: a, seconds: 60 }); else h[0].accel = a; r = await saveSettings({ hotkeys: h }, true); }
-      if (id === 'shot') r = await saveSettings({ screenshotHotkey: a }, true);
-      if (id === 'rec') r = await saveSettings({ recordHotkey: a }, true);
-      const used = [((S.settings.hotkeys || [])[0] || {}).accel, S.settings.screenshotHotkey, S.settings.recordHotkey].filter(Boolean);
-      warn.textContent = new Set(used).size < used.length ? t('wz_k_dup') : (r && r.failedHotkeys && r.failedHotkeys.length ? t('wz_k_shared') : t('wz_k_note'));
-      warn.classList.toggle('bad', new Set(used).size < used.length);
-    };
-    $$('[data-wk]', w).forEach((inp) => bindHk(inp, (a) => set(inp.dataset.wk, a)));
-    next.onclick = () => { const used = [((S.settings.hotkeys || [])[0] || {}).accel, S.settings.screenshotHotkey, S.settings.recordHotkey].filter(Boolean); if (new Set(used).size < used.length) return flash(t('wz_k_dup'), 3000); WZ.step = 4; wzDraw(w); };
-  }
-  if (k === 'ready') next.onclick = async () => {
-    await saveSettings({ firstRun: false }, true); w.classList.add('out'); setTimeout(() => w.remove(), 500);
-    if (!(S.status && S.status.running)) { S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); }
-    await refreshClips(); go('home'); setTimeout(showTour, 700);
-  };
-}
-
-// ---- short tour (once): points at the real places on the screen ----
-function showTour() {
-  if (S.settings.tourDone || $('#tour')) return;
-  if (S.view !== 'home') go('home');
-  const s = S.settings, k = (a) => a ? `<kbd>${esc(a)}</kbd>` : '';
-  const steps = [
-    { el: '.hrec .save-buttons', h: t('tr1_h'), d: t('tr1_d').replace('{k}', k((s.hotkeys[0] || {}).accel)) },
-    { el: '.h-voice', h: t('tr2_h'), d: s.voice && s.voice.enabled ? t('tr2_d').replace('{k}', k('Alt+Backspace')) : t('tr2_d0') },
-    { el: '#h-src', h: t('tr3_h'), d: t('tr3_d') },
-    { el: '.h-keys', h: t('tr4_h'), d: t('tr4_d').replace('{m}', k(s.markHotkey)).replace('{r}', k(s.replayHotkey)).replace('{o}', k(s.overlayHotkey)) },
-  ];
-  let i = 0;
-  const w = document.createElement('div'); w.id = 'tour'; document.body.appendChild(w);
-  const end = () => { w.classList.add('out'); setTimeout(() => w.remove(), 200); removeEventListener('resize', draw); saveSettings({ tourDone: true }, true); };
-  function draw() {
-    const st = steps[i], el = $(st.el); const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 60, width: 300, height: 120 };
-    const pad = 8, below = r.top + r.height + 220 < innerHeight;
-    const cw = 340, cx = Math.min(innerWidth - cw - 16, Math.max(16, r.left + r.width / 2 - cw / 2));
-    w.innerHTML = `<div class="tour-hole" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"></div>
-      <div class="tour-card" style="left:${cx}px;${below ? `top:${r.top + r.height + pad + 14}px` : `top:${Math.max(16, r.top - pad - 14 - 190)}px`}">
-        <div class="tour-n" dir="ltr" style="text-align:start">${i + 1} / ${steps.length}</div><h3>${st.h}</h3><p>${st.d}</p>
-        <div class="row"><button class="btn sm ghost" id="tr-skip">${t('tr_skip')}</button><span class="grow"></span>
-          ${i ? `<button class="btn sm" id="tr-back">${t('tr_back')}</button>` : ''}<button class="btn sm brass" id="tr-next">${i === steps.length - 1 ? t('tr_done') : t('tr_next')}</button></div></div>`;
-    $('#tr-skip', w).onclick = end;
-    $('#tr-next', w).onclick = () => { if (i === steps.length - 1) end(); else { i++; draw(); } };
-    if ($('#tr-back', w)) $('#tr-back', w).onclick = () => { i--; draw(); };
-  }
-  addEventListener('resize', draw); setTimeout(draw, 120);
-}
+// the first setup and the tour of the app: tour.js (1.4.6)
 
 // ---------------- navigation ----------------
 function moveInk() {}
@@ -1657,7 +1568,7 @@ function renderSub(view) {
   document.body.classList.toggle('has-sub', on);
   if (!on) return;
   const cur = view === 'settings' ? 'set:' + (S.sec || 0) : view;
-  $('#sub').innerHTML = `<div class="sub-q">${icon('i-search')}<input type="text" id="set-q" placeholder="${t('set_search')}" value="${esc(S.setQ || '')}"></div>` + SUB().map(([k, l, ic]) => k === 'grp' ? `<div class="grp">${l}</div>` : `<div class="it ${k === cur ? 'on' : ''}" data-sub="${k}"><svg><use href="#${ic}"/></svg><span>${l}</span></div>`).join('')
+  $('#sub').innerHTML = `<div class="sub-q">${icon('i-search')}<input type="text" id="set-q" placeholder="${t('set_search')}" value="${esc(S.setQ || '')}"></div>` + SUB().map(([k, l, ic]) => k === 'grp' ? `<div class="grp">${l}</div>` : `<div class="it ${k === cur ? 'on' : ''}" role="button" tabindex="0" ${k === cur ? 'aria-current="page"' : ''} data-sub="${k}"><svg aria-hidden="true"><use href="#${ic}"/></svg><span>${l}</span></div>`).join('')
     + `<div class="ver">Qumrh ${esc(S.version || '')}</div>`;
   const q = $('#set-q');
   q.oninput = async () => { S.setQ = q.value; if (S.view !== 'settings') { go('settings'); setTimeout(() => { const n = $('#set-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); setSearch(); }, 120); } else setSearch(); };
@@ -1746,7 +1657,7 @@ function go(view) {
   S.view = view;
   setTimeout(renderChips, 0);
   const grp = ['settings', 'hotkeys', 'voice', 'about'].includes(view) ? 'settings' : view;
-  $$('.nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === grp));
+  $$('.nav-item').forEach((n) => { const on = n.dataset.view === grp; n.classList.toggle('active', on); if (on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   renderSub(view);
   moveInk();
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
@@ -1772,8 +1683,11 @@ document.addEventListener('pointerdown', (e) => {
   b.appendChild(sp); setTimeout(() => sp.remove(), 650);
 });
 
+// anything drawn as a button but not a real <button> (side menu, chips) works from the keyboard too
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.nav-item, #sub .it, .chip[data-f], .hr4-prev')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', (e) => {
   const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+  const eo = e.target.closest('[data-edopen]'); if (eo) { const c = S.clips.find((x) => x.file === eo.dataset.edopen); if (c) Editor.open(c); }
   const n = e.target.closest('.nav-item'); if (n) { if (n.dataset.view === 'home' && typeof CM !== 'undefined') CM.view = 'feed'; go(n.dataset.view); }
   const w = e.target.closest('[data-win]'); if (w) window.smrh.win(w.dataset.win);
 });
@@ -1796,7 +1710,7 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   go('home');
   requestAnimationFrame(moveInk); setTimeout(moveInk, 400);
   // the first setup comes right after signing in (the sign-in screen shows first when there is no account yet)
-  if (S.settings.firstRun) { if (S.settings.signedIn) showWelcome(); } else if (!S.settings.tourDone) setTimeout(showTour, 2900); // after the opening animation
+  if (S.settings.firstRun) { if (S.settings.signedIn) whenLoaded(() => showWelcome()); } else if (!S.settings.tourDone) setTimeout(() => whenLoaded(() => showTour()), 2900); // after the opening animation
   S.status = await call('rec:status'); renderStatus(); // latest, after everything loaded
   window.smrh.on('clip', async () => { await refreshClips(); const c = $('.view.active .clip'); if (c) { c.classList.add('new'); setTimeout(() => c.classList.remove('new'), 1200); } });
   window.smrh.on('whats-new', (w) => {

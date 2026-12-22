@@ -64,7 +64,7 @@ function achMedal(id, tier, size = 56, locked = false) {
     <g transform="translate(32 32) scale(1.08) translate(-32 -32)">${glyph}</g></svg>`;
 }
 const achRare = (r) => (r > 0 ? AL(`${r}% من اللاعبين يملكونه`, `${r}% of players have this`) : AL('لم يحصل عليه أحد بعد', 'Nobody has it yet'));
-const achWhen = (at) => (at ? new Date(at).toLocaleDateString(AL('ar-EG', 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const achWhen = (at) => (at ? new Date(at).toLocaleDateString(AL('ar-EG-u-nu-latn', 'en-GB'), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 // ---------- the achievements tab of a profile ----------
 async function achInto(grid, u) {

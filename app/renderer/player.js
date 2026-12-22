@@ -1,4 +1,5 @@
 // Qumrh's one video player: the same controls everywhere — the library, community posts, and the editor in full screen.
+const LLP = (ar, en) => (document.documentElement.lang === 'en' ? en : ar);
 /* global S, call, t */
 const QP_SV = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
@@ -33,14 +34,14 @@ function qPlayer(video, opts = {}) {
     <div class="cv-ctl">
       <div class="cv-bar" data-qp-bar><div class="cv-buf"></div><div class="qp-gaps"></div><div class="cv-fill"></div><div class="cv-knob"></div><div class="cv-tip num"></div></div>
       <div class="cv-row" dir="ltr">
-        <button class="cv-b" data-qp="pp">${QP_SV.pause}</button>
+        <button class="cv-b" data-qp="pp" aria-label="${LLP('تشغيل / إيقاف', 'Play / pause')}">${QP_SV.pause}</button>
         ${opts.frames ? `<button class="cv-b sm" data-qp="fp" title="-1 frame">${QP_SV.fprev}</button><button class="cv-b sm" data-qp="fn" title="+1 frame">${QP_SV.fnext}</button>` : ''}
         <button class="cv-b sm" data-qp="b5" title="-5s">${QP_SV.back5}</button><button class="cv-b sm" data-qp="f5" title="+5s">${QP_SV.fwd5}</button>
         <span class="cv-time num" data-qp-time>0:00 / 0:00</span>
         <span class="grow"></span>
-        ${opts.noAudio ? '' : `<button class="cv-b sm" data-qp="mute">${QP_SV.vol}</button><input type="range" class="cv-vol" min="0" max="1" step="0.02" value="${vol}">`}
+        ${opts.noAudio ? '' : `<button class="cv-b sm" data-qp="mute" aria-label="${LLP('كتم الصوت', 'Mute')}">${QP_SV.vol}</button><input type="range" class="cv-vol" min="0" max="1" step="0.02" value="${vol}">`}
         <button class="cv-b sm cv-rate" data-qp="rate">${video.playbackRate || 1}×</button>
-        <button class="cv-b sm" data-qp="fs">${QP_SV.full}</button>
+        <button class="cv-b sm" data-qp="fs" aria-label="${LLP('ملء الشاشة', 'Full screen')}">${QP_SV.full}</button>
       </div>
     </div>`;
   fr.appendChild(ui);

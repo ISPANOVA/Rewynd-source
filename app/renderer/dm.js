@@ -13,7 +13,7 @@ const DMI = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 };
 const dmApi = (method, path, body) => call('cm:api', method, path, body);
-const dmTime = (t) => { const d = new Date(t), now = new Date(); const same = d.toDateString() === now.toDateString(); return same ? d.toLocaleTimeString(DL('ar-EG', 'en-GB'), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(DL('ar-EG', 'en-GB'), { day: 'numeric', month: 'short' }); };
+const dmTime = (t) => { const d = new Date(t), now = new Date(); const same = d.toDateString() === now.toDateString(); return same ? d.toLocaleTimeString(DL('ar-EG-u-nu-latn', 'en-GB'), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(DL('ar-EG-u-nu-latn', 'en-GB'), { day: 'numeric', month: 'short' }); };
 const WHY = () => ({ blocked: DL('لا يمكنك مراسلة هذا الحساب.', 'You can’t message this account.'), closed: DL('أغلق هذا اللاعب رسائله.', 'This player has turned messages off.'), followers: DL('هذا اللاعب يستقبل الرسائل ممن يتابعهم فقط.', 'This player only gets messages from people they follow.') });
 
 // ---- the top-bar button + unread count ----
@@ -95,7 +95,7 @@ function dmDrawMsgs(toEnd) {
   let html = '', lastDay = '';
   for (let k = 0; k < DM.msgs.length; k++) {
     const m = DM.msgs[k], day = new Date(m.created).toDateString();
-    if (day !== lastDay) { lastDay = day; html += `<div class="dm-day"><span>${new Date(m.created).toLocaleDateString(DL('ar-EG', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>`; }
+    if (day !== lastDay) { lastDay = day; html += `<div class="dm-day"><span>${new Date(m.created).toLocaleDateString(DL('ar-EG-u-nu-latn', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>`; }
     const nx = DM.msgs[k + 1], tail = !nx || nx.mine !== m.mine || nx.created - m.created > 5 * 60e3;
     html += `<div class="dm-b ${m.mine ? 'me' : 'them'} ${tail ? 'tail' : ''} ${m.pending ? 'pend' : ''}"><p dir="auto">${esc(m.body)}</p>${tail ? `<time>${dmTime(m.created)}${m.mine && m.seen ? ' · ' + DL('شوهدت', 'Seen') : ''}</time>` : ''}</div>`;
   }

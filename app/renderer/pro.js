@@ -28,7 +28,7 @@ const TICK = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
 const TIER_N = { rec: ['تسجيل', 'Rec'], clip: ['لقطة', 'Clip'], replay: ['إعادة', 'Replay'], spotlight: ['سبوتلايت', 'Spotlight'], montage: ['مونتاج', 'Montage'], director: ['المخرج', 'Director'], legend: ['أسطورة', 'Legend'], timeless: ['خالد', 'Timeless'] };
 const tierName = (k) => PL(...(TIER_N[k] || TIER_N.rec));
 const proLife = (until) => Number(until) >= Date.UTC(9000, 0, 1);
-const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+const proDate = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 const proUntil = (s) => (proLife(s.until) ? PL('مدى الحياة', 'for life') : PL('حتى ', 'until ') + proDate(s.until || s.localUntil || Date.now()));
 const monthsTxt = (m) => { const n = Math.floor(m); return n < 1 ? PL('أقل من شهر', 'under a month') : PL(n === 1 ? 'شهر' : n === 2 ? 'شهرين' : n <= 10 ? `${n} أشهر` : `${n} شهر`, `${n} month${n > 1 ? 's' : ''}`); };
 const moLbl = (mo) => (mo === 0 ? PL('البداية', 'Start') : mo % 12 ? PL(`${mo} ${mo === 2 ? 'شهرين' : mo <= 10 ? 'أشهر' : 'شهر'}`, `${mo} mo`) : PL(mo === 12 ? 'سنة' : mo === 24 ? 'سنتين' : `${mo / 12} سنوات`, `${mo / 12} yr`));
@@ -56,7 +56,7 @@ function proStrip() {
   const s = S.pro || {}, on = !!s.active;
   el.className = 'pst' + (on ? ' on' : '');
   el.innerHTML = `<div class="pst-h">${gemHtml(on ? myTier() : 'clip', 'lg')}<div class="pst-t"><b>Qumrh Pro</b><span>${on ? PL(`مفعّل ${proUntil(s)} · كل ما يلي مفتوح لك`, `On ${proUntil(s)} · everything below is yours`)
-      : s.off ? PL('Pro متوقف على حسابك', 'Pro is switched off for your account') : PL('المقفل 🔒 يُفتح مع Pro', 'The locked 🔒 extras open with Pro')}</span></div>
+      : s.off ? PL('Pro متوقف على حسابك', 'Pro is switched off for your account') : PL('الميزات المقفلة تُفتح مع Pro', 'The locked extras open with Pro')}</span></div>
     <button class="btn sm ${on ? 'ghost' : 'brass'}" id="ps-go">${on ? PL('اشتراكي', 'My plan') : PL('تعرّف على Pro', 'See Pro')}</button></div>
     <div class="pst-c">${PRO_PERKS().map(([k, , sh, d]) => `<button type="button" class="pst-p ${on ? 'open' : ''}" data-pk="${k}" title="${esc(d)}"><i>${PRO_IC[k]}</i><span>${esc(sh)}</span><u>${on ? TICK : LOCK}</u></button>`).join('')}</div>`;
   $('#ps-go', el).onclick = () => proOpen();
@@ -168,7 +168,7 @@ async function cloudOpen() {
       ${how}
       <div class="cl-bar2"><b>${PL('الروابط', 'Links')}</b><span class="grow"></span><button class="btn sm brass" id="cl-add">${PL('ارفع لقطة', 'Upload a clip')}</button></div>
       <div id="cl-pick" hidden></div>
-      ${r.clips.length ? `<div class="cl-list">${r.clips.map((c) => `<div class="cl-it" data-id="${esc(c.id)}"><img src="${esc(c.thumb)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b dir="auto">${esc(c.title || 'Clip')}</b><span class="num">${gb(c.size || 0)} · ${new Date(c.created).toLocaleDateString(PL('ar-EG', 'en-GB'))}${c.views ? ` · ${c.views} ${PL('مشاهدة', 'views')}` : ''}</span></div><button class="btn sm ghost" data-cp="${esc(c.url)}">${PL('انسخ الرابط', 'Copy link')}</button><button class="btn sm ghost danger" data-del="${esc(c.id)}">${PL('احذف', 'Delete')}</button></div>`).join('')}</div>`
+      ${r.clips.length ? `<div class="cl-list">${r.clips.map((c) => `<div class="cl-it" data-id="${esc(c.id)}"><img src="${esc(c.thumb)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b dir="auto">${esc(c.title || 'Clip')}</b><span class="num">${gb(c.size || 0)} · ${new Date(c.created).toLocaleDateString(PL('ar-EG-u-nu-latn', 'en-GB'))}${c.views ? ` · ${c.views} ${PL('مشاهدة', 'views')}` : ''}</span></div><button class="btn sm ghost" data-cp="${esc(c.url)}">${PL('انسخ الرابط', 'Copy link')}</button><button class="btn sm ghost danger" data-del="${esc(c.id)}">${PL('احذف', 'Delete')}</button></div>`).join('')}</div>`
         : `<p class="hint cl-empty">${PL('لا توجد روابط بعد. اضغط «ارفع لقطة» أو أنشئ «رابطًا» لأي لقطة من المكتبة.', 'No links yet. Press “Upload a clip”, or make a “Link” for any clip in your library.')}</p>`}`;
     $$('[data-cp]', box).forEach((b) => (b.onclick = () => { call('share:copyText', b.dataset.cp); flash(PL('تم النسخ', 'Copied'), 1500); }));
     $$('[data-del]', box).forEach((b) => (b.onclick = async () => {

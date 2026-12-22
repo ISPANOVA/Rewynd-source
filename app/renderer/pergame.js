@@ -32,7 +32,7 @@ const PG = {
           <label>${t('s_vol_game')}${sel(i, 'gameVolume', vols, p.gameVolume)}</label>
           <label>${t('s_vol_mic')}${sel(i, 'micVolume', vols, p.micVolume)}</label>
           <label>${t('s_vol_voice')}${sel(i, 'voiceVolume', vols, p.voiceVolume)}</label>
-        </div></div>`).join('') : `<div class="hint">${LL('لا توجد ألعاب لها إعدادات خاصة.', 'No game has its own settings yet.')}</div>`}`;
+        </div></div>`).join('') : `<div class="empty2 pg-none">${icon('i-pad')}<h3>${LL('لا توجد ألعاب لها إعدادات خاصة', 'No game has its own settings yet')}</h3><p>${LL('مثلًا: لعبة ثقيلة بجودة أخف، أو لعبة بالميكروفون مغلقًا. اختر اللعبة من الأعلى ثم اضغط «أضف لعبة».', 'For example, a heavy game in a lighter quality, or a game with the microphone off. Pick the game above, then press “Add a game”.')}</p></div>`}`;
     const ab = $('#pg-addb', box); if (ab) ab.onclick = () => { const exe = $('#pg-new', box).value; const g = (this.games || []).find((x) => x.exe === exe); if (!g) return; this.put([...this.list(), { exe: g.exe, name: g.name || g.exe, on: true }]); };
     $$('[data-pg]', box).forEach((s) => (s.onchange = () => { const [i, k] = s.dataset.pg.split(':'), L2 = this.list(); const val = s.value === '' ? undefined : (k === 'resolution' ? s.value : Number(s.value)); if (val === undefined) delete L2[i][k]; else L2[i][k] = val; this.put(L2); }));
     $$('[data-pgon]', box).forEach((c) => (c.onchange = () => { const L2 = this.list(); L2[Number(c.dataset.pgon)].on = c.checked; this.put(L2); }));

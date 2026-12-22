@@ -2,7 +2,7 @@
 // Qumrh 1.3.7 — the page of a play session (after a game closes), the list of sessions, and the monthly recap
 const SL = (ar, en) => (S.settings && S.settings.language === 'en' ? en : ar);
 const hm = (sec) => { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return h ? SL(`${h}س ${m}د`, `${h}h ${m}m`) : SL(`${m || 1} د`, `${m || 1} min`); };
-const whenTxt = (ts, o) => new Date(ts).toLocaleString(SL('ar-EG', 'en-GB'), o);
+const whenTxt = (ts, o) => new Date(ts).toLocaleString(SL('ar-EG-u-nu-latn', 'en-GB'), o);
 let SESS = [];
 async function sessLoad() { SESS = await call('sessions:list').catch(() => []); return SESS; }
 // the clips that belong to a session: saved from its start until a little after it closed (never into the next one)
@@ -70,7 +70,7 @@ async function openRecap(ym) {
   const now = new Date(); if (!ym) { ym = [now.getFullYear(), now.getMonth()]; if (now.getDate() <= 3) ym = [now.getFullYear(), now.getMonth() - 1]; } // the first days of a month: last month's recap
   const d0 = new Date(ym[0], ym[1], 1); ym = [d0.getFullYear(), d0.getMonth()];
   const from = d0.getTime(), to = new Date(ym[0], ym[1] + 1, 1).getTime();
-  const mName = new Date(from).toLocaleString(SL('ar-EG', 'en-GB'), { month: 'long', year: 'numeric' });
+  const mName = new Date(from).toLocaleString(SL('ar-EG-u-nu-latn', 'en-GB'), { month: 'long', year: 'numeric' });
   const clips = (S.clips || []).filter((c) => c.created >= from && c.created < to), vids = clips.filter((c) => c.type === 'video');
   const ses = SESS.filter((x) => x.start >= from && x.start < to);
   const played = ses.reduce((n, x) => n + (x.played || 0), 0), kills = ses.reduce((n, x) => n + (x.kills || 0), 0);
@@ -84,7 +84,7 @@ async function openRecap(ym) {
   const days = new Set([...vids.map((c) => new Date(c.created).getDate()), ...ses.map((x) => new Date(x.start).getDate())]);
   let streak = 0, run = 0; for (let d = 1; d <= 31; d++) { if (days.has(d)) { run++; streak = Math.max(streak, run); } else run = 0; }
   const mosaic = [...vids].sort((a, b) => b.duration - a.duration).slice(0, 6).filter((c) => c.thumbUrl);
-  const busyTxt = busy ? new Date(ym[0], ym[1], busy[0]).toLocaleDateString(SL('ar-EG', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  const busyTxt = busy ? new Date(ym[0], ym[1], busy[0]).toLocaleDateString(SL('ar-EG-u-nu-latn', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   const isNow = ym[0] === now.getFullYear() && ym[1] === now.getMonth();
   const m = modal(`<div class="rcp">
     <div class="rcp-nav"><button class="btn sm ghost" id="rc-prev">${t('rc_prev')}</button><span class="grow"></span>${isNow ? '' : `<button class="btn sm ghost" id="rc-next">${t('rc_next')}</button>`}</div>

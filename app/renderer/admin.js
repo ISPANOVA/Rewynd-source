@@ -15,7 +15,7 @@ const sapi = (path, method = 'GET', body) => {
 };
 const sapiKept = (path, ms = 60e3) => { const k = AD_KEEP.get(path); return k && Date.now() - k.t < ms ? k.r : null; };
 const oapi = (path, method = 'GET', body) => adApi(method, '/api/admin/' + path, body);
-const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', new Date(ms).getFullYear() <= 0 ? { day: 'numeric', month: 'short', year: 'numeric', era: 'short' } : withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const adDate = (ms, withTime) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', new Date(ms).getFullYear() <= 0 ? { day: 'numeric', month: 'short', year: 'numeric', era: 'short' } : withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const PROV_N = { google: 'Google', discord: 'Discord' };
 const ROLE_N = () => ({ dev: A('المطوّر', 'Developer'), team: A('فريق Qumrh', 'Qumrh team') });
 const KIND_N = () => ({ post: A('فيديو', 'Clip'), comment: A('تعليق', 'Comment'), user: A('حساب', 'Account') });
@@ -100,7 +100,7 @@ async function adOverview(el) {
   const [s, o] = await Promise.all([sapiKept('stats') || sapi('stats'), AD.ostats && Date.now() - AD.ostats.t < 60e3 ? AD.ostats.r : oapi('stats').then((r) => ((AD.ostats = { t: Date.now(), r }), r)).catch(() => null)]);
   if (!el.isConnected) return;
   const t0 = s.totals; adBadge(t0.openReports);
-  const dayAt = (st) => (i) => new Date(st + i * 864e5).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short' });
+  const dayAt = (st) => (i) => new Date(st + i * 864e5).toLocaleDateString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short' });
   const chart = (a, label, st = s.start, total) => { const day = dayAt(st), mx = Math.max(1, ...a), sum = total ?? a.reduce((x, y) => x + y, 0);
     return `<div class="ad-card ad-chart"><div class="ad-ch-h"><span>${label}</span><b class="num">${nfmt(sum)}</b></div><div class="ad-bars">${a.map((n, i) => `<i style="--h:${Math.max(3, (n / mx) * 100)}%" class="${n ? '' : 'z'}"><em>${day(i)} · ${n}</em></i>`).join('')}</div><div class="ad-ch-f"><span>${day(0)}</span><span>${day(13)}</span></div></div>`; };
   const pct = Math.min(100, (t0.bytes / t0.capBytes) * 100);
@@ -205,7 +205,7 @@ function adMenu(anchor, u) {
 // hears it within seconds
 async function adGiftPro(u, after) {
   let cur = {}; try { cur = await sapi(`users/${u.id}/pro`); } catch {}
-  const when = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+  const when = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
   const SRC = { store: A('اشتراك من المتجر', 'Store subscription'), gift: A('هدية', 'gift'), code: A('كود', 'code') };
   const m = modal(`<div class="adp-gift"><h3>Qumrh Pro · @${esc(u.handle)}</h3>
     <p class="hint">${cur.off ? A('Pro متوقف على هذا الحساب (يدويًا).', 'Pro is switched off for this account (by you).') : cur.active ? A(`لديه Pro حتى ${when(cur.until)}`, `Has Pro until ${when(cur.until)}`) + (SRC[cur.src] ? ` · ${SRC[cur.src]}` : '') : A('ليس مشتركًا في Pro الآن.', 'Not Pro right now.')}</p>

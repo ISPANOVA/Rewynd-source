@@ -253,13 +253,13 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ar, { src_dbl: 'ضغطتان على أي مصدر تحفظه مباشرة', src_screens_cap: 'شاشاتك كما هي على مكتبك. اضغط على شاشة لإضافتها أو إزالتها، ويمكن اختيار أكثر من شاشة.', src_screen_cap1: 'هذا ما سيظهر في لقطاتك.', src_game_now: 'اللعبة المفتوحة الآن:', src_search: 'ابحث في النوافذ', src_game_tag: 'لعبة', src_no_match: 'لا توجد نافذة بهذا الاسم', src_win_gone: 'أُغلقت هذه النافذة، اختر نافذة أخرى' });
 Object.assign(I18N.en, { src_dbl: 'Double-click any source to save it at once', src_screens_cap: 'Your screens as they sit on your desk. Click a screen to add or remove it — pick one or several.', src_screen_cap1: 'This is what your clips will show.', src_game_now: 'Open right now:', src_search: 'Search windows', src_game_tag: 'Game', src_no_match: 'No window with that name', src_win_gone: 'This window was closed — pick another one' });
 // 1.1.5 design
-Object.assign(I18N.ar, { st_since: 'يسجّل منذ', latest: 'آخر لقطة', lt_edit: 'تعديل', em_ed_h: 'لا توجد لقطة مفتوحة', em_ed_d: 'اختر لقطة من المكتبة لتقصّها أو تضيف عليها نصًا أو تصغّرها لديسكورد.',
+Object.assign(I18N.ar, { st_since: 'يسجّل منذ', latest: 'آخر لقطة', lt_edit: 'تعديل', em_ed_h: 'لا توجد لقطات بعد', em_ed_d: 'ستظهر لقطاتك هنا بعد أول حفظ، لتقصّها وتضيف نصًا ومؤثرات.',
   em_lib_h: 'لا توجد لقطات بعد', em_lib_d0: 'العب كالمعتاد، وعندما تحدث لحظة تستحق اضغط {k}.', em_lib_d: 'العب كالمعتاد، وعندما تحدث لحظة تستحق اضغط {k} أو قل «ريويند».', f_len: 'المدة', f_sort: 'الترتيب',
   dur_all: 'كل المدد', dur_short: 'أقل من دقيقة', dur_mid: 'من دقيقة إلى 5', dur_long: 'أكثر من 5 دقائق', sort_new: 'الأحدث', sort_old: 'الأقدم', sort_big: 'الأكبر حجمًا', sort_long: 'الأطول',
   vm_grid: 'شبكة', vm_list: 'قائمة', fav_on: 'أُضيفت إلى المفضلة', fav_off: 'أُزيلت من المفضلة', undo: 'تراجع',
   q_title: 'الجودة', q_d: 'اختر واحدة جاهزة، أو عدّل التفاصيل في الأسفل', q_light: 'خفيف', q_light_d: 'لأجهزة متوسطة، ملفات صغيرة', q_bal: 'متوازن', q_bal_d: 'الأنسب لمعظم الأجهزة', q_high: 'أعلى جودة', q_high_d: 'بدقة شاشتك، ملفات أكبر',
   set_search: 'ابحث في الإعدادات', set_none: 'لا يوجد إعداد بهذا الاسم', done_h: 'تم الحفظ', copy_file: 'نسخ الملف' });
-Object.assign(I18N.en, { st_since: 'Rolling', latest: 'Latest clip', lt_edit: 'Edit', em_ed_h: 'No clip open', em_ed_d: 'Pick a clip from the Library to trim it, add text, or shrink it for Discord.',
+Object.assign(I18N.en, { st_since: 'Rolling', latest: 'Latest clip', lt_edit: 'Edit', em_ed_h: 'No clips yet', em_ed_d: 'Your clips show up here after the first save, ready to trim and add text and effects.',
   em_lib_h: 'No clips yet', em_lib_d0: 'Play as usual — when something worth keeping happens, press {k}.', em_lib_d: 'Play as usual — when something worth keeping happens, press {k} or say "Rewind".', f_len: 'Length', f_sort: 'Sort',
   dur_all: 'Any length', dur_short: 'Under 1 min', dur_mid: '1–5 min', dur_long: 'Over 5 min', sort_new: 'Newest', sort_old: 'Oldest', sort_big: 'Largest', sort_long: 'Longest',
   vm_grid: 'Grid', vm_list: 'List', fav_on: 'Added to favorites', fav_off: 'Removed from favorites', undo: 'Undo',

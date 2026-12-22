@@ -216,7 +216,7 @@ function viewClip(c) {
   const v = document.createElement('div'); v.className = 'cv';
   const row = (a, ic, label, cls = '') => `<button class="cv-act ${cls}" data-cv="${a}">${icon(ic)}<span>${label}</span></button>`;
   const big = (a, ic, label) => `<button class="cv-big" data-cv="${a}"><i>${icon(ic)}</i><span>${label}</span></button>`;
-  const when = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const when = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const draw = () => {
     const x = vids[i]; if (!x) return close();
     v.innerHTML = `<div class="cv-stage">

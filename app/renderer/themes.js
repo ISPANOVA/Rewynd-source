@@ -3,7 +3,7 @@
 const THEMES = {
   // 1.4.4: two looks only — Dark (true black, the old OLED look) and Light; the old gray dark became the black one
   rewynd: { name: 'Dark',  ar: 'داكن', mode: 'dark',  c: ['#000000', '#050506', '#0b0b0d', '#121215', '#1b1b20', '#f2f3f5', '#d0d1d4', '#8d8f96', '#ffc93c', '#ffd86b', '#e6ad1f'] }, // true black
-  light:  { name: 'Light', ar: 'فاتح', mode: 'light', c: ['#d9dadc', '#cfd0d3', '#eeeff1', '#e4e5e8', '#c6c8cc', '#2b2d31', '#45474d', '#6b6e76', '#f5b81c', '#ffc93c', '#c99410'] }, // silver, gray text, yellow (a little deeper so it reads on silver)
+  light:  { name: 'Light', ar: 'فاتح', mode: 'light', c: ['#d9dadc', '#cfd0d3', '#eeeff1', '#e4e5e8', '#c6c8cc', '#2b2d31', '#45474d', '#50535a', '#f5b81c', '#ffc93c', '#c99410'] }, // silver, gray text, yellow (a little deeper so it reads on silver)
 };
 // older theme names keep working
 ['oled','ice','lime','grape','sand','mint','rose','mono','gold','crimson','dracula','mocha','macchiato','cappuccino','nord','tokyo','gruvbox','onedark','rosepine','monokai','solarized','midnight','emerald','sakura'].forEach((k) => Object.defineProperty(THEMES, k, { value: THEMES.rewynd, enumerable: false }));

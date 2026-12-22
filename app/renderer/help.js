@@ -11,16 +11,16 @@ const HELP_IC = {
   logs: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/><path d="M12 9.5v0"/></svg>',
 };
 const HELP_FAQ = () => [
-  [HL('أين تُحفظ لقطاتي؟', 'Where are my clips saved?'), HL('في مجلد اللقطات الذي تختاره من الإعدادات ← التخزين. ومن المكتبة اضغط «فتح المجلد».', 'In the clips folder you pick in Settings → Storage. From the library, press “Open folder”.')],
-  [HL('ضغطت الاختصار ولم تُحفظ لقطة', 'I pressed the shortcut and no clip was saved'), HL('تأكد أن التسجيل يعمل (نقطة خضراء أعلى الشاشة)، وأن الاختصار لا تستخدمه لعبة أو برنامج آخر. يمكنك تغييره من الإعدادات ← الأزرار.', 'Check that recording is on (green dot at the top) and that no game or app uses the same shortcut. You can change it in Settings → Hotkeys.')],
-  [HL('كارت الالتقاط يظهر أسود', 'My capture card shows black'), HL('أغلق أي برنامج آخر يستخدم الكارت، وفي البلايستيشن أوقف HDCP من الإعدادات ← النظام ← HDMI. ثم اختر الكارت من جديد من «مصدر التسجيل».', 'Close any other app using the card, and on PlayStation turn off HDCP in Settings → System → HDMI. Then pick the card again in the recording source.')],
-  [HL('لا يوجد صوت من كارت الالتقاط', 'No sound from my capture card'), HL('اختر الكارت من جديد من «مصدر التسجيل» واضغط حفظ، فيتعرّف البرنامج على جهاز الصوت الخاص به.', 'Pick the card again in the recording source and press Save, so Qumrh finds its own sound device.')],
+  [HL('أين تُحفظ لقطاتي؟', 'Where are my clips saved?'), HL('في مجلد اللقطات الذي تختاره من الإعدادات ← الحفظ. ومن صفحة اللقطات اضغط «افتح المجلد».', 'In the clips folder you pick in Settings → Storage. From the library, press “Open folder”.')],
+  [HL('ضغطت الاختصار ولم تُحفظ لقطة', 'I pressed the shortcut and no clip was saved'), HL('تأكد أن التسجيل يعمل («الإعادة الفورية تعمل» أعلى البرنامج)، وأن الاختصار لا تستخدمه لعبة أو برنامج آخر. يمكنك تغييره من الإعدادات ← الأزرار.', 'Check that recording is on (“Instant replay on” at the top) and that no game or app uses the same shortcut. You can change it in Settings → Hotkeys.')],
+  [HL('كارت الالتقاط يظهر أسود', 'My capture card shows black'), HL('أغلق أي برنامج آخر يستخدم الكارت، وفي البلايستيشن أوقف HDCP من الإعدادات ← النظام ← HDMI. ثم اختر الكارت من جديد من زر المصدر أعلى البرنامج.', 'Close any other app using the card, and on PlayStation turn off HDCP in Settings → System → HDMI. Then pick the card again from the source button at the top.')],
+  [HL('لا يوجد صوت من كارت الالتقاط', 'No sound from my capture card'), HL('اختر الكارت من جديد من زر المصدر أعلى البرنامج واضغط حفظ، فيتعرّف البرنامج على جهاز الصوت الخاص به.', 'Pick the card again from the source button at the top and press Save, so Qumrh finds its own sound device.')],
   [HL('اللعبة لا تظهر باسمها', 'My game doesn’t show by its name'), HL('يتعرّف Qumrh على اللعبة وهي في وضع ملء الشاشة. اللقطات من سطح المكتب أو البرامج الأخرى لا تُحسب لعبة.', 'Qumrh learns a game while it runs full screen. Clips from the desktop or other apps don’t count as a game.')],
-  [HL('اللعبة تتقطع أثناء التسجيل', 'My game stutters while recording'), HL('قلّل الفريمات إلى 30 والدقة إلى 720p من الإعدادات ← التسجيل، وتأكد أن الترميز على كارت الشاشة (NVENC أو AMF أو QSV).', 'Lower to 30 fps and 720p in Settings → Recording, and make sure encoding uses the graphics card (NVENC, AMF or QSV).')],
+  [HL('اللعبة تتقطع أثناء التسجيل', 'My game stutters while recording'), HL('قلّل الفريمات إلى 30 والدقة إلى 720p من الإعدادات ← التصوير، وتأكد أن الترميز على كارت الشاشة (NVENC أو AMF أو QSV).', 'Lower to 30 fps and 720p in Settings → Capture, and make sure encoding uses the graphics card (NVENC, AMF or QSV).')],
 ];
 const HELP_KINDS = () => [['bug', HL('مشكلة في البرنامج', 'A problem in the app')], ['recording', HL('التسجيل أو الصوت', 'Recording or sound')], ['account', HL('حسابي', 'My account')], ['community', HL('المجتمع والنشر', 'Community & posting')], ['idea', HL('اقتراح', 'An idea')], ['other', HL('أخرى', 'Other')]];
 const HELP_ST = () => ({ open: HL('بانتظار الرد', 'Waiting for a reply'), answered: HL('تم الرد', 'Answered'), closed: HL('مغلقة', 'Closed') });
-const helpDate = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const helpDate = (ms) => new Date(ms).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 async function renderHelp() {
   const root = $('#view-help'); if (!root) return;
@@ -41,6 +41,7 @@ async function renderHelp() {
       </div>
     </section>
     <section class="hp2-tools">
+      <button class="hp2-tool" id="hp-tour"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></i><span><b>${HL('جولة في البرنامج', 'Tour of the app')}</b><em>${HL('تشرح لك أهم الأماكن في دقيقة.', 'Shows you the main places in a minute.')}</em></span></button>
       <button class="hp2-tool" id="hp-fix"><i>${HELP_IC.repair}</i><span><b>${HL('وضع الإصلاح', 'Repair mode')}</b><em>${HL('يعيد تشغيل التسجيل نظيفًا. لقطاتك وإعداداتك لا تتأثر.', 'Restarts recording clean. Your clips and settings stay safe.')}</em></span></button>
       <button class="hp2-tool" id="hp-logs"><i>${HELP_IC.logs}</i><span><b>${HL('أرسل السجلات', 'Send logs')}</b><em>${HL('عندما يطلبها الفريق ليعرف سبب المشكلة.', 'When the team asks, so they can find the cause.')}</em></span></button>
       <button class="hp2-tool" id="hp-mail"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></i><span><b>${HL('راسلنا بالبريد', 'E-mail us')}</b><em dir="ltr">support@qumrh.com</em></span></button>
@@ -53,6 +54,7 @@ async function renderHelp() {
   </div>`;
   $('#hp-new').onclick = () => helpNewTicket();
   $('#hp-new2').onclick = () => helpNewTicket();
+  $('#hp-tour').onclick = () => showTour(true);
   $('#hp-logs').onclick = helpSendLogs;
   $('#hp-fix').onclick = helpRepair;
   $('#hp-mine').onclick = () => helpMine();
