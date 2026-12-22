@@ -61,30 +61,39 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   const reveal = () => { if (win && !win.isDestroyed()) { win.maximize(); win.show(); } }; // opens big
   win.once('ready-to-show', () => { if (showHeld) showHeld.then(reveal); else reveal(); });
-  win.on('closed', () => { win = null; clearTimeout(trimT); trimT = setTimeout(trimMem, 5000); }); // window is destroyed when closed -> its RAM is released; app stays in tray
-  win.on('minimize', () => { clearTimeout(trimT); trimT = setTimeout(trimMem, 5000); }); // (the pictures kept on the drive stay there: emptying them meant downloading and writing them all again)
+  win.on('closed', () => { win = null; trimSoon(); }); // window is destroyed when closed -> its RAM is released; app stays in tray
+  win.on('minimize', trimSoon); // (the pictures kept on the drive stay there: emptying them meant downloading and writing them all again)
   win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => send('fullscreen', false));
 }
 
 // ---- memory ----
-// 1.4.7: once, when Qumrh goes to the background (another window in front for a minute, minimised, or closed to the tray),
-// the memory its own pages are not using goes back to Windows. It used to be done again and again every few minutes, the
-// recording engine included: each time Windows had to put those pages away and read them back a moment later — work for the
-// drive and the processor that gave nothing back. The recording engine, the game notice and the graphics process are left alone.
+// 1.4.7: once each time Qumrh goes to the background (minimised, closed to the tray, or another window in front for a
+// minute), what its processes are not using goes back to Windows, and once more for the recording engine shortly after it
+// starts (what it needed only to start). It used to be done again every 3 minutes, for hours: each time Windows had to put
+// the same pages away and bring them back a moment later.
 let trimmed = false, trimT = null;
-function trimMem() {
-  if (trimmed || process.platform !== 'win32' || !bin.has(bin.audioHelper())) return;
-  if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()) return;
-  trimmed = true;
-  const pids = new Set([process.pid]);
-  try { if (win && !win.isDestroyed() && (win.isMinimized() || !win.isVisible())) pids.add(win.webContents.getOSProcessId()); } catch {} // (a page that is still on the screen keeps its memory: moving the mouse over it must stay smooth)
-  try { for (const x of app.getAppMetrics()) if (x.type === 'Utility' && x.pid) pids.add(x.pid); } catch {}
-  try { const p = bin.start(bin.audioHelper(), ['trim', ...[...pids].map(String)], { priority: 10 }); p.on('error', () => {}); setTimeout(() => { try { p.kill(); } catch {} }, 10000); } catch {}
+const inBack = () => !win || win.isDestroyed() || win.isMinimized() || !win.isVisible();
+function trimPids(pids) {
+  if (process.platform !== 'win32' || !pids.length || !bin.has(bin.audioHelper())) return;
+  try { const p = bin.start(bin.audioHelper(), ['trim', ...pids.map(String)], { priority: 10 }); p.on('error', () => {}); setTimeout(() => { try { p.kill(); } catch {} }, 10000); } catch {}
 }
-app.on('browser-window-blur', () => { clearTimeout(trimT); trimT = setTimeout(trimMem, 60e3); });
-app.on('browser-window-focus', () => { clearTimeout(trimT); trimmed = false; });
+function trimMem() {
+  if (trimmed || (!inBack() && win.isFocused())) return;
+  trimmed = true;
+  const pids = new Set(), shown = !inBack(); let page = 0; // a page still on the screen keeps its memory (moving the mouse over it must stay smooth)
+  try { if (shown) page = win.webContents.getOSProcessId(); } catch {}
+  try { for (const x of app.getAppMetrics()) if (x.pid && x.pid !== page && !(shown && x.type === 'GPU')) pids.add(x.pid); } catch {}
+  try { if (fgWatch && fgWatch.pid) pids.add(fgWatch.pid); if (keyHelper && keyHelper.pid) pids.add(keyHelper.pid); } catch {}
+  try { const e = recorder.engineProc; if (e && e.pid && recorder.ready && !recorder.saving) pids.add(e.pid); } catch {}
+  trimPids([...pids]);
+}
+const trimSoon = () => { clearTimeout(trimT); trimT = setTimeout(trimMem, inBack() ? 5000 : 60e3); };
+app.on('browser-window-blur', trimSoon);
+app.on('browser-window-focus', (e, w) => { if (w !== win) return; clearTimeout(trimT); trimmed = false; });
+let trimEng = null;
+recorder.on('status', (st) => { const e = recorder.engineProc; if (!recorder.ready || !e || !e.pid || trimEng === e) return; trimEng = e; setTimeout(() => { if (recorder.engineProc === e && recorder.ready) trimPids([e.pid]); }, 45e3); });
 
 // ---- toast (small overlay that appears over games) ----
 // One window is created once and reused, so the notice appears instantly.

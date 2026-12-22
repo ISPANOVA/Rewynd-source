@@ -191,3 +191,6 @@ html[data-mode=light][dir=rtl] select { background-position: left 12px center; }
 .lv:has(video)::after, .h-prev .pic.is-live::after { animation: none; box-shadow: 0 0 0 3px rgba(255,77,85,.22); }
 .chip-k.st.rec .dot, .chip-k.rec .dot, .h-state.rec .dot, .lp-dot { animation: blink 1.2s steps(1) infinite; }
 .cm-av.ph, .gc-art.ph { animation: none; } .ph { animation-iteration-count: 8; }
+/* 1.4.7: moving colours (a name, a Pro gem) change 10 times a second, all at the same moment (app.js), not 60 times each */
+.nm-dev { animation-timing-function: steps(60); } .nfx-rainbow { animation-timing-function: steps(40); } .pgem.t-timeless svg { animation-timing-function: steps(60); }
+.av-fr.big.fr-inferno::after, .av-fr.big.fr-legend::after, .av-fr.big.fr-founder::after { animation-timing-function: steps(12); }

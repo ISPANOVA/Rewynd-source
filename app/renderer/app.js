@@ -417,6 +417,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) liveS
 window.addEventListener('blur', () => { document.documentElement.classList.add('idle'); if (!document.querySelector('.modal-bg')) liveStop(); });
 window.addEventListener('focus', () => { document.documentElement.classList.remove('idle'); if (S.view === 'home' && !document.hidden) loadSrcPic(); });
 
+// 1.4.7: the moving colours (names, gems) step together: one new picture for all of them, 10 times a second
+const DECO = /^(nmdev|nfxRb|opal|fr-glow)$/, decoSync = (l) => { for (const x of l) if (DECO.test(x.animationName || '')) { try { x.startTime = 0; } catch {} } };
+document.addEventListener('animationstart', (e) => { if (DECO.test(e.animationName)) decoSync(e.target.getAnimations({ subtree: true })); }, true);
+window.addEventListener('focus', () => setTimeout(() => { if (document.hasFocus()) decoSync(document.getAnimations()); }, 300));
+
 const srcKey = () => { const s = S.settings; return (s.captureMode || 'screen') + '|' + (s.captureMode === 'window' ? s.captureWindow : (s.monitors || [0])[0]); };
 async function loadSrcPic() {
   const s = S.settings, mode = s.captureMode || 'screen';
