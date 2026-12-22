@@ -21,5 +21,17 @@ function part(from, to) {
   for (const [t, k, v] of ev) { if (t > to) break; if (t <= from) { if (v) st.set(k, v); else st.delete(k); } else { if (!out.length && st.size) for (const [q, w] of st) out.push([0, q, w]); st.clear(); out.push([t - from, k, v]); if (v) any++; } }
   return any ? out : null;
 }
+/** the presses of a clip: b = when its pieces began ({ t0, marks: [[real ms, ms in the joined file]…], cut }), secs = its length */
+function clip(b, secs) {
+  const at = (ms) => { let i = b.marks.length - 1; while (i > 0 && b.marks[i][0] > ms) i--; const n = b.marks[i + 1], x = b.marks[i][1] + (ms - b.marks[i][0]); return (n ? Math.min(x, n[1]) : x) - b.cut; };
+  const from = b.t0, p = part(from, from + 36e5 * 6); if (!p) return null;
+  const st = new Map(), out = []; let any = 0;
+  for (const [ms, k, v] of p) {
+    const x = Math.round(at(ms)); if (x > secs * 1000) break;
+    if (x <= 0) { if (v) st.set(k, v); else st.delete(k); continue; }
+    if (!out.length) for (const [q, w] of st) { out.push([0, q, w]); any++; } out.push([x, k, v]); if (v) any++;
+  }
+  return any ? out : null;
+}
 function clear() { ev = []; base.clear(); }
-module.exports = { line, need, part, clear, size: () => ev.length };
+module.exports = { line, need, part, clip, clear, size: () => ev.length };

@@ -1206,7 +1206,7 @@ recorder.on('clip', async (c) => {
   const fc = settings.load().facecam;
   const e = await library.register({ ...c, facecam: fc && fc.enabled && fc.device && c.source !== 'screenshot' ? { corner: fc.corner || 'br', size: fc.size || 24 } : null });
   if (c.source !== 'screenshot') { const mk = markersFor(c, e); if (mk.length) Object.assign(e, library.update(e.name, { markers: mk })); }
-  if (c.t0 && settings.load().inputKeys && e.duration) { const k = inputs.part(c.t0, c.t0 + e.duration * 1000); if (k) { library.keysSave(e.name, k); e.keys = true; } } // the keys pressed in this clip
+  if (c.began && settings.load().inputKeys && e.duration) { const k = inputs.clip(c.began, e.duration); if (k) { library.keysSave(e.name, k); e.keys = true; } } // the keys pressed in this clip
   checkDisk();
   send('clip', withUrl({ ...e, file: e.file || c.file })); phone.changed();
 });

@@ -634,7 +634,7 @@ class Recorder extends EventEmitter {
     return rate < 200 ? ['-readrate', Math.max(2, rate).toFixed(1)] : [];
   }
   /** a process that only moves files: its reading and writing waits for everyone else's (the capture engine sets it) */
-  beganAt(part) { return this._begin && this._begin.out === part ? this._begin.t0 : 0; }
+  beganAt(part) { const b = this._begin; return b && b.out === part && b.t0 ? b : null; }
   ioLow(p) { try { if (p && p.pid && this.engineProc && !this.engineProc.killed) this.engineProc.stdin.write('iolow ' + p.pid + '\n'); } catch {} }
 
   /** The pieces -> one clip, reading each piece once and writing the clip once.
@@ -643,8 +643,11 @@ class Recorder extends EventEmitter {
    *  room for the index is left at the front from the beginning. false = these pieces need the older way. */
   async joinFast(segs, out, wantSeconds, limit, tail = 0) {
     if (!segs.length || !segs.every((x) => /\.mp4$/.test(x.n))) return false;
-    let sum = 0, bytes = 0, begin = Infinity; // begin: when the first piece's first picture was taken (each piece's file is made as it begins; the earliest of these answers is the closest)
-    for (const x of segs) { const d = mp4Seconds(x.p); try { const b = fs.statSync(x.p).birthtimeMs; if (b > 0) begin = Math.min(begin, b - sum * 1000); } catch {} if (!(d > 0) || d > 60) { this.emit('log', `save: piece ${x.n} is not finished (${d})`); return false; } sum += d; try { bytes += fs.statSync(x.p).size; } catch { return false; } }
+    let sum = 0, bytes = 0, begin = Infinity, wall = 0; const marks = [], lost = 1 / (Number(cfg().fps) || 60);
+    // begin: when the first piece's first picture was taken (each piece's file is made as it begins; the earliest of these answers is
+    // the closest). The engine leaves the last picture out of every piece it closes, so a clip runs one picture short for each piece:
+    // marks holds the real moment each piece began next to its place in the clip (to put the keys pressed exactly where they belong).
+    for (const x of segs) { const d = mp4Seconds(x.p); try { const b = fs.statSync(x.p).birthtimeMs; if (b > 0) begin = Math.min(begin, b - wall * 1000); } catch {} marks.push([wall * 1000, sum * 1000]); if (d > 0) wall += d + lost; if (!(d > 0) || d > 60) { this.emit('log', `save: piece ${x.n} is not finished (${d})`); return false; } sum += d; try { bytes += fs.statSync(x.p).size; } catch { return false; } }
     if (!limit && tail > 0.05) limit = Math.max(1, sum - tail); // what came after the key was pressed is left out
     const total = limit > 0 ? Math.min(sum, limit) : sum, extra = wantSeconds > 0 ? total - wantSeconds : 0, cut = extra > 0.02;
     const { maps, meta, sounds } = this.joinTracks(wantSeconds);
@@ -659,7 +662,7 @@ class Recorder extends EventEmitter {
       let r = await bin.run(bin.ffmpeg(), args(['-moov_size', String(room)]), opts);
       if (!r.ok && /moov_size|too small/i.test(r.stderr || '')) { this.emit('log', 'save: more room needed for the index'); r = await bin.run(bin.ffmpeg(), args([]), opts); } // the index goes at the end: every player reads that too
       if (!r.ok) { this.emit('log', 'save (one pass) failed: ' + String(r.stderr || '').trim().slice(-300)); try { fs.unlinkSync(out); } catch {} return false; }
-      this._begin = { out, t0: Number.isFinite(begin) ? Math.round(begin + (cut ? extra * 1000 : 0)) : 0 };
+      this._begin = { out, t0: Number.isFinite(begin) ? begin : 0, marks, cut: cut ? extra * 1000 : 0 };
       this.emit('log', `save: ${Math.round(bytes / 1e6)} MB, ${total.toFixed(1)} s of video, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       return true;
     } finally { try { fs.unlinkSync(list); } catch {} }
@@ -774,7 +777,7 @@ class Recorder extends EventEmitter {
         }
         const part = await this.joinSegments(segs, out, tag, whole ? seconds : 0, 0, true, tail);
         files.push(out);
-        this.emit('clip', { file: part, final: out, game, seconds, source, endAt, t0: this.beganAt(part), tracks: this.tracks.map((t) => this.trackName(t)) });
+        this.emit('clip', { file: part, final: out, game, seconds, source, endAt, began: this.beganAt(part), tracks: this.tracks.map((t) => this.trackName(t)) });
       }
       return files;
     } finally { this.saving--; this.emit('status', this.status()); }
@@ -828,7 +831,7 @@ class Recorder extends EventEmitter {
         const part = rec.ranges.length ? await this.joinSegments(segs, out, tag, 0, 0, true) // paused in between: pieces are cut at their edges
           : await this.joinSegments(segs, out, tag, want, head + want, true);
         files.push(out);
-        this.emit('clip', { file: part, final: out, game, seconds: Math.round(want), source: 'recording', endAt: stopAt, startAt: rec.since, t0: rec.ranges.length ? 0 : this.beganAt(part), tracks: this.tracks.map((t) => this.trackName(t)) });
+        this.emit('clip', { file: part, final: out, game, seconds: Math.round(want), source: 'recording', endAt: stopAt, startAt: rec.since, began: rec.ranges.length ? null : this.beganAt(part), tracks: this.tracks.map((t) => this.trackName(t)) });
       }
     } finally { this.rec = null; this.saving--; this.emit('status', this.status()); }
     return files;

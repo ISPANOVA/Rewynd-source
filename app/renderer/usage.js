@@ -13,11 +13,12 @@ const PU = {
     if (this.m) return; let r; try { r = await call('usage:on'); } catch { r = null; }
     if (!r || !r.st) { flash(LL('تعذّر القياس على هذا الجهاز.', 'Measuring is not possible on this PC.'), 3500); return; }
     this.x = r; const off = window.smrh.on('usage', (d) => { this.x.st = d; this.draw(); });
-    this.m = modal(`<div class="pu"><h2>${LL('استهلاك الجهاز', 'PC usage')}</h2><p class="hint">${LL('ما يستهلكه Qumrh الآن. لمعرفة الاستهلاك أثناء اللعب: اترك هذه الصفحة مفتوحة، صغّر النافذة والعب بضع دقائق، ثم ارجع.', 'What Qumrh uses right now. To see what it uses while you play: leave this page open, minimise the window, play for a few minutes, then come back.')}</p>
+    this.m = modal(`<button class="close-x" data-close aria-label="${LL('إغلاق', 'Close')}">✕</button><div class="pu"><h2>${LL('استهلاك الجهاز', 'PC usage')}</h2><p class="hint">${LL('ما يستهلكه Qumrh الآن. لمعرفة الاستهلاك أثناء اللعب: اضغط «صغّر النافذة والعب»، العب بضع دقائق، ثم ارجع إلى هنا.', 'What Qumrh uses right now. To see what it uses while you play: press “Minimise and play”, play for a few minutes, then come back here.')}</p>
       <div id="pu-b"></div>
-      <div class="pu-f"><button class="btn brass" id="pu-copy">${icon('i-copy')} ${LL('انسخ كصورة', 'Copy as a picture')}</button><button class="btn" id="pu-zero">${LL('ابدأ القياس من جديد', 'Start measuring again')}</button><span class="hint grow">${LL('القياس يعمل فقط وهذه الصفحة مفتوحة.', 'Measuring runs only while this page is open.')}</span></div></div>`,
-      { onClose: () => { off(); this.m = null; call('usage:off').catch(() => {}); } });
+      <div class="pu-f"><button class="btn brass" id="pu-copy">${icon('i-copy')} ${LL('انسخ كصورة', 'Copy as a picture')}</button><button class="btn" id="pu-min">${LL('صغّر النافذة والعب', 'Minimise and play')}</button><button class="btn ghost" id="pu-zero">${LL('ابدأ القياس من جديد', 'Start measuring again')}</button><span class="hint grow">${LL('القياس يعمل فقط وهذه الصفحة مفتوحة.', 'Measuring runs only while this page is open.')}</span></div></div>`,
+      { locked: true, onClose: () => { off(); this.m = null; call('usage:off').catch(() => {}); } });
     $('#pu-copy', this.m.el).onclick = async () => { try { await call('usage:copy', this.picture().toDataURL('image/png')); flash(LL('نُسخت الصورة. الصقها في أي محادثة بـ Ctrl+V.', 'Picture copied. Paste it in any chat with Ctrl+V.'), 3500); } catch (e) { flash(t('error') + ': ' + e.message, 3500); } };
+    $('#pu-min', this.m.el).onclick = () => window.smrh.win('min');
     $('#pu-zero', this.m.el).onclick = async () => { await call('usage:off'); const q = await call('usage:on'); if (q && q.st) { this.x = q; this.draw(); } };
     this.draw();
   },
