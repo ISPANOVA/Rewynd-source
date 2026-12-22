@@ -808,7 +808,7 @@ namespace Smrh
                     {
                         try { Scan(otherTrack, vol, appTrack, skipPid, self); }
                         catch (Exception e) { Out("LOG per-app scan: " + e.Message); }
-                        for (int i = 0; i < 12 && running; i++) Thread.Sleep(100);
+                        for (int i = 0; i < 15 && running; i++) Thread.Sleep(100);
                     }
                 }) { IsBackground = true }.Start();
             }
@@ -827,7 +827,7 @@ namespace Smrh
                 var pids = new List<int>();
                 EnumWindows((h, p) =>
                 {
-                    if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero || GetWindowTextLength(h) == 0) return true;
+                    if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true; // (windows without a title count too)
                     int pid; GetWindowThreadProcessId(h, out pid);
                     var cls = new StringBuilder(64); GetClassName(h, cls, 64);
                     if (cls.ToString() == "ApplicationFrameWindow")
@@ -905,7 +905,7 @@ namespace Smrh
                     catch (Exception e) { if (round < 5 || round % 100 == 0) Out("LOG per-app sessions: " + e.Message); managers.Clear(); }
                     lock (sessLock) { sessions = list; sessAt = DateTime.UtcNow; }
                     round++;
-                    for (int i = 0; i < 10 && running; i++) Thread.Sleep(100);
+                    for (int i = 0; i < 30 && running; i++) Thread.Sleep(100); // 1.4.7: every 3 s (an app is heard by its own capture anyway)
                 }
             }
 
@@ -964,7 +964,8 @@ namespace Smrh
                 if (sig != lastSig) { lastSig = sig; Out("LOG per-app sessions now: " + (sig.Length > 0 ? sig : "none")); }
                 // apps with a window are listened to as well: some sound enhancers (FxSound...) hide every other app's audio session
                 var wps = WindowPids();
-                try { foreach (var pr in Process.GetProcesses()) { try { if (pr.MainWindowHandle != IntPtr.Zero && !wps.Contains(pr.Id)) wps.Add(pr.Id); } catch { } finally { pr.Dispose(); } } } catch { }
+                // 1.4.7: one look at the open windows gives the same answer; asking every running program for its main window, more
+                // than once every two seconds, was most of what the recording engine cost the processor
                 if (scans < 3) Out("LOG per-app windows: " + wps.Count);
                 foreach (int wp in wps)
                 {
