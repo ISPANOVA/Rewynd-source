@@ -185,3 +185,9 @@ html[data-mode=light] .pst { background: var(--surface); border-color: var(--lin
 html[data-mode=light] select { background-color: var(--surface-2); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2350535a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
 html[data-mode=light][dir=rtl] select { background-position: left 12px center; }
 .ed-pick { align-content: start; } .ed-pick small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 1.4.7: the small state dots stay still. Their glow was drawn again 60 times a second, all the time, on every page. A recording still blinks (twice a second at most, not a new picture every frame). */
+.chip-k.st.on .dot, .h-state.on .dot, .hx-live i, .live.on .eq i, .hx-run .hx-glow, .hx-run .hx-tape i { animation: none; }
+.live.on .eq i { height: 70%; } .hx-run .hx-tape i { opacity: 0; }
+.lv:has(video)::after, .h-prev .pic.is-live::after { animation: none; box-shadow: 0 0 0 3px rgba(255,77,85,.22); }
+.chip-k.st.rec .dot, .chip-k.rec .dot, .h-state.rec .dot, .lp-dot { animation: blink 1.2s steps(1) infinite; }
+.cm-av.ph, .gc-art.ph { animation: none; } .ph { animation-iteration-count: 8; }

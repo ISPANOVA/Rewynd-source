@@ -387,13 +387,14 @@ function renderChips() {
 
 // ---------------- HOME ----------------
 // ---- live previews: the real screen/window as a small muted video, stopped when not on screen ----
+// 1.4.7: a small picture, 5 times a second (it was 15 bigger ones: with Qumrh open in front it cost more than the recording itself)
 const LIVE = new Map(); // key -> { stream, users }
 async function liveOpen(kind, key) {
   const k = kind + '|' + key, have = LIVE.get(k);
   if (have) return have.stream;
   const id = await call('sys:sourceId', kind, key).catch(() => '');
   if (!id) return null;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 640, maxHeight: 360, maxFrameRate: 15 } } }).catch(() => null);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 480, maxHeight: 270, maxFrameRate: 5 } } }).catch(() => null);
   if (!stream) return null;
   if (LIVE.has(k)) { stream.getTracks().forEach((x) => x.stop()); return LIVE.get(k).stream; }
   LIVE.set(k, { stream }); return stream;
