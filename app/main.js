@@ -228,6 +228,16 @@ function accelToVk(accel) {
   return vk ? `${vk},${mods}` : null;
 }
 let keyHelper = null, hotkeyActions = {}, lastKeyAt = {};
+// 1.4.7 "keys on the video": the same helper notes the game keys, only while it is turned on, the recorder runs and a game is in front
+const inputs = require('./src/inputs');
+inputs.need(() => Math.min(recorder.rec ? recorder.rec.since : Infinity, Date.now() - ((settings.load().bufferSeconds || 600) + 60) * 1000));
+let inputsOn = false, gameFront = false;
+function inputsSync() {
+  const s = settings.load(), want = !!(s.inputKeys && gameFront && recorder.running);
+  if (!s.inputKeys && inputs.size()) inputs.clear();
+  if (want === inputsOn || !keyHelper) return; inputsOn = want;
+  try { keyHelper.stdin.write(want ? 'rec 1\n' : 'rec 0\n'); } catch {}
+}
 function fireHotkey(id) {
   const now = Date.now();
   if (now - (lastKeyAt[id] || 0) < 400) return; // both ways heard the same press
@@ -237,11 +247,12 @@ function fireHotkey(id) {
 function startKeyHelper(list) {
   if (keyHelper) { const k = keyHelper; keyHelper = null; try { k.kill(); } catch {} }
   const args = list.map(([id, accel]) => { const v = accelToVk(accel); return v ? `${id}=${v}` : null; }).filter(Boolean);
-  if (!args.length || !bin.has(bin.audioHelper())) return;
+  if ((!args.length && !settings.load().inputKeys) || !bin.has(bin.audioHelper())) return;
   const p = bin.start(bin.audioHelper(), ['keys', ...args], { priority: 5 });
   keyHelper = p;
   let buf = '';
-  p.stdout.on('data', (d) => { buf += d.toString(); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line.startsWith('KEY ')) fireHotkey(line.slice(4)); } });
+  p.stdout.on('data', (d) => { buf += d.toString(); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line.startsWith('KEY ')) fireHotkey(line.slice(4)); else if (line.startsWith('IN ')) inputs.line(line); } });
+  p.stdin.on('error', () => {}); inputsOn = false; inputsSync();
   p.on('close', () => { if (keyHelper === p) { keyHelper = null; setTimeout(registerHotkeys, 3000); } });
 }
 let moveLocked = false; // 1.3.12: the website version is locked until it moves to the Microsoft Store
@@ -664,6 +675,7 @@ function startFgWatch() {
       const big = Number(pct) >= 55;
       const win = { exe, full: full === '1', big, title, cls, path: exePath, product, pid: Number(pid) || 0 };
       const isGame = !NOT_GAMES.test(exe) && games.isGameWindow(win);
+      gameFront = isGame || (gamesOnly() && recorder.running && games.capturable(win)); inputsSync();
       // game only: aim the capture at the game's own window (like hooking a game by name), works when Qumrh starts after the game too
       if (isGame) {
         games.learn(exe, { path: exePath, product, game: true, strong: games.strongGame(win) }).catch(() => {});
@@ -765,7 +777,8 @@ async function applySettings(patch) {
     const mons = [...new Set([...s.monitors, ...wanted])].sort();
     if (mons.length !== s.monitors.length || s.monitorMode !== 'separate') s = settings.save({ monitors: mons, monitorMode: 'separate' });
   }
-  const hkChanged = ['hotkeys', 'recordHotkey', 'screenHotkey', 'screenshotHotkey', 'regionHotkey', 'overlayHotkey', 'markHotkey', 'replayHotkey'].some((k) => k in patch);
+  const hkChanged = ['hotkeys', 'recordHotkey', 'screenHotkey', 'screenshotHotkey', 'regionHotkey', 'overlayHotkey', 'markHotkey', 'replayHotkey'].some((k) => k in patch) || ('inputKeys' in patch && !keyHelper);
+  if ('inputKeys' in patch) inputsSync();
   const failed = hkChanged ? registerHotkeys() : [];
   if ('clipsDir' in patch) watchClips();
   if ('phone' in patch) phone.start();
@@ -814,6 +827,7 @@ function ipc() {
   h('lib:highlights', (file) => library.highlights(file));
   h('lib:markers', (name, list) => library.update(name, { markers: list }).markers);
   h('lib:copyTo', async (files, move) => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); if (r.canceled) return -1; return library.copyTo(files, r.filePaths[0], move); });
+  h('lib:keys', (name) => library.keysLoad(String(name)));
   h('lib:disk', () => library.disk());
   h('lib:discord', async (file) => { const p = await library.probe(file); const d = p.duration || 60; const height = d <= 40 ? 1080 : d <= 120 ? 720 : 480;
     const out = await library.compress(file, { targetMB: 9.5, height, encoder: recorder.ffEncoder(), out: file.replace(/\.mp4$/i, ' (Discord).mp4') }, (x) => send('progress', { kind: 'compress', p: x }));
@@ -1184,13 +1198,14 @@ function ipc() {
 }
 
 // ---- events from engine ----
-recorder.on('status', (s) => { send('status', s); buildTray(); });
+recorder.on('status', (s) => { send('status', s); buildTray(); inputsSync(); });
 recorder.on('perapp-off', () => toast(L('خطأ في محرك الصوت', 'Audio engine error'), L('التسجيل مستمر؛ أعد تشغيل Qumrh لاستعادة مسارات البرامج', 'Recording continues; restart Qumrh to get app tracks back'), 'err'));
 library.setOnThumbs(() => send('thumbs', true));
 recorder.on('clip', async (c) => {
   const fc = settings.load().facecam;
   const e = await library.register({ ...c, facecam: fc && fc.enabled && fc.device && c.source !== 'screenshot' ? { corner: fc.corner || 'br', size: fc.size || 24 } : null });
   if (c.source !== 'screenshot') { const mk = markersFor(c, e); if (mk.length) Object.assign(e, library.update(e.name, { markers: mk })); }
+  if (c.t0 && settings.load().inputKeys && e.duration) { const k = inputs.part(c.t0, c.t0 + e.duration * 1000); if (k) { library.keysSave(e.name, k); e.keys = true; } } // the keys pressed in this clip
   checkDisk();
   send('clip', withUrl({ ...e, file: e.file || c.file })); phone.changed();
 });

@@ -1347,6 +1347,7 @@ async function renderSettings() {
       ${setting(t('s_vfmt'), `<span id="vfmt-note">${vfmtNote()}</span>`, `<select id="s-vfmt">${['h264', 'hevc', 'av1'].map((k) => `<option value="${k}" ${(s.videoFormat || 'h264') === k ? 'selected' : ''} ${vfmtPlays(k) ? '' : 'disabled'}>${t('vf_' + k)}</option>`).join('')}</select>`)}
       ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, proTxt(x + ' Mbps'))).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
+      ${setting(LL('احفظ أزرار اللعب مع المقاطع', 'Keep the game keys with clips'), LL('لتظهر على الفيديو في الإيديتور (لوحة المفاتيح والماوس ويد التحكم). ', 'To show them on the video in the editor (keyboard, mouse and controller). ') + EdKeys.privacy(), sw('s-keys', !!s.inputKeys))}
     </div>
     <div class="card"><h2>${t('s_audio')}</h2>
       ${setting(t('s_game'), t('s_game_d'), sw('a-game', a.game))}
@@ -1435,6 +1436,7 @@ async function renderSettings() {
   }
   bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); bindSel('s-vfmt', 'videoFormat'); $('#s-vfmt').addEventListener('change', () => setTimeout(() => { const vn = $('#vfmt-note'); if (vn) vn.textContent = vfmtNote(); }, 300)); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
   if ($('#s-redetect')) $('#s-redetect').onclick = async () => { S.status = await call('rec:redetect'); renderStatus(); renderSettings(); };
+  $('#s-keys').onchange = (e) => saveSettings({ inputKeys: e.target.checked });
   $('#s-cursor').onchange = (e) => saveSettings({ showCursor: e.target.checked });
   $('#s-clipsdir').onclick = async () => { const p = await call('sys:pickFolder', s.clipsDir); if (p) { await saveSettings({ clipsDir: p }); await refreshClips(); renderSettings(); } };
   const aud = (patch) => saveSettings({ audio: { ...S.settings.audio, ...patch } });

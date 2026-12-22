@@ -59,7 +59,7 @@ const Editor = {
     this.clip = clip; this.info = null; this.strip = null; this.speed = 1; this.crop = false;
     this.vmode = 'none'; this.slow = null; this.texts = []; this.blurs = []; this.caps = []; this.drawing = false;
     this.cuts = []; this.removed = []; this.selSeg = null; this.hist = []; this.fut = []; this.rmMode = false; this.cropRect = null; this.cropEdit = false; this.vwin = { x: 0.5, y: 0.5, h: 1 }; this.solo = null;
-    EdLayers.reset(this); EdLook.reset(this); EdVfx.reset(this); EdCaps.reset(this); this.vtrack = null;
+    EdLayers.reset(this); EdLook.reset(this); EdVfx.reset(this); EdCaps.reset(this); EdKeys.reset(this); this.vtrack = null;
     if (clip.facecam) { this.camCorner = clip.facecam.corner || 'br'; this.camSize = clip.facecam.size || 24; }
     go('editor'); this.render(); // shows "opening…" at once (never the empty page)
     try {
@@ -69,6 +69,7 @@ const Editor = {
       this.marks = [...(clip.markers || [])]; this.hl = [];
       this.render();
       if ((this.end || 0) >= 20) call('lib:highlights', clip.file).then((h) => { if (this.clip === clip) { this.hl = h || []; this.drawMarks(); } }).catch(() => {});
+      EdKeys.load(this, clip);
       call('lib:strip', clip.file, this.end).then((st) => { if (this.clip !== clip || !st) return; this.strip = st; this.drawStrip(); }).catch(() => {});
     } catch (e) { flash(t('error') + ': ' + e.message, 4000); }
   },
@@ -105,7 +106,7 @@ const Editor = {
     }
     const c = this.clip, inf = this.info, sep = this.separate();
     // left: things you add to the clip · right: the clip's own settings · the panel between them shows the one picked
-    const left = [...EdVfx.tabsLeft(this), ['caps', ED_ICONS.caps, t('tab_caps')], ['vertical', ED_ICONS.vert, t('tab_vertical')]]; // 1.4.4: Library, Text, Elements, VFX, Transitions, Audio
+    const left = [...EdVfx.tabsLeft(this), ['caps', ED_ICONS.caps, t('tab_caps')], EdKeys.tab(), ['vertical', ED_ICONS.vert, t('tab_vertical')]]; // 1.4.4: Library, Text, Elements, VFX, Transitions, Audio
     const right = [['gen', ED_ICONS.gen, t('ed_general')], ['audio', ED_ICONS.mix, t('tab_audio')], ...EdLook.tabs(), ['out', ED_ICONS.save, t('tab_out')]]; // 1.4.4: Color, Filters, Effects, Animation
     const label = Object.fromEntries([...left, ...right].map(([k, , l]) => [k, l]));
     if (!label[this.tab]) this.tab = 'gen';
@@ -175,6 +176,7 @@ const Editor = {
               <div class="sec"><h3>${t('ed_blur')}</h3><div id="ed-blurs"></div><button class="btn sm" id="ed-badd">${t('blur_add')}</button></div>
             </div>
             <div class="ed2-pane ${this.tab === 'caps' ? '' : 'hidden'}" data-pane="caps">${EdCaps.paneHtml(this, inf)}</div>
+            <div class="ed2-pane ${this.tab === 'keys' ? '' : 'hidden'}" data-pane="keys"><div id="ed-kb"></div></div>
             ${EdLook.panes(this)}
             <div class="ed2-pane ${this.tab === 'out' ? '' : 'hidden'}" data-pane="out">
               <div class="ed-tiles">
@@ -226,7 +228,7 @@ const Editor = {
       </div>`;
     edFit();
     this.bind();
-    EdLook.bind(this); EdVfx.bind(this);
+    EdLook.bind(this); EdVfx.bind(this); EdKeys._k = ''; EdKeys.draw(this);
   },
 
   /** One sound = one lane (like a video editor): name of its source, level, mute, export, and a block you can drag to move it in time. */
@@ -737,7 +739,7 @@ const Editor = {
       const overlays = await EdLayers.forExport(this);
       const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null, track: this.vmode !== 'blur' && this.vtrack ? this.vtrack : undefined };
       const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
-        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdVfx.forExport(this), ...EdCaps.forExport(this), ...EdFx.preset(this, vertical) });
+        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdVfx.forExport(this), ...EdCaps.forExport(this), ...EdKeys.forExport(this), ...EdFx.preset(this, vertical) });
       ov.set(1);
       if (replace) {
         ov.label(t('ed_rend_rep'));

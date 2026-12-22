@@ -214,6 +214,7 @@ const EdLook = {
     const fl = $('#lk-flash'); if (fl) fl.style.opacity = Math.min(1, flash * 0.85).toFixed(3);
     if (typeof EdVfx !== 'undefined') EdVfx.frame(ed, v);
     if (typeof EdCaps !== 'undefined') EdCaps.frame(ed, false);
+    if (typeof EdKeys !== 'undefined' && ed.keys) EdKeys.frame(ed, false);
   },
   loop(ed) {
     cancelAnimationFrame(this.raf);
