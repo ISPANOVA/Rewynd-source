@@ -212,7 +212,7 @@ async function cmNotes() {
   setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
   const escN = (e) => { if (!pop.isConnected) return removeEventListener('keydown', escN); if (e.key === 'Escape') { pop.remove(); removeEventListener('keydown', escN); $('#tb-bell').focus(); } }; addEventListener('keydown', escN);
   let r; try { r = await call('cm:api', 'GET', '/api/s/notes'); } catch (e) { $('.nt-list', pop).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
-  const txt = (n) => cmT('nt_' + n.kind);
+  const txt = (n) => (n.kind === 'freq' ? PVL('يريد متابعتك', 'wants to follow you') : n.kind === 'faccept' ? PVL('قبل طلب متابعتك', 'accepted your follow request') : cmT('nt_' + n.kind));
   // the same thing on the same clip by many people becomes one line: "Ahmed and 4 others liked your clip"
   const groups = [];
   for (const n of r.notes) {
@@ -222,7 +222,7 @@ async function cmNotes() {
   const who = (n) => n.more.length ? `<b>${nameHtml(n.user)}</b> ${cmT('nt_and').replace('{n}', `<b class="num">${n.more.length}</b>`)}` : `<b>${nameHtml(n.user)}</b>`;
   const av = (n) => n.more.length ? `<span class="nt-avs">${avatarHtml(n.user, 30)}${avatarHtml(n.more[0], 30)}</span>` : avatarHtml(n.user, 36);
   r.notes = groups;
-  $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<button class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
+  $('.nt-list', pop).innerHTML = r.notes.length ? r.notes.map((n) => `<${n.waiting ? 'div role="button" tabindex="0"' : 'button'} class="nt ${n.seen ? '' : 'new'}" data-nk="${n.kind}" data-np="${esc(n.post || '')}" data-nh="${esc(n.user.handle)}">
       ${n.kind === 'trophy' ? `<span class="nt-cele tr">${trophyIcon(Number(n.body) || 1, 30)}</span><span class="nt-tx"><span>${trophyNote(Number(n.body) || 1)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'ach' ? `<span class="nt-cele tr">${achMedal(n.body, null, 30)}</span><span class="nt-tx"><span>${AL('إنجاز جديد', 'New achievement')}: <b>${esc(achName(n.body))}</b></span><em>${ago(n.created)}</em></span>`
         : n.kind === 'pro' ? `<span class="nt-cele tr"><span class="pgem t-clip">${proMark('clip')}</span></span><span class="nt-tx"><span>${n.body === 'life' ? AL('هدية: Qumrh Pro مدى الحياة 🎁', 'A gift: Qumrh Pro for life 🎁') : AL(`هدية: Qumrh Pro لمدة ${esc(n.body)} يوم 🎁`, `A gift: Qumrh Pro for ${esc(n.body)} days 🎁`)}</span><em>${ago(n.created)}</em></span>`
@@ -230,8 +230,9 @@ async function cmNotes() {
         : n.kind === 'views' ? `<span class="nt-cele">🎉</span><span class="nt-tx"><span>${cmT('nt_views').replace('{n}', `<b class="num">${nfmt(Number(n.body) || 0)}</b>`).replace('{t}', `<b dir="auto">${esc(n.title || '')}</b>`)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'verify_ok' || n.kind === 'verify_no' ? `<span class="nt-cele">${n.kind === 'verify_ok' ? '✅' : '✉️'}</span><span class="nt-tx"><span>${txt(n)}</span><em>${ago(n.created)}</em></span>`
         : n.kind === 'react' ? `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)} ${[n.body, ...n.more.map(() => '')].filter(Boolean).slice(0, 1).map((e) => `<i class="nt-rx">${REACT[e] || ''}</i>`).join('')}</span><em>${ago(n.created)}</em></span>`
-        : `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)}</span>${n.body && !n.more.length ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em></span>`}
-      ${n.thumb ? `<img src="${esc(n.thumb)}" alt="" loading="lazy" decoding="async">` : ''}</button>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
+        : `${av(n)}<span class="nt-tx"><span>${who(n)} ${txt(n)}</span>${n.body && !n.more.length ? `<q dir="auto">${esc(n.body)}</q>` : ''}<em>${ago(n.created)}</em>${n.waiting ? pvButtons(n.user.id) : ''}</span>`}
+      ${n.thumb ? `<img src="${esc(n.thumb)}" alt="" loading="lazy" decoding="async">` : ''}</${n.waiting ? 'div' : 'button'}>`).join('') : `<p class="nt-empty">${cmT('nt_empty')}</p>`;
+  pvBindButtons(pop, (b, yes) => { b.closest('.pv-ans').outerHTML = `<em class="pv-done">${yes ? PVL('أصبح يتابعك', 'Now follows you') : PVL('رُفض الطلب', 'Request declined')}</em>`; });
   $$('.nt', pop).forEach((b) => (b.onclick = () => { pop.remove(); if (b.dataset.nk === 'ticket') { go('help'); return helpTicket(b.dataset.np); } if ((b.dataset.nk === 'trophy' || b.dataset.nk === 'ach' || b.dataset.nk === 'verify_ok' || b.dataset.nk === 'verify_no') && CM.me) return cmProfile(CM.me.handle); if (b.dataset.np) cmOpenPost(b.dataset.np); else cmProfile(b.dataset.nh); }));
   if (r.unread) { call('cm:api', 'POST', '/api/s/notes').catch(() => {}); cmSetUnread(0); }
 }
@@ -537,7 +538,7 @@ function cmBindProfLinks(el) { $$('[data-prof]', el).forEach((x) => (x.onclick =
 function cmBindFollow(el) {
   $$('[data-follow]', el).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation(); const on = !b.classList.contains('on'); b.disabled = true;
-    try { await call('cm:api', on ? 'POST' : 'DELETE', `/api/s/follow/${b.dataset.follow}`); b.classList.toggle('on', on); b.textContent = cmT(on ? 'following' : 'follow'); } catch (er) { flash(friendly(er.message)); }
+    try { const r = await call('cm:api', on ? 'POST' : 'DELETE', `/api/s/follow/${b.dataset.follow}`); b.classList.toggle('on', pvFollowOn(r)); b.classList.toggle('brass', !pvFollowOn(r)); b.textContent = pvFollowText(r); if (r.requested) flash(PVL('أُرسل طلب المتابعة', 'Follow request sent'), 2200); if (b.dataset.pf && CM.profile && CM.profile.user && (CM.profile.user.private || r.requested)) cmProfile(CM.profile.user.handle); } catch (er) { flash(friendly(er.message)); }
     b.disabled = false;
   }));
 }
@@ -603,7 +604,7 @@ async function cmOpenPost(id) {
       const paintV = () => {
         const v = p.vis || 'public';
         vb.innerHTML = `${VIS_ICO[v]}<span>${t('vis_' + v)}</span>`; vb.title = t('vis_who');
-        vm.innerHTML = VIS_KEYS.map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === v}" data-v="${k}">${VIS_ICO[k]}<span><b>${t('vis_' + k)}</b><small>${t('vis_' + k + '_d')}</small></span>${k === v ? '<em>✓</em>' : ''}</button>`).join('');
+        vm.innerHTML = VIS_KEYS.filter((k) => !(CM.me && CM.me.private && VIS_LINK(k))).map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === v}" data-v="${k}">${VIS_ICO[k]}<span><b>${t('vis_' + k)}</b><small>${t('vis_' + k + '_d')}</small></span>${k === v ? '<em>✓</em>' : ''}</button>`).join('');
         $$('[data-v]', vm).forEach((b) => (b.onclick = () => { vm.classList.add('hidden'); if (b.dataset.v !== (p.vis || 'public')) cmSetVis(p, b.dataset.v, () => { paintV(); const f = cmFind(p.id); if (f) f.vis = p.vis; }); }));
       };
       paintV();
@@ -811,18 +812,18 @@ async function cmProfile(handle) {
           <div class="pf2-av">${avatarHtml(u, 112)}${u.isMe ? `<button class="pf2-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
           <div class="pf3-who">
             <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
-            <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi><i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
+            <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi>${u.private ? `<span class="pv-tag" title="${PVL('حساب خاص', 'Private account')}">${PV_LOCK}${PVL('خاص', 'Private')}</span>` : ''}<i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
           </div>
           <div class="pf2-acts">${u.isMe ? `${achShowcaseEmpty(u) ? `<button class="btn ic" id="pf-scedit" title="${AL('اعرض أفضل إنجازاتك ولقطة مميزة', 'Show off your best achievements and a featured clip')}">${icon('i-spark')}</button>` : ''}<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`
-            : `<button class="btn ${u.followed ? 'on' : 'brass'} cm-follow" data-follow="${u.id}">${cmT(u.followed ? 'following' : 'follow')}</button>${CM.me ? `<button class="btn ic" id="pf-dm" title="${S.settings.language === 'en' ? 'Message' : 'مراسلة'}">${typeof DMI !== 'undefined' ? DMI.chat : ''}</button><button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
+            : `<button class="btn ${pvFollowOn(u) ? 'on' : 'brass'} cm-follow" data-follow="${u.id}" data-pf="1">${pvFollowText(u)}</button>${CM.me ? `<button class="btn ic" id="pf-dm" title="${S.settings.language === 'en' ? 'Message' : 'مراسلة'}">${typeof DMI !== 'undefined' ? DMI.chat : ''}</button><button class="btn ic" id="cm-repu" title="${cmT('report_user')}">${FLAG}</button><button class="btn ic" id="cm-umore" title="${cmT('more')}">${ICO.dots}</button>` : ''}`}</div>
         </div>
         ${u.bio ? `<p class="pf2-bio" dir="auto">${esc(u.bio)}</p>` : ''}
         <div class="pf2-chips">${Object.entries(u.gids || {}).map(([k, v]) => GIDS[k] ? `<button class="pf-gid gid-${k}" data-gid="${esc(v)}" title="${esc(GIDS[k][0])} · ${t('copy')}">${GIDS[k][1]}<span dir="ltr">${esc(v)}</span><i>${icon('i-copy')}</i></button>` : '').join('')}${Object.entries(u.links || {}).map(([k, v]) => LINKS[k] ? `<button class="pf-lk lk-${k}" data-link="${esc(v)}" title="${LINKS[k][0]}">${LINKS[k][1]}<span>${LINKS[k][0]}</span></button>` : '').join('')}</div>
-        <div class="pf3-stats">${stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf2-st"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, 'followers')}${stat('following_n', u.following, 'following')}${stat('likes', u.likes)}${stat('views', u.views)}</div>
+        <div class="pf3-stats">${u.locked ? '' : stat('posts', u.posts)}${u.followersLabel && !u.isMe ? `<div class="pf2-st"><b dir="auto">${esc(u.followersLabel)}</b><span>${cmT('st_followers')}</span></div>` : u.followers === null ? '' : stat('followers', u.followers, u.locked ? '' : 'followers')}${stat('following_n', u.following, u.locked ? '' : 'following')}${u.locked ? '' : stat('likes', u.likes) + stat('views', u.views)}</div>
       </section>
       ${achShowcaseHtml(u)}
-      <div class="pf-tabs" role="tablist"><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="ach">${icon('i-spark')}${AL('الإنجازات', 'Achievements')}<span class="num">${(u.ach ? u.ach.list.length + (u.ach.seasons || []).length : 0) || ''}</span></button><button data-ptab="reposts">${ICO.repost}${cmT('tab_reposts')}</button>${u.isMe ? `<button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n" id="pf-tn" hidden>${cmT('saved_only')}</span>` : ''}</div>
-      <div class="cm-grid pf-grid">${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
+      ${u.locked ? pvLocked(u) : ''}<div class="pf-tabs" role="tablist" ${u.locked ? 'hidden' : ''}><button class="on" data-ptab="clips">${cmT('tab_clips')}<span class="num">${nfmt(u.posts)}</span></button><button data-ptab="ach">${icon('i-spark')}${AL('الإنجازات', 'Achievements')}<span class="num">${(u.ach ? u.ach.list.length + (u.ach.seasons || []).length : 0) || ''}</span></button><button data-ptab="reposts">${ICO.repost}${cmT('tab_reposts')}</button>${u.isMe ? `<button data-ptab="saved">${ICO.save}${cmT('tab_saved')}</button><span class="pf-tabs-n" id="pf-tn" hidden>${cmT('saved_only')}</span>` : ''}</div>
+      <div class="cm-grid pf-grid" ${u.locked ? 'hidden' : ''}>${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
         : `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${cmT(u.isMe ? 'no_posts_me' : 'no_posts')}</h3>${u.isMe ? `<button class="btn brass" id="cm-new3">${ICO.plus} ${cmT('post_first')}</button>` : ''}</div>`}</div>
     </div>`;
   $('#cm-back').onclick = () => { CM.view = 'feed'; renderCommunity(); };
@@ -993,6 +994,7 @@ async function renderAccount() {
       <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn sm" id="ac-gid-save">${t('save')}</button></div></div>
     <div class="setting"><div class="txt"><b>${cmT('vr_h')}</b><span id="ac-vr-s">${me.verified ? cmT('vr_done') : cmT('vr_d')}</span></div>${me.verified ? `<span class="vr-ok">${cmT('vr_have')}</span>` : `<button class="btn" id="ac-vr">${cmT('vr_ask')}</button>`}</div>
     <div class="setting" style="display:block"><div class="txt"><b>${cmT('signins')}</b><span>${cmT('link_d')}</span></div><div id="ac-ids">${cmLinksBox(me).replace(/^<div class="cm-fl"><span>[^<]*<\/span>/, '<div class="cm-fl">').replace(/<em class="cm-hint">.*?<\/em><\/div>$/, '</div>')}</div></div>
+    ${pvSetting(me)}
     <div class="setting"><div class="txt"><b>${cmT('blocks_h')}</b><span>${cmT('blocks_d')}</span></div><button class="btn" id="ac-blocks">${cmT('blocks_open')}</button></div>
     <div class="setting"><div class="txt"><b>${cmT('signout')}</b><span>${t('ac_out_dsc')}</span></div><button class="btn" id="ac-out">${cmT('signout')}</button></div>
     <div class="setting"><div class="txt"><b>${cmT('del_account')}</b><span>${t('ac_del_d')}</span></div><button class="btn danger" id="ac-del">${cmT('del_account')}</button></div>`;
@@ -1028,7 +1030,7 @@ async function renderAccount() {
   cmBindLinks(box, () => renderAccount());
   $('#ac-out').onclick = async () => { await call('cm:signOut').catch(() => {}); CM.me = null; cmTb(); CM.view = 'feed'; if (typeof GT !== 'undefined') { GT.lit = false; GT.tab = 'in'; } showGate(); };
   $('#ac-del').onclick = () => cmDeleteAccount(CM.me);
-  $('#ac-blocks').onclick = () => cmBlockList();
+  $('#ac-blocks').onclick = () => cmBlockList(); pvBind();
 }
 async function cmBlockList() {
   const m = modal(`<div class="bk"><h3>${cmT('blocks_h')}</h3><div class="bk-l"><div class="cm-load sm"><div class="spin"></div></div></div></div>`); m.el.classList.add('bk-modal');
@@ -1094,7 +1096,7 @@ const VIS_ICO = {
 };
 // the owner changes who can see a clip that is already posted
 async function cmSetVis(p, v, after) {
-  try { const r = await call('cm:api', 'PATCH', `/api/s/posts/${p.id}`, { vis: v }); p.vis = r.vis; flash(t('vis_set') + ' ' + t('vis_' + r.vis)); after && after(r.vis); } catch (e) { flash(friendly(e.message), 4000, { kind: 'err' }); }
+  try { const r = await call('cm:api', 'PATCH', `/api/s/posts/${p.id}`, { vis: v }); p.vis = r.vis; flash(r.private ? PVL('حسابك خاص: يراها متابعوك فقط', 'Your account is private: only your followers see it') : t('vis_set') + ' ' + t('vis_' + r.vis)); after && after(r.vis); } catch (e) { flash(friendly(e.message), 4000, { kind: 'err' }); }
 }
 
 // ---------- the game picker: every game Qumrh knows, the one being played first ----------
@@ -1215,10 +1217,11 @@ async function cmPublish(c, reply) {
   const dcB = $('#pb-dc', m.el), vb = $('#pb-vis', m.el), vm = $('#pb-vm', m.el);
   const setVis = (v) => {
     vis = v; try { localStorage.setItem('pbVis', v); } catch {}
-    vb.innerHTML = `${VIS_ICO[v]}<span>${L('vis_' + v)}</span><i>⌄</i>`;
-    vm.innerHTML = VIS_KEYS.map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === v}" data-v="${k}">${VIS_ICO[k]}<span><b>${L('vis_' + k)}</b><small>${L('vis_' + k + '_d')}</small></span>${k === v ? '<em>✓</em>' : ''}</button>`).join('');
+    const vq = CM.me && CM.me.private && VIS_LINK(v) ? 'followers' : v; // a private account: followers at most
+    vb.innerHTML = `${VIS_ICO[vq]}<span>${L('vis_' + vq)}</span><i>⌄</i>`;
+    vm.innerHTML = VIS_KEYS.filter((k) => !(CM.me && CM.me.private && VIS_LINK(k))).map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === vq}" data-v="${k}">${VIS_ICO[k]}<span><b>${L('vis_' + k)}</b><small>${L('vis_' + k + '_d')}</small></span>${k === vq ? '<em>✓</em>' : ''}</button>`).join('');
     $$('[data-v]', vm).forEach((b) => (b.onclick = () => { setVis(b.dataset.v); vm.classList.add('hidden'); }));
-    const pub = VIS_LINK(v); dcB.disabled = !pub; dcB.title = pub ? L('pb_dc_t') : L('pb_dc_pub');
+    const pub = VIS_LINK(v) && !(CM.me && CM.me.private); dcB.disabled = !pub; dcB.title = pub ? L('pb_dc_t') : L('pb_dc_pub');
     if (!pub) { dcB.setAttribute('aria-pressed', 'false'); dcB.classList.remove('on'); }
   };
   setVis(vis);
@@ -1337,8 +1340,9 @@ async function cmFollowList(u, kind) {
   m.el.classList.add('cm-flm');
   let r; try { r = await call('cm:api', 'GET', `/api/s/u/${encodeURIComponent(u.handle)}/${kind}`); } catch (e) { $('#fl-l', m.el).innerHTML = `<p class="nt-empty">${esc(friendly(e.message))}</p>`; return; }
   const el = $('#fl-l', m.el);
-  el.innerHTML = r.users.map((x) => `<div class="cm-sg" data-prof="${esc(x.handle)}">${avatarHtml(x, 40)}<div><b>${nameHtml(x)}</b><span><bdi dir="ltr">@${esc(x.handle)}</bdi></span></div>${CM.me && !x.isMe ? `<button class="btn sm ${x.followed ? 'on' : 'brass'} cm-follow" data-follow="${esc(x.id)}">${cmT(x.followed ? 'following' : 'follow')}</button>` : ''}</div>`).join('') || `<p class="nt-empty">${cmT(kind === 'followers' ? 'no_followers' : 'no_following')}</p>`;
-  $$('[data-prof]', el).forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-follow]')) return; m.close(); cmProfile(x.dataset.prof); }));
+  el.innerHTML = r.users.map((x) => `<div class="cm-sg" data-prof="${esc(x.handle)}">${avatarHtml(x, 40)}<div><b>${nameHtml(x)}</b><span><bdi dir="ltr">@${esc(x.handle)}</bdi></span></div>${CM.me && !x.isMe ? `<button class="btn sm ${pvFollowOn(x) ? 'on' : 'brass'} cm-follow" data-follow="${esc(x.id)}">${pvFollowText(x)}</button>${kind === 'followers' && CM.me.id === u.id ? `<button type="button" class="btn sm ic pv-rm" data-rm="${esc(x.id)}" title="${PVL('إزالة من متابعيك', 'Remove from your followers')}" aria-label="${PVL('إزالة من متابعيك', 'Remove from your followers')}">✕</button>` : ''}` : ''}</div>`).join('') || `<p class="nt-empty">${cmT(kind === 'followers' ? 'no_followers' : 'no_following')}</p>`;
+  $$('[data-prof]', el).forEach((x) => (x.onclick = (e) => { if (e.target.closest('button')) return; m.close(); cmProfile(x.dataset.prof); }));
+  $$('[data-rm]', el).forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); b.disabled = true; try { await call('cm:api', 'DELETE', `/api/s/me/followers/${b.dataset.rm}`); b.closest('.cm-sg').remove(); flash(PVL('لم يعد يتابعك', 'They no longer follow you'), 2200); } catch (er) { b.disabled = false; flash(friendly(er.message), 3500, { kind: 'err' }); } }));
   cmBindFollow(el);
 }
 

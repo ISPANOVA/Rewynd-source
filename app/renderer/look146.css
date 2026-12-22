@@ -194,3 +194,8 @@ html[data-mode=light][dir=rtl] select { background-position: left 12px center; }
 /* 1.4.7: moving colours (a name, a Pro gem) change 10 times a second, all at the same moment (app.js), not 60 times each */
 .nm-dev { animation-timing-function: steps(60); } .nfx-rainbow { animation-timing-function: steps(40); } .pgem.t-timeless svg { animation-timing-function: steps(60); }
 .av-fr.big.fr-inferno::after, .av-fr.big.fr-legend::after, .av-fr.big.fr-founder::after { animation-timing-function: steps(12); }
+/* 1.4.7 private accounts */
+.pv-ans { display: inline-flex; gap: 6px; flex: none; } .nt .pv-ans { margin-top: 8px; } .pv-done { font-style: normal; color: var(--muted); font-size: 12px; }
+.pv-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; background: var(--surface-3); color: var(--text-2); font-size: 12px; } .pv-tag svg { width: 12px; height: 12px; }
+.pv-lock { margin-top: 18px; } .pv-lock svg { width: 28px; height: 28px; } .btn.sm.pv-rm { min-width: 32px; padding: 0 8px; margin-inline-start: 6px; color: var(--muted); }
+.pf-tabs[hidden], .pf-grid[hidden], .setting[hidden] { display: none !important; }
