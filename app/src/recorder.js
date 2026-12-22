@@ -42,6 +42,24 @@ const SEG = 2; // seconds per segment
 const APP_LABELS = { 'microsoft.mediaplayer': 'Media Player', 'microsoft.media.player': 'Media Player', 'zunemusic': 'Media Player', chrome: 'Chrome', msedge: 'Microsoft Edge', firefox: 'Firefox', brave: 'Brave', opera: 'Opera', spotify: 'Spotify', vlc: 'VLC', steam: 'Steam', obs64: 'OBS', telegram: 'Telegram', whatsapp: 'WhatsApp', zoom: 'Zoom', teams: 'Teams' };
 const TRACK_NAMES = { mix: 'Mix (all sounds)', game: 'Game & PC', voice: 'Discord', mic: 'Microphone' };
 
+/** Length of an mp4 piece, read from its index (a few small reads; no other program is started for it). 0 = unfinished. */
+function mp4Seconds(file) {
+  let fd; try { fd = fs.openSync(file, 'r'); } catch { return 0; }
+  try {
+    const h = Buffer.alloc(16); let pos = 0, end = fs.fstatSync(fd).size, inside = false;
+    for (let n = 0; n < 4000 && pos + 8 <= end; n++) {
+      if (fs.readSync(fd, h, 0, 16, pos) < 8) break;
+      let len = h.readUInt32BE(0), hl = 8; const type = h.toString('latin1', 4, 8);
+      if (len === 1) { len = Number(h.readBigUInt64BE(8)); hl = 16; } else if (len === 0) len = end - pos;
+      if (len < hl) break;
+      if (type === 'moov' && !inside) { inside = true; end = pos + len; pos += hl; continue; }
+      if (type === 'mvhd') { const b = Buffer.alloc(32); fs.readSync(fd, b, 0, 32, pos + hl); const v = b[0], ts = v ? b.readUInt32BE(20) : b.readUInt32BE(12); return ts ? (v ? Number(b.readBigUInt64BE(24)) : b.readUInt32BE(16)) / ts : 0; }
+      pos += len;
+    }
+  } catch {} finally { try { fs.closeSync(fd); } catch {} }
+  return 0;
+}
+
 const SEG_RE = /^s[a-z0-9]+_(m\d+|mc|au)_\d{6,14}\.(ts|mp4)$/;   // the only files the buffer cleaner may ever delete
 /** Buffer always lives in its own sub-folder, never mixed with saved clips. */
 function bufDir(s) {
@@ -229,12 +247,25 @@ class Recorder extends EventEmitter {
   }
 
   // ---------- lifecycle ----------
-  async start() {
-    if (this.running) return;
+  // 1.4.7: one start at a time. Two of them together (a game seen while Qumrh itself was starting the replay) could leave
+  // two capture engines running: twice the graphics work and twice the writing to the drive, until Qumrh was closed.
+  start() {
+    if (this._starting) return this._starting.then(() => (this.running ? undefined : this.start())); // turned off and on again while it was starting: it starts now
+    if (this.running) return Promise.resolve();
+    this.ready = false;
+    this._starting = this._start().finally(() => { this._starting = null; });
+    return this._starting;
+  }
+  /** the replay is not rolling yet, but it is about to: it is starting, or starting again with new settings */
+  get coming() { return !!(this._starting || this._restarting) && !(this.running && this.ready); }
+
+  async _start() {
+    if (this.waitFor) { const w = this.waitFor; this.waitFor = null; await w.catch(() => {}); } // main.js: what this account may record with
     const s = cfg();
     fs.mkdirSync(bufDir(s), { recursive: true });
     try { require('child_process').execFile('attrib', ['+h', bufDir(s)], { windowsHide: true }, () => {}); } catch {}
     fs.mkdirSync(s.clipsDir, { recursive: true });
+    for (let i = 0; this.saving && i < 120; i++) await new Promise((r) => setTimeout(r, 500)); // the last replay's pieces are still being made into a clip
     this.cleanBuffer(true);
     // tidy replay pieces older versions left next to saved clips (only files with the exact buffer-piece name)
     for (const d of [s.clipsDir, s.bufferDir]) { try { for (const n of fs.readdirSync(d)) if (SEG_RE.test(n)) fs.unlinkSync(path.join(d, n)); } catch {} }
@@ -351,13 +382,14 @@ class Recorder extends EventEmitter {
     this.procs.push(p); p._tag = 'obs'; this.engineProc = p;
     if (this.gameWin) setTimeout(() => this.aimGame(this.gameWin, true), 1500);
     let buf = '', err = '';
+    let stoppedEarly = () => {};
     const started = new Promise((res) => {
-      const to = setTimeout(() => res(false), 20000);
+      const to = setTimeout(() => res(false), 20000); stoppedEarly = (v) => { clearTimeout(to); res(v); };
       p.stdout.on('data', (dd) => {
         buf += dd.toString(); let i;
         while ((i = buf.indexOf('\n')) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; if (cfg().lastEncoder !== this.encoder) try { settings.save({ lastEncoder: this.encoder }); } catch {} this.obsFailures = 0; this.emit('log', 'obs engine ' + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
+          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; if (cfg().lastEncoder !== this.encoder) try { settings.save({ lastEncoder: this.encoder }); } catch {} this.obsFailures = 0; this.ready = true; this.emit('log', 'obs engine ' + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
           else if (line.startsWith('ERROR')) { err = line; this.emit('log', 'obs engine ' + line); }
           else if (line.startsWith('LOG apptrack ')) { // "<track number>|<app name>": that track now belongs to this app
             const [n, label] = line.slice(13).split('|'); const kind = this.tracks[Number(n)];
@@ -371,7 +403,7 @@ class Recorder extends EventEmitter {
       });
     });
     p.stderr.on('data', (dd) => { err = (err + dd.toString()).slice(-2000); });
-    p.on('close', (code) => this.onExit(p, code, err));
+    p.on('close', (code) => { stoppedEarly(false); this.onExit(p, code, err); });
     this.retention = setInterval(() => this.cleanBuffer(false), 4000);
     this.voiceWatch = setInterval(() => this.checkVoiceApp(), 30000);
     this.startedAt = Date.now();
@@ -401,12 +433,14 @@ class Recorder extends EventEmitter {
       this.capture = 'gdigrab';
     }
     if (this.retries === 2) this.emit('problem', { kind: 'engine', msg: `${this.engine === 'obs' ? 'capture engine' : 'ffmpeg'} stopped 3 times (${code}): ${String(err || '').slice(-300)}`, info: { capture: this.capture || '', perApp: !!this.perApp } });
-    this.restart(this.retries++ < 5 ? 1500 : 15000);
+    const again = () => this.restart(this.retries++ < 5 ? 1500 : 15000), busy = this._restarting || this._starting;
+    if (busy) busy.catch(() => {}).then(() => { if (this.running && this.engineProc === p) again(); }); else again(); // it stopped while starting: that start ends first
   }
 
-  async stop() {
+  async stop(again) {
+    if (!again) this._stops = (this._stops || 0) + 1;
     if (this.rec && this.running) await this.recordStop().catch((e) => this.emit('log', 'recording save failed ' + e.message)); // never lose a long recording
-    this.running = false; this.recOnly = false; this.forceMode = '';
+    this.running = false; this.ready = false; this.recOnly = false; this.forceMode = '';
     clearInterval(this.retention); clearInterval(this.voiceWatch);
     for (const p of this.procs) { try { p.stdin.write(this.engine === 'obs' ? 'stop\n' : 'q'); } catch {} }
     await new Promise((r) => setTimeout(r, 600));
@@ -415,11 +449,19 @@ class Recorder extends EventEmitter {
     this.emit('status', this.status());
   }
 
-  async restart(delay = 0) {
-    if (this.rec) await this.recordStop();
-    await this.stop();
-    if (delay) await new Promise((r) => setTimeout(r, delay));
-    await this.start();
+  restart(delay = 0) {
+    if (this._restarting) return this._restarting; // already on its way: it reads the newest settings when it starts
+    this._restarting = (async () => {
+      if (this._starting) await this._starting.catch(() => {});
+      if (this.rec) await this.recordStop();
+      for (let i = 0; this.saving && i < 120; i++) await new Promise((r) => setTimeout(r, 500)); // a clip being saved needs the pieces a new start clears away
+      const w = this._stops = (this._stops || 0);
+      await this.stop(true);
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      if (w !== this._stops) return; // turned off by hand meanwhile: it stays off
+      await this.start();
+    })().finally(() => { this._restarting = null; });
+    return this._restarting;
   }
 
   async checkVoiceApp() {
@@ -493,9 +535,8 @@ class Recorder extends EventEmitter {
     this.blackSeg = seg.n; this.blackBusy = true; this.blackLast = Date.now();
     let black = false;
     try {
-      const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostats', '-i', seg.p, '-map', '0:v:0', '-vf', 'blackdetect=d=1:pix_th=0.06:pic_th=0.98', '-an', '-f', 'null', '-'], { timeout: 15000 });
-      const m = /black_duration:\s*([\d.]+)/.exec(String(r.stderr || '') + String(r.stdout || ''));
-      black = !!(m && Number(m[1]) >= SEG * 0.75);
+      const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostats', '-threads', '1', '-skip_frame', 'nokey', '-i', seg.p, '-map', '0:v:0', '-vf', 'scale=320:-2:flags=fast_bilinear,blackframe=98:16', '-frames:v', '1', '-an', '-f', 'null', '-'], { timeout: 15000 });
+      black = /pblack:\s*(9[89]|100)/.test(String(r.stderr || '') + String(r.stdout || '')); // 1.4.7: the piece's first picture says it (two pieces in a row are needed anyway); all 120 used to be unpacked on the processor
     } catch {} finally { this.blackBusy = false; }
     this.blackHits = black ? this.blackHits + 1 : 0;
     if (this.blackHits < 2) return;
@@ -567,10 +608,14 @@ class Recorder extends EventEmitter {
   }
 
   /** Join buffer pieces into one clip (stream copy = instant). The sound comes from the audio pieces of the same moments. */
-  async joinSegments(segs, finalOut, tag, wantSeconds = 0, limit = 0, keepPart = false) {
+  joinSegments(...a) {
+    const turn = (this._joins || Promise.resolve()).then(() => this.joinTurn(...a));
+    this._joins = turn.catch(() => {}); return turn;
+  }
+  async joinTurn(segs, finalOut, tag, wantSeconds = 0, limit = 0, keepPart = false, tail = 0) {
     // written under a hidden .part name and renamed only when complete: the library never sees a half-made clip (no flicker)
     const out = finalOut + '.part';
-    try { await this.joinOnce(segs, out, tag, wantSeconds, limit); }
+    try { await this.joinOnce(segs, out, tag, wantSeconds, limit, tail); }
     catch (e) { // the newest piece may still be open for writing: try again without it
       if (!(segs.length > 1 && /\.mp4$/.test(segs[segs.length - 1].n))) throw e;
       await this.joinOnce(segs.slice(0, -1), out, tag, wantSeconds, limit);
@@ -581,7 +626,55 @@ class Recorder extends EventEmitter {
     try { fs.renameSync(out, finalOut); } catch (e) { fs.copyFileSync(out, finalOut); try { fs.unlinkSync(out); } catch {} }
     return finalOut;
   }
-  async joinOnce(segs, out, tag, wantSeconds = 0, limit = 0) {
+  /** 1.4.7: the most a save may read and write a second. While someone plays, a save takes a little longer and leaves the
+   *  drive to the game (it used to run flat out: the drive went to 100% for a minute and the game stuttered). */
+  saveRate(bytes, secs) {
+    const mb = this.quiet && !this.quiet() ? 40e6 : 12e6;          // bytes read a second (as much again is written)
+    const rate = Math.max(mb, Math.min(bytes / 90, 30e6)) / Math.max(1, bytes / Math.max(1, secs)); // a clip: about a minute and a half for the longest usual ones
+    return rate < 200 ? ['-readrate', Math.max(2, rate).toFixed(1)] : [];
+  }
+  /** a process that only moves files: its reading and writing waits for everyone else's (the capture engine sets it) */
+  ioLow(p) { try { if (p && p.pid && this.engineProc && !this.engineProc.killed) this.engineProc.stdin.write('iolow ' + p.pid + '\n'); } catch {} }
+
+  /** The pieces -> one clip, reading each piece once and writing the clip once.
+   *  Before 1.4.7 a save wrote the clip, wrote it again to move its index to the front, then did both once more to cut the
+   *  start: every clip cost 4 times its size in reading and 4 times in writing. The start is cut in the same pass now, and
+   *  room for the index is left at the front from the beginning. false = these pieces need the older way. */
+  async joinFast(segs, out, wantSeconds, limit, tail = 0) {
+    if (!segs.length || !segs.every((x) => /\.mp4$/.test(x.n))) return false;
+    let sum = 0, bytes = 0;
+    for (const x of segs) { const d = mp4Seconds(x.p); if (!(d > 0) || d > 60) { this.emit('log', `save: piece ${x.n} is not finished (${d})`); return false; } sum += d; try { bytes += fs.statSync(x.p).size; } catch { return false; } }
+    if (!limit && tail > 0.05) limit = Math.max(1, sum - tail); // what came after the key was pressed is left out
+    const total = limit > 0 ? Math.min(sum, limit) : sum, extra = wantSeconds > 0 ? total - wantSeconds : 0, cut = extra > 0.02;
+    const { maps, meta, sounds } = this.joinTracks(wantSeconds);
+    const list = path.join(os.tmpdir(), `rewynd_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
+    fs.writeFileSync(list, segs.map((x) => `file '${x.p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+    const fps = Number(cfg().fps) || 60, room = Math.round(200e3 + total * (fps * 28 + sounds * 47 * 28));
+    const args = (index) => ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...this.saveRate(bytes, sum), ...(cut ? ['-itsoffset', (-extra).toFixed(3)] : []),
+      '-f', 'concat', '-safe', '0', '-i', list, ...maps, '-c', 'copy', '-bsf:a', 'aac_adtstoasc', ...(limit > 0 ? ['-t', (total - (cut ? extra : 0)).toFixed(3)] : []),
+      ...(cut ? ['-avoid_negative_ts', 'disabled', '-use_editlist', '1'] : ['-fflags', '+genpts', '-avoid_negative_ts', 'make_zero']), ...index, ...meta, '-f', 'mp4', out];
+    const opts = { timeout: 40 * 60e3, priority: 10, onSpawn: (p) => this.ioLow(p) }, t0 = Date.now();
+    try {
+      let r = await bin.run(bin.ffmpeg(), args(['-moov_size', String(room)]), opts);
+      if (!r.ok && /moov_size|too small/i.test(r.stderr || '')) { this.emit('log', 'save: more room needed for the index'); r = await bin.run(bin.ffmpeg(), args([]), opts); } // the index goes at the end: every player reads that too
+      if (!r.ok) { this.emit('log', 'save (one pass) failed: ' + String(r.stderr || '').trim().slice(-300)); try { fs.unlinkSync(out); } catch {} return false; }
+      this.emit('log', `save: ${Math.round(bytes / 1e6)} MB, ${total.toFixed(1)} s of video, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+      return true;
+    } finally { try { fs.unlinkSync(list); } catch {} }
+  }
+  /** which sounds go in the clip, with their names (sound is inside the same pieces, already in sync) */
+  joinTracks(wantSeconds) {
+    const maps = ['-map', '0:v'], meta = ['-metadata:s:v:0', 'handler_name=Video', ...(this.format === 'hevc' ? ['-tag:v', 'hvc1'] : [])]; // hvc1: the tag Windows and browsers play
+    if (!this.tracks.length) return { maps, meta, sounds: 0 };
+    // only tracks that mean something go into the clip: an app track is kept when that app played sound during (or just before) this clip
+    const span = ((wantSeconds || 600) + 30) * 1000;
+    const keep = this.tracks.map((t, i) => i).filter((i) => { const t = this.tracks[i]; return !/^app\d$/.test(t) || (this.appNames[t] && Date.now() - (this.appActive[t] || 0) < span); });
+    keep.forEach((i, o) => { maps.push('-map', `0:a:${i}?`); meta.push(`-metadata:s:a:${o}`, `title=${this.trackName(this.tracks[i])}`, `-metadata:s:a:${o}`, `handler_name=${this.trackName(this.tracks[i])}`); });
+    meta.push('-disposition:a:0', 'default');
+    return { maps, meta, sounds: keep.length };
+  }
+  async joinOnce(segs, out, tag, wantSeconds = 0, limit = 0, tail = 0) {
+    if (!this.audioTag && await this.joinFast(segs, out, wantSeconds, limit, tail)) return;
     const mk = (list) => { const f = path.join(os.tmpdir(), `rewynd_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
       fs.writeFileSync(f, list.map((x) => `file '${x.p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n')); return f; };
     const vList = mk(segs);
@@ -649,8 +742,10 @@ class Recorder extends EventEmitter {
     try {
       // name lookup runs while the current segment receives the moment the user reacted to
       const [game] = await Promise.all([this.gameName(), new Promise((r) => setTimeout(r, 300))]);
-      const base = `${game} ${this.stamp()}`;
-      const n = Math.ceil(seconds / SEG) + 1;
+      let base = `${game} ${this.stamp()}`; // two saves in the same second (1 min and 5 min together): each has its own file
+      this._names = (this._names || []).slice(-20); for (let i = 2, b = base; this._names.includes(base); i++) base = `${b} ${i}`;
+      this._names.push(base);
+      const n = Math.ceil(seconds / SEG) + 2;
       const files = [];
       this.lastSaved = this.lastSaved || {};
       const only = monitor === 'all' || monitor === undefined || monitor === null ? null : `m${monitor}`;
@@ -665,9 +760,17 @@ class Recorder extends EventEmitter {
         const suffix = this.tags.length > 1 ? ` (${tag === 'mc' ? 'all screens' : 'screen ' + (Number(tag.slice(1)) + 1)})` : '';
         const out = path.join(s.clipsDir, `${base}${suffix}.mp4`);
         if (segs.length < 2 && s.noOverlap) continue; // nothing new since the previous clip
-        // other screens have no audio of their own: borrow the same moment's sound from the main screen
         const whole = segs.length === Math.min(n, all.length); // not shortened by "don't overlap"
-        const part = await this.joinSegments(segs, out, tag, whole ? seconds : 0, 0, true);
+        // the newest piece is still being written: it closes within two seconds, then the clip is cut at the moment of the press
+        let last = segs[segs.length - 1], tail = 0;
+        if (/\.mp4$/.test(last.n)) {
+          const until = Date.now() + SEG * 1000 + 1500;
+          while (!(mp4Seconds(last.p) > 0) && this.running && Date.now() < until) await new Promise((r) => setTimeout(r, 120));
+          const d = mp4Seconds(last.p);
+          if (d > 0) { let b = 0; try { b = fs.statSync(last.p).birthtimeMs || 0; } catch {} if (b && !drop) tail = Math.max(0, Math.min(d - 0.1, (b + d * 1000 - endAt) / 1000 - 0.3)); }
+          else if (segs.length > 1) segs = segs.slice(0, -1);
+        }
+        const part = await this.joinSegments(segs, out, tag, whole ? seconds : 0, 0, true, tail);
         files.push(out);
         this.emit('clip', { file: part, final: out, game, seconds, source, endAt, tracks: this.tracks.map((t) => this.trackName(t)) });
       }
@@ -748,6 +851,7 @@ class Recorder extends EventEmitter {
 
 module.exports = new Recorder();
 module.exports.TRACK_NAMES = TRACK_NAMES;
+module.exports.mp4Seconds = mp4Seconds;
 /** 1.4.4: use a game's own settings (null = the normal ones). true when that changes what is recorded. */
 module.exports.setProfile = (p) => { const before = JSON.stringify(PROFILE); PROFILE = p || null; return before !== JSON.stringify(PROFILE); };
 module.exports.profile = () => PROFILE;

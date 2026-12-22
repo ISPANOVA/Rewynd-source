@@ -248,6 +248,16 @@ namespace Smrh
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] static extern bool GetMonitorInfo(IntPtr m, ref WMon mi);
         static IntPtr MonData(string id) { return Data("monitor_id", id, "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true); }
+        // 1.4.7: a clip being put together reads and writes only when nobody else needs the drive (the game comes first)
+        [DllImport("ntdll.dll")] static extern int NtSetInformationProcess(IntPtr h, int what, ref int v, int n);
+        [DllImport("kernel32.dll", EntryPoint = "OpenProcess")] static extern IntPtr OpenProc(uint access, bool inherit, int pid);
+        static void IoLow(string pid)
+        {
+            int id; if (!int.TryParse(pid, out id)) return;
+            IntPtr h = OpenProc(0x0200, false, id); if (h == IntPtr.Zero) return;
+            int low = 1; NtSetInformationProcess(h, 33, ref low, 4); CloseProc(h); // 33 = I/O priority, 1 = low
+        }
+
         static void ScreenWatch()
         {
             bool on = false; int lastPid = -1; string lastExe = ""; var crop = new O.Crop();
@@ -361,7 +371,7 @@ namespace Smrh
             {
                 Smrh.OutFix.Utf8();
                 foreach (var raw in File.ReadAllLines(args[0], Encoding.UTF8)) { int eq = raw.IndexOf('='); if (eq > 0) cfg[raw.Substring(0, eq).Trim()] = raw.Substring(eq + 1).Trim(); }
-                new Thread(() => { try { string l; var si = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)); while ((l = si.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "hookoff") SetHook(false); else if (l.Trim() == "hookon") SetHook(true); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
+                new Thread(() => { try { string l; var si = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)); while ((l = si.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "hookoff") SetHook(false); else if (l.Trim() == "hookon") SetHook(true); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); else if (l.StartsWith("iolow ")) IoLow(l.Substring(6).Trim()); } } catch { } running = false; }) { IsBackground = true }.Start();
                 return Run();
             }
             catch (Exception e) { Out("ERROR " + e.Message.Replace('\n', ' ')); return 1; }

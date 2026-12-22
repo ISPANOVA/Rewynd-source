@@ -61,33 +61,30 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   const reveal = () => { if (win && !win.isDestroyed()) { win.maximize(); win.show(); } }; // opens big
   win.once('ready-to-show', () => { if (showHeld) showHeld.then(reveal); else reveal(); });
-  win.on('closed', () => { win = null; setTimeout(() => trimMem(true), 4000); }); // window is destroyed when closed -> its RAM is released; app stays in tray
-  win.on('minimize', () => setTimeout(() => { if (win && !win.isDestroyed() && win.isMinimized()) { win.webContents.session.clearCache().catch(() => {}); trimMem(true); } }, 4000));
+  win.on('closed', () => { win = null; clearTimeout(trimT); trimT = setTimeout(trimMem, 5000); }); // window is destroyed when closed -> its RAM is released; app stays in tray
+  win.on('minimize', () => { clearTimeout(trimT); trimT = setTimeout(trimMem, 5000); }); // (the pictures kept on the drive stay there: emptying them meant downloading and writing them all again)
   win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => send('fullscreen', false));
 }
 
-// ---- memory (1.4.3) ----
-// Every few minutes while nobody is using the Qumrh window (in a game, or Qumrh in the tray), the memory Qumrh's
-// processes are not using right now goes back to Windows (the pages come back by themselves if needed). The
-// recording engine is included only every 10 minutes, so the recording is never disturbed.
-let trimRecAt = 0;
-function trimMem(force) {
-  if (process.platform !== 'win32' || !bin.has(bin.audioHelper())) return;
-  if (!force && win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()) return; // in use: leave it
-  const pids = new Set();
-  // 1.4.5: the window's own page is never trimmed while it is on screen (even when another window has the focus): its
-  // pictures had to come back from disk the moment you moved the mouse over it, and the library stuttered
-  const shown = win && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
-  let keepPid = 0; try { if (shown) keepPid = win.webContents.getOSProcessId(); } catch {}
-  try { for (const m of app.getAppMetrics()) if (m.pid && m.pid !== keepPid && !(shown && m.type === 'GPU')) pids.add(m.pid); } catch {}
-  try { if (fgWatch && fgWatch.pid) pids.add(fgWatch.pid); } catch {}
-  try { const e = recorder.engineProc; if (e && e.pid && recorder.running && !recorder.saving && Date.now() - trimRecAt > 10 * 60e3) { pids.add(e.pid); trimRecAt = Date.now(); } } catch {}
-  if (!pids.size) return;
+// ---- memory ----
+// 1.4.7: once, when Qumrh goes to the background (another window in front for a minute, minimised, or closed to the tray),
+// the memory its own pages are not using goes back to Windows. It used to be done again and again every few minutes, the
+// recording engine included: each time Windows had to put those pages away and read them back a moment later — work for the
+// drive and the processor that gave nothing back. The recording engine, the game notice and the graphics process are left alone.
+let trimmed = false, trimT = null;
+function trimMem() {
+  if (trimmed || process.platform !== 'win32' || !bin.has(bin.audioHelper())) return;
+  if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused()) return;
+  trimmed = true;
+  const pids = new Set([process.pid]);
+  try { if (win && !win.isDestroyed() && (win.isMinimized() || !win.isVisible())) pids.add(win.webContents.getOSProcessId()); } catch {} // (a page that is still on the screen keeps its memory: moving the mouse over it must stay smooth)
+  try { for (const x of app.getAppMetrics()) if (x.type === 'Utility' && x.pid) pids.add(x.pid); } catch {}
   try { const p = bin.start(bin.audioHelper(), ['trim', ...[...pids].map(String)], { priority: 10 }); p.on('error', () => {}); setTimeout(() => { try { p.kill(); } catch {} }, 10000); } catch {}
 }
-setInterval(() => trimMem(false), 3 * 60e3);
+app.on('browser-window-blur', () => { clearTimeout(trimT); trimT = setTimeout(trimMem, 60e3); });
+app.on('browser-window-focus', () => { clearTimeout(trimT); trimmed = false; });
 
 // ---- toast (small overlay that appears over games) ----
 // One window is created once and reused, so the notice appears instantly.
@@ -144,10 +141,37 @@ function toast(title, sub = '', kind = 'ok', sound = true) {
   toastTimer = setTimeout(() => { if (!t.isDestroyed()) t.hide(); }, kind === 'busy' ? 60000 : kind === 'hint' ? 7300 : 3300);
 }
 
+// how gently a clip is written: only while Qumrh itself is in front (someone is waiting for it) may it go faster
+recorder.quiet = () => !(win && !win.isDestroyed() && win.isFocused());
+
 const L = (ar, en) => (settings.load().language === 'ar' ? ar : en);
 const arDur = (s)=>{if(s%60===0){const m=s/60;return m===1?'دقيقة':m===2?'دقيقتين':m<=10?m+' دقائق':m+' دقيقة';}if(s<60)return s===1?'ثانية':s===2?'ثانيتين':s<=10?s+' ثوانٍ':s+' ثانية';return (s/60).toFixed(1).replace('.0','')+' دقيقة';};
 const enDur = (s)=>s%60===0?(s/60)+' min':s<60?s+' s':(s/60).toFixed(1)+' min';
 const fmtDur = (sec) => L(arDur(Number(sec) || 0), enDur(Number(sec) || 0));
+
+// 1.4.7: a key pressed in the first seconds after Qumrh opens (or while the replay starts again with new settings) said
+// "Instant replay is off" although it was on its way. Now it says what is really happening, and the clip is saved as soon
+// as there is something to save.
+let offByHand = false, soonBusy = null;
+const untilBuffered = async () => { for (let i = 0; i < 40 && recorder.running && recorder.bufferedSeconds() < 4; i++) await new Promise((r) => setTimeout(r, 200)); };
+function replaySoon() {
+  if (soonBusy) return soonBusy.then(() => false); // pressed again while waiting: the first press is already being looked after
+  soonBusy = (async () => {
+    if (!signedIn()) { toast(L('سجّل الدخول أولًا', 'Sign in first'), L('افتح Qumrh لتبدأ', 'Open Qumrh to get started'), 'err'); return false; }
+    const waiting = gamesOnly() && !manualOn && !play && !recorder.coming;
+    if (offByHand && !recorder.coming) { toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), L('شغّله من Qumrh', 'Turn it on in Qumrh'), 'err'); return false; }
+    if (!waiting) toast(L('التسجيل يبدأ الآن…', 'Recording is starting…'), L('ستُحفظ اللقطة بعد لحظة', 'Your clip is saved in a moment'), 'busy', false);
+    if (!recorder.coming && !recorder.running && !gamesOnly()) recorder.start().catch(() => {});
+    for (let i = 0; i < (waiting ? 25 : 100) && !(recorder.running && recorder.ready); i++) await new Promise((r) => setTimeout(r, 200)); // a game just opened is seen within two seconds
+    if (!(recorder.running && recorder.ready)) {
+      if (waiting) toast(L('بانتظار لعبة', 'Waiting for a game'), L('يبدأ التسجيل وحده عندما تفتح لعبة', 'Recording starts by itself when a game opens'), 'ok', false);
+      else toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), '', 'err');
+      return false;
+    }
+    await untilBuffered(); return recorder.running;
+  })().finally(() => { soonBusy = null; });
+  return soonBusy;
+}
 
 // The same trigger fired again quickly (phrase said twice, key held) = one clip only.
 let lastTrigger = { key: '', at: 0 }, voiceBusyUntil = 0;
@@ -156,8 +180,9 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
   const cool = Math.max(6, settings.load().cooldownSeconds || 6) * 1000;
   const now = Date.now();
   if (source === 'voice' && now < voiceBusyUntil) return;            // phrase said again: one clip only
-  if (recorder.saving || (now - lastTrigger.at < cool && lastTrigger.key === key)) return;
-  if (!recorder.running) { toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), '', 'err'); return; }
+  if (now - lastTrigger.at < cool && lastTrigger.key === key) return; // (another clip still being written is no reason to lose this one: it waits for its turn)
+  if (recorder.coming || !recorder.running) { if (!(await replaySoon())) return; }
+  else if (Date.now() - (recorder.startedAt || 0) < 10000 && recorder.bufferedSeconds() < 2) await untilBuffered();
   lastTrigger = { key, at: now };
   if (source === 'voice') voiceBusyUntil = now + 600000;             // blocked until this save is done (+ cooldown below)
   // The moment is already safe on disk, so say so at once; the file is put together quietly in the background.
@@ -171,7 +196,7 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
     if (!files.length) toast(L('لا جديد منذ آخر لقطة', 'Nothing new since the last clip'), '', 'ok', false);
     return files;
   } catch (e) { toast(L('تعذّر الحفظ', 'Could not save'), String(e.message || e).slice(0, 60), 'err'); crashNote('save', (e && e.message) || e); }
-  finally { lastTrigger.at = Date.now(); if (source === 'voice') voiceBusyUntil = Date.now() + Math.max(cool, 10000); }
+  finally { if (source === 'voice') voiceBusyUntil = Date.now() + Math.max(cool, 10000); }
 }
 
 // ---- hotkeys ----
@@ -291,19 +316,18 @@ function makeOverlay(d) {
   ovWin.on('blur', () => { if (ovOpen) hideOverlay(); });
   return ovWin.loadFile(path.join(__dirname, 'renderer', 'overlay.html')).catch(() => {});
 }
-// the menu over the game is kept ready only while it is being used or a game is running; after 10 quiet minutes it is
-// closed to give its memory back, and opens again (a moment slower, once) the next time it is wanted
+// 1.4.7: the menu over the game is made when it is opened, and closed again two quiet minutes later. (A hidden window as
+// big as the screen used to wait behind every game: about 60 MB of memory and more on the graphics card.)
 let ovUsed = 0;
-setInterval(() => { if (ovWin && !ovWin.isDestroyed() && !ovOpen && !gameRun && Date.now() - ovUsed > 10 * 60e3) { try { ovWin.destroy(); } catch {} ovWin = null; } }, 60e3);
+setInterval(() => { if (ovWin && !ovWin.isDestroyed() && !ovOpen && Date.now() - ovUsed > 2 * 60e3) { try { ovWin.destroy(); } catch {} ovWin = null; } }, 60e3);
 function hideOverlay() { // animate out first, then hide
   if (!ovWin || ovWin.isDestroyed()) return; ovOpen = false; ovUsed = Date.now();
   ovWin.webContents.executeJavaScript('window.rwClose && window.rwClose()').catch(() => { try { ovWin.hide(); } catch {} });
 }
-function warmOverlay() { if (!ovWin || ovWin.isDestroyed()) makeOverlay(screen.getPrimaryDisplay()); }
 // ---- markers: one key during play drops a point on the timeline of the clip that will contain it ----
 let MARKS = [];
 function addMarker() {
-  if (!recorder.running) { toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), '', 'err'); return; }
+  if (!recorder.running && !recorder.coming) { toast(L('التسجيل في الخلفية متوقف', 'Instant replay is off'), '', 'err'); return; }
   const now = Date.now(); MARKS = MARKS.filter((m) => now - m < 3 * 3600e3); MARKS.push(now);
   toast(L('وُضعت علامة', 'Marker added'), L('ستجدها على شريط المحرّر', "You'll find it on the editor timeline"), 'ok', false);
 }
@@ -333,7 +357,6 @@ kills.on('kill', (k) => {
 });
 async function fireKills() {
   const b = killBurst; if (!b) return;
-  if (recorder.saving && b.tries++ < 15) { b.t = setTimeout(fireKills, 1000); return; } // another clip is being saved: right after it
   killBurst = null;
   if (b.quiet && b.n < 2) return; // warm-up and deathmatch: only several kills together
   const secs = Math.min(60, Math.ceil((Date.now() - b.first) / 1000) + Math.max(5, Number(settings.load().killsBefore) || 10));
@@ -413,12 +436,10 @@ const SESS_FILE = () => path.join(app.getPath('userData'), 'sessions.json');
 function sessionsLoad() { try { const a = JSON.parse(fs.readFileSync(SESS_FILE(), 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } }
 function sessionKeep(rec) { const a = sessionsLoad().filter((x) => x.id !== rec.id); a.unshift(rec); try { fs.writeFileSync(SESS_FILE(), JSON.stringify(a.slice(0, 200))); } catch {} }
 // the game closed: "3 clips from ROB RUN" — a click opens that session's page (its clips, how long it was played)
-function sessionRecap(played = 0) {
-  const n = session.clips, exe = session.exe, since = session.since, mins = Math.round((Date.now() - since) / 60000);
-  session.clips = 0; session.exe = '';
+function sessionRecap(played, ses) {
+  const n = ses.clips, exe = ses.exe, since = ses.since, mins = Math.round((Date.now() - since) / 60000);
   if (!exe || played < MIN_PLAY) return;
-  const g0 = games.byExe(exe), rec = { id: since.toString(36), game: (g0 && g0.name) || exe, exe, start: since, end: Date.now(), played: Math.round(played / 1000), clips: n, kills: session.kills || 0 };
-  session.kills = 0;
+  const g0 = games.byExe(exe), rec = { id: since.toString(36), game: (g0 && g0.name) || exe, exe, start: since, end: Date.now(), played: Math.round(played / 1000), clips: n, kills: ses.kills || 0 };
   sessionKeep(rec); send('session-end', rec);
   if (!n || !Notification.isSupported() || settings.load().desktopNotes === false) return;
   const name = rec.game;
@@ -513,10 +534,10 @@ async function updatePresence() {
   if (meHandle) buttons.push({ label: L('لقطاتي', 'My clips'), url: `https://qumrh.com/@${encodeURIComponent(meHandle)}` });
   presence.set({ details: g ? L(`يلعب ${g}`, `Playing ${g}`) : L('يسجّل فيديو', 'Recording a video'), state: recorder.running ? L('يسجّل لقطاته بـ Qumrh', 'Clipping with Qumrh') : '', start: play ? play.since : (recorder.rec && recorder.rec.since) || Date.now(), buttons });
 }
-function startPlay(exe, byGame, exePath) {
+function startPlay(exe, byGame, exePath, pid) {
   setTimeout(() => reportAct('play'), 60e3); // a minute in: a real game, not a flash
   setTimeout(toastWindow, 1500); // a game is on: the notice window gets ready again (if it was closed while idle)
-  play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0 };
+  play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0, pid: pid || 0, fullAt: Date.now() };
   session.exe = exe; session.clips = 0; session.since = play.since;
   setTimeout(() => updatePresence().catch(() => {}), 50);
   clearInterval(playTimer); playTimer = setInterval(checkPlay, CHECK_EVERY);
@@ -524,20 +545,24 @@ function startPlay(exe, byGame, exePath) {
 }
 function endPlay() { play = null; clearInterval(playTimer); playTimer = null; setTimeout(() => updatePresence().catch(() => {}), 50); }
 // another game window in front while a session runs: the session moves to it (launcher -> game, or a game restarting itself)
-function followPlay(exe, exePath) {
+function followPlay(exe, exePath, pid) {
   const k = exe.toLowerCase();
   if (exePath) play.dirs.add(path.dirname(exePath));
   if (play.exe.toLowerCase() !== k) { recorder.emit('log', `game ${play.exe} -> ${exe} (same session)`); play.curSince = Date.now(); }
-  play.names.set(k, exe); play.exe = exe; play.missing = 0; play.goneAt = 0;
+  play.names.set(k, exe); play.exe = exe; play.pid = pid || 0; play.missing = 0; play.goneAt = 0;
   if (gameRun) gameRun = exe;
   session.exe = exe;
 }
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 async function checkPlay() {
   if (!play || play.checking) return;
   if (!recorder.running && !pausedForBattery) { endPlay(); return; } // the replay was turned off by hand: nothing to watch
+  // 1.4.7: the game's own process is asked first (costs nothing). The list of every running program (a helper program that
+  // had to be started every 5 seconds, all through the game) is only read when that process is gone.
+  if (play.pid && pidAlive(play.pid) && Date.now() - (play.fullAt || 0) < 5 * 60e3) { play.missing = 0; play.goneAt = 0; return; }
   play.checking = true;
   try {
-    const run = await runningExes();
+    const run = await runningExes(); if (play) play.fullAt = Date.now();
     if (!play || !run) return; // Windows could not answer this time: try again, never treat it as a close
     if (run.has(play.exe.toLowerCase())) { play.missing = 0; play.goneAt = 0; return; }
     // the game in front is gone, but another program of this session still runs (the game after its own launcher): follow it
@@ -559,16 +584,18 @@ async function closePlay() {
   const p = play; endPlay();
   const closed = p.exe, played = (p.goneAt || Date.now()) - p.since, tail = Math.max(0, Math.round((Date.now() - (p.goneAt || Date.now())) / 1000));
   const keep = Number(settings.load().closeSave ?? 300);
+  const ses = { exe: session.exe, clips: session.clips, since: session.since, kills: session.kills || 0 }; session.exe = ''; session.clips = 0; session.kills = 0;
   recorder.emit('log', `game ${closed} closed after ${Math.round(played / 1000)}s`);
   // the game closed — by you, by itself or in a crash: its last minutes are kept (only when it was really played)
-  if (keep > 0 && played >= MIN_PLAY && recorder.running && !recorder.saving) {
+  if (keep > 0 && played >= MIN_PLAY && recorder.running) {
     const secs = Math.max(10, Math.min(keep, Math.floor(played / 1000)));
-    try { const f = await saveClip(secs, 'gameclose', L('أُغلقت اللعبة', 'Game closed'), 'all', { skipEnd: tail }); if (f && f.length) session.clips += f.length; } catch {}
+    try { const f = await saveClip(secs, 'gameclose', L('أُغلقت اللعبة', 'Game closed'), 'all', { skipEnd: tail }); if (f && f.length) ses.clips += f.length; } catch {}
   } else if (keep > 0) recorder.emit('log', `game ${closed}: open only ${Math.round(played / 1000)}s (a launcher or a loading screen) -> no clip`);
+  sessionRecap(played, ses);
+  if (play) { if (p.byGame) { play.byGame = true; gameRun = play.exe; } return; } // another game (or the same one again) opened while the clip was being saved: the replay is its own now
   if (recorder.lastGame === closed) recorder.lastGame = null; // after the save, so the clip carries the game's name
   recorder.aimGame(''); // capture nothing until the next game
   recorder.setProfile(null); // its own settings end with it (used again at the next start)
-  sessionRecap(played);
   if (p.byGame) {
     gameRun = null;
     if (!manualOn && gamesOnly() && recorder.running && !recorder.rec) { await recorder.stop(); buildTray(); send('status', recorder.status()); }
@@ -586,7 +613,7 @@ function profileFor(exe) {
 }
 async function applyProfile(exe) {
   const changed = recorder.setProfile(profileFor(exe));
-  if (changed && recorder.running && !recorder.rec && !recorder.saving) {
+  if (changed && recorder.running && !recorder.rec) {
     recorder.emit('log', 'per-game settings for ' + exe + ' -> replay restarts');
     try { await recorder.restart(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'restart failed ' + e.message); }
   }
@@ -598,16 +625,15 @@ function gameInFront(w) {
   const enc = (x) => x.replace(/#/g, '#22').replace(/:/g, '#3A');
   recorder.aimGame(`${enc(w.title)}:${enc(w.cls)}:${enc(w.exe)}.exe`); // game only: aim the capture at this window
   recorder.lastGame = w.exe; recorder.lastGameAt = Date.now();
-  if (play) { followPlay(w.exe, w.path); return; }
-  if (gamesOnly() && !recorder.running) { onGameSeen(w.exe, w.path); return; }
-  if (recorder.running) startPlay(w.exe, false, w.path); // the replay already rolls (whole screen, or on by hand): only watch for the close
+  if (play) { followPlay(w.exe, w.path, w.pid); return; }
+  if (gamesOnly() && !recorder.running) { onGameSeen(w.exe, w.path, w.pid); return; }
+  if (recorder.running) startPlay(w.exe, false, w.path, w.pid); // the replay already rolls (whole screen, or on by hand): only watch for the close
 }
-async function onGameSeen(exe, exePath) {
+async function onGameSeen(exe, exePath, pid) {
   if (!gamesOnly() || recorder.running || settings.load().firstRun || !signedIn()) return;
-  gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start'); recorder.setProfile(profileFor(exe));
-  if (!play) startPlay(exe, true, exePath); else { play.byGame = true; followPlay(exe, exePath); }
+  offByHand = false; gameRun = exe; recorder.emit('log', 'game ' + exe + ' -> start'); recorder.setProfile(profileFor(exe));
+  if (!play) startPlay(exe, true, exePath, pid); else { play.byGame = true; followPlay(exe, exePath, pid); }
   if (onBattery()) { pausedForBattery = true; recorder.emit('log', 'on battery -> replay waits for the charger'); return; }
-  ovUsed = Date.now(); setTimeout(() => { try { warmOverlay(); } catch {} }, 3000); // the menu is ready while the game runs
   try { await recorder.start(); buildTray(); send('status', recorder.status()); } catch (e) { recorder.emit('log', 'start failed ' + e.message); }
 }
 
@@ -623,11 +649,11 @@ function startFgWatch() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       if (!line.startsWith('FG ')) continue;
-      const [exe, full, title = '', cls = '', exePath = '', pct = '', product = ''] = line.slice(3).split('|');
+      const [exe, full, title = '', cls = '', exePath = '', pct = '', product = '', pid = ''] = line.slice(3).split('|');
       const s = settings.load();
       // a game: full screen, or a big window from a game folder (Steam, Epic…) or a game seen before. Launchers and helpers never count.
       const big = Number(pct) >= 55;
-      const win = { exe, full: full === '1', big, title, cls, path: exePath, product };
+      const win = { exe, full: full === '1', big, title, cls, path: exePath, product, pid: Number(pid) || 0 };
       const isGame = !NOT_GAMES.test(exe) && games.isGameWindow(win);
       // game only: aim the capture at the game's own window (like hooking a game by name), works when Qumrh starts after the game too
       if (isGame) {
@@ -710,7 +736,7 @@ function buildTray() {
     { label: recorder.rec ? L('أوقف التسجيل', 'Stop recording') : L('ابدأ تسجيلًا', 'Start recording'), click: toggleRecording },
     ...(recorder.liveScreen != null && recorder.displays().length > 1 ? [{ label: L('الشاشة المسجّلة', 'Recorded screen'), submenu: recorder.displays().map((d) => ({ label: `${L('شاشة', 'Screen')} ${d.index + 1}${d.primary ? L(' (الرئيسية)', ' (main)') : ''}`, type: 'radio', checked: recorder.liveScreen === d.index, click: () => switchScreen(d.index) })) }] : []),
     { label: recorder.running && !recorder.recOnly ? L('أوقف التسجيل في الخلفية', 'Pause instant replay') : L('شغّل التسجيل في الخلفية', 'Start instant replay'),
-      click: async () => { if (recorder.running && recorder.recOnly) { await toggleBuffer(); } else if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; await recorder.start(); } buildTray(); } },
+      click: async () => { if (recorder.running && recorder.recOnly) { await toggleBuffer(); } else if (recorder.running || recorder.coming) { manualOn = false; gameRun = null; offByHand = true; endPlay(); await recorder.stop(); } else if (!signedIn()) { createWindow(); send('need-signin', true); } else { manualOn = true; offByHand = false; await recorder.start(); } buildTray(); } },
     { type: 'separator' },
     { label: L('إغلاق البرنامج', 'Quit'), click: () => { app.isQuitting = true; app.quit(); } }
   ]));
@@ -753,7 +779,7 @@ async function applySettings(patch) {
 async function toggleBuffer() {
   if (!recorder.running && !signedIn()) { createWindow(); send('need-signin', true); return recorder.status(); }
   if (recorder.running && recorder.recOnly) { recorder.recOnly = false; manualOn = true; if (recorder.forceMode) { recorder.forceMode = ''; if (gamesOnly()) manualOn = false; } }
-  else if (recorder.running) { manualOn = false; gameRun = null; endPlay(); await recorder.stop(); } else { manualOn = true; await recorder.start(); }
+  else if (recorder.running || recorder.coming) { manualOn = false; gameRun = null; offByHand = true; endPlay(); await recorder.stop(); } else { manualOn = true; offByHand = false; await recorder.start(); }
   buildTray(); send('status', recorder.status()); return recorder.status();
 }
 function ipc() {
@@ -1335,6 +1361,7 @@ function refreshShortcutIcons() {
   } catch {}
 }
 
+const aboveFree = (s) => s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate || Number(s.fps) > pro.FREE.fps || (s.resolution === 'native' ? Math.max(0, ...screen.getAllDisplays().map((d) => Math.round(d.size.height * d.scaleFactor))) : Number(s.resolution) || 0) > pro.FREE.height;
 app.whenReady().then(async () => {
   setTimeout(refreshShortcutIcons, 4000);
   ipc();
@@ -1359,6 +1386,7 @@ app.whenReady().then(async () => {
   // the menu over the game is no longer loaded at start: it is made ready when a game starts (or the first time it is opened)
   buildTray();
   registerHotkeys();
+  startFgWatch(); // 1.4.7: first of all: a game that was open before Qumrh is seen (and recorded) seconds earlier
   watchClips();
   phone.start();
   games.library(); // read the Steam/Epic games once in the background (game detection and the game picker use it)
@@ -1374,7 +1402,10 @@ app.whenReady().then(async () => {
     if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate || tall > pro.FREE.height || Number(s.fps) > pro.FREE.fps)) recorder.restart(500);
   } });
   move.init(() => cloudCfg);
-  setTimeout(() => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {}), 6000);
+  // 1.4.7: someone recording above the free limits had the replay start with the free ones, then start all over ten seconds
+  // later when their Pro was confirmed (and lose what it held). Their Pro is asked about first; the replay waits up to 4 s for it.
+  { const ask = () => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {});
+    if (signedIn() && aboveFree(s)) { const first = ask(); recorder.waitFor = Promise.race([first, new Promise((r) => setTimeout(r, 4000))]); } else setTimeout(ask, 6000); }
   setInterval(() => pro.refresh(true).catch(() => {}), 6 * 3600e3);
   setInterval(() => pro.ping().catch(() => {}), 30e3); // 1.3.9 the owner's gifts, codes and removals show within seconds
   let pingAt = 0; app.on('browser-window-focus', () => { if (Date.now() - pingAt > 5000) { pingAt = Date.now(); pro.ping().catch(() => {}); } }); // 1.4.1: and the moment Qumrh is opened again
@@ -1391,7 +1422,6 @@ app.whenReady().then(async () => {
     if (gamesOnly()) { if (play && play.byGame) { await recorder.start().catch(() => {}); buildTray(); send('status', recorder.status()); } return; }
     await recorder.start().catch(() => {}); buildTray(); send('status', recorder.status());
   });
-  startFgWatch();
   setTimeout(noteWatch, 20000);
   // which small updates fit this install (written to the log once, to check against the published one)
   if (app.isPackaged && !STORE) setTimeout(() => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] install fingerprint ${updater.fingerprint()}\n`); } catch {} }, 30000);

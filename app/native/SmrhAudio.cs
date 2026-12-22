@@ -295,7 +295,7 @@ namespace Smrh
         {
             new Thread(() => { try { Console.In.ReadToEnd(); } catch { } Environment.Exit(0); }) { IsBackground = true }.Start();
             Smrh.OutFix.Utf8();
-            string last = "";
+            string last = "", lastName = ""; int lastPid = -1;
             while (true)
             {
                 try
@@ -304,7 +304,7 @@ namespace Smrh
                     if (h != IntPtr.Zero)
                     {
                         int pid; GetWindowThreadProcessId(h, out pid);
-                        string name = ""; try { name = Process.GetProcessById(pid).ProcessName; } catch { }
+                        string name = ""; if (pid == lastPid) name = lastName; else { try { using (var fp = Process.GetProcessById(pid)) name = fp.ProcessName; } catch { } lastPid = name.Length > 0 ? pid : -1; lastName = name; } // the name is asked for once per program, not every 1.5 seconds
                         bool full = false; FgRect r; int pct = 0;
                         if (GetWindowRect(h, out r))
                         {
@@ -327,7 +327,7 @@ namespace Smrh
                             // only when something changed: where the program lives and what it calls itself (Steam folders, product names)
                             string exe = ExePath(pid), product = "";
                             try { if (exe.Length > 0) { var vi = FileVersionInfo.GetVersionInfo(exe); product = (vi.ProductName ?? "").Trim(); if (product.Length == 0) product = (vi.FileDescription ?? "").Trim(); } } catch { }
-                            Console.Out.WriteLine("FG " + name + "|" + (full ? "1" : "0") + "|" + tt.ToString().Replace("|", " ") + "|" + cc.ToString().Replace("|", " ") + "|" + exe.Replace("|", " ") + "|" + pct + "|" + product.Replace("|", " "));
+                            Console.Out.WriteLine("FG " + name + "|" + (full ? "1" : "0") + "|" + tt.ToString().Replace("|", " ") + "|" + cc.ToString().Replace("|", " ") + "|" + exe.Replace("|", " ") + "|" + pct + "|" + product.Replace("|", " ") + "|" + pid);
                             Console.Out.Flush();
                         }
                     }
