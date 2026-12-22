@@ -662,7 +662,7 @@ class Recorder extends EventEmitter {
       let r = await bin.run(bin.ffmpeg(), args(['-moov_size', String(room)]), opts);
       if (!r.ok && /moov_size|too small/i.test(r.stderr || '')) { this.emit('log', 'save: more room needed for the index'); r = await bin.run(bin.ffmpeg(), args([]), opts); } // the index goes at the end: every player reads that too
       if (!r.ok) { this.emit('log', 'save (one pass) failed: ' + String(r.stderr || '').trim().slice(-300)); try { fs.unlinkSync(out); } catch {} return false; }
-      this._begin = { out, t0: Number.isFinite(begin) ? begin : 0, marks, cut: cut ? extra * 1000 : 0 };
+      this._begin = { out, t0: Number.isFinite(begin) ? begin - 100 : 0, /* a piece's file is made about 100 ms after its first picture was taken (measured) */ marks, cut: cut ? extra * 1000 : 0 };
       this.emit('log', `save: ${Math.round(bytes / 1e6)} MB, ${total.toFixed(1)} s of video, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       return true;
     } finally { try { fs.unlinkSync(list); } catch {} }
