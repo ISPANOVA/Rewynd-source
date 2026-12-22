@@ -511,12 +511,17 @@ function gameChipArt(name) {
   if (name === 'Desktop' || name === 'سطح المكتب') return `<i class="gc-art ph">${icon('i-mon')}</i>`;
   return u ? `<i class="gc-art ${a.cloud || a.icon ? '' : 'wide'}" style="background-image:url('${esc(u)}')"></i>` : `<i class="gc-art ph">${esc(String(name || '?').trim().slice(0, 1).toUpperCase())}</i>`;
 }
-// a clip saved by itself is called "Game 2026-12-22 08-11-38 (22s)": the card says the game, then the time under it
-const CLIP_AUTO = /^(.+?) \d{4}-\d\d-\d\d (\d\d)-(\d\d)-\d\d(?: \(\d+s\))?$/;
+// a clip saved by itself is called "Game 2026-12-22 08-11-38 (1m)", "Game recording 2026-…" or "Screenshot 2026-…":
+// the card says the game, then what it is and the time under it. A name the person wrote stays as it is.
+const CLIP_AUTO = /^(.+?) \d{4}-\d\d-\d\d (\d\d)-(\d\d)-\d\d((?: [^()]{1,12})?)(?: \(([^()]*)\))?$/;
 function clipName(c) {
   const base = String(c.name || '').replace(/\.(mp4|png|gif)$/i, ''), m = CLIP_AUTO.exec(base), g = String(c.game || '');
-  if (!m || (g && m[1].toLowerCase() !== g.toLowerCase())) return { title: base, sub: g };
-  return { title: m[1], sub: new Date(2000, 0, 1, +m[2], +m[3]).toLocaleTimeString(S.settings.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { hour: 'numeric', minute: '2-digit' }) };
+  if (!m) return { title: base, sub: g };
+  const head = m[1].toLowerCase(), rec = head === (g + ' recording').toLowerCase(), shot = head === 'screenshot';
+  if (g && head !== g.toLowerCase() && !rec && !shot) return { title: base, sub: g };
+  const at = new Date(2000, 0, 1, +m[2], +m[3]).toLocaleTimeString(S.settings.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { hour: 'numeric', minute: '2-digit' });
+  const desk = /^(desktop|سطح المكتب)$/i.test(g);
+  return { title: (shot ? LL('لقطة شاشة', 'Screenshot') : desk ? LL('سطح المكتب', 'Desktop') : g || m[1]) + m[4] + (/screen/.test(m[5] || '') ? ` · ${m[5].replace('all screens', LL('كل الشاشات', 'all screens')).replace('screen', LL('شاشة', 'screen'))}` : ''), sub: (rec ? LL('تسجيل', 'Recording') + ' · ' : '') + at };
 }
 function clipCard(c) {
   const nm = clipName(c);
