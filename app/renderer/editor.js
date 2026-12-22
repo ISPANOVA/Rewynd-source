@@ -117,6 +117,7 @@ const Editor = {
         <button class="btn sm ghost ed3-exit" id="ed-back" title="${t('cm_back')}">${icon('i-arrow')}<span>${t('ed_exit')}</span></button>
         <div class="ed-ht"><div class="ed3-name" dir="auto" title="${esc(c.name)}">${icon('i-edit')}<b>${esc(c.name.replace(/\.mp4$/i, ''))}</b></div></div>
         <span class="grow"></span>
+        <button class="btn sm ed-style" id="ed-style" title="${LL('انسخ شكل هذا التعديل على فيديوهات أخرى', 'Copy this edit’s style onto other videos')}">${icon('i-copy')} ${LL('الشكل', 'Style')}</button>
         <select class="ed3-orient" id="ed-orient" title="${t('ed_vertical')}"><option value="none" ${this.vmode === 'none' ? 'selected' : ''}>${t('ed_land')}</option><option value="v" ${this.vmode !== 'none' ? 'selected' : ''}>${t('ed_vert_short')}</option></select>
         <span class="grow"></span>
         <span class="ed-meta num" dir="ltr">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps</span>
@@ -429,6 +430,7 @@ const Editor = {
     if (this.strip) this.drawStrip();
     $('#ed-save').onclick = (e) => this.saveMenu(e.currentTarget);
     $('#ed-share').onclick = () => openShare(this.clip);
+    $('#ed-style').onclick = () => EdStyle.open();
     $('#ed-cmp').onclick = () => this.compressDialog();
     $('#ed-reveal').onclick = () => call('lib:reveal', this.clip.file);
     $('#ed-rename').onclick = () => this.renameDialog();
@@ -729,17 +731,22 @@ const Editor = {
     m.querySelectorAll('[data-sm]').forEach((b) => (b.onclick = () => { m.remove(); document.removeEventListener('mousedown', close, true); this.export(b.dataset.sm === 'replace'); }));
   },
 
+  /** everything the export needs to know about this edit (also asked for clips that are not open: edstyle.js) */
+  async exportOpts() {
+    const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
+    const overlays = await EdLayers.forExport(this);
+    const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null, track: this.vmode !== 'blur' && this.vtrack ? this.vtrack : undefined };
+    return { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
+      overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdVfx.forExport(this), ...EdCaps.forExport(this), ...EdKeys.forExport(this), ...EdFx.preset(this, vertical) };
+  },
+
   async export(replace = false) {
     this.pause();
     const btn = $('#ed-save'); btn.disabled = true;
     const ov = edRender(); // the render window: the logo working, then "Video ready!"
     const off = window.smrh.on('progress', ({ kind, p }) => { if (kind === 'export') ov.set(p); });
     try {
-      const volumes = this.vols.map((v, i) => (this.muted[i] ? 0 : v));
-      const overlays = await EdLayers.forExport(this);
-      const vertical = this.vmode === 'none' ? null : { mode: this.vmode, facecam: this.vmode === 'cam' ? { corner: this.camCorner, size: this.camSize } : null, win: this.vmode !== 'blur' ? this.vframe() : null, track: this.vmode !== 'blur' && this.vtrack ? this.vtrack : undefined };
-      const out = await call('lib:export', this.clip.file, { start: this.start, end: this.end, ranges: this.kept(), cropRect: this.cropRect && (this.cropRect.w < 0.995 || this.cropRect.h < 0.995) ? this.cropRect : null, volumes, offsets: this.offs, keepTracks: this.keepTracks, vertical, speed: this.speed, speeds: this.speeds.map((x) => ({ from: x.from, to: x.to, rate: x.rate, ramp: !!x.ramp })), ...EdFx.forExport(this),
-        overlays, blurs: this.blurs.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, start: b.start, end: b.end })), captions: this.burnCaps ? this.caps : [], game: this.clip.game, look: EdLook.out(this), ...EdVfx.forExport(this), ...EdCaps.forExport(this), ...EdKeys.forExport(this), ...EdFx.preset(this, vertical) });
+      const out = await call('lib:export', this.clip.file, await this.exportOpts());
       ov.set(1);
       if (replace) {
         ov.label(t('ed_rend_rep'));

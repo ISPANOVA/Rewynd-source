@@ -827,6 +827,7 @@ function ipc() {
   h('lib:highlights', (file) => library.highlights(file));
   h('lib:markers', (name, list) => library.update(name, { markers: list }).markers);
   h('lib:copyTo', async (files, move) => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); if (r.canceled) return -1; return library.copyTo(files, r.filePaths[0], move); });
+  h('lib:probe', (file) => { if (!library.isOwnFile(file)) throw new Error('NOT_ALLOWED'); return library.probe(file); });
   h('lib:keys', (name) => library.keysLoad(String(name)));
   h('lib:disk', () => library.disk());
   h('lib:discord', async (file) => { const p = await library.probe(file); const d = p.duration || 60; const height = d <= 40 ? 1080 : d <= 120 ? 720 : 480;
