@@ -258,6 +258,30 @@ namespace Smrh
             int low = 1; NtSetInformationProcess(h, 33, ref low, 4); CloseProc(h); // 33 = I/O priority, 1 = low
         }
 
+        // 1.4.7: three black seconds each time a full-screen game took the screen (or on Alt+Tab back to it). Windows ends the
+        // picture of the screen at that moment, and the capture only asked for a new one every 3 seconds. A source that has just
+        // been shown asks at once, so a screen that lost its picture is hidden and shown again until Windows gives it back.
+        class Scr { public IntPtr Src, Item; public bool Had; public int Lost; }
+        static readonly List<Scr> screens = new List<Scr>();
+        static void WatchScreen(IntPtr src, IntPtr item) { if (src != IntPtr.Zero && item != IntPtr.Zero) lock (screens) screens.Add(new Scr { Src = src, Item = item }); }
+        static void LostWatch()
+        {
+            while (running)
+            {
+                Thread.Sleep(50);
+                foreach (var s in screens)
+                {
+                    if (s.Item == monItem && !monOn) { s.Lost = 0; continue; } // the game's own screen picture rests now
+                    if (O.obs_source_get_width(s.Src) > 0) { if (s.Lost > 0) Out("LOG screen picture back after " + s.Lost * 50 + " ms"); s.Had = true; s.Lost = 0; continue; }
+                    if (!s.Had) continue; // still starting
+                    s.Lost++;
+                    if (s.Lost > 200 && s.Lost % 20 != 0) continue; // gone for 10 s (the screen is off): once a second is enough
+                    O.obs_sceneitem_set_visible(s.Item, false); Thread.Sleep(40); O.obs_sceneitem_set_visible(s.Item, true);
+                }
+            }
+        }
+        static volatile bool monOn;
+
         static void ScreenWatch()
         {
             bool on = false; int lastPid = -1; string lastExe = ""; var crop = new O.Crop();
@@ -289,7 +313,7 @@ namespace Smrh
                             }
                         }
                     }
-                    if (want != on) { on = want; O.obs_sceneitem_set_visible(monItem, on); Out("LOG game screen picture " + (on ? "on" : "off")); }
+                    if (want != on) { on = want; if (!on) monOn = false; O.obs_sceneitem_set_visible(monItem, on); monOn = on; Out("LOG game screen picture " + (on ? "on" : "off")); }
                 }
                 catch (Exception e) { Out("LOG game screen: " + e.Message.Replace('\n', ' ')); Thread.Sleep(1000); }
             }
@@ -453,7 +477,7 @@ namespace Smrh
                     monAt = pp[2] + "," + pp[3];
                     IntPtr md = MonData(FindMonitor(pp[2], pp[3], pp.Length > 9 ? int.Parse(pp[9]) : -1));
                     monSrc = O.obs_source_create_private(O.U("monitor_capture"), O.U("Game screen"), md);
-                    if (monSrc != IntPtr.Zero) { IntPtr mit = place(monSrc, 0, 0, bw, bh); O.obs_sceneitem_set_visible(mit, false); monItem = mit; }
+                    if (monSrc != IntPtr.Zero) { IntPtr mit = place(monSrc, 0, 0, bw, bh); O.obs_sceneitem_set_visible(mit, false); monItem = mit; WatchScreen(monSrc, mit); }
                     IntPtr gs = O.obs_source_create_private(O.U("game_capture"), O.U("Game"), GameData(""));
                     place(gs, 0, 0, bw, bh);
                     string first; lock (gameLock) { gameSrc = gs; first = gamePending ?? Get("game", ""); }
@@ -468,7 +492,8 @@ namespace Smrh
                     {
                         var q = m.Split(':'); if (q.Length < 4) continue;
                         float w = float.Parse(q[2]), h = float.Parse(q[3]), sw = w * bh / h;
-                        place(O.obs_source_create_private(O.U("monitor_capture"), O.U("Screen " + m), Data("monitor_id", FindMonitor(q[0], q[1], q.Length > 4 ? int.Parse(q[4]) : -1), "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true)), x, 0, sw, bh);
+                        IntPtr one = O.obs_source_create_private(O.U("monitor_capture"), O.U("Screen " + m), Data("monitor_id", FindMonitor(q[0], q[1], q.Length > 4 ? int.Parse(q[4]) : -1), "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true));
+                        WatchScreen(one, place(one, x, 0, sw, bh));
                         x += sw;
                     }
                 }
@@ -476,7 +501,7 @@ namespace Smrh
                 {
                     IntPtr scr = O.obs_source_create_private(O.U("monitor_capture"), O.U("Screen"), Data("monitor_id", FindMonitor(pp[2], pp[3], pp.Length > 9 ? int.Parse(pp[9]) : -1), "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true));
                     if (pics.Count == 1) screenSrc = scr; // only one screen recorded: it can be moved to another screen live
-                    place(scr, 0, 0, bw, bh);
+                    WatchScreen(scr, place(scr, 0, 0, bw, bh));
                 }
                 // facecam: the camera in a corner of the main picture ("cam=<device name>|<corner tl/tr/bl/br>|<size % of width>")
                 string cam = Get("cam", "");
@@ -496,6 +521,8 @@ namespace Smrh
                     if (v == IntPtr.Zero) { Out("LOG second picture failed " + i); videos.Add(IntPtr.Zero); } else videos.Add(v);
                 }
             }
+
+            if (screens.Count > 0) new Thread(LostWatch) { IsBackground = true, Name = "screen back" }.Start();
 
             // ---------------- sound: one source per track; every packet carries its real capture time ----------------
             var tracks = new List<string>(); // after the mix

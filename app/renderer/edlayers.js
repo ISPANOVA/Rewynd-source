@@ -188,17 +188,17 @@ const EdLayers = {
   reset(ed) { ed.ovs = []; ed.speeds = []; ed.lsel = null; },
   laneHtml() {
     return `<div class="lane xl" data-xl="ov"><div class="lh"><span class="ico">${ED_ICONS.text}</span><div class="names"><b>${t('lane_ov')}</b><span>${t('lane_ov_d')}</span></div></div><div class="lb"><div class="xblocks" id="ed-xov"></div><div class="ph2"></div></div></div>
-      <div class="lane xl" data-xl="sp"><div class="lh"><span class="ico">${ED_ICONS.speed}</span><div class="names"><b>${t('lane_sp')}</b><span>${t('lane_sp_d')}</span></div></div><div class="lb"><div class="xblocks" id="ed-xsp"></div><div class="ph2"></div></div></div>`;
+      <div class="lane xl" data-xl="sp"><div class="lh"><span class="ico">${ED_ICONS.speed}</span><div class="names"><b>${t('lane_sp')}</b><span>${t('lane_sp_d')}</span></div></div><div class="lb"><div class="xblocks" id="ed-xsp"></div><div class="ph2"></div></div></div>${EdSnd.laneHtml()}`;
   },
   rateAt(ed, x) { const r = (ed.speeds || []).find((s) => x >= s.from && x < s.to); return r ? r.rate : 1; },
-  sel(ed, k) { return ed.lsel && ed.lsel.k === k ? (k === 'ov' ? ed.ovs : ed.speeds).find((o) => o.id === ed.lsel.id) : null; },
-  select(ed, k, id) { ed.lsel = id == null ? null : { k, id }; if (k === 'ov' && id != null) { const it = ed.ovs.find((q) => q.id === id), want = it && it.kind !== 'text' ? 'elm' : 'ovl'; if (ed.tab !== want) $(`[data-tab="${want}"]`)?.click(); } if (k === 'sp' && id != null && ed.tab !== 'fx') $('[data-tab="fx"]')?.click(); this.drawAll(ed); },
+  sel(ed, k) { return ed.lsel && ed.lsel.k === k ? (k === 'ov' ? ed.ovs : k === 'sn' ? ed.fx.sfx : ed.speeds).find((o) => o.id === ed.lsel.id) : null; },
+  select(ed, k, id) { ed.lsel = id == null ? null : { k, id }; if (k === 'ov' && id != null) { const it = ed.ovs.find((q) => q.id === id), want = it && it.kind !== 'text' ? 'elm' : 'ovl'; if (ed.tab !== want) $(`[data-tab="${want}"]`)?.click(); } if (k === 'sp' && id != null && ed.tab !== 'fx') $('[data-tab="fx"]')?.click(); if (k === 'sn' && id != null && ed.tab !== 'snd') $('[data-tab="snd"]')?.click(); this.drawAll(ed); },
   del(ed) {
     if (!ed.lsel) return false;
-    const k = ed.lsel.k; if (k === 'ov') ed.ovs = ed.ovs.filter((o) => o.id !== ed.lsel.id); else ed.speeds = ed.speeds.filter((o) => o.id !== ed.lsel.id);
+    const k = ed.lsel.k; if (k === 'sn') { EdSnd.del(ed, ed.lsel.id); return true; } if (k === 'ov') ed.ovs = ed.ovs.filter((o) => o.id !== ed.lsel.id); else ed.speeds = ed.speeds.filter((o) => o.id !== ed.lsel.id);
     ed.lsel = null; this.drawAll(ed); return true;
   },
-  drawAll(ed) { this.side(ed); this.spSide(ed); this.lanes(ed); this.paint(ed, true); },
+  drawAll(ed) { this.side(ed); this.spSide(ed); if (ed.fx) EdSnd.side(ed); this.lanes(ed); this.paint(ed, true); },
 
   // ---------- adding ----------
   span(ed, len) { const v = $('#ed-video'), D = ed.end0(), a = Math.min(Math.max(0, (v && v.currentTime) || 0), Math.max(0, D - 0.5)); return [a, Math.min(D, a + len)]; },
@@ -365,6 +365,7 @@ const EdLayers = {
     hov.innerHTML = ed.ovs.map((o) => `<div class="xb xo ${o.kind} ${this.sel(ed, 'ov') === o ? 'sel' : ''}" data-xb="ov:${o.id}" style="left:${pc(o.from)};width:${wd(o.from, o.to)};top:calc(${Math.min(3, rowOf.get(o.id))} * var(--rh))"><i class="h l"></i><span dir="auto">${lab(o)}</span><i class="h r"></i></div>`).join('');
     hsp.innerHTML = ed.speeds.map((s) => `<div class="xb sp ${s.rate < 1 ? 'slow' : 'fast'} ${s.ramp ? 'ramp' : ''} ${this.sel(ed, 'sp') === s ? 'sel' : ''}" data-xb="sp:${s.id}" style="left:${pc(s.from)};width:${wd(s.from, s.to)}"><i class="h l"></i><span>${s.ramp ? '∿ ' : ''}${s.rate}×</span><i class="h r"></i></div>`).join('') + (typeof EdFx !== 'undefined' ? EdFx.marks(ed, pc) : '');
     $$('.xb', hov.parentElement.parentElement.parentElement).forEach((b) => (b.onmousedown = (e) => this.drag(ed, e, b)));
+    if (ed.fx) EdSnd.lane(ed);
     [hov, hsp].forEach((h) => (h.onmousedown = (e) => { if (e.target === h) { const r = h.getBoundingClientRect(); $('#ed-video').currentTime = ed.ix ? ed.ix(elClip((e.clientX - r.left) / r.width) * ed.dk()) : elClip((e.clientX - r.left) / r.width) * ed.end0(); this.select(ed, null, null); } }));
   },
   drag(ed, e, b) {

@@ -1,7 +1,7 @@
 // Persistent notice page: loaded once, then main calls window.rwShow(...) -> appears instantly.
 // Each save type has its own sound (picked in Settings): Qumrh's own (default) / chime / pop / shutter / beep / coin / off.
 let ac = null, hideT = null;
-function audio() { try { if (!ac) ac = new AudioContext({ latencyHint: 'interactive' }); if (ac.state === 'suspended') ac.resume(); } catch {} return ac; }
+function audio() { try { if (!ac) ac = new AudioContext({ latencyHint: 'interactive' }); if (ac.state === 'suspended') ac.resume(); clearTimeout(audio._t); audio._t = setTimeout(() => { if (ac) ac.suspend().catch(() => {}); }, 5000); } catch {} return ac; } // the audio output sleeps when no notice is playing
 function tone(c, f, at, len, vol, type = 'triangle', slideTo = 0) {
   const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, at); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + len);

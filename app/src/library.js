@@ -489,7 +489,7 @@ function addHolds(segs, holds) {
   return segs;
 }
 // sound effects made here (no recordings from anywhere): shared with the editor's preview (renderer/lookmath.js)
-const SFX = LM.SFX;
+const SND = require('../renderer/sounds.js'); // the sound board: the editor and the saved video use the same samples
 /** the picture "punches" in for a moment (zoom in fast, back out smoothly) at each time — before any speed change */
 function punchExpr(list, fps) {
   const t = `(in/${fps.toFixed(3)})`;
@@ -776,7 +776,7 @@ async function exportClip(file, opts, onProgress) {
   const segs = addHolds(retimeSegs(parts.map((r) => ({ from: r.from - start, to: r.to - start, rate: r.rate })), dur, Number(opts.speed) || 1), holds);
   const retimed = segs.some((g) => g.hold || Math.abs(g.rate - 1) > 1e-3);
   const punches = (opts.punches || []).map((x) => (Number(x.at) || 0) - start).filter((x) => x >= 0 && x < dur);
-  const sfx = (opts.sfx || []).filter((x) => SFX[x.kind]).map((x) => ({ ...x, x: (Number(x.at) || 0) - start })).filter((x) => x.x >= 0 && x.x < dur);
+  const sfx = (opts.sfx || []).filter((x) => SND.BY[x.kind]).map((x) => ({ ...x, x: (Number(x.at) || 0) - start })).filter((x) => x.x >= 0 && x.x < dur);
   const overlays = (opts.overlays || []).filter((o) => o && o.png);
   const texts = (opts.texts || []).filter((x) => String(x.text || '').trim());
   let blurs = opts.blurs || [];
@@ -925,13 +925,15 @@ async function exportClip(file, opts, onProgress) {
   if (wm) {
     let Wo = W, Ho = H;
     if (vertical) { Wo = 1080; Ho = 1920; } else if (opts.height) { Ho = opts.height; Wo = even(W * opts.height / H); }
+    const li = args.filter((a) => a === '-i').length; // after the pictures of the texts, stickers and captions
     args.push(...wmInputs(job));
-    v = wmFilter(fc, v, Wo, Ho, 1, 2);
+    v = wmFilter(fc, v, Wo, Ho, li, li + 1);
   }
 
   // audio: track 0 is the original mix; tracks 1..n are separate sources.
   const separate = p.tracks.length > 1;
   let aOut = null;
+  if (!p.tracks.length && (sfx.length || music.length)) { fc.push(`anullsrc=r=48000:cl=stereo,atrim=0:${f3(outDur)}[aout]`); aOut = '[aout]'; } // a clip without sound still gets the sounds put on it
   if (p.tracks.length) {
     if (separate && (vols.slice(1).some((x) => x !== 1) || moved || voiceMic)) {
       const ins = [];
@@ -945,13 +947,19 @@ async function exportClip(file, opts, onProgress) {
       fc.push(`${segs.map((_, i) => `[spa${i}]`).join('')}concat=n=${segs.length}:v=0:a=1[aout]`);
     } else fc.push(`[amx]${retimed ? atempoChain(segs[0].rate) : 'anull'}[aout]`);
     aOut = '[aout]';
-    // the sound effects, each where it was put (moved along with any speed change before it)
-    if (sfx.length) {
-      fc.push('[aout]aformat=sample_rates=48000:channel_layouts=stereo[aoutf]');
-      sfx.forEach((x, i) => { const ms = Math.round(retimeMap(segs, x.x) * 1000), S0 = SFX[x.kind]; fc.push(`aevalsrc='${S0.e}':s=48000:c=stereo:d=${S0.d}${S0.f || ''},volume=${f3(Math.min(2, Math.max(0.1, Number(x.vol) || 1)))},adelay=${ms}:all=1[fx${i}]`); });
-      fc.push(`[aoutf]${sfx.map((_, i) => `[fx${i}]`).join('')}amix=inputs=${sfx.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[aoutx]`);
-      aOut = '[aoutx]';
-    }
+  }
+  // the sounds of the board, each where it was put (moved along with any speed change before it)
+  if (aOut && sfx.length) {
+    fc.push(`${aOut}aformat=sample_rates=48000:channel_layouts=stereo,apad[aoutf]`);
+    const kinds = [...new Set(sfx.map((x) => x.kind))], ins = [];
+    kinds.forEach((k, q) => {
+      fs.writeFileSync(path.join(job, `snd${q}.wav`), SND.wav(k));
+      const idx = args.filter((a) => a === '-i').length, mine = sfx.filter((x) => x.kind === k); args.push('-i', path.join(job, `snd${q}.wav`));
+      fc.push(`[${idx}:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=${mine.length}${mine.map((_, i) => `[fs${q}_${i}]`).join('')}`);
+      mine.forEach((x, i) => { ins.push(`[fx${q}_${i}]`); fc.push(`[fs${q}_${i}]volume=${f3(Math.min(2, Math.max(0, lnum(x.vol, 0.8))))},adelay=${Math.round(retimeMap(segs, x.x) * 1000)}:all=1,apad[fx${q}_${i}]`); });
+    });
+    fc.push(`[aoutf]${ins.join('')}amix=inputs=${ins.length + 1}:normalize=0:duration=longest,alimiter=limit=0.95:level=0,atrim=0:${f3(outDur)}[aoutx]`);
+    aOut = '[aoutx]';
   }
   if (aOut && aLook) { // 1.4.4: the clip's own volume and sound fades
     const vol = look.vol == null ? 1 : Math.max(0, Math.min(3, Number(look.vol))), fi = Math.min(outDur / 2, Math.max(0, Number(look.afin) || 0)), fo = Math.min(outDur / 2, Math.max(0, Number(look.afout) || 0));
@@ -978,7 +986,7 @@ async function exportClip(file, opts, onProgress) {
       c.push(`adelay=${ms}:all=1`);
       fc.push(`[${idx}:a:0]${c.join(',')}[mu${i}]`); mins.push(`[mu${i}]`);
     });
-    fc.push(`${aOut}aformat=sample_rates=48000:channel_layouts=stereo[amb]`, `[amb]${mins.join('')}amix=inputs=${mins.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[amus]`); aOut = '[amus]';
+    fc.push(`${aOut}aformat=sample_rates=48000:channel_layouts=stereo,apad[amb]`, `[amb]${mins.join('')}amix=inputs=${mins.length + 1}:normalize=0:duration=longest,alimiter=limit=0.95,atrim=0:${f3(outDur)}[amus]`); aOut = '[amus]';
   }
   if (fc.length) args.push('-filter_complex', fc.join(';'));
   args.push('-map', v === '[0:v]' ? '0:v:0' : v);

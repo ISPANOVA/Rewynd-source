@@ -73,7 +73,7 @@ const Editor = {
     } catch (e) { flash(t('error') + ': ' + e.message, 4000); }
   },
 
-  unload() { this.pause(); const v = $('#ed-video'); if (v) { v.removeAttribute('src'); v.load(); } (this.audios || []).forEach((a) => { if (a) { a.pause(); a.src = ''; } }); this.audios = []; this.clip = null; this.info = null; if (S.view === 'editor') this.render(); },
+  unload() { this.pause(); fxStop(); fxBufs.clear(); const v = $('#ed-video'); if (v) { v.removeAttribute('src'); v.load(); } (this.audios || []).forEach((a) => { if (a) { a.pause(); a.src = ''; } }); this.audios = []; this.clip = null; this.info = null; if (S.view === 'editor') this.render(); },
 
   pause() { const v = $('#ed-video'); if (v) v.pause(); (this.audios || []).forEach((a) => a && a.pause()); clearInterval(this.syncTimer); },
 

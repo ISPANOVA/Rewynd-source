@@ -6,6 +6,7 @@ let SFX_AC = null;
 function sfxOn() { return !(window.S && S.settings && S.settings.uiSounds === false); }
 function sfxCtx() {
   try { if (!SFX_AC) SFX_AC = new AudioContext({ latencyHint: 'interactive' }); if (SFX_AC.state === 'suspended') SFX_AC.resume(); } catch { return null; }
+  clearTimeout(sfxCtx._t); sfxCtx._t = setTimeout(() => { if (SFX_AC) SFX_AC.suspend().catch(() => {}); }, 4000); // the audio output sleeps when nothing plays
   return SFX_AC;
 }
 function sfxNoise(c, len) {

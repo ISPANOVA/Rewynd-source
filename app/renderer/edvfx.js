@@ -9,8 +9,6 @@ const VX_ICONS = {
 };
 const VX_KINDS = [['shake', '〰', ['اهتزاز', 'Shake']], ['flash', '✦', ['وميض', 'Flash']], ['glitch', '▚', ['تشويش', 'Glitch']], ['bw', '◐', ['أبيض وأسود', 'Black & white']], ['blur', '◌', ['ضبابية', 'Blur']], ['invert', '◑', ['ألوان معكوسة', 'Invert']]];
 const VX_TR_NAME = { none: ['بدون', 'Cut'], fade: ['تلاشي', 'Fade'], fadeblack: ['عبر الأسود', 'Through black'], fadewhite: ['عبر الأبيض', 'Through white'], dissolve: ['ذوبان', 'Dissolve'], slideleft: ['انزلاق يسار', 'Slide left'], slideright: ['انزلاق يمين', 'Slide right'], slideup: ['انزلاق لأعلى', 'Slide up'], wipeleft: ['مسح', 'Wipe'], circleopen: ['دائرة', 'Circle'], radial: ['دوران', 'Clock'], zoomin: ['تكبير', 'Zoom'], pixelize: ['بكسلة', 'Pixelate'], hblur: ['ضبابية', 'Blur'] };
-const VX_SFX_NAME = { doum: ['دُم (طبلة)', 'Doum'], tek: ['تَك (طبلة)', 'Tek'], darbuka: ['إيقاع دربكة', 'Darbuka beat'], oud: ['نغمة عود', 'Oud pluck'], mizmar: ['مزمار', 'Mizmar'], trill: ['زغرودة', 'Trill'], boom: ['انفجار', 'Boom'], whoosh: ['هواء', 'Whoosh'], ding: ['رنّة', 'Ding'], horn: ['بوق', 'Horn'], pop: ['فرقعة', 'Pop'], laser: ['ليزر', 'Laser'], riser: ['تصاعد', 'Riser'], drop: ['هبوط', 'Drop'], coin: ['عملة', 'Coin'], click: ['نقرة', 'Click'], bell: ['جرس', 'Bell'], kick: ['طبلة', 'Kick'], fail: ['فشل', 'Fail'] };
-const VX_SFX_IC = { doum: '🥁', tek: '🪘', darbuka: '🪘', oud: '🪕', mizmar: '🎶', trill: '🎉', boom: '💥', whoosh: '💨', ding: '🔔', horn: '📯', pop: '🫧', laser: '🔫', riser: '📈', drop: '⬇️', coin: '🪙', click: '🖱️', bell: '🛎️', kick: '🥁', fail: '🎺' };
 const vxL = (p) => LL(p[0], p[1]);
 let vxId = 0;
 
@@ -18,7 +16,7 @@ const EdVfx = {
   reset(ed) { ed.tfx = []; ed.trans = []; ed.music = []; ed.append = []; ed.appendTr = 'fade'; this.stopMusic(); },
   tabsLeft(ed) {
     return [['lib', VX_ICONS.lib, LL('المكتبة', 'Library')], ['ovl', ED_ICONS.text, LL('نص', 'Text')], ['elm', VX_ICONS.elm, LL('عناصر', 'Elements')], ['fx', ED_ICONS.fx, t('tab_fx')],
-      ['tr', VX_ICONS.tr, LL('انتقالات', 'Transitions')], ['snd', VX_ICONS.snd, LL('أصوات', 'Audio')]];
+      ['tr', VX_ICONS.tr, LL('انتقالات', 'Transitions')], ['snd', VX_ICONS.snd, LL('أصوات', 'Sounds')]];
   },
   panes(ed) {
     const p = (k, html) => `<div class="ed2-pane ${ed.tab === k ? '' : 'hidden'}" data-pane="${k}">${html}</div>`;
@@ -89,16 +87,13 @@ const EdVfx = {
   // ---------- sounds: effects made here + music from the PC ----------
   drawSnd(ed) {
     const host = $('#ed-snd'); if (!host) return;
-    const arab = ['doum', 'tek', 'darbuka', 'oud', 'mizmar', 'trill'], sfxBtn = (k) => `<button type="button" data-sfx="${k}" title="${LL('اضغط للإضافة عند المؤشر · كليك يمين للاستماع', 'Click to add at the playhead · right-click to listen')}"><i>${VX_SFX_IC[k]}</i><span>${vxL(VX_SFX_NAME[k])}</span><em data-sfxp="${k}">▶</em></button>`;
-    host.innerHTML = `<div class="ol-sec"><h4>${LL('أصوات عربية', 'Arabic sounds')}</h4><div class="vx-sfx">${arab.map(sfxBtn).join('')}</div></div>
-      <div class="ol-sec"><h4>${LL('مؤثرات صوتية', 'Sound effects')}</h4><div class="vx-sfx">${Object.keys(LookMath.SFX).filter((k) => !arab.includes(k)).map((k) => `<button type="button" data-sfx="${k}" title="${LL('اضغط للإضافة عند المؤشر · كليك يمين للاستماع', 'Click to add at the playhead · right-click to listen')}"><i>${VX_SFX_IC[k]}</i><span>${vxL(VX_SFX_NAME[k])}</span><em data-sfxp="${k}">▶</em></button>`).join('')}</div>
-      <div class="hint" style="margin:6px 0 0">${LL('الأصوات المضافة تظهر في لوحة المؤثرات وعلى الخط الزمني.', 'Added sounds show in the VFX panel and on the timeline.')}</div></div>
+    host.innerHTML = `${EdSnd.html(ed)}
       <div class="ol-sec"><h4>${LL('موسيقى وأصوات من جهازك', 'Music & sounds from your PC')}</h4><button class="btn sm brass" id="snd-add" style="width:100%">${VX_ICONS.snd} ${LL('أضف ملف صوت', 'Add an audio file')}</button>
       ${ed.music.map((m) => `<div class="ed3-card vx-mu"><h4><span dir="auto" class="vx-mn">${esc(m.name)}</span><button type="button" class="fx-x" data-mudel="${m.id}">✕</button></h4>
         <div class="row" style="gap:6px;margin-bottom:6px"><button type="button" class="num fx-at" data-museek="${m.id}" dir="ltr">${fmtTime(m.at)}</button><button type="button" class="ol-chip" data-muhere="${m.id}">${LL('ابدأ من المؤشر', 'Start at playhead')}</button></div>
         ${[['vol', LL('مستوى الصوت', 'Volume'), 0, 200, 1, Math.round(m.vol * 100), '%'], ['off', LL('ابدأ من ثانية', 'Start from second'), 0, Math.max(1, Math.floor(m.len || 60)), 0.5, m.off, 's'], ['fin', LL('ظهور تدريجي', 'Fade in'), 0, 5, 0.1, m.fin, 's'], ['fout', LL('اختفاء تدريجي', 'Fade out'), 0, 5, 0.1, m.fout, 's']].map(([k, n, a, b, st, v, u]) => `<div class="lk-sl"><span>${n}</span><input type="range" min="${a}" max="${b}" step="${st}" value="${v}" data-mu="${m.id}:${k}"><em class="num" data-muv="${m.id}:${k}">${v}${u}</em></div>`).join('')}</div>`).join('')}
       <div class="hint" style="margin:6px 0 0">${LL('الموسيقى تستمر من مكانها حتى نهاية الفيديو، ولا تتأثر بالحذف أو تغيير السرعة.', 'Music plays from its place to the end, untouched by cuts or speed changes.')}</div></div>`;
-    $$('[data-sfx]', host).forEach((b) => { b.onclick = (e) => { if (e.target.closest('[data-sfxp]')) { fxPlay(b.dataset.sfx); return; } EdFx.add(ed, b.dataset.sfx); }; b.oncontextmenu = (e) => { e.preventDefault(); fxPlay(b.dataset.sfx); }; });
+    EdSnd.bind(ed, host);
     $('#snd-add').onclick = async () => { try { const r = await call('ed:pickAudio'); if (!r) return; ed.music.push({ id: ++vxId, ...r, at: +this.now().toFixed(2), vol: 0.8, off: 0, fin: 0, fout: 1 }); this.drawSnd(ed); } catch (e) { flash(t('error') + ': ' + e.message, 3000); } };
     const find = (id) => ed.music.find((q) => q.id === Number(id));
     $$('[data-mu]', host).forEach((r) => (r.oninput = () => { const [id, k] = r.dataset.mu.split(':'), m = find(id); if (!m) return; m[k] = k === 'vol' ? Number(r.value) / 100 : Number(r.value); const l = $(`[data-muv="${r.dataset.mu}"]`, host); if (l) l.textContent = r.value + (k === 'vol' ? '%' : 's'); if (k === 'off') this.stopMusic(); }));
