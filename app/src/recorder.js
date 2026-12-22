@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { screen } = require('electron');
 const bin = require('./bin');
+const APP_T0 = Math.round((process.getCreationTime && process.getCreationTime()) || Date.now() - process.uptime() * 1000); // when Qumrh itself was opened
 const settingsAll = require('./settings');
 // 1.4.4: per-game settings — while a game with its own settings is in front, its quality, buffer and sound levels are used
 let PROFILE = null;
@@ -327,6 +328,7 @@ class Recorder extends EventEmitter {
     const lines = [
       `work=${path.join(require('electron').app.getPath('userData'))}`, `dir=${bufDir(s)}`,
       `window=${s.captureWindow || ''}`, `pics=${pics.length}`, ...pics.map((p, i) => `pic.${i}=${p.line}`), `fps=${s.fps}`, `kbps=${pro.cap('bitrate', s.bitrate) * 1000}`,
+      `appstart=${APP_T0}`, ...(mode === 'game' && this.gameWin ? [`game=${String(this.gameWin).replace(/[\r\n]/g, ' ').trim()}`] : []), // 1.4.6: the game is known to the engine from its first moment
       `cursor=${s.showCursor ? 1 : 0}`, `noise=${s.audio.noiseSuppression ? 1 : 0}`,
       `encoder=${this.encoderId(s)}`, `kbps_fmt=${Math.round(pro.cap('bitrate', s.bitrate) * 1000 * (FMT_RATE[this.fmtWanted(s)] || 1))}`,
       `gpu=${this.forceAutoGpu ? 'auto' : (encFamily(s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)) || 'auto')}`,
@@ -473,6 +475,7 @@ class Recorder extends EventEmitter {
   // 1.4.5: a game started before Qumrh can keep an old hook that records only black. For the first two minutes after a game
   // is aimed at, the newest finished piece of the replay is checked; two black pieces in a row -> the game's window is
   // captured the Windows way ("hookoff"). If that is black too, the hook comes back ("hookon") and nothing more is changed.
+  // 1.4.6: the engine then records the game's part of the screen. After two minutes the check goes on once a minute.
   watchBlack(win) {
     clearInterval(this.blackTimer); this.blackTimer = null;
     this.blackHits = 0; this.blackSeg = ''; this.blackStep = win ? 'hook' : ''; this.blackUntil = Date.now() + 120000;
@@ -481,12 +484,13 @@ class Recorder extends EventEmitter {
   }
   async blackCheck() {
     const stop = () => { clearInterval(this.blackTimer); this.blackTimer = null; this.blackStep = ''; };
-    if (!this.blackStep || !this.running || this.engine !== 'obs' || !this.gameWin || Date.now() > this.blackUntil) return stop();
+    if (!this.blackStep || !this.running || this.engine !== 'obs' || !this.gameWin || (this.blackStep === 'window' && Date.now() > this.blackUntil)) return stop();
+    if (Date.now() > this.blackUntil && Date.now() - (this.blackLast || 0) < 60000) return;
     if (this.blackBusy || this.saving) return;
     const tag = this.tags && this.tags[0]; if (!tag) return;
     const segs = this.segments(tag), seg = segs[segs.length - 2]; // the newest one may still be written
     if (!seg || seg.n === this.blackSeg) return;
-    this.blackSeg = seg.n; this.blackBusy = true;
+    this.blackSeg = seg.n; this.blackBusy = true; this.blackLast = Date.now();
     let black = false;
     try {
       const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-nostats', '-i', seg.p, '-map', '0:v:0', '-vf', 'blackdetect=d=1:pix_th=0.06:pic_th=0.98', '-an', '-f', 'null', '-'], { timeout: 15000 });
@@ -500,10 +504,7 @@ class Recorder extends EventEmitter {
     if (this.blackStep === 'hook') { // black with the hook: the window capture takes over (checked the same way)
       try { p.stdin.write('hookoff\n'); } catch {}
       this.emit('log', 'game picture black -> window capture'); this.blackStep = 'window'; this.blackUntil = Date.now() + 60000;
-    } else { // black the Windows way too (a black loading screen, a game that blocks it): the hook as before
-      try { p.stdin.write('hookon\n'); } catch {}
-      this.emit('log', 'window capture black too -> game hook again'); stop();
-    }
+    } else { this.emit('log', 'still black with the screen picture: a black scene in the game itself'); stop(); }
   }
 
   // ---------- buffer ----------

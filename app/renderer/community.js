@@ -550,11 +550,14 @@ function cmBindPosts(el) {
   $$('[data-open]', el).forEach((b) => (b.onclick = (e) => { if (e.target.closest('[data-del]')) return; cmOpenPost(b.dataset.open); }));
   $$('[data-like]', el).forEach((b) => (b.onclick = () => cmLike(b)));
   $$('[data-save]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); cmSave(b); }));
-  $$('[data-copy]', el).forEach((b) => (b.onclick = async () => { call('share:copyText', `${await call('cm:cloud')}/p/${b.dataset.copy}`); flash(t('copied')); }));
+  $$('[data-copy]', el).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); cmCopyLink(b.dataset.copy); }));
   $$('[data-del]', el).forEach((b) => (b.onclick = async (e) => {
     e.stopPropagation(); if (!(await confirmBox(cmT('delete_q')))) return;
     try { await call('cm:api', 'DELETE', `/api/s/posts/${b.dataset.del}`); b.closest('.hf-t, .cm-tile')?.remove(); flash(cmT('deleted')); CM.feed = CM.feed.filter((x) => x.id !== b.dataset.del); if ($('#cm-feed') && !$('#cm-feed .hf-t')) cmLoadFeed(); cmLoadGames(); } catch (e2) { flash(friendly(e2.message)); }
   }));
+}
+async function cmCopyLink(id) {
+  try { await call('share:copyText', `${await call('cm:cloud')}/p/${id}`); flash(t('copied')); } catch (e) { flash(friendly(e.message), 3500, { kind: 'err' }); }
 }
 async function cmLike(b) {
   if (!CM.me) return cmSignInModal();
@@ -606,6 +609,7 @@ async function cmOpenPost(id) {
     { const pv = $('.cm-pv-v video', el); if (pv) qPlayer(pv, { keys: true }); }
     $$('[data-like]', el).forEach((b) => (b.onclick = () => cmLike(b)));
     $$('[data-save]', el).forEach((b) => (b.onclick = () => cmSave(b)));
+    $$('[data-copy]', el).forEach((b) => (b.onclick = () => cmCopyLink(b.dataset.copy))); // 1.4.6: the link button in an open post did nothing
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-rx]'); if (b && !b.disabled) cmReact(p, b, b.closest('.cm-rx')); });
     if ($('#pv-rp', el)) $('#pv-rp', el).onclick = async (e) => {
       if (!CM.me) { m.close(); return cmSignInModal(); }
@@ -1292,7 +1296,7 @@ async function cmPublish(c, reply) {
       off(); m.close(); if (window.rwSpin) rwSpin();
       if (dc && r && r.id) cmShareDiscord(r.id);
       else if (r && r.at) flash(cmT('scheduled_ok').replace('{t}', new Date(r.at).toLocaleString(S.settings.language === 'en' ? 'en-GB' : 'ar-EG', { weekday: 'short', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })), 5000);
-      else flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } });
+      else flash(cmT('posted'), 4000, { action: { label: cmT('view'), run: () => { if (r && r.id) return cmOpenPost(r.id); CM.view = 'feed'; CM.tab = 'all'; CM.game = ''; go('home'); } } }); // 1.4.6: opens the post itself
       if (r && r.removedOld) flash(cmT('pruned'), 5000);
       if (typeof achPoll === 'function') setTimeout(achPoll, 2500);
       if (S.view === 'home' && CM.view !== 'profile') renderCommunity();

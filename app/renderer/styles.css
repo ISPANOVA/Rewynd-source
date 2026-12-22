@@ -4819,3 +4819,10 @@ canvas.cap-live { position: absolute; z-index: 6; pointer-events: none; display:
 #view-library .clip { transition: border-color .25s, box-shadow .3s; }
 #view-library .clip .thumb img { will-change: auto; backface-visibility: hidden; }
 #view-library .clip:hover .thumb img { transform: scale(1.04); }
+
+/* 1.4.6: the select circle has its own corner: the action buttons never sit on it, and it is easy to hit */
+.clip .pick { z-index: 6; }
+.clip .pick.chk::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+.clip .pick.chk:hover { border-color: var(--gold); }
+.clips:not(.as-list) .clip .acts { padding-inline-start: 38px; pointer-events: none; }
+.clips:not(.as-list) .clip:hover .acts .btn { pointer-events: auto; }

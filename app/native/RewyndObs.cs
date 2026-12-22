@@ -94,6 +94,9 @@ namespace Smrh
         [DllImport(L, CallingConvention = C)] public static extern void obs_view_set_source(IntPtr view, uint ch, IntPtr src);
         [DllImport(L, CallingConvention = C)] public static extern IntPtr obs_view_add2(IntPtr view, ref ObsVideoInfo ovi);
         [DllImport(L, CallingConvention = C)] public static extern void obs_sceneitem_set_pos(IntPtr item, ref Vec2 pos);
+        [StructLayout(LayoutKind.Sequential)] public struct Crop { public int Left, Top, Right, Bottom; }
+        [DllImport(L, CallingConvention = C)] public static extern void obs_sceneitem_set_crop(IntPtr item, ref Crop crop);
+        [DllImport(L, CallingConvention = C)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool obs_sceneitem_set_visible(IntPtr item, [MarshalAs(UnmanagedType.U1)] bool on);
         public static byte[] U(string s) { return Encoding.UTF8.GetBytes((s ?? "") + "\0"); }
         public static string S(IntPtr p) { if (p == IntPtr.Zero) return ""; int n = 0; while (Marshal.ReadByte(p, n) != 0) n++; var b = new byte[n]; Marshal.Copy(p, b, 0, n); return Encoding.UTF8.GetString(b); }
     }
@@ -170,42 +173,116 @@ namespace Smrh
             O.obs_source_update(screenSrc, d); O.obs_data_release(d);
             Out("LOG screen now " + arg);
         }
-        // 1.4.5: a game that was already running before Qumrh started can keep an old hook that gives a black picture (its size
-        // looks fine, so the window capture underneath never showed). Qumrh checks the recorded picture and, when it stays black,
-        // sends "hookoff": the hook stops and the game's window is captured the Windows way. "hookon" brings the hook back.
+        // 1.4.6: the final fix for "the game is black when Qumrh is opened after it".
+        // 1) The game's name could arrive before the capture engine had finished loading (a busy PC, a game already running) and was
+        //    thrown away: nothing was ever captured. It is now kept and used the moment the engine is ready (and it is in the run file too).
+        // 2) A game that was open before Qumrh is not hooked at all (a late hook can give a black picture). While it is in front, its
+        //    part of the screen is recorded - the same way "whole screen" works, which never depends on the game - and only while the
+        //    game itself is in front, so nothing else on the screen is ever recorded in "game only".
+        // 3) For every other game that same screen picture fills in until the hook gives a picture, so there is no black start either.
+        static readonly object gameLock = new object(); static string gamePending = null;
+        static IntPtr monSrc = IntPtr.Zero, monItem = IntPtr.Zero; static string monAt = "";
         static volatile bool hookOff = false;
         static void SetHook(bool on)
         {
-            if (gameSrc == IntPtr.Zero || string.IsNullOrEmpty(gameWin)) return;
-            hookOff = !on;
-            IntPtr d = GameData(on ? gameWin : ""); O.obs_source_update(gameSrc, d); O.obs_data_release(d);
-            SetFallback(true); // under the hook while it starts again; GameWatch switches it off once the hook gives a picture
-            Out(on ? "HOOKON game hook back on" : "HOOKOFF game hook gave a black picture -> game window captured the Windows way");
+            lock (gameLock)
+            {
+                if (gameSrc == IntPtr.Zero || string.IsNullOrEmpty(gameWin)) return;
+                hookOff = !on;
+                IntPtr d = GameData(on ? gameWin : ""); O.obs_source_update(gameSrc, d); O.obs_data_release(d);
+                SetFallback(true);
+                Out(on ? "HOOKON game hook back on" : "HOOKOFF game hook gave a black picture -> the game's part of the screen is recorded");
+            }
         }
-        static readonly DateTime meStart = DateTime.Now;
-        static bool StartedBeforeMe(string win)
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long created, out long exited, out long kernel, out long user);
+        [DllImport("kernel32.dll", EntryPoint = "CloseHandle")] static extern bool CloseProc(IntPtr h);
+        static string GameExe(string win)
         {
+            if (string.IsNullOrEmpty(win)) return "";
+            string exe = win.Substring(win.LastIndexOf(':') + 1).Replace("#3A", ":").Replace("#22", "#");
+            return exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe.Substring(0, exe.Length - 4) : exe;
+        }
+        // was the game open before Qumrh itself (not this engine, which always starts after the game)?
+        static bool OpenBeforeQumrh(string win)
+        {
+            long t0 = GetI("appstart", 0); if (t0 <= 0) return true;
             try
             {
-                string exe = win.Substring(win.LastIndexOf(':') + 1).Replace("#3A", ":").Replace("#22", "#");
-                if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe = exe.Substring(0, exe.Length - 4);
-                var ps = Process.GetProcessesByName(exe); if (ps.Length == 0) return false;
-                foreach (var p in ps) { try { if (p.StartTime >= meStart.AddSeconds(-2)) return false; } catch { } finally { p.Dispose(); } }
-                return true; // every copy is older than this engine (or can't be read, e.g. a game run as administrator)
+                var ps = Process.GetProcessesByName(GameExe(win)); if (ps.Length == 0) return false;
+                long app = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(t0).ToFileTimeUtc();
+                bool before = true;
+                foreach (var p in ps)
+                {
+                    IntPtr h = OpenProcess(0x1000 /*limited query: also allowed for games run as administrator or behind an anti-cheat*/, false, p.Id); p.Dispose();
+                    if (h == IntPtr.Zero) continue;
+                    long c, e, k, u; if (GetProcessTimes(h, out c, out e, out k, out u) && c > app) before = false;
+                    CloseProc(h);
+                }
+                return before;
             }
-            catch { return false; }
+            catch { return true; }
         }
         static void SetGame(string win)
         {
-            if (gameSrc == IntPtr.Zero || win == gameWin) return;
-            gameWin = win;
-            // 1.4.5: a game that was already running when this engine started may still hold the hook of an earlier Qumrh, which
-            // gives a black picture: such a game is captured the Windows way from the very first second (no waiting, no black part)
-            hookOff = win.Length > 0 && StartedBeforeMe(win);
-            IntPtr gd = GameData(hookOff ? "" : win); O.obs_source_update(gameSrc, gd); O.obs_data_release(gd);
-            Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
-            SetFallback(win.Length > 0); // from the first second the game's window is underneath; the hook covers it as soon as it works
-            if (hookOff) Out("HOOKOFF game was running before Qumrh -> game window captured the Windows way");
+            lock (gameLock)
+            {
+                if (gameSrc == IntPtr.Zero) { gamePending = win; Out("LOG game target kept until the engine is ready"); return; }
+                if (win == gameWin) return;
+                gameWin = win;
+                hookOff = win.Length > 0 && OpenBeforeQumrh(win);
+                IntPtr gd = GameData(hookOff ? "" : win); O.obs_source_update(gameSrc, gd); O.obs_data_release(gd);
+                Out("LOG game target " + (win.Length > 0 ? win : "none (waiting for a game)"));
+                SetFallback(win.Length > 0); // the game's window underneath (it is what stays when you switch to another window)
+                if (hookOff) Out("HOOKOFF game was open before Qumrh -> the game's part of the screen is recorded");
+            }
+        }
+        // ---- the screen picture of the game: shown only while the game is the window in front and the hook gives nothing ----
+        [StructLayout(LayoutKind.Sequential)] struct WRect { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)] struct WPoint { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] struct WMon { public int cb; public WRect Mon; public WRect Work; public uint Flags; }
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out WRect r);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref WPoint p);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+        [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] static extern bool GetMonitorInfo(IntPtr m, ref WMon mi);
+        static IntPtr MonData(string id) { return Data("monitor_id", id, "method", 0L, "capture_cursor", GetI("cursor", 1) == 1, "force_sdr", true); }
+        static void ScreenWatch()
+        {
+            bool on = false; int lastPid = -1; string lastExe = ""; var crop = new O.Crop();
+            while (running && monItem != IntPtr.Zero)
+            {
+                Thread.Sleep(100);
+                try
+                {
+                    bool want = false; string w = gameWin;
+                    if (!string.IsNullOrEmpty(w) && (hookOff || O.obs_source_get_width(gameSrc) == 0))
+                    {
+                        IntPtr h = GetForegroundWindow(); int pid = 0;
+                        if (h != IntPtr.Zero) GetWindowThreadProcessId(h, out pid);
+                        if (pid > 0 && pid != lastPid) { lastPid = pid; lastExe = ""; try { using (var p = Process.GetProcessById(pid)) lastExe = p.ProcessName; } catch { lastPid = -1; } }
+                        if (pid > 0 && string.Equals(lastExe, GameExe(w), StringComparison.OrdinalIgnoreCase))
+                        {
+                            WRect c; var o = new WPoint(); var mi = new WMon(); mi.cb = Marshal.SizeOf(typeof(WMon));
+                            if (GetClientRect(h, out c) && ClientToScreen(h, ref o) && GetMonitorInfo(MonitorFromWindow(h, 2), ref mi))
+                            {
+                                int mw = mi.Mon.R - mi.Mon.L, mh = mi.Mon.B - mi.Mon.T;
+                                var n = new O.Crop { Left = Math.Max(0, o.X - mi.Mon.L), Top = Math.Max(0, o.Y - mi.Mon.T), Right = Math.Max(0, mi.Mon.R - (o.X + c.R)), Bottom = Math.Max(0, mi.Mon.B - (o.Y + c.B)) };
+                                long vis = (long)Math.Max(0, mw - n.Left - n.Right) * Math.Max(0, mh - n.Top - n.Bottom);
+                                if (mw > 0 && mh > 0 && vis * 5 > (long)mw * mh) // a small box of the game (a launcher, a message) is not the game
+                                {
+                                    want = true; string at = mi.Mon.L + "," + mi.Mon.T;
+                                    if (at != monAt) { monAt = at; IntPtr d = MonData(FindMonitor(mi.Mon.L.ToString(), mi.Mon.T.ToString())); O.obs_source_update(monSrc, d); O.obs_data_release(d); Out("LOG game is on the screen at " + at); }
+                                    if (n.Left != crop.Left || n.Top != crop.Top || n.Right != crop.Right || n.Bottom != crop.Bottom) { crop = n; O.obs_sceneitem_set_crop(monItem, ref n); }
+                                }
+                            }
+                        }
+                    }
+                    if (want != on) { on = want; O.obs_sceneitem_set_visible(monItem, on); Out("LOG game screen picture " + (on ? "on" : "off")); }
+                }
+                catch (Exception e) { Out("LOG game screen: " + e.Message.Replace('\n', ' ')); Thread.Sleep(1000); }
+            }
         }
         // 1.3.8: when the game hook gives no picture (the game runs as administrator, an anti-cheat blocks the hook, an unusual
         // graphics mode...), the game's window is captured the Windows way instead — never a black video with only sound.
@@ -284,7 +361,7 @@ namespace Smrh
             {
                 Smrh.OutFix.Utf8();
                 foreach (var raw in File.ReadAllLines(args[0], Encoding.UTF8)) { int eq = raw.IndexOf('='); if (eq > 0) cfg[raw.Substring(0, eq).Trim()] = raw.Substring(eq + 1).Trim(); }
-                new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "hookoff") SetHook(false); else if (l.Trim() == "hookon") SetHook(true); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
+                new Thread(() => { try { string l; var si = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)); while ((l = si.ReadLine()) != null) { if (l.Trim() == "stop") break; if (l.StartsWith("game ")) SetGame(l.Substring(5).Trim()); else if (l.StartsWith("screen ")) SetScreen(l.Substring(7).Trim()); else if (l.Trim() == "hookoff") SetHook(false); else if (l.Trim() == "hookon") SetHook(true); else if (l.Trim() == "dev off") SetDev(false); else if (l.Trim() == "dev on") SetDev(true); } } catch { } running = false; }) { IsBackground = true }.Start();
                 return Run();
             }
             catch (Exception e) { Out("ERROR " + e.Message.Replace('\n', ' ')); return 1; }
@@ -342,10 +419,10 @@ namespace Smrh
             {
                 var pp = pics[i]; string kind = pp[1]; float bw = float.Parse(pp[4]), bh = float.Parse(pp[5]);
                 IntPtr scene = O.obs_scene_create_private(O.U("Rewynd " + i));
-                Action<IntPtr, float, float, float, float> place = (src, x, y, w, h) =>
+                Func<IntPtr, float, float, float, float, IntPtr> place = (src, x, y, w, h) =>
                 {
                     IntPtr it = O.obs_scene_add(scene, src); var b = new Vec2 { X = w, Y = h }; var ps = new Vec2 { X = x, Y = y };
-                    O.obs_sceneitem_set_bounds_type(it, 2 /*scale inner*/); O.obs_sceneitem_set_bounds_alignment(it, 0); O.obs_sceneitem_set_bounds(it, ref b); O.obs_sceneitem_set_pos(it, ref ps);
+                    O.obs_sceneitem_set_bounds_type(it, 2 /*scale inner*/); O.obs_sceneitem_set_bounds_alignment(it, 0); O.obs_sceneitem_set_bounds(it, ref b); O.obs_sceneitem_set_pos(it, ref ps); return it;
                 };
                 if (kind == "window")
                     place(O.obs_source_create_private(O.U("window_capture"), O.U("Window"), Data("window", Get("window", ""), "priority", 2L, "method", 2L, "cursor", GetI("cursor", 1) == 1, "client_area", true)), 0, 0, bw, bh);
@@ -362,9 +439,17 @@ namespace Smrh
                     // underneath: the same game's window, captured the Windows way, used only while the hook gives no picture
                     gameWinSrc = O.obs_source_create_private(O.U("window_capture"), O.U("Game window"), Data("window", "", "priority", 2L, "method", 2L, "cursor", GetI("cursor", 1) == 1, "client_area", true));
                     if (gameWinSrc != IntPtr.Zero) place(gameWinSrc, 0, 0, bw, bh);
-                    gameSrc = O.obs_source_create_private(O.U("game_capture"), O.U("Game"), GameData(""));
-                    place(gameSrc, 0, 0, bw, bh);
+                    // above it: the game's part of the screen, only while the game is in front and the hook gives nothing
+                    monAt = pp[2] + "," + pp[3];
+                    IntPtr md = MonData(FindMonitor(pp[2], pp[3], pp.Length > 9 ? int.Parse(pp[9]) : -1));
+                    monSrc = O.obs_source_create_private(O.U("monitor_capture"), O.U("Game screen"), md);
+                    if (monSrc != IntPtr.Zero) { IntPtr mit = place(monSrc, 0, 0, bw, bh); O.obs_sceneitem_set_visible(mit, false); monItem = mit; }
+                    IntPtr gs = O.obs_source_create_private(O.U("game_capture"), O.U("Game"), GameData(""));
+                    place(gs, 0, 0, bw, bh);
+                    string first; lock (gameLock) { gameSrc = gs; first = gamePending ?? Get("game", ""); }
+                    if (first.Length > 0) SetGame(first); // the game known before the engine was ready
                     new Thread(GameWatch) { IsBackground = true }.Start();
+                    if (monItem != IntPtr.Zero) new Thread(ScreenWatch) { IsBackground = true, Name = "game screen" }.Start();
                 }
                 else if (kind == "combined")
                 {
