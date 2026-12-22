@@ -33,7 +33,7 @@ const EdSnd = {
     const host = $('#sb-list'); if (!host) return;
     const nz = (x) => String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'), q = nz(this.q).trim();
     const L = QSounds.LIST.filter((s) => (q ? nz(s.n[0]).includes(q) || nz(s.n[1]).includes(q) || nz(LL(...QSounds.GROUPS[s.c])).includes(q) : this.g === 'all' || s.c === this.g));
-    host.innerHTML = L.map((s) => `<button type="button" draggable="true" data-sfx="${s.k}" title="${esc(LL(...s.n))}"><i>${s.i}</i><span>${esc(LL(...s.n))}</span><em data-sfxp="${s.k}" title="${LL('استمع', 'Listen')}">▶</em></button>`).join('') || `<div class="hint" style="grid-column:1/-1">${LL('لا يوجد صوت بهذا الاسم.', 'No sound with that name.')}</div>`;
+    host.innerHTML = L.map((s) => `<button type="button" draggable="true" data-sfx="${s.k}" title="${esc(LL(...s.n))}"><i>${s.i}</i><span>${esc(LL(...s.n))}</span><em data-sfxp="${s.k}" title="${LL('استمع', 'Listen')}"></em></button>`).join('') || `<div class="hint" style="grid-column:1/-1">${LL('لا يوجد صوت بهذا الاسم.', 'No sound with that name.')}</div>`;
     $$('[data-sfx]', host).forEach((b) => {
       const k = b.dataset.sfx;
       b.onclick = (e) => { if (e.target.closest('[data-sfxp]')) { fxStop(); fxPlay(k, 0.8); } else this.add(ed, k); };
@@ -50,7 +50,7 @@ const EdSnd = {
     const ib = (k, ic, n) => `<button type="button" class="sb-ib" ${k} title="${n}" aria-label="${n}">${ic}</button>`;
     host.innerHTML = `<div class="sb-card"><div class="sb-r"><b dir="auto">${QSounds.BY[x.kind].i} ${esc(this.name(x.kind))}</b><button type="button" class="num fx-at" data-sbgo dir="ltr">${fmtTime(x.at)}<small>.${Math.floor((x.at % 1) * 10)}</small></button></div>
       <div class="sb-r"><input type="range" min="0" max="200" step="1" value="${pc}" id="sb-vol" title="${LL('مستوى الصوت', 'Volume')}" aria-label="${LL('مستوى الصوت', 'Volume')}"><em class="num" id="sb-voll">${pc}%</em>
-      ${ib('data-sbplay', '▶', LL('استمع', 'Listen'))}${ib('data-sbhere', '⇥', LL('انقله إلى المؤشر', 'Move to the playhead'))}${ib('data-sbdup', '⧉', LL('نسخة أخرى', 'Another copy'))}${ib('data-sbx', '✕', LL('حذف', 'Delete'))}</div></div>`;
+      ${ib('data-sbplay', '', LL('استمع', 'Listen'))}${ib('data-sbhere', '⇥', LL('انقله إلى المؤشر', 'Move to the playhead'))}${ib('data-sbdup', '⧉', LL('نسخة أخرى', 'Another copy'))}${ib('data-sbx', '✕', LL('حذف', 'Delete'))}</div></div>`;
     const vol = $('#sb-vol', host); vol.oninput = () => { x.vol = Number(vol.value) / 100; $('#sb-voll', host).textContent = vol.value + '%'; this.lane(ed); }; vol.onchange = () => { fxStop(); fxPlay(x.kind, x.vol); };
     $('[data-sbx]', host).onclick = () => this.del(ed, x.id);
     $('[data-sbgo]', host).onclick = () => { const v = $('#ed-video'); if (v) v.currentTime = Math.max(0, x.at - 0.5); };
