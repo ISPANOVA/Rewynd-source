@@ -143,7 +143,7 @@ namespace Smrh
             }
         }
 
-        // ---- hotkeys heard by looking at the keys (like OBS/Kairos): works even when another app (NVIDIA, Discord...) holds the same keys ----
+        // ---- hotkeys heard by looking at the keys : works even when another app (NVIDIA, Discord...) holds the same keys ----
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
         static bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
         static bool Hit(int vk) { short st = GetAsyncKeyState(vk); return (st & 0x8001) != 0; }
@@ -268,14 +268,14 @@ namespace Smrh
             }
         }
 
-        // ---- open windows, in the "title:class:exe" form OBS's window capture understands ----
+        // ---- open windows, as "title:class:exe" (what the capture engine is told) ----
         delegate bool EnumWinProc(IntPtr h, IntPtr p);
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumWinProc cb, IntPtr p);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int idx);
-        static string ObsEsc(string s) { return s.Replace("#", "#22").Replace(":", "#3A"); }
+        static string Esc(string s) { return s.Replace("#", "#22").Replace(":", "#3A"); }
         static string JEsc(string s) { return s.Replace("\\", "\\\\").Replace("\"", "\\\""); }
         static string WindowsJson()
         {
@@ -289,7 +289,7 @@ namespace Smrh
                 int pid; GetWindowThreadProcessId(h, out pid); if (pid == self) return true;
                 string exe = ""; try { exe = Process.GetProcessById(pid).ProcessName + ".exe"; } catch { }
                 if (exe.Length == 0 || c.ToString() == "Progman" || c.ToString() == "Windows.UI.Core.CoreWindow") return true;
-                string val = ObsEsc(t.ToString()) + ":" + ObsEsc(c.ToString()) + ":" + ObsEsc(exe);
+                string val = Esc(t.ToString()) + ":" + Esc(c.ToString()) + ":" + Esc(exe);
                 sb.Append(first ? "" : ",").Append("{\"title\":\"" + JEsc(t.ToString()) + "\",\"exe\":\"" + JEsc(exe) + "\",\"value\":\"" + JEsc(val) + "\"}");
                 first = false; return true;
             }, IntPtr.Zero);

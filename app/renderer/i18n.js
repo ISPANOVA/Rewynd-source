@@ -105,7 +105,7 @@ const I18N = {
 Object.assign(I18N.ar, {
   hk_press2: 'اضغط زرًّا في لوحة المفاتيح، أو زرًّا جانبيًّا في الفأرة، أو أزرار يد التحكم…', hk_more: 'يمكن استخدام الأزرار الجانبية للفأرة أو مجموعة أزرار في يد Xbox. يد PlayStation تعمل عبر Steam أو DS4Windows.',
   hk_shot_d: 'تُحفظ الصورة وتُنسخ فورًا، فتلصقها في أي مكان بـ Ctrl+V.', hk_region: 'تحديد جزء من الشاشة', hk_region_d: 'اسحب لتحديد الجزء المطلوب؛ يُحفظ ويُنسخ فورًا.',
-  hk_menu: 'القائمة السريعة', hk_menu_d: 'تفتح قائمة Qumrh فوق اللعبة أو سطح المكتب للتحكم السريع.',
+  hk_menu: 'القائمة السريعة', hk_menu_d: 'تفتح فوق اللعبة: احفظ ما حدث للتو من صوره، وسجّل، واكتم الميكروفون، وشاهد آخر لقطاتك.',
   deck_title: 'Stream Deck والأوامر الخارجية', deck_d: 'في Stream Deck استخدم إجراء «Open» (فتح برنامج) واختر Qumrh مع أحد هذه الأوامر، أو استخدم إجراء «Hotkey» بأي اختصار من الأعلى.',
   v_action: 'الأمر', act_clip: 'حفظ لقطة', act_shot: 'لقطة شاشة', act_record: 'بدء / إيقاف التسجيل',
   s_overlay: 'التنبيه داخل اللعبة', s_corner: 'موضع التنبيه', s_corner_d: 'يظهر فوق الألعاب التي تعمل بملء الشاشة بلا حواف (Borderless) أو في نافذة.', c_tr: 'أعلى اليمين', c_tl: 'أعلى اليسار', c_br: 'أسفل اليمين', c_bl: 'أسفل اليسار',
@@ -143,7 +143,7 @@ Object.assign(I18N.ar, {
 Object.assign(I18N.en, {
   hk_press2: 'Press a key, a mouse side button or controller buttons…', hk_more: 'Mouse side buttons and Xbox controller combos work. PlayStation controllers work through Steam or DS4Windows.',
   hk_shot_d: 'Saved and copied at once: paste it anywhere with Ctrl+V.', hk_region: 'Pick part of the screen', hk_region_d: 'Drag over the part you want; it is saved and copied at once.',
-  hk_menu: 'Quick menu', hk_menu_d: 'Opens the Qumrh menu over the game or the desktop.',
+  hk_menu: 'Quick menu', hk_menu_d: 'Opens over the game: save what just happened from its pictures, record, mute the microphone and watch your last clips.',
   deck_title: 'Stream Deck and outside commands', deck_d: 'In Stream Deck use the "Open" action, choose Qumrh and add one of these commands, or use the "Hotkey" action with any shortcut above.',
   v_action: 'Action', act_clip: 'Save a clip', act_shot: 'Screenshot', act_record: 'Start / stop recording',
   s_overlay: 'In-game notice', s_corner: 'Notice position', s_corner_d: 'Shows over borderless full-screen games and windows.', c_tr: 'Top right', c_tl: 'Top left', c_br: 'Bottom right', c_bl: 'Bottom left',

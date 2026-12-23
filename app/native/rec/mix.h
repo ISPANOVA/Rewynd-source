@@ -9,7 +9,7 @@
 
 class Mixer {
 public:
-  static const int LEN = 1 << 17, MAXT = 6; // 2.7 s
+  static const int LEN = 1 << 17, MAXT = 7; // 2.7 s
   Mixer(int tracks) : nt(tracks) { b.assign((size_t)nt * LEN * 2, 0.f); }
   // n stereo samples at place pos, added to every track of the mask
   void add(int64_t pos, const float* s, int n, uint32_t mask) {

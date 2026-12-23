@@ -92,7 +92,7 @@ function renderWhat() {
   b.onclick = openSource;
 }
 
-// ---- source picker: choose what is recorded and SEE it before saving (like OBS) ----
+// ---- source picker: choose what is recorded and SEE it before saving ----
 // windows that look like games: known game engines / launchers / exe names
 const GAME_CLASS = /UnrealWindow|UnityWndClass|SDL_app|GLFW30|CryENGINE|Valve001|RiotWindowClass|LaunchUnrealUWindowsClient|Respawn001|TslGame|GameWindow|D3D|Direct3D|OgreD3D|LWJGL|MinecraftLauncher/i;
 const GAME_EXE = /^(valorant|cs2|csgo|fortnite|fortniteclient|minecraft|javaw|robloxplayerbeta|gta5|gtav|rocketleague|league of legends|overwatch|r5apex|tslgame|eldenring|cod|modernwarfare|bf\d+|destiny2|dota2|hl2|rainbowsix|eafc\d+|fifa\d+|fc\d+|palworld|cyberpunk2077|witcher3|rdr2|genshinimpact|zenlesszonezero|starrail|marvelrivals|deltaforce|thefinals|warzone|r6|pubg|apex|hogwartslegacy)/i;
@@ -235,7 +235,7 @@ async function openSource() {
   // and saving waits until the card is really free — else the recording can't open it and records black
   let devGen = 0, devBusy = Promise.resolve();
   const devTrack = (p) => { devBusy = Promise.all([devBusy, p.catch(() => {})]); return p; };
-  // the card's sound, live: played straight to the speakers through the lowest-delay path (like OBS's monitoring)
+  // the card's sound, live: played straight to the speakers through the lowest-delay path
   let devAc = null;
   const devSound = async (st, d, gen) => {
     if (!d.audioId) return;
@@ -755,16 +755,34 @@ function dayLabel(ts) {
   return d.toLocaleDateString(S.settings.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** 1.4.4: while a clip or a recording is being saved the library says so (it shows up a moment later, ready) */
-function libSaving() {
-  const v = $('#view-library'); if (!v) return;
-  const n = (S.status && S.status.saving) || 0, rec = !!(S.status && S.status.recording); let b = $('#lib-saving', v);
-  if (!n && !rec) { if (b) b.remove(); return; }
-  const kind = n ? 'save' : 'rec';
-  if (b && b.dataset.k === kind) return; if (b) b.remove();
-  v.insertAdjacentHTML('afterbegin', kind === 'save' ? `<div class="lib-saving" id="lib-saving" data-k="save" role="status"><i class="spin"></i><b>${LL('جارٍ حفظ الفيديو…', 'Saving your video…')}</b><span>${LL('سيظهر هنا خلال لحظات.', 'It will show up here in a moment.')}</span></div>`
-    : `<div class="lib-saving rec" id="lib-saving" data-k="rec" role="status"><i class="dot"></i><b>${LL('جارٍ التسجيل', 'Recording')}</b><span>${LL('سيظهر الفيديو هنا عند إيقاف التسجيل.', 'The video shows up here when you stop recording.')}</span></div>`);
-}
+/** 1.4.8: a small notice in the bottom right corner, on every page, while a clip or a recording is being put together */
+const BUSY = {
+  el: null, since: 0, p: 0,
+  draw() {
+    const n = (S.status && S.status.saving) || 0;
+    if (!n) return this.done();
+    clearTimeout(this.t);
+    if (!this.el || this.el.dataset.end) {
+      if (this.el) this.el.remove();
+      this.p = 0; this.since = Date.now();
+      this.el = document.createElement('div'); this.el.id = 'busy'; this.el.setAttribute('role', 'status');
+      this.el.innerHTML = `<i class="bz-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="v" cx="18" cy="18" r="15" pathLength="100"/></svg><span class="bz-ok">${icon('i-check')}</span></i><b></b><em class="num" dir="ltr"></em>`;
+      document.body.appendChild(this.el);
+    }
+    $('b', this.el).textContent = n > 1 ? LL(`جارٍ تجهيز الفيديوهات (${n})`, `Preparing your videos (${n})`) : LL('جارٍ تجهيز الفيديو', 'Preparing your video');
+    // another small window may already sit in this corner (an upload, the last session): this one goes above it
+    const other = $$('#upq, .ss-card').find((x) => x.offsetParent !== null || x.getClientRects().length), r = other && other.getBoundingClientRect();
+    this.el.style.bottom = r && r.right > innerWidth - 60 ? Math.round(innerHeight - r.top + 12) + 'px' : '';
+  },
+  progress(p) { if (!this.el || this.el.dataset.end) return; this.p = Math.max(this.p, p); this.el.classList.add('known'); this.el.style.setProperty('--p', (this.p * 100).toFixed(1)); $('em', this.el).textContent = Math.round(this.p * 100) + '%'; },
+  done() {
+    const el = this.el; if (!el || el.dataset.end) return; el.dataset.end = '1';
+    this.t = setTimeout(() => { // never a flash: it stays long enough to be read, then says it is ready
+      el.classList.add('ok', 'known'); el.style.setProperty('--p', 100); $('b', el).textContent = LL('الفيديو جاهز', 'Your video is ready'); $('em', el).textContent = '';
+      setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); if (this.el === el) this.el = null; }, 260); }, 1700);
+    }, Math.max(0, 700 - (Date.now() - this.since)));
+  },
+};
 function renderLibrary() {
   const games = [...new Set(S.clips.map((c) => c.game))];
   let list = S.clips;
@@ -822,7 +840,7 @@ function renderLibrary() {
     ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
       : emptyHtml('library')}`;
   $$('.chip[data-f]', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
-  orgBind($('#view-library')); libSaving();
+  orgBind($('#view-library'));
   loadGameArt();
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
@@ -1333,7 +1351,6 @@ async function renderSettings() {
       ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, proTxt(x + ' Mbps'))).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
       ${setting(t('encoder'), LL('يختاره Qumrh وحده حسب جهازك', 'Qumrh picks it by itself for your PC'), `<b class="num" id="s-enc" dir="ltr">${esc(encName(S.status))}</b>`)}
-      ${CM.me && CM.me.owner ? setting(LL('محرك التسجيل الجديد (تجربة)', 'New recording engine (trial)'), LL('يظهر لك وحدك. عند إيقافه يعود المحرك الحالي فورًا.', 'Only you see this. Turning it off brings the current engine back at once.'), sw('s-own', !!s.ownEngine)) : ''}
       ${setting(LL('احفظ أزرار اللعب مع المقاطع', 'Keep the game keys with clips'), LL('لتظهر على الفيديو في الإيديتور (لوحة المفاتيح والماوس ويد التحكم). ', 'To show them on the video in the editor (keyboard, mouse and controller). ') + EdKeys.privacy(), sw('s-keys', !!s.inputKeys))}
     </div>
     <div class="card"><h2>${t('s_audio')}</h2>
@@ -1423,7 +1440,6 @@ async function renderSettings() {
   bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); bindSel('s-vfmt', 'videoFormat'); $('#s-vfmt').addEventListener('change', () => setTimeout(() => { const vn = $('#vfmt-note'); if (vn) vn.textContent = vfmtNote(); }, 300)); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
   if ($('#s-redetect')) $('#s-redetect').onclick = async () => { S.status = await call('rec:redetect'); renderStatus(); renderSettings(); };
   $('#s-keys').onchange = (e) => saveSettings({ inputKeys: e.target.checked });
-  if ($('#s-own')) $('#s-own').onchange = (e) => saveSettings({ ownEngine: e.target.checked });
   $('#s-cursor').onchange = (e) => saveSettings({ showCursor: e.target.checked });
   $('#s-clipsdir').onclick = async () => { const p = await call('sys:pickFolder', s.clipsDir); if (p) { await saveSettings({ clipsDir: p }); await refreshClips(); renderSettings(); } };
   const aud = (patch) => saveSettings({ audio: { ...S.settings.audio, ...patch } });
@@ -1704,7 +1720,8 @@ addEventListener('error', (e) => { try { call('sys:log', 'error: ' + (e.error &&
 addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection: ' + (e.reason && e.reason.stack || e.reason)).catch(() => {}); } catch {} });
 (async function init() {
   // listen first: a status sent while the page was still loading (engine just started) is never missed
-  window.smrh.on('status', (st) => { S.status = st; libSaving(); if (S.settings) renderStatus(); const vn = document.getElementById('vfmt-note'); if (vn && S.settings) vn.textContent = vfmtNote(); });
+  window.smrh.on('saving', (p) => BUSY.progress(p));
+  window.smrh.on('status', (st) => { S.status = st; BUSY.draw(); if (S.settings) renderStatus(); const vn = document.getElementById('vfmt-note'); if (vn && S.settings) vn.textContent = vfmtNote(); });
   S.settings = await call('settings:get');
   if (S.settings.encoder && S.settings.encoder !== 'auto') { const r0 = await call('settings:set', { encoder: 'auto' }).catch(() => null); if (r0 && r0.settings) S.settings = r0.settings; }
   applyTheme(S.settings.theme); applyMotion(S.settings.motion || 'on');
@@ -1733,7 +1750,7 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   window.smrh.on('clips-changed', () => refreshClips());
   window.smrh.on('settings-changed', async () => { S.settings = await call('settings:get'); renderStatus(); if (S.view === 'home' || (S.view === 'settings' && !document.activeElement?.matches('input,select'))) go(S.view); });
   // the recap after a game: its clips in the library
-  window.smrh.on('open-library', async (d) => { if (d && d.view === 'settings') { S.sec = 0; go('settings'); return; } await refreshClips().catch(() => {}); S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
+  window.smrh.on('open-library', async (d) => { if (d && d.view === 'settings') { S.sec = 0; go('settings'); return; } await refreshClips().catch(() => {}); if (d && d.edit) { const c = (S.clips || []).find((x) => x.file === d.edit); if (c) return Editor.open(c); } S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
   window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); diskDraw(); });
   window.smrh.on('update', (u) => { if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u); });
   window.smrh.on('log', (m) => console.log('[engine]', m));

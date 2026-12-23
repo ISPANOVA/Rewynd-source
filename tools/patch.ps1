@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $wu = Join-Path $Out 'win-unpacked'
 if (-not (Test-Path $wu)) { Write-Host '    !!  no build to make a small update from' -ForegroundColor DarkYellow; return }
 $ver = (Get-Content (Join-Path $Root 'app\package.json') -Raw | ConvertFrom-Json).version
-function IsPatched($rel) { return ($rel -eq 'resources/app.asar') -or ($rel -match '^resources/bin/(rewynd|qumrh)-[a-z]+\.exe$') -or ($rel -match '^resources/obs/bin/64bit/(rewynd|qumrh)-record\.exe$') }
+function IsPatched($rel) { return ($rel -eq 'resources/app.asar') -or ($rel -match '^resources/bin/(rewynd|qumrh)-[a-z]+\.exe$') }
 function IsSkipped($rel) { return (IsPatched $rel) -or (($rel -match '^[^/]+\.exe$') -and ($rel -ne 'elevate.exe')) -or ($rel -match '^uninstall ') }
 $lines = New-Object System.Collections.Generic.List[string]
 $files = New-Object System.Collections.Generic.List[string]

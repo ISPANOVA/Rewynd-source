@@ -4736,11 +4736,18 @@ html .nav-item.active, html .nav-item.on { box-shadow: none !important; }
 .lk-card { gap: 8px; }
 .vx-mu .lk-sl em { grid-row: auto; grid-column: auto; }
 .lk-sl .lk-num { width: 58px; }
-/* 1.4.4: "saving your video" in the library */
-.lib-saving { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2); font-size: 13px; color: var(--text-2); animation: lsIn .25s ease; }
-.lib-saving b { color: var(--text); } .lib-saving .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--gold); animation: lsSpin .8s linear infinite; flex: none; }
-@keyframes lsSpin { to { transform: rotate(360deg); } } @keyframes lsIn { from { opacity: 0; transform: translateY(-4px); } }
-.lib-saving .dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 4px rgba(255,59,59,.2); animation: lsPulse 1.2s ease-in-out infinite; flex: none; } @keyframes lsPulse { 50% { opacity: .35; } }
+/* 1.4.8: "preparing your video", bottom right on every page */
+#busy { position: fixed; right: 22px; bottom: 22px; z-index: 890; display: flex; align-items: center; gap: 11px; min-width: 216px; padding: 10px 16px 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); box-shadow: 0 16px 40px rgba(0,0,0,.45); font-size: 13px; color: var(--text); transition: bottom .2s; animation: bzIn .28s cubic-bezier(.16,1,.3,1); }
+html[dir=rtl] #busy { right: 106px; padding: 10px 12px 10px 16px; } /* beside the side bar, never over its buttons */
+#busy b { flex: 1; font-weight: 600; } #busy em { font-style: normal; font-size: 12px; color: var(--muted); min-width: 30px; text-align: end; }
+.bz-ring { position: relative; width: 26px; height: 26px; flex: none; display: grid; place-items: center; }
+.bz-ring > svg { position: absolute; inset: 0; width: 26px; height: 26px; transform: rotate(-90deg); }
+.bz-ring circle { fill: none; stroke: var(--line-2); stroke-width: 4; }
+.bz-ring .v { stroke: var(--gold); stroke-linecap: round; stroke-dasharray: 28 100; transition: stroke-dasharray .45s linear; }
+#busy:not(.known) .bz-ring > svg { animation: bzSpin .9s linear infinite; } #busy.known .bz-ring .v { stroke-dasharray: calc(var(--p) * 1) 100; }
+.bz-ok { opacity: 0; transform: scale(.4); transition: opacity .15s, transform .25s cubic-bezier(.16,1,.3,1); color: var(--gold); } .bz-ok svg { width: 13px; height: 13px; stroke-width: 3; display: block; }
+#busy.ok .bz-ok { opacity: 1; transform: none; } #busy.out { opacity: 0; transform: translateY(8px); transition: opacity .22s, transform .22s; }
+@keyframes bzSpin { to { transform: rotate(270deg); } } @keyframes bzIn { from { opacity: 0; transform: translateY(14px); } }
 /* ---------- 1.4.4: keyframes, GIFs, captions, per-game, clip replies ---------- */
 .kf-add { border-color: var(--gold) !important; color: var(--text) !important; }
 .kf-list { display: flex; flex-wrap: wrap; gap: 5px; }

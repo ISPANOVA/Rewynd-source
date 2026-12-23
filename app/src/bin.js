@@ -10,9 +10,7 @@ const ffmpeg = () => tool('ffmpeg.exe');
 const audioHelper = () => tool('qumrh-audio.exe');
 const voiceHelper = () => tool('qumrh-voice.exe');
 const rnnoiseModel = () => tool('std.rnnn');
-const obsDir = () => app.isPackaged ? path.join(process.resourcesPath, 'obs') : path.join(__dirname, '..', 'obs');
-const obsHost = () => path.join(obsDir(), 'bin', '64bit', 'qumrh-record.exe');
-const ownHost = () => tool('qumrh-capture.exe'); // Qumrh's own capture engine (app/native/rec)
+const capture = () => tool('qumrh-capture.exe'); // Qumrh's own capture engine (app/native/rec)
 const has = (p) => { try { return fs.existsSync(p); } catch { return false; } };
 
 // Low priority + no window for every child process: keeps games smooth.
@@ -48,4 +46,4 @@ function ffmpegProgress(args, durationSec, onProgress, cwd) {
   });
 }
 
-module.exports = { binDir, tool, ffmpeg, audioHelper, voiceHelper, rnnoiseModel, obsDir, obsHost, ownHost, has, run, start, ffmpegProgress };
+module.exports = { binDir, tool, ffmpeg, audioHelper, voiceHelper, rnnoiseModel, capture, has, run, start, ffmpegProgress };

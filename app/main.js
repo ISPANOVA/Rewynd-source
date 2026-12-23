@@ -118,8 +118,8 @@ function placeToast(t) {
     t.setBounds({ x, y, width: TW, height: TH });
   } catch {}
 }
-// Qumrh's own small windows over a game are left out of the game's recording (the new engine records what the screen shows; needs Windows 10 2004+)
-function keepOut(w) { try { if (w && !w.isDestroyed() && Number(require('os').release().split('.')[2]) >= 19041) w.setContentProtection(!!recorder.own && recorder.running && recorder.liveScreen == null); } catch {} }
+// Qumrh's own small windows over a game are left out of the game's recording (the engine records what the screen shows; needs Windows 10 2004+)
+function keepOut(w) { try { if (w && !w.isDestroyed() && Number(require('os').release().split('.')[2]) >= 19041) w.setContentProtection(recorder.running && recorder.liveScreen == null); } catch {} }
 recorder.on('status', () => { try { for (const w of [toastWin, ovWin, replayWin]) keepOut(w); } catch {} });
 function toastWindow() {
   if (toastWin && !toastWin.isDestroyed()) return toastWin;
@@ -199,7 +199,7 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
   if (source === 'voice') voiceBusyUntil = now + 600000;             // blocked until this save is done (+ cooldown below)
   // The moment is already safe on disk, so say so at once; the file is put together quietly in the background.
   // the length the clip will really have: never more than the replay holds (a replay that started 40 s ago gives 40 s, not "5 minutes")
-  const shown = Math.max(1, Math.min(seconds, recorder.bufferedSeconds(opts.skipEnd || 0) || seconds));
+  const shown = Math.max(1, Math.min(seconds, recorder.bufferedSeconds(opts.endAt ? (Date.now() - opts.endAt) / 1000 : opts.skipEnd || 0) || seconds));
   toast(L('تم التقاط اللقطة', 'Clip captured'), `${fmtDur(shown)}${phrase ? ` · «${phrase}»` : ''}`, 'ok', 'clip');
   try {
     const files = await recorder.saveClip(seconds, source, monitor, opts);
@@ -212,7 +212,7 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
 }
 
 // ---- hotkeys ----
-// Heard two ways that cover each other (idea from Kairos/OBS): Windows' own hotkeys, AND a tiny helper that looks at the
+// Heard two ways that cover each other : Windows' own hotkeys, AND a tiny helper that looks at the
 // keys every 25 ms, so a key another app also uses (NVIDIA overlay uses Alt+F10 / Alt+F9) still works. One press = one action.
 const VK = { Backspace: 8, Space: 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, Left: 37, Up: 38, Right: 39, Down: 40, PrintScreen: 44, Insert: 45, Delete: 46,
   Pause: 19, Scrolllock: 145, '`': 192, '-': 189, '=': 187 };
@@ -332,6 +332,7 @@ async function snipDone(r) {
 // ---- quick menu over the game (one key opens it anywhere) ----
 let ovWin = null;
 let ovOpen = false;
+let ovAt = 0; // when it was opened: a clip saved from it ends there
 function makeOverlay(d) {
   ovWin = new BrowserWindow({ x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, frame: false, transparent: true, backgroundColor: '#00000000',
     resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, thickFrame: false, roundedCorners: false,
@@ -344,7 +345,7 @@ function makeOverlay(d) {
 let ovUsed = 0;
 setInterval(() => { if (ovWin && !ovWin.isDestroyed() && !ovOpen && Date.now() - ovUsed > 2 * 60e3) { try { ovWin.destroy(); } catch {} ovWin = null; } }, 60e3);
 function hideOverlay() { // animate out first, then hide
-  if (!ovWin || ovWin.isDestroyed()) return; ovOpen = false; ovUsed = Date.now();
+  if (!ovWin || ovWin.isDestroyed()) return; ovOpen = false; ovUsed = Date.now(); recorder.holdTill = 0;
   ovWin.webContents.executeJavaScript('window.rwClose && window.rwClose()').catch(() => { try { ovWin.hide(); } catch {} });
 }
 // ---- markers: one key during play drops a point on the timeline of the clip that will contain it ----
@@ -426,7 +427,7 @@ function toggleOverlay() {
 }
 function showOverlay(d) {
   if (!ovWin || ovWin.isDestroyed()) return;
-  ovOpen = true; ovUsed = Date.now();
+  ovOpen = true; ovUsed = ovAt = Date.now(); recorder.holdTill = ovAt + 3 * 60e3; // what the menu shows can still be saved while it is open
   ovWin.setBounds(d.bounds); ovWin.setAlwaysOnTop(true, 'screen-saver', 1);
   ovWin.show(); ovWin.focus(); ovWin.moveTop();
   ovWin.webContents.executeJavaScript('window.rwOpen && window.rwOpen()').catch(() => {});
@@ -513,7 +514,7 @@ function crashNote(kind, msg, extra) {
     const s = settings.load(); if (s.crashReports === 'never') return;
     const os = require('os');
     const r = { kind, msg: scrub(String(msg || '').slice(0, 400)), version: app.getVersion(), at: Date.now(), log: crashLogTail(),
-      info: { windows: `${os.release()} ${os.arch()}`, cpu: (os.cpus()[0] || {}).model || '', cores: os.cpus().length, ram: Math.round(os.totalmem() / 1073741824), encoder: recorder.encoder || '', engine: recorder.engine || '', ...(extra || {}) } };
+      info: { windows: `${os.release()} ${os.arch()}`, cpu: (os.cpus()[0] || {}).model || '', cores: os.cpus().length, ram: Math.round(os.totalmem() / 1073741824), encoder: recorder.encoder || '', ...(extra || {}) } };
     const l = crashRead();
     if (l.some((x) => x.kind === r.kind && x.msg === r.msg)) return; // the same problem is waiting already
     l.push(r); crashWrite(l);
@@ -768,12 +769,14 @@ function buildTray() {
 
 // ---- IPC ----
 const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size, thumbUrl: c.thumb ? pathToFileURL(c.thumb).href + '?v=' + c.size : '' });
-const CAPTURE_KEYS = ['facecam', 'engine', 'ownEngine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'videoFormat', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
+const CAPTURE_KEYS = ['facecam', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'videoFormat', 'monitors', 'monitorMode', 'showCursor', 'audio'];
+// the sound levels are not among them: they change while it records
+const captureSet = (s) => JSON.stringify(CAPTURE_KEYS.map((k) => (k === 'audio' ? { ...s.audio, gameVolume: 0, micVolume: 0, voiceVolume: 0 } : s[k])));
 
 try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf); if (st.size > 6e6) { const n = 2e6, fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); fs.writeFileSync(lf, b); } } catch {}
 async function applySettings(patch) {
   patch = { ...(patch || {}) }; delete patch.socialToken; // the sign-in is only changed by signing in or out
-  const before = JSON.stringify(CAPTURE_KEYS.map((k) => settings.load()[k])), beforeMode = settings.load().captureMode;
+  const before = captureSet(settings.load()), beforeMode = settings.load().captureMode;
   let s = settings.save(patch);
   const wanted = [...s.hotkeys, ...s.voice.phrases].map((x) => x.monitor).filter((m) => m !== undefined && m !== null && m !== 'all').map(Number);
   if (wanted.length) {
@@ -793,9 +796,10 @@ async function applySettings(patch) {
   const modeCh = 'captureMode' in patch && patch.captureMode !== beforeMode;
   if (modeCh) manualOn = false;
   if (modeCh && gamesOnly() && recorder.running && !gameRun && !recorder.rec) await recorder.stop(); // game only, and no game open: wait for one
-  else if (JSON.stringify(CAPTURE_KEYS.map((k) => s[k])) !== before && recorder.running) { recorder.obsFailed = false; recorder.obsFailures = 0; if ('encoder' in patch) recorder.encoder = null; recorder.restart(); }
+  else if (captureSet(s) !== before && recorder.running) { recorder.fails = 0; if ('encoder' in patch) { recorder.encoder = null; recorder.lighter = 0; } recorder.restart(); }
   else if (modeCh && !gamesOnly() && !recorder.running && !s.firstRun && signedIn()) await recorder.start().catch((e) => recorder.emit('log', 'start failed ' + e.message));
   if (modeCh && gamesOnly() && !recorder.running && recorder.lastGame && await exeAlive(recorder.lastGame)) await onGameSeen(recorder.lastGame);
+  if ('audio' in patch) recorder.soundNow();
   if (modeCh) send('status', recorder.status());
   buildTray();
   const { socialToken: _tk, ...shown } = s;
@@ -821,7 +825,7 @@ function ipc() {
   h('rec:pause', () => recorder.recordPause());
   h('rec:screenshot', async () => { const out = await recorder.screenshot(); try { const im = nativeImage.createFromPath(out); if (!im.isEmpty()) clipboard.writeImage(im); } catch {} return out; });
   h('rec:toggleBuffer', () => toggleBuffer());
-  h('rec:redetect', async () => { recorder.encoder = null; recorder.capture = null; await recorder.restart(); return recorder.status(); });
+  h('rec:redetect', async () => { recorder.encoder = null; recorder.lighter = 0; recorder.fails = 0; await recorder.restart(); return recorder.status(); });
 
   h('lib:list', async () => (await library.list()).map(withUrl));
   h('lib:remove', (file) => library.remove(file));
@@ -1031,8 +1035,23 @@ function ipc() {
   h('voice:download', () => voice.download());
   h('snip:done', (r) => snipDone(r));
   h('snip:cancel', () => { snipImg = null; if (snipWin) try { snipWin.close(); } catch {} return true; });
-  h('overlay:close', () => { ovOpen = false; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); return true; });
-  h('overlay:app', (page) => { ovOpen = false; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); createWindow(); const go = () => send('open-library', { view: page === 'settings' ? 'settings' : 'library' }); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); return true; });
+  const ovHide = () => { ovOpen = false; recorder.holdTill = 0; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); };
+  h('overlay:close', () => { ovHide(); return true; });
+  // 'home' | 'library' | 'edit' + a clip's file: the window opens there
+  h('overlay:app', (page, file) => { ovHide(); createWindow(); const go = () => (page === 'home' ? null : send('open-library', page === 'edit' ? { edit: String(file) } : { view: 'library' })); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); return true; });
+  // everything the quick menu shows, asked for once each time it opens
+  h('overlay:data', async () => {
+    const s = settings.load(), st = recorder.status(), g = play && games.byExe(play.exe), mode = s.captureMode || 'game';
+    const list = (await library.list().catch(() => [])).filter((c) => c.type === 'video').slice(0, 4).map(withUrl);
+    return { language: s.language, hotkeys: s.hotkeys, recordHotkey: s.recordHotkey, screenshotHotkey: s.screenshotHotkey,
+      running: st.running, recOnly: st.recOnly, recording: st.recording, saving: st.saving, muted: st.muted, sounds: st.sounds, voiceApp: st.voiceApp, voiceName: st.voiceName, micOn: !!(s.audio && s.audio.mic),
+      waiting: gamesOnly() && !manualOn && !play && !recorder.running && !recorder.coming && !offByHand, have: recorder.bufferedSeconds(), keep: pro.cap('bufferSeconds', s.bufferSeconds),
+      title: (g && g.name) || (play && play.exe) || (!st.running ? '' : mode === 'screen' ? L('الشاشة كاملة', 'Whole screen') : mode === 'device' ? L('كارت التصوير', 'Capture card') : mode === 'window' ? L('نافذة واحدة', 'One window') : ''),
+      clips: list.map((c) => ({ file: c.file, name: c.name, url: c.url, thumbUrl: c.thumbUrl, duration: c.duration, created: c.created, favorite: !!c.favorite, game: c.game })) };
+  });
+  h('overlay:frames', (list) => recorder.frames((Array.isArray(list) ? list : []).map(Number).filter((x) => x > 0).slice(0, 6), ovAt || Date.now()));
+  h('overlay:save', (sec) => saveClip(Math.max(5, Math.min(7200, Number(sec) || 60)), 'overlay', null, 'all', { endAt: ovAt }));
+  h('overlay:mute', (k, on) => (['mic', 'voice'].includes(k) ? recorder.mute(k, !!on) : false));
   h('rec:region', () => { setTimeout(regionShot, 250); return true; });
   h('rec:shot', () => takeShot());
   h('hk:suspend', (on) => { if (on) { globalShortcut.unregisterAll(); if (keyHelper) { const k = keyHelper; keyHelper = null; try { k.kill(); } catch {} } } else registerHotkeys(); return true; });
@@ -1044,7 +1063,7 @@ function ipc() {
   const winList = async () => { const r = await bin.run(bin.audioHelper(), ['windows'], { timeout: 8000 }); try { return JSON.parse(r.stdout.trim() || '[]'); } catch { return []; } };
   const jpg = (img, q) => (img && !img.isEmpty() ? 'data:image/jpeg;base64,' + img.toJPEG(q).toString('base64') : '');
   h('sys:windows', winList);
-  // window picker (like OBS): every open window with a small live picture of it
+  // window picker: every open window with a small live picture of it
   h('sys:winPreviews', async () => {
     const [list, src] = await Promise.all([winList().catch(() => []), desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 400, height: 225 }, fetchWindowIcons: true }).catch(() => [])]);
     const used = new Set();
@@ -1115,7 +1134,7 @@ function ipc() {
     const os = require('os');
     for (const f of fs.readdirSync(os.tmpdir()).filter((x) => /^(rewynd-job-|qumrh-mark-|qumrh-cut-|rewynd-share-|smrh_)/.test(x))) { try { fs.rmSync(path.join(os.tmpdir(), f), { recursive: true, force: true }); } catch {} }
     try { fs.rmSync(path.join(os.tmpdir(), 'smrh-editor'), { recursive: true, force: true }); } catch {}
-    recorder.obsFailed = false; recorder.obsFailures = 0; recorder.perAppFailed = false; recorder.encoder = null; recorder.capture = null;
+    recorder.fails = 0; recorder.lighter = 0; recorder.encoder = null;
     recorder.emit('log', 'repair: fresh start');
     if (recorder.running) await recorder.restart(); else if (signedIn() && !gamesOnly()) await recorder.start().catch(() => {});
     return recorder.status();
@@ -1203,16 +1222,28 @@ function ipc() {
 
 // ---- events from engine ----
 recorder.on('status', (s) => { send('status', s); buildTray(); inputsSync(); });
-recorder.on('perapp-off', () => toast(L('خطأ في محرك الصوت', 'Audio engine error'), L('التسجيل مستمر؛ أعد تشغيل Qumrh لاستعادة مسارات البرامج', 'Recording continues; restart Qumrh to get app tracks back'), 'err'));
+// what the person can put right themselves is said once, in plain words
+let toldOnce = '';
+recorder.on('problem-shown', (k) => {
+  if (toldOnce === k) return; toldOnce = k;
+  if (k === 'media') toast(L('Windows ينقصه جزء الصوت والفيديو', 'Windows is missing its media parts'), L('ثبّت Media Feature Pack من ميزات Windows الاختيارية', 'Install the Media Feature Pack from Windows optional features'), 'err', false);
+  else toast(L('ملف التسجيل غير موجود', 'The recording program is missing'), L('ربما حذفه برنامج الحماية، أعد تثبيت Qumrh', 'Your antivirus may have removed it: install Qumrh again'), 'err', false);
+});
+recorder.on('saving', (p) => { if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()) send('saving', p); }); // how far the clip being put together is
 library.setOnThumbs(() => send('thumbs', true));
 recorder.on('clip', async (c) => {
+  recorder.adding++; send('status', recorder.status()); // the window says "saving" until the clip is really in the library
+  try { await addClip(c); } finally { recorder.adding--; send('status', recorder.status()); }
+});
+async function addClip(c) {
   const fc = settings.load().facecam;
   const e = await library.register({ ...c, facecam: fc && fc.enabled && fc.device && c.source !== 'screenshot' ? { corner: fc.corner || 'br', size: fc.size || 24 } : null });
   if (c.source !== 'screenshot') { const mk = markersFor(c, e); if (mk.length) Object.assign(e, library.update(e.name, { markers: mk })); }
   if (c.began && settings.load().inputKeys && e.duration) { const k = inputs.clip(c.began, e.duration); if (k) { library.keysSave(e.name, k); e.keys = true; } } // the keys pressed in this clip
   checkDisk();
   send('clip', withUrl({ ...e, file: e.file || c.file })); phone.changed();
-});
+  if (ovOpen && ovWin && !ovWin.isDestroyed()) ovWin.webContents.send('clip', true);
+}
 recorder.on('log', (m) => { send('log', m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} });
 // each phrase does one thing: save a clip (its own length), take a screenshot, or start / stop a recording
 // "Rewind" / «ريويند» heard: save a clip. For 8 seconds Alt+Backspace takes it back (deleted at once).
@@ -1398,7 +1429,7 @@ app.whenReady().then(async () => {
   if (await startupUpdate(hidden0)) { if (win && !win.isDestroyed()) win.destroy(); return; }
   showHeld = null; if (release) release();
   // 1.2.4: Qumrh's helper programs are called qumrh-*; copies with the old rewynd-* names (left by a small update) go
-  if (app.isPackaged) for (const o of [['bin', 'rewynd-audio.exe'], ['bin', 'rewynd-voice.exe'], ['obs', 'bin', '64bit', 'rewynd-record.exe']]) { try { require('fs').unlinkSync(path.join(process.resourcesPath, ...o)); } catch {} }
+  if (app.isPackaged) for (const o of ['bin/rewynd-audio.exe', 'bin/rewynd-voice.exe', 'obs']) { try { fs.rmSync(path.join(process.resourcesPath, o), { recursive: true, force: true }); } catch {} } // what older versions left behind
   // 1.2.2: everyone signs in once more, so every player sees the new way in (pull the logo's arrows)
   if (!settings.load().signout122) { settings.save({ signout122: true }); if (community.signedIn()) await community.signOut().catch(() => {}); }
   const s = settings.load();

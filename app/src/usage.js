@@ -15,7 +15,7 @@ const avg = (a) => (a.n ? { n: a.n, cpu: a.cpu / a.n, mb: a.mb / a.n, io: a.io /
  *  numbers also hold what its parts say to each other in memory, which never reaches the drive. */
 function partOf(p, kinds) {
   const n = String(p.n || '').toLowerCase();
-  if (/^qumrh-record|^ffmpeg/.test(n)) return 'rec';
+  if (/^qumrh-capture|^ffmpeg/.test(n)) return 'rec';
   if (/^qumrh-(audio|voice)|^whisper/.test(n)) return 'help';
   const k = kinds.get(p.pid); return k === 'window' || k === 'gpu' ? 'win' : 'core';
 }

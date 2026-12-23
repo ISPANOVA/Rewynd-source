@@ -226,7 +226,7 @@ static class Core
     public static bool CloseRunning()
     {
         bool any = false;
-        foreach (string n in new[] { "Qumrh", "Rewynd", "qumrh-record", "qumrh-audio", "qumrh-voice", "rewynd-record", "rewynd-audio", "rewynd-voice" })
+        foreach (string n in new[] { "Qumrh", "Rewynd", "qumrh-capture", "qumrh-record", "qumrh-audio", "qumrh-voice", "rewynd-record", "rewynd-audio", "rewynd-voice" })
         {
             foreach (Process p in Process.GetProcessesByName(n)) { any = true; try { p.Kill(); p.WaitForExit(4000); } catch { } }
         }
@@ -800,7 +800,7 @@ class SetupWindow : Window
                 target = Math.Max(target, 0.1 + 0.85 * done / total);
             }
             // the helpers' old names (before 1.2.4) must not be left next to the new ones
-            foreach (string o in new[] { @"bin\rewynd-audio.exe", @"bin\rewynd-voice.exe", @"obs\bin\64bit\rewynd-record.exe" }) { try { File.Delete(IOPath.Combine(dst, o)); } catch { } }
+            foreach (string o in new[] { @"bin\rewynd-audio.exe", @"bin\rewynd-voice.exe" }) { try { File.Delete(IOPath.Combine(dst, o)); } catch { } }
             if (!string.IsNullOrEmpty(opt.To)) Core.SetListedVersion(opt.To);
             SetStatus("st_final");
             try { Directory.Delete(opt.ApplyDir, true); } catch { }

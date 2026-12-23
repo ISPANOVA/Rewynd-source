@@ -1,5 +1,5 @@
 #!/bin/bash
-# builds qumrh-record.exe (the new engine) on Linux:  build.sh <out.exe>
+# builds qumrh-capture.exe on Linux:  build.sh <out.exe>
 set -e; cd "$(dirname "$0")"; O=${TMPDIR:-/tmp}/qrec; mkdir -p $O; X=x86_64-w64-mingw32
 F="-std=c++17 -O2 -Wall -Wno-misleading-indentation -Wno-unknown-pragmas -Wno-cast-function-type -municode"
 for f in gpu cap enc nv aud main probe; do [ $O/$f.o -nt $f.cpp ] && [ $O/$f.o -nt cap.h ] && [ $O/$f.o -nt enc.h ] && [ $O/$f.o -nt gpu.h ] && [ $O/$f.o -nt mp4.h ] && [ $O/$f.o -nt mix.h ] && [ $O/$f.o -nt aud.h ] && [ $O/$f.o -nt base.h ] || $X-g++-posix $F -c -o $O/$f.o $f.cpp; done

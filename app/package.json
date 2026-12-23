@@ -60,14 +60,6 @@
       {
         "from": "models",
         "to": "models"
-      },
-      {
-        "from": "obs",
-        "to": "obs",
-        "filter": [
-          "**/*",
-          "!**/*.pdb"
-        ]
       }
     ],
     "asar": true,

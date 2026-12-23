@@ -50,56 +50,12 @@ if ($LASTEXITCODE -eq 0) { Ok 'helpers rebuilt' }
 # the window Qumrh shows its updates in (the same one as the setup)
 try { & (Join-Path $PSScriptRoot 'installer.ps1') -Root $Root -LoaderOut (Join-Path $Bin 'qumrh-update.exe'); Ok 'update window built' } catch { Warn "update window not built ($($_.Exception.Message))" }
 
-Write-Host "[1e] OBS capture engine (libobs 32.2.2)" -ForegroundColor Yellow
-$Obs = Join-Path $App 'obs'
-if (-not (Test-Path (Join-Path $Obs 'bin\64bit\obs.dll'))) {
-  $zip = Join-Path $env:TEMP 'rewynd-obs.zip'; $tmp = Join-Path $env:TEMP 'rewynd-obs'
-  & curl.exe -L --fail --silent -o $zip 'https://github.com/obsproject/obs-studio/releases/download/32.2.2/OBS-Studio-32.2.2-Windows-x64.zip'
-  if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-  Expand-Archive $zip $tmp -Force
-  New-Item -ItemType Directory -Force -Path (Join-Path $Obs 'bin\64bit'), (Join-Path $Obs 'obs-plugins\64bit'), (Join-Path $Obs 'data\obs-plugins') | Out-Null
-  Get-ChildItem (Join-Path $tmp 'bin\64bit') -File | Where-Object { $_.Name -notmatch '^(Qt6|obs64\.exe|obs-frontend|obs-scripting|lua51|.*\.pdb$)' } | ForEach-Object { Copy-Item $_.FullName (Join-Path $Obs 'bin\64bit') -Force }
-  Copy-Item (Join-Path $tmp 'data\libobs') (Join-Path $Obs 'data') -Recurse -Force
-  foreach ($m in 'win-capture','obs-nvenc','obs-ffmpeg','obs-x264','obs-qsv11','obs-filters','obs-outputs') {
-    $dll = Join-Path $tmp "obs-plugins\64bit\$m.dll"; if (Test-Path $dll) { Copy-Item $dll (Join-Path $Obs 'obs-plugins\64bit') -Force }
-    $dd = Join-Path $tmp "data\obs-plugins\$m"; if (Test-Path $dd) { Copy-Item $dd (Join-Path $Obs 'data\obs-plugins') -Recurse -Force }
-  }
-  Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
-}
-# facecam needs OBS' camera plugin (added in 1.0.5; older installs got the engine without it)
-if (-not (Test-Path (Join-Path $Obs 'obs-plugins\64bit\win-dshow.dll'))) {
-  $zip = Join-Path $env:TEMP 'rewynd-obs.zip'; $tmp = Join-Path $env:TEMP 'rewynd-obs'
-  & curl.exe -L --fail --silent -o $zip 'https://github.com/obsproject/obs-studio/releases/download/32.2.2/OBS-Studio-32.2.2-Windows-x64.zip'
-  if ($LASTEXITCODE -eq 0) {
-    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-    Expand-Archive $zip $tmp -Force
-    Copy-Item (Join-Path $tmp 'obs-plugins\64bit\win-dshow.dll') (Join-Path $Obs 'obs-plugins\64bit') -Force
-    $dd = Join-Path $tmp 'data\obs-plugins\win-dshow'; if (Test-Path $dd) { Copy-Item $dd (Join-Path $Obs 'data\obs-plugins') -Recurse -Force }
-    Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
-    Ok 'camera plugin added'
-  } else { Warn 'camera plugin download failed' }
-}
-# 1.0.10: clip files are written inside the engine itself (needs the outputs plugin; older installs did not have it)
-if (-not (Test-Path (Join-Path $Obs 'obs-plugins\64bit\obs-outputs.dll'))) {
-  $zip = Join-Path $env:TEMP 'rewynd-eng.zip'; $tmp = Join-Path $env:TEMP 'rewynd-eng'
-  & curl.exe -L --fail --silent -o $zip 'https://github.com/obsproject/obs-studio/releases/download/32.2.2/OBS-Studio-32.2.2-Windows-x64.zip'
-  if ($LASTEXITCODE -eq 0) {
-    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-    Expand-Archive $zip $tmp -Force
-    Copy-Item (Join-Path $tmp 'obs-plugins\64bit\obs-outputs.dll') (Join-Path $Obs 'obs-plugins\64bit') -Force
-    $dd = Join-Path $tmp 'data\obs-plugins\obs-outputs'; if (Test-Path $dd) { Copy-Item $dd (Join-Path $Obs 'data\obs-plugins') -Recurse -Force }
-    Get-ChildItem (Join-Path $tmp 'bin\64bit') -File -Filter '*.dll' | Where-Object { $_.Name -notmatch '^(Qt6|obs-frontend|obs-scripting|lua51)' } | ForEach-Object { $d = Join-Path $Obs ('bin\64bit\' + $_.Name); if (-not (Test-Path $d)) { Copy-Item $_.FullName $d } }
-    Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
-    Ok 'outputs plugin added'
-  } else { Warn 'outputs plugin download failed (the older writer is used)' }
-}
-# Qumrh's own programs carry its name (older builds called them rewynd-*: those copies are removed so they are never packaged)
-foreach ($o in @((Join-Path $Obs 'bin\64bit\rewynd-obs.exe'), (Join-Path $Obs 'bin\64bit\rewynd-record.exe'), (Join-Path $Bin 'rewynd-audio.exe'), (Join-Path $Bin 'rewynd-voice.exe'))) { Remove-Item $o -Force -ErrorAction SilentlyContinue }
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Obs\bin\64bit\qumrh-record.exe" "$native\Wasapi.cs" "$native\RewyndObs.cs"
-if ($LASTEXITCODE -eq 0) { Ok 'record engine built' } else { Warn 'record engine build failed' }
+Write-Host "[1e] Capture engine" -ForegroundColor Yellow
+# the engine older versions recorded with is gone (1.4.8): its files are removed so they are never packaged again
+foreach ($o in @((Join-Path $App 'obs'), (Join-Path $App 'native\RewyndObs.cs'), (Join-Path $Bin 'rewynd-audio.exe'), (Join-Path $Bin 'rewynd-voice.exe'))) { if (Test-Path $o) { Remove-Item $o -Recurse -Force -ErrorAction SilentlyContinue } }
 # Qumrh's own capture engine: built beforehand from app\native\rec (nothing here can compile it), copied next to the other programs
 $own = Join-Path $native 'rec\qumrh-capture.exe'
-if (Test-Path $own) { Copy-Item $own (Join-Path $Bin 'qumrh-capture.exe') -Force; Ok 'own capture engine copied' } else { Warn 'own capture engine missing' }
+if (Test-Path $own) { Copy-Item $own (Join-Path $Bin 'qumrh-capture.exe') -Force; Ok 'capture engine copied' } else { Warn 'capture engine missing' }
 # 1.3.8: the Microsoft Store bridge for Qumrh Pro, built against the Store parts every Windows 10/11 has (WinMetadata)
 $wm = Join-Path $env:WINDIR 'System32\WinMetadata'; $fw = [Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()
 $gac = Join-Path $env:WINDIR 'Microsoft.NET\assembly\GAC_MSIL'
@@ -111,14 +67,14 @@ if ($LASTEXITCODE -eq 0) { Ok 'store bridge built' } else { Warn 'store bridge b
 $rc = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'electron-builder\Cache\winCodeSign') -Recurse -Filter 'rcedit-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($rc) {
   $ico = Join-Path $PSScriptRoot '..\app\assets\icon.ico'
-  foreach ($e in @(Get-ChildItem $Bin -Recurse -Filter '*.exe') + @(Get-ChildItem (Join-Path $Obs 'bin\64bit') -Filter '*.exe')) {
+  foreach ($e in @(Get-ChildItem $Bin -Recurse -Filter '*.exe')) {
     if ($e.Name -like 'rewynd-*' -or $e.Name -like 'qumrh-*') { continue }
     & $rc.FullName $e.FullName --set-version-string FileDescription 'Qumrh' --set-version-string ProductName 'Qumrh' --set-version-string CompanyName 'Qumrh' --set-icon $ico 2>$null
   }
   # renaming a signed program leaves its old signature in the middle of the file: that signature is no longer valid, and a
   # broken one stops the Microsoft Store package from being signed ("bad PE certificate") - so the broken reference is removed
   $dropped = 0
-  foreach ($e in @(Get-ChildItem $Bin -Recurse -Include '*.exe', '*.dll') + @(Get-ChildItem (Join-Path $Obs 'bin\64bit') -Include '*.exe', '*.dll' -Recurse)) {
+  foreach ($e in @(Get-ChildItem $Bin -Recurse -Include '*.exe', '*.dll')) {
     try {
       $b = [IO.File]::ReadAllBytes($e.FullName); if ($b.Length -lt 512 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A) { continue }
       $pe = [BitConverter]::ToInt32($b, 60); $opt = $pe + 24; $magic = [BitConverter]::ToUInt16($b, $opt)

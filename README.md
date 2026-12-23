@@ -9,6 +9,6 @@ Everything needed to rebuild Rewynd on a fresh Windows PC: the app, the website 
 4. Then: **UPDATE.bat** (build + install), **SITE.bat** (deploy the site), **PUSH-UPDATE.bat** (put the setup on qumrh.com/dl), **MSIX.bat** / **PUSH-STORE.bat** (Microsoft Store).
 
 ## Not in this repo (made again automatically)
-`node_modules/`, `dist/` (built installers), `app/bin/`, `app/obs/` (engine binaries), `captest/` (old tests), the old `.msix` file.
+`node_modules/`, `dist/` (built installers), `app/bin/`, `captest/` (old tests), the old `.msix` file.
 
 `ADMIN-PASSWORD.txt` and `cloud/wrangler.toml` ARE included so nothing is lost — keep this repo **private**.

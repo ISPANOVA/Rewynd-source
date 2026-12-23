@@ -22,10 +22,8 @@ function defaults() {
     monitorMode: 'separate',     // separate | combined
     showCursor: true,
     inputKeys: false,            // 1.4.7: keep the game keys pressed with each clip, to show them on the video in the editor (off until it is turned on)
-    engine: 'obs',               // obs (libobs: one clock, game/window capture) | ffmpeg
-    ownEngine: false,            // Qumrh's own capture engine instead of the libobs one (being tried out: off for everyone)
     captureMode: 'game',         // screen | window | game (game = record only while a game runs)
-    captureWindow: '',           // OBS window string title:class:exe
+    captureWindow: '',           // "title:class:exe" of the chosen window
     audio: {
       game: true,                // everything except the voice-chat app
       voiceApp: true,            // Discord (separate track)
@@ -129,13 +127,15 @@ function load() {
   if (plain && sstore()) writeOut();
   // 1.2.9: Qumrh's own sounds for everyone who kept the old default ones
   if (!cache.snd129) { const o = cache.sounds || {}; if (o.clip === 'chime' && o.shot === 'shutter' && o.rec === 'beep') cache.sounds = { clip: 'qumrh', shot: 'qumrh_shot', rec: 'qumrh_rec' }; cache.snd129 = true; writeOut(); }
-  // 1.0.9: "a track per app" becomes the normal way once for everyone (it still switches itself off if the engine ever fails with it)
+  // 1.0.9: "a track per app" becomes the normal way once for everyone
   // 1.1.9: 30 frames per second becomes the normal setting for everyone once (60 cost too much on many laptops)
   if (!cache.fps30On119) { if (Number(cache.fps) === 60) cache.fps = 30; cache.fps30On119 = true; writeOut(); }
   // 1.4.4: the black look is now simply "Dark" (the old gray one is gone)
   if (cache.theme === 'oled') { cache.theme = 'rewynd'; writeOut(); }
   // 1.4.3: voice commands are off for everyone who did not turn them on themselves (they were on by default before)
   if (!cache.voiceOff143) { if (!(cache.voice && cache.voice.byUser)) cache.voice.enabled = false; cache.voiceOff143 = true; writeOut(); }
+  // 1.4.8: one capture engine, Qumrh's own: the choice between two is gone
+  if ('engine' in cache || 'ownEngine' in cache) { delete cache.engine; delete cache.ownEngine; writeOut(); }
   if (!cache.perAppOn109) { cache.audio.perApp = true; cache.perAppOn109 = true; writeOut(); }
   return cache;
 }
