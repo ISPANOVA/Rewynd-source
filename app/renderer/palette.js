@@ -77,7 +77,7 @@ function palOnline(v) {
   palT = setTimeout(async () => {
     const r = await call('cm:api', 'GET', '/api/s/search?q=' + encodeURIComponent(v.trim())).catch(() => null); if (!r || my !== palSeq || !PAL.open) return;
     const there = (f) => () => { go('home'); setTimeout(f, 200); };
-    const add = [...(r.users || []).slice(0, 6).map((u) => ({ k: 'user', ic: 'i-user', t: u.name || u.handle, sub: '@' + u.handle, art: avatarHtml(u, 30), run: there(() => cmProfile(u.handle)) })),
+    const add = [...(r.users || []).slice(0, 6).map((u) => ({ k: 'user', ic: 'i-user', t: u.name || u.handle, sub: '\u200e@' + u.handle, art: avatarHtml(u, 30), run: there(() => cmProfile(u.handle)) })),
       ...(r.games || []).slice(0, 4).map((g) => ({ k: 'cgame', ic: 'i-pad', t: g.name, art: gameArt(g, 'gi'), run: there(() => cmPickGame(g.name)) }))];
     if (!add.length) return;
     // under the best match and the pages, above the settings and clips; what is picked stays picked
