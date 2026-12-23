@@ -87,7 +87,7 @@ MfEnc::~MfEnc() {
 }
 
 bool AacEnc::make(int kbps) {
-  static const GUID AAC = { 0x93AF0C51, 0x2275, 0x45d2, { 0xa3, 0x5b, 0xf2, 0xba, 0x21, 0xca, 0xed, 0x00 } }; HRESULT h = CoCreateInstance(AAC, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IMFTransform), t.putv()); if (FAILED(h)) { logf("no sound encoder in this Windows (%08lx)", h); return false; }
+  rate = kbps;   static const GUID AAC = { 0x93AF0C51, 0x2275, 0x45d2, { 0xa3, 0x5b, 0xf2, 0xba, 0x21, 0xca, 0xed, 0x00 } }; HRESULT h = CoCreateInstance(AAC, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IMFTransform), t.putv()); if (FAILED(h)) { logf("no sound encoder in this Windows (%08lx)", h); return false; }
   Com<IMFMediaType> i, o; MFCreateMediaType(i.put()); i->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio); i->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM); i->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16); i->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 48000); i->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 2); i->SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT, 4); i->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 192000);
   MFCreateMediaType(o.put()); o->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio); o->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_AAC); o->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16); o->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 48000); o->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 2); o->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, kbps * 125); o->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, 0);
   if (FAILED(h = t->SetInputType(0, i.get(), 0)) || FAILED(h = t->SetOutputType(0, o.get(), 0))) { logf("sound encoder %08lx", h); return false; }
@@ -95,8 +95,15 @@ bool AacEnc::make(int kbps) {
   MFT_OUTPUT_STREAM_INFO si{}; t->GetOutputStreamInfo(0, &si); MFCreateSample(os.put()); MFCreateMemoryBuffer(si.cbSize > 4096 ? si.cbSize : 4096, ob.put()); os->AddBuffer(ob.get()); t->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0); t->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0); return true;
 }
 void AacEnc::put(const int16_t* s, bool quiet, const std::function<void(mp4::Bytes&&, int64_t)>& sink) {
-  // most tracks are silent most of the time: after a while of pure silence the packet no longer changes, so it is used again without any work
-  still = quiet ? still + 1 : 0; if (still > 12 && !hush.empty()) { in += 1024; sink(mp4::Bytes(hush), base + out - DELAY); out += 1024; return; }
+  // most tracks are silent most of the time: after a while of pure silence the packet no longer changes, so it is used again without any
+  // work, and after ten seconds the encoder itself is let go (each one holds several MB)
+  still = quiet ? still + 1 : 0; if (still > 12 && !hush.empty()) { if (t && still > 470) { t.reset(); os.reset(); ob.reset(); } in += 1024; sink(mp4::Bytes(hush), base + out - DELAY); out += 1024; return; }
+  if (!t) { // a sound again: a new encoder, given the silence the old one still held first, so every packet keeps its place
+    if (!make(rate)) { in += 1024; if (!hush.empty()) { sink(mp4::Bytes(hush), base + out - DELAY); out += 1024; } return; }
+    static const int16_t zero[2048] = {}; int held = (int)((in - out) / 1024); in = out; for (int k = 0; k < held; k++) take(zero, sink); }
+  take(s, sink);
+}
+void AacEnc::take(const int16_t* s, const std::function<void(mp4::Bytes&&, int64_t)>& sink) {
   Com<IMFMediaBuffer> b; Com<IMFSample> sm; if (FAILED(MFCreateMemoryBuffer(4096, b.put()))) return; BYTE* p; b->Lock(&p, nullptr, nullptr); memcpy(p, s, 4096); b->Unlock(); b->SetCurrentLength(4096); MFCreateSample(sm.put()); sm->AddBuffer(b.get()); sm->SetSampleTime(in * 10000000LL / 48000); sm->SetSampleDuration(1024 * 10000000LL / 48000); in += 1024; if (FAILED(t->ProcessInput(0, sm.get(), 0))) return;
-  for (;;) { MFT_OUTPUT_DATA_BUFFER o{}; o.pSample = os.get(); ob->SetCurrentLength(0); DWORD st; HRESULT h = t->ProcessOutput(0, 1, &o, &st); if (o.pEvents) o.pEvents->Release(); if (FAILED(h)) break; DWORD n = 0; if (SUCCEEDED(ob->Lock(&p, nullptr, &n))) { mp4::Bytes d(p, p + n); ob->Unlock(); if (n) { if (still > 10) hush = d; else if (!quiet) hush.clear(); sink(std::move(d), base + out - DELAY); out += 1024; } } }
+  for (;;) { MFT_OUTPUT_DATA_BUFFER o{}; o.pSample = os.get(); ob->SetCurrentLength(0); DWORD st; HRESULT h = t->ProcessOutput(0, 1, &o, &st); if (o.pEvents) o.pEvents->Release(); if (FAILED(h)) break; DWORD n = 0; if (SUCCEEDED(ob->Lock(&p, nullptr, &n))) { mp4::Bytes d(p, p + n); ob->Unlock(); if (n) { if (still > 10) hush = d; else if (!still) hush.clear(); sink(std::move(d), base + out - DELAY); out += 1024; } } }
 }

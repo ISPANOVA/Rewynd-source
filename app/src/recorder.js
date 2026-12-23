@@ -509,13 +509,13 @@ class Recorder extends EventEmitter {
 
   /** monitor: 'all' or a screen index (0, 1, ...) -> save only that screen. */
   /** Seconds of picture the replay holds right now (leaving out the last `skipEnd` seconds). */
-  bufferedSeconds(skipEnd = 0) {
+  bufferedSeconds(skipEnd = 0, whole = false) {
     if (!this.running || !this.tags || !this.tags.length) return 0;
     const tag = this.tags[0], drop = Math.ceil((skipEnd || 0) / SEG);
     let segs = this.segments(tag); if (drop) segs = segs.slice(0, -drop);
     // "don't overlap" on: only what came after the previous clip counts (so the message says the clip's real length)
     const ls = this.lastSaved && this.lastSaved[tag];
-    if (cfg().noOverlap && ls && ls.session === this.session) segs = segs.filter((x) => x.i > ls.i);
+    if (!whole && cfg().noOverlap && ls && ls.session === this.session) segs = segs.filter((x) => x.i > ls.i);
     return Math.max(0, segs.length * SEG);
   }
 
@@ -549,7 +549,8 @@ class Recorder extends EventEmitter {
         const all = drop ? this.segments(tag).slice(0, -drop) : this.segments(tag).filter((x, i) => !i || !opts.endAt || born(x) < endAt);
         let segs = all.slice(-n);
         // "don't overlap": start right after the previous clip of this session
-        if (s.noOverlap && this.lastSaved[tag] && this.lastSaved[tag].session === this.session) segs = segs.filter((x) => x.i > this.lastSaved[tag].i);
+        // (opts.whole: the person pointed at the very moment in the quick menu: it is that long, whatever was saved before)
+        if (!opts.whole && s.noOverlap && this.lastSaved[tag] && this.lastSaved[tag].session === this.session) segs = segs.filter((x) => x.i > this.lastSaved[tag].i);
         if (!segs.length) continue;
         this.lastSaved[tag] = { session: this.session, i: segs[segs.length - 1].i };
         const suffix = this.tags.length > 1 ? ` (${tag === 'mc' ? 'all screens' : 'screen ' + (Number(tag.slice(1)) + 1)})` : '';

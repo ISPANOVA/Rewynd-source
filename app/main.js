@@ -199,7 +199,7 @@ async function saveClip(seconds, source, phrase, monitor = 'all', opts = {}) {
   if (source === 'voice') voiceBusyUntil = now + 600000;             // blocked until this save is done (+ cooldown below)
   // The moment is already safe on disk, so say so at once; the file is put together quietly in the background.
   // the length the clip will really have: never more than the replay holds (a replay that started 40 s ago gives 40 s, not "5 minutes")
-  const shown = Math.max(1, Math.min(seconds, recorder.bufferedSeconds(opts.endAt ? (Date.now() - opts.endAt) / 1000 : opts.skipEnd || 0) || seconds));
+  const shown = Math.max(1, Math.min(seconds, recorder.bufferedSeconds(opts.endAt ? (Date.now() - opts.endAt) / 1000 : opts.skipEnd || 0, !!opts.whole) || seconds));
   toast(L('تم التقاط اللقطة', 'Clip captured'), `${fmtDur(shown)}${phrase ? ` · «${phrase}»` : ''}`, 'ok', 'clip');
   try {
     const files = await recorder.saveClip(seconds, source, monitor, opts);
@@ -1045,12 +1045,12 @@ function ipc() {
     const list = (await library.list().catch(() => [])).filter((c) => c.type === 'video').slice(0, 4).map(withUrl);
     return { language: s.language, hotkeys: s.hotkeys, recordHotkey: s.recordHotkey, screenshotHotkey: s.screenshotHotkey,
       running: st.running, recOnly: st.recOnly, recording: st.recording, saving: st.saving, muted: st.muted, sounds: st.sounds, voiceApp: st.voiceApp, voiceName: st.voiceName, micOn: !!(s.audio && s.audio.mic),
-      waiting: gamesOnly() && !manualOn && !play && !recorder.running && !recorder.coming && !offByHand, have: recorder.bufferedSeconds(), keep: pro.cap('bufferSeconds', s.bufferSeconds),
+      waiting: gamesOnly() && !manualOn && !play && !recorder.running && !recorder.coming && !offByHand, have: recorder.bufferedSeconds(Math.max(0, Date.now() - ovAt) / 1000, true), keep: pro.cap('bufferSeconds', s.bufferSeconds),
       title: (g && g.name) || (play && play.exe) || (!st.running ? '' : mode === 'screen' ? L('الشاشة كاملة', 'Whole screen') : mode === 'device' ? L('كارت التصوير', 'Capture card') : mode === 'window' ? L('نافذة واحدة', 'One window') : ''),
       clips: list.map((c) => ({ file: c.file, name: c.name, url: c.url, thumbUrl: c.thumbUrl, duration: c.duration, created: c.created, favorite: !!c.favorite, game: c.game })) };
   });
   h('overlay:frames', (list) => recorder.frames((Array.isArray(list) ? list : []).map(Number).filter((x) => x > 0).slice(0, 6), ovAt || Date.now()));
-  h('overlay:save', (sec) => saveClip(Math.max(5, Math.min(7200, Number(sec) || 60)), 'overlay', null, 'all', { endAt: ovAt }));
+  h('overlay:save', (sec) => saveClip(Math.max(5, Math.min(7200, Number(sec) || 60)), 'overlay', null, 'all', { endAt: ovAt, whole: true }));
   h('overlay:mute', (k, on) => (['mic', 'voice'].includes(k) ? recorder.mute(k, !!on) : false));
   h('rec:region', () => { setTimeout(regionShot, 250); return true; });
   h('rec:shot', () => takeShot());

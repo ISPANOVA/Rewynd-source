@@ -1606,7 +1606,7 @@ function pop(root) {
 /** settings search: every matching row from every section, the rest hidden */
 // settings are shown in small labelled groups (what belongs together sits together); rarely touched ones fold away
 const SET_GROUPS = [
-  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor', '#s-enc', '#s-own'], true]],
+  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor', '#s-enc'], true]],
   [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
   [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
   null, null, [['ph_can', ['#ph-ctl', '#ph-lib']]],

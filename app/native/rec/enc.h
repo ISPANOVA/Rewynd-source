@@ -37,5 +37,5 @@ public:
   static const int DELAY = 0, HOLDS = 4; // measured: a click comes out of a decoder at the very sample it went in; the encoder keeps two or three packets back
   bool make(int kbps); void put(const int16_t* s1024, bool quiet, const std::function<void(mp4::Bytes&&, int64_t pos)>& sink); mp4::Bytes asc; int64_t base = 0; // base: where the first sample is on the timeline
 private:
-  Com<IMFTransform> t; int64_t in = 0, out = 0; Com<IMFSample> os; Com<IMFMediaBuffer> ob; int still = 0; mp4::Bytes hush; // hush: this encoder's own packet for silence
+  void take(const int16_t* s1024, const std::function<void(mp4::Bytes&&, int64_t)>& sink); Com<IMFTransform> t; int64_t in = 0, out = 0; Com<IMFSample> os; Com<IMFMediaBuffer> ob; int still = 0, rate = 160; mp4::Bytes hush; // hush: this encoder's own packet for silence
 };
