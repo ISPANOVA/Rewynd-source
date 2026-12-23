@@ -62,7 +62,7 @@ void ScreenCap::pointer(const DXGI_OUTDUPL_FRAME_INFO& i) {
 }
 
 // ---------------- one window ----------------
-int64_t WindowCap::minStep = 10000; bool WindowCap::framed = false;
+int64_t WindowCap::minStep = 10000, WindowCap::due = 0, WindowCap::every = 0; bool WindowCap::framed = false;
 static HRESULT factory(const wchar_t* cls, REFIID id, void** p) { HSTRING h; HRESULT r = WindowsCreateString(cls, (UINT32)wcslen(cls), &h); if (FAILED(r)) return r; r = RoGetActivationFactory(h, id, p); WindowsDeleteString(h); return r; }
 extern "C" HRESULT WINAPI CreateDirect3D11DeviceFromDXGIDevice(IDXGIDevice*, IInspectable**);
 std::unique_ptr<WindowCap> WindowCap::open(std::shared_ptr<Gpu> g, HWND w, const Monitor* m, bool cursor, int fps, bool hdr, float white) {
@@ -72,24 +72,36 @@ std::unique_ptr<WindowCap> WindowCap::open(std::shared_ptr<Gpu> g, HWND w, const
   Com<IDXGIDevice> xd; g->dev.as(xd); Com<IInspectable> in; CreateDirect3D11DeviceFromDXGIDevice(xd.get(), in.put()); if (!in || FAILED(in.as(s->rt))) return nullptr;
   Com<ICapPoolStatics2> ps; h = factory(L"Windows.Graphics.Capture.Direct3D11CaptureFramePool", __uuidof(ICapPoolStatics2), ps.putv()); if (FAILED(h)) { logf("window capture: no pool (%08lx)", h); return nullptr; }
   s->item->get_Size(&s->size); if (s->size.w < 1 || s->size.h < 1) return nullptr;
-  h = ps->CreateFreeThreaded(s->rt.get(), s->fmt, 3, s->size, s->pool.put()); if (FAILED(h)) { logf("window capture pool %08lx", h); return nullptr; }
+  h = ps->CreateFreeThreaded(s->rt.get(), s->fmt, 4, s->size, s->pool.put()); if (FAILED(h)) { logf("window capture pool %08lx", h); return nullptr; }
   h = s->pool->CreateCaptureSession(s->item.get(), s->ses.put()); if (FAILED(h)) { logf("window capture session %08lx", h); return nullptr; }
   Com<ICapSession2> s2; if (SUCCEEDED(s->ses.as(s2))) s2->put_Cursor(cursor); Com<ICapSession3> s3; if (SUCCEEDED(s->ses.as(s3))) { static bool asked = false; if (!asked) { asked = true; Com<ICapAccess> ac; if (SUCCEEDED(factory(L"Windows.Graphics.Capture.GraphicsCaptureAccess", __uuidof(ICapAccess), ac.putv()))) { Com<IUnknown> op; ac->RequestAccessAsync(0 /*no border*/, op.put()); } } h = s3->put_Border(FALSE); if (FAILED(h)) framed = true; if (FAILED(h)) logf("window capture keeps Windows' border (%08lx)", h); }
-  Com<ICapSession5> s5; if (SUCCEEDED(s->ses.as(s5))) s5->put_MinInterval(minStep); // every picture of the window: thinning them out here made the pace uneven
+  Com<ICapSession5> s5; if (minStep && SUCCEEDED(s->ses.as(s5))) s5->put_MinInterval(minStep); // every picture of the window: thinning them out here made the pace uneven
   h = s->ses->StartCapture(); if (FAILED(h)) { logf("window capture start %08lx", h); return nullptr; } s->ok = true; return s;
 }
 WindowCap::~WindowCap() { Com<IClosableRt> c; if (ses && SUCCEEDED(ses.as(c))) c->Close(); c.reset(); if (pool && SUCCEEDED(pool.as(c))) c->Close(); }
 void WindowCap::crop() { // the window's inside only: no title bar, no frame, no shadow
-  if (wnd && IsIconic(wnd) && inner.w > 8) return; /* being put away: as it was */ inner = { 0, 0, (float)size.w, (float)size.h }; if (!wnd) return; RECT f, c; POINT o{ 0, 0 }; if (FAILED(DwmGetWindowAttribute(wnd, DWMWA_EXTENDED_FRAME_BOUNDS, &f, sizeof f)) || !GetClientRect(wnd, &c) || !ClientToScreen(wnd, &o)) return;
-  int x = o.x - f.left, y = o.y - f.top, w = c.right, h = c.bottom; if (x < 0 || y < 0 || w < 8 || h < 8 || x + w > size.w + 2 || y + h > size.h + 2) return; inner = { (float)x, (float)y, (float)std::min(w, size.w - x), (float)std::min(h, size.h - y) };
+  if (wnd && IsIconic(wnd) && inner.w > 8) return; /* being put away: as it was */ inner = { 0, 0, (float)size.w, (float)size.h }; if (!wnd) return; RECT f, c, r; POINT o{ 0, 0 }; if (FAILED(DwmGetWindowAttribute(wnd, DWMWA_EXTENDED_FRAME_BOUNDS, &f, sizeof f)) || !GetClientRect(wnd, &c) || !ClientToScreen(wnd, &o)) return;
+  // the picture of a maximized window begins where the window really does, a few points outside the screen, but is cut as if it began at the screen's edge: those few points are missing at its bottom
+  bool over = IsZoomed(wnd) && GetWindowRect(wnd, &r) && r.top < f.top && r.left < f.left; if (over) { f.top = r.top; f.left--; }
+  int x = o.x - f.left, y = o.y - f.top, w = c.right, h = c.bottom, more = over ? 40 : 2; if (x < 0 || y < 0 || w < 8 || h < 8 || x + w > size.w + more || y + h > size.h + more) return; inner = { (float)x, (float)y, (float)std::min(w, size.w - x), (float)std::min(h, size.h - y) };
+}
+// Which moment to look at. A game or a video that runs at our own pace gives its pictures a little early or late, because the screen only changes every
+// few milliseconds. Taking "the newest" then doubles one picture and loses the next, again and again (up to a third of them: measured). So it is learned
+// in which part of our step its pictures come, and the recording looks at the middle of the part where none do. Pictures all over: simply the newest.
+void WindowCap::learn(int64_t at) { double x = std::fmod((double)(at - due) / every, 1.); if (x < 0) x += 1; for (auto& w : when) w *= 1 - 1 / 64.f; when[std::min(PARTS - 1, (int)(x * PARTS))] += 1; all = all * (1 - 1 / 64.f) + 1; }
+int64_t WindowCap::choose() {
+  if (!every || all < 12) return INT64_MAX; const int W = 9; /* a bit more than a third of the step */ auto sum = [&](int i) { float t = 0; for (int k = 0; k < W; k++) t += when[(i + k) % PARTS]; return t / all; };
+  int best = 0; float least = 9; for (int i = 0; i < PARTS; i++) { float t = sum(i) + 0.0001f * i; if (t < least) { least = t; best = i; } } if (gap < 0 || sum(gap) > least + 0.08f) gap = least < 0.14f ? best : -1; if (gap < 0) return INT64_MAX;
+  double x = (gap + W * 0.6) / PARTS; x -= std::ceil(x); return due + (int64_t)(x * every); // somewhere in the step that just ended
 }
 bool WindowCap::tick() {
-  if (!ok) return false; Com<ICapFrame> f, last; for (int i = 0; i < 4; i++) { if (FAILED(pool->TryGetNextFrame(f.put()))) { ok = false; return false; } if (!f) break; last = std::move(f); }
-  if (!last) { if (wnd && !IsWindow(wnd)) ok = false; return false; }
+  if (!ok) return false; Com<ICapFrame> last; for (int i = 0; i < 5; i++) { Got n; if (FAILED(pool->TryGetNextFrame(n.f.put()))) { ok = false; return false; } if (!n.f) break; n.at = 0; n.f->get_SystemRelativeTime(&n.at); if (every) { learn(n.at + 20000); } got.push_back(std::move(n)); }
+  if (got.empty()) { if (wnd && !IsWindow(wnd)) ok = false; return false; }
+  int64_t upto = choose(); size_t pick = got.size(); for (size_t i = 0; i < got.size(); i++) if (got[i].at <= upto) pick = i; if (pick == got.size()) { if (got.size() < 3) return false; /* its turn is the next step */ pick = 0; } last = std::move(got[pick].f); got.erase(got.begin(), got.begin() + pick + 1);
   SizeI cs{}; last->get_ContentSize(&cs); Com<ID3DSurfaceRt> su; Com<IDxgiAccessRt> ac; Com<ID3D11Texture2D> t; if (FAILED(last->get_Surface(su.put())) || FAILED(su.as(ac)) || FAILED(ac->GetInterface(__uuidof(ID3D11Texture2D), t.putv()))) return false;
   D3D11_TEXTURE2D_DESC d; t->GetDesc(&d); im.set(*g, d.Width, d.Height, d.Format); im.white = white; if (!im.tex) return false; g->ctx->CopyResource(im.tex.get(), t.get()); lastNew = now100(); frames++;
   bool resized = cs.w != size.w || cs.h != size.h; SizeI use{ std::min(cs.w, (int32_t)d.Width), std::min(cs.h, (int32_t)d.Height) }; size = use; crop();
-  if (resized && cs.w > 0 && cs.h > 0) { size = cs; last.reset(); if (FAILED(pool->Recreate(rt.get(), fmt, 3, cs))) ok = false; } return true;
+  if (resized && cs.w > 0 && cs.h > 0) { size = cs; last.reset(); got.clear(); if (FAILED(pool->Recreate(rt.get(), fmt, 4, cs))) ok = false; } return true;
 }
 
 // ---------------- cameras and capture cards ----------------
