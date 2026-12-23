@@ -1444,7 +1444,7 @@ export async function social(req, env, url, ctx) {
     const warm = warmGames(env, 6).catch(() => {});
     if (ctx && ctx.waitUntil) ctx.waitUntil(warm); else await warm;
     const followed = uid ? ((await env.DB.prepare('SELECT game FROM game_follows WHERE uid = ?').bind(uid).all()).results || []).map((x) => x.game) : [];
-    return J({ games: await gameRow(env, origin), followed });
+    return J({ games: await gameRow(env, origin, visOk(uid) + hideU(uid, 'p.uid')), followed });
   }
   // a game's page: its art, how many clips / players / followers, the best clips of the week
   if (p === '/api/s/game') {
@@ -1453,7 +1453,7 @@ export async function social(req, env, url, ctx) {
     const lk = mineCols(uid);
     const week = now() - 7 * 864e5;
     const [st, fo, me, top, tk] = await Promise.all([
-      env.DB.prepare(`SELECT COUNT(*) n, COUNT(DISTINCT p.uid) players, COALESCE(SUM(p.created > ?), 0) wk, COALESCE(SUM(p.views), 0) views FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${PUB} AND p.game = ?`).bind(week, gname).first(),
+      env.DB.prepare(`SELECT COUNT(*) n, COUNT(DISTINCT p.uid) players, COALESCE(SUM(p.created > ?), 0) wk, COALESCE(SUM(p.views), 0) views FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.game = ?`).bind(week, gname).first(),
       env.DB.prepare('SELECT COUNT(*) n FROM game_follows WHERE game = ?').bind(gname).first(),
       uid ? env.DB.prepare('SELECT 1 x FROM game_follows WHERE uid = ? AND game = ?').bind(uid, gname).first() : null,
       env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)} AND p.game = ? AND p.created > ? ${hideU(uid, 'p.uid')} ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 12`).bind(gname, week).all(),

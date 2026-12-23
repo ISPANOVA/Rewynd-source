@@ -211,15 +211,16 @@ export async function warmGames(env, max = 6, extra = []) {
   return n;
 }
 
-/** The games row: only games someone has posted a clip of (most clips first), each with its picture. */
-export async function gameRow(env, origin) {
+/** The games row: only games someone has posted a clip of (most clips first), each with its picture.
+ *  see: which clips this visitor may see. 1.4.8: it was "public clips only", so a private account's games were missing even for itself and its followers */
+export async function gameRow(env, origin, see) {
   const meta = new Map(((await env.DB.prepare(`SELECT key, name, cover, logo, c1, c2, text FROM ${T} WHERE ok = 1`).all()).results || []).map((r) => [r.key, r]));
-  const posted = ((await env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT tkey FROM posts q WHERE q.game = p.game AND COALESCE(q.vis, 'public') = 'public' AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND COALESCE(p.vis, 'public') = 'public' AND COALESCE(u.banned, 0) = 0 GROUP BY p.game ORDER BY n DESC`).all()).results || []);
+  const posted = ((await env.DB.prepare(`SELECT p.game, COUNT(*) n, (SELECT tkey FROM posts q WHERE q.game = p.game AND COALESCE(q.vis, 'public') = 'public' AND q.tkey IS NOT NULL ORDER BY q.created DESC LIMIT 1) tkey, MAX(CASE WHEN COALESCE(p.vis, 'public') IN ('followers', 'private') AND p.tkey IS NOT NULL AND p.mkey != '' THEN p.tkey || '?k=' || p.mkey END) tkey2 FROM posts p JOIN users u ON u.id = p.uid WHERE p.game != '' AND ${see || "COALESCE(p.vis, 'public') = 'public'"} AND COALESCE(u.banned, 0) = 0 GROUP BY p.game ORDER BY n DESC`).all()).results || []);
   const out = [], seen = new Set();
   for (const p of posted) {
     const m = meta.get(gkey(p.game)); if (!m) continue;
     const k = gkey(m.name); if (seen.has(k)) continue; seen.add(k);
-    out.push(gameOut(origin, m, p.n, p.tkey));
+    out.push(gameOut(origin, m, p.n, p.tkey || p.tkey2));
   }
   return out;
 }
