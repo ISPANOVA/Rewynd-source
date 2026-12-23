@@ -1,0 +1,31 @@
+case screen
+cfg pics=1
+cfg pic.0=st_m0|screen|0|0|1920|1080|1920|1080||0
+cfg fps=60
+cfg kbps=16000
+cfg cursor=1
+cfg audio.game=system||1
+rec
+wait 2000
+run g recgame.exe border 7
+wait 3000
+stat border
+wait 6000
+stop
+join
+case win
+cfg pics=1
+cfg pic.0=st_m0|game|0|0|1920|1080|1920|1080||0
+cfg fps=60
+cfg kbps=16000
+cfg audio.game=apps|0|1
+cfg audio.app1=appsrc||1
+cfg game=Recorder test game:RecGame:recgame.exe
+rec
+wait 1000
+run g recgame.exe border 7
+wait 5000
+stat gameonly
+wait 4000
+stop
+join
