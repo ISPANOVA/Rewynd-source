@@ -70,14 +70,30 @@ function palFind(q) {
   return hits;
 }
 
-const PAL_GROUP = { game: ['ألعاب', 'Games'], act: ['أوامر', 'Actions'], page: ['صفحات', 'Pages'], set: ['إعدادات', 'Settings'], clip: ['لقطات', 'Clips'], more: ['', ''] };
+// players and games of the community, asked for a moment after the typing stops
+let palSeq = 0, palT = 0;
+function palOnline(v) {
+  const my = ++palSeq; clearTimeout(palT); if (v.trim().length < 2) return;
+  palT = setTimeout(async () => {
+    const r = await call('cm:api', 'GET', '/api/s/search?q=' + encodeURIComponent(v.trim())).catch(() => null); if (!r || my !== palSeq || !PAL.open) return;
+    const there = (f) => () => { go('home'); setTimeout(f, 200); };
+    const add = [...(r.users || []).slice(0, 6).map((u) => ({ k: 'user', ic: 'i-user', t: u.name || u.handle, sub: '@' + u.handle, art: avatarHtml(u, 30), run: there(() => cmProfile(u.handle)) })),
+      ...(r.games || []).slice(0, 4).map((g) => ({ k: 'cgame', ic: 'i-pad', t: g.name, art: gameArt(g, 'gi'), run: there(() => cmPickGame(g.name)) }))];
+    if (!add.length) return;
+    // under the best match and the pages, above the settings and clips; what is picked stays picked
+    const at = PAL.items.findIndex((x, i) => i > 0 && /^(set|clip|more)$/.test(x.k)), was = PAL.items[PAL.sel], n = PAL.items[0].k === 'more' ? 0 : at < 0 ? PAL.items.length : at;
+    PAL.items.splice(n, 0, ...add); PAL.sel = n === 0 ? 0 : Math.max(0, PAL.items.indexOf(was)); palDraw();
+  }, 220);
+}
+
+const PAL_GROUP = { user: ['لاعبون', 'Players'], cgame: ['ألعاب المجتمع', 'Community games'], game: ['ألعابي', 'My games'], act: ['أوامر', 'Actions'], page: ['صفحات', 'Pages'], set: ['إعدادات', 'Settings'], clip: ['لقطات', 'Clips'], more: ['', ''] };
 function palDraw() {
   const box = $('#pal'); if (!box) return;
   const list = $('.pal-l', box);
   let last = '', i = 0;
   list.innerHTML = PAL.items.map((it, k) => {
     const g = it.k !== last && PAL_GROUP[it.k][0] ? `<div class="pal-g">${PT(...PAL_GROUP[it.k])}</div>` : ''; last = it.k;
-    const art = it.thumb ? `<i class="pal-th" style="background-image:url('${esc(it.thumb)}')"></i>` : `<i class="pal-ic">${icon(it.ic)}</i>`;
+    const art = it.art ? `<i class="pal-ic pal-av">${it.art}</i>` : it.thumb ? `<i class="pal-th" style="background-image:url('${esc(it.thumb)}')"></i>` : `<i class="pal-ic">${icon(it.ic)}</i>`;
     return `${g}<button class="pal-it${k === PAL.sel ? ' on' : ''}${it.off ? ' off' : ''}" data-k="${k}">${art}<span class="pal-tx"><b dir="auto">${esc(it.t)}</b>${it.sub ? `<em dir="auto">${esc(it.sub)}</em>` : ''}</span>${it.hint ? `<kbd>${esc(it.hint)}</kbd>` : ''}</button>`;
   }).join('') || `<p class="pal-none">${PT('لا توجد نتائج', 'Nothing found')}</p>`;
   void i;
@@ -89,18 +105,18 @@ function palRun(k) {
   palClose();
   try { const r = it.run(); if (r && r.catch) r.catch((e) => flash(friendly(e.message || e))); } catch (e) { flash(friendly(e.message || e)); }
 }
-function palClose() { const b = $('#pal'); if (!b) return; PAL.open = false; b.classList.add('out'); setTimeout(() => b.remove(), 160); }
+function palClose() { const b = $('#pal'); if (!b) return; PAL.open = false; palSeq++; clearTimeout(palT); b.classList.add('out'); setTimeout(() => b.remove(), 160); }
 async function palOpen() {
   if (PAL.open) return palClose();
   if (!S.settings || document.getElementById('gate')) return;
   PAL.open = true; PAL.sel = 0;
   if (!S.clips || !S.clips.length) S.clips = await call('lib:list').catch(() => S.clips || []);
   const b = document.createElement('div'); b.id = 'pal';
-  b.innerHTML = `<div class="pal-box" role="dialog"><div class="pal-q">${icon('i-search')}<input type="text" dir="auto" autocomplete="off" spellcheck="false" placeholder="${esc(PT('اكتب أي شيء: لقطة، إعداد، أمر…', 'Type anything: a clip, a setting, an action…'))}"><kbd>Esc</kbd></div><div class="pal-l"></div>
+  b.innerHTML = `<div class="pal-box" role="dialog"><div class="pal-q">${icon('i-search')}<input type="text" dir="auto" autocomplete="off" spellcheck="false" placeholder="${esc(PT('ابحث عن لقطة، لاعب، لعبة، إعداد…', 'Find a clip, a player, a game, a setting…'))}"><kbd>Esc</kbd></div><div class="pal-l"></div>
     <div class="pal-f"><span><kbd>↑</kbd><kbd>↓</kbd> ${PT('تنقّل', 'move')}</span><span><kbd>Enter</kbd> ${PT('افتح', 'open')}</span><span class="grow"></span><span dir="ltr"><kbd>Ctrl</kbd><kbd>K</kbd></span></div></div>`;
   document.body.appendChild(b);
   const inp = $('input', b);
-  const refresh = () => { PAL.items = palFind(inp.value); PAL.sel = 0; palDraw(); };
+  const refresh = () => { PAL.items = palFind(inp.value); PAL.sel = 0; palDraw(); palOnline(inp.value); };
   inp.oninput = refresh;
   inp.onkeydown = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); PAL.sel = Math.min(PAL.items.length - 1, PAL.sel + 1); palDraw(); }

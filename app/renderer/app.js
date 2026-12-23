@@ -359,7 +359,7 @@ function renderStatus() {
   else txt.textContent = st.running ? mm(S.settings.bufferSeconds) : 'OFF';
   renderChips();
   if (st.screen != null && S.settings.monitors && S.settings.monitors[0] !== st.screen) S.settings.monitors = [st.screen]; // switched live (hotkey or tray)
-  const hk = JSON.stringify([st.running, !!st.recording, st.recording && st.recording.paused, st.encoder, (st.tracks || []).join(), S.settings.bufferSeconds, st.screen, st.screens]);
+  const hk = JSON.stringify([st.running, !!st.recording, st.recording && st.recording.paused, S.settings.bufferSeconds, st.screen, st.screens]);
   if (S.view === 'home' && hk !== S._homeKey) { S._homeKey = hk; renderHome(); }
 }
 const clock = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -369,11 +369,10 @@ function renderChips() {
   const el = $('#tb-chips'); if (!el || !S.settings) return;
   const st = S.status || {}, s = S.settings, HL = (ar, en) => (s.language === 'en' ? en : ar);
   const cls = st.recording ? 'rec' : st.running ? 'on' : '';
-  // 1.4.4: a quiet status like a game launcher's, then the keys to remember (no running clock)
-  const keys = (acc) => String(acc || '').split('+').filter(Boolean).map((k) => `<kbd>${esc(k.replace(/^Control$/i, 'Ctrl'))}</kbd>`).join('');
-  const hk = (s.hotkeys || []).slice(0, 1).filter((h) => h.accel).map((h) => `<span class="tbk" title="${esc(HL('احفظ آخر ', 'Save the last ') + durTxt(h.seconds))}">${keys(h.accel)}<i>${esc(HL('لقطة ', 'Clip ') + durTxt(h.seconds))}</i></span>`).join('');
-  const rk = s.recordHotkey ? `<span class="tbk">${keys(s.recordHotkey)}<i>${esc(HL('تسجيل طويل', 'Long recording'))}</i></span>` : '';
-  el.innerHTML = `<button class="tbs ${cls}" data-chip="toggle" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.recording ? 'i-rec' : 'i-pad')}<span class="lb" id="tb-st"></span><b class="num" id="tb-clock"></b></button>${hk}${rk}`;
+  // 1.4.8: on Home the recorder's own card says all this (state, keys, what is recorded), so the top bar shows it on the other pages only
+  const home = S.view === 'home', what = $('#tb-what'); el.hidden = home; if (what) what.hidden = home;
+  const fl = $('#tb-find span'); if (fl) fl.textContent = home ? HL('ابحث عن لاعب أو لعبة أو لقطة', 'Find a player, a game or a clip') : t('pal_btn');
+  el.innerHTML = `<button class="tbs ${cls}" data-chip="toggle" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.recording ? 'i-rec' : 'i-pad')}<span class="lb" id="tb-st"></span><b class="num" id="tb-clock"></b></button>`;
   const tick = () => {
     const c = $('#tb-clock'), l = $('#tb-st'); if (!c) return;
     if (st.recording) { l.textContent = t('st_rec'); c.textContent = clock((Date.now() - st.recording.since) / 1000); }
@@ -446,17 +445,11 @@ function vfmtNote() {
   if (w !== 'h264' && st.running && st.format && st.format !== w) return t('vf_nocard');
   return t('vf_d_' + w);
 }
+/** what does the encoding on this PC, in words */
+function encName(st) { const f = String((st || {}).encoder || ''); return !f ? '—' : (/nvenc/.test(f) ? 'NVIDIA NVENC' : /amf/.test(f) ? 'AMD AMF' : /qsv/.test(f) ? 'Intel QuickSync' : /x264/.test(f) ? 'CPU x264' : f) + (st.format === 'hevc' ? ' · HEVC' : st.format === 'av1' ? ' · AV1' : ''); }
 function renderHome(full) {
   const s = S.settings, st = S.status || {};
-  const ef = String(st.encoder || ''), enc = !ef ? '—' : (/nvenc/.test(ef) ? 'NVIDIA NVENC' : /amf/.test(ef) ? 'AMD AMF' : /qsv/.test(ef) ? 'Intel QuickSync' : /x264/.test(ef) ? 'CPU x264' : ef) + (st.format === 'hevc' ? ' · HEVC' : st.format === 'av1' ? ' · AV1' : '');
-  const tracks = st.tracks || [];
   const mode = s.captureMode || 'screen';
-  const spec = [
-    ['buf', t('buffer'), durTxt(s.bufferSeconds)],
-    ['enc', t('encoder'), enc],
-    ['scr', t('screens'), mode === 'screen' ? String(s.monitors.length) : '—'],
-    ['trk', t('tracks'), tracks.length ? t('hm_tracks_n').replace('{n}', tracks.length) : '—', tracks.join(' · ')],
-  ];
   const home = $('#view-home');
   let fresh = false;
   // 1.4.4: the community fills the page; the recorder is a compact card at the side (like a launcher's home)
@@ -483,7 +476,6 @@ function renderHome(full) {
         ${st.recording ? `<button class="btn sm ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
         <button class="btn sm ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
       </div>
-      <div class="hr4-spec">${spec.map(([k, l, v, tip]) => `<button data-spec="${k}" title="${esc(tip || t('hm_go'))}"><i>${l}</i><b>${esc(v)}</b></button>`).join('')}</div>
     </section>`;
   $$('[data-save]', home).forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
   $('#btn-buffer').onclick = async () => { const b = $('#btn-buffer'); b.disabled = true; S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); };
@@ -493,8 +485,6 @@ function renderHome(full) {
   $('#btn-shot').onclick = () => call('rec:screenshot').then(() => flash(t('saved'))).catch((e) => flash(e.message));
   $('#h-src').onclick = openSource;
   loadSrcPic();
-  const SPEC = { buf: [0, '#s-buf'], enc: [0, '#s-redetect, #s-fps'], scr: [0, '.monitors'], trk: [1, '#a-game'] };
-  $$('[data-spec]', home).forEach((b) => (b.onclick = () => { const [sec, sel] = SPEC[b.dataset.spec]; goSetting(sec, sel); }));
   // community.js loads after this file, so the first draw can come before it exists
   if (typeof renderCommunity === 'function' && (full || fresh || !$('#view-community').childElementCount)) return renderCommunity();
 }
@@ -725,24 +715,24 @@ function renameClip(c) {
 }
 
 /** small numbers on top of the library: this week, top game, space used / free */
-function statsHtml() {
-  const wk = Date.now() - 7 * 864e5, vids = S.clips.filter((c) => c.type === 'video');
-  const week = S.clips.filter((c) => c.created >= wk).length;
-  const by = {}; vids.forEach((c) => { if (c.game && !/^(Montage|Desktop)$/i.test(c.game)) by[c.game] = (by[c.game] || 0) + 1; });
-  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
-  const used = S.clips.reduce((a, c) => a + (c.size || 0), 0), dk = S.disk;
-  const low = dk && S.settings.diskWarnGB && dk.free < S.settings.diskWarnGB * 1024 ** 3;
-  // "1 clip", "2 clips" / «لقطة واحدة»، «لقطتان»، «3 لقطات»، «11 لقطة»
-  const en = S.settings.language === 'en';
-  const nClips = (n) => (en ? `${n} clip${n === 1 ? '' : 's'}` : n === 1 ? 'لقطة واحدة' : n === 2 ? 'لقطتان' : n <= 10 ? `${n} لقطات` : `${n} لقطة`);
-  const nFiles = (n) => (en ? `${n} file${n === 1 ? '' : 's'}` : n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? `${n} ملفات` : `${n} ملفًا`);
-  return `<div class="lstats">
-    <div class="ls"><i>${t('st_week')}</i><b>${week}</b></div>
-    <div class="ls"><i>${t('st_top')}</i><b>${top ? esc(top[0]) : '—'}</b>${top ? `<span>${nClips(top[1])}</span>` : ''}</div>
-    <div class="ls"><i>${t('st_used')}</i><b dir="ltr">${fmtSize(used)}</b><span>${nFiles(S.clips.length)}</span></div>
-    <div class="ls ${low ? 'low' : ''}"><i>${t('st_free')}</i><b dir="ltr">${dk ? fmtSize(dk.free) : '—'}</b>${dk ? `<div class="bar"><div style="width:${(100 - dk.free / dk.total * 100).toFixed(1)}%"></div></div>` : ''}
-      ${low ? `<button class="btn sm danger" id="ls-free">${t('free_space')}</button>` : ''}</div>
-  </div>`;
+/** 1.4.8: only when the drive is nearly full: how much is left, and the way to free some */
+function diskHtml() {
+  const d = S.disk, low = d && S.settings.diskWarnGB && d.free < S.settings.diskWarnGB * 1024 ** 3;
+  return `<div class="lib-low" id="lib-low" ${low ? '' : 'hidden'}>${low ? `<span>${LL('المساحة المتبقية على القرص', 'Space left on the drive')} <b class="num" dir="ltr">${fmtSize(d.free)}</b></span><button class="btn sm danger" id="ls-free">${t('free_space')}</button>` : ''}</div>`;
+}
+function diskDraw() { const e = $('#lib-low'); if (S.view !== 'library' || !e) return; e.outerHTML = diskHtml(); if ($('#ls-free')) $('#ls-free').onclick = freeSpaceDialog; }
+/** what the Library can do besides showing clips */
+function libMore(btn) {
+  if ($('#lib-menu')) return $('#lib-menu').remove();
+  const it = [['i-film', t('montage'), () => { S.selecting = true; S.picked = []; S.delSel = null; renderLibrary(); }], ['i-cloud', LL('سحابتي', 'My cloud'), () => cloudOpen()], ['i-dl', t('x_im_btn'), () => importFlow(false)], ['i-list', t('ss_list'), () => openSessions()], ['i-spark', t('rc_btn'), () => openRecap()]];
+  const m = document.createElement('div'); m.id = 'lib-menu'; m.className = 'pf-um lib-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = it.map(([ic, n], i) => `<button role="menuitem" data-lm="${i}">${ic === 'i-cloud' ? '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg>' : icon(ic)}<span>${n}</span></button>`).join('');
+  document.body.appendChild(m); btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth; m.style.top = r.bottom + 6 + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, document.dir === 'rtl' ? r.left : r.right - w)) + 'px';
+  const bye = () => { m.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', esc1, true); };
+  const out = (e) => { if (!m.contains(e.target) && !btn.contains(e.target)) bye(); }, esc1 = (e) => { if (e.key === 'Escape') { bye(); btn.focus(); } };
+  document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', esc1, true);
+  $$('[data-lm]', m).forEach((b) => (b.onclick = () => { bye(); it[Number(b.dataset.lm)][2](); })); $('button', m).focus();
 }
 function freeSpaceDialog() {
   const old = S.clips.filter((c) => !c.favorite).sort((a, b) => a.created - b.created);
@@ -795,20 +785,17 @@ function renderLibrary() {
     <div class="page-head lib-head"><div><h1>${t('lib_title')}</h1><div class="sub">${t('lib_sub')}</div></div>
       <div class="ph-acts">
         <button class="btn sm ${S.delSel ? 'brass' : 'ghost'}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
-        <button class="btn sm ${S.selecting ? 'brass' : 'ghost'}" id="lib-sel">${S.selecting ? t('cancel') : icon('i-film') + ' ' + t('montage')}</button>
-        <button class="btn sm ghost" id="lib-sess">${icon('i-list')} ${t('ss_list')}</button>
-        <button class="btn sm ghost lib-rcp" id="lib-recap">${icon('i-spark')} ${t('rc_btn')}</button>
-        <button class="btn sm ghost" id="lib-cloud"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg> ${S.settings.language === 'en' ? 'My cloud' : 'سحابتي'}</button>
-        <button class="btn sm ghost" id="lib-import" title="${t('x_im_title')}">${icon('i-dl')} ${t('x_im_btn')}</button>
+        ${S.selecting ? `<button class="btn sm brass" id="lib-sel">${t('cancel')}</button>` : ''}
+        <button class="btn sm ghost" id="lib-more" aria-haspopup="menu" aria-expanded="false">${LL('المزيد', 'More')} ${icon('i-chev')}</button>
         <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
       </div></div>
-    ${S.clips.length ? statsHtml() : ''}
+    ${S.clips.length ? diskHtml() : ''}
     <div class="toolbar lib-bar">
       <label class="lib-q">${icon('i-search')}<input type="text" id="lib-search" placeholder="${t('search')}" value="${esc(S.search)}"></label>
       <span class="grow"></span>
       <select id="lib-dur" title="${t('f_len')}">${['all', 'short', 'mid', 'long'].map((k) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${t('dur_' + k)}</option>`).join('')}</select>
       <select id="lib-sort" title="${t('f_sort')}">${['new', 'old', 'big', 'long'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t('sort_' + k)}</option>`).join('')}</select>
-      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' && S.libView !== 'compact' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'compact' ? 'on' : ''}" data-vm="compact" title="${t('vm_compact')}"><svg class="ic" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="4" width="4.5" height="4" rx="1"/><rect x="9.75" y="4" width="4.5" height="4" rx="1"/><rect x="16" y="4" width="4.5" height="4" rx="1"/><rect x="3.5" y="10" width="4.5" height="4" rx="1"/><rect x="9.75" y="10" width="4.5" height="4" rx="1"/><rect x="16" y="10" width="4.5" height="4" rx="1"/><rect x="3.5" y="16" width="4.5" height="4" rx="1"/><rect x="9.75" y="16" width="4.5" height="4" rx="1"/><rect x="16" y="16" width="4.5" height="4" rx="1"/></g></svg></button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
+      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
     </div>
     <div class="chips lib-chips">
       <span role="button" tabindex="0" class="chip ${S.filter === 'all' ? 'active' : ''}" data-f="all">${t('all_games')}</span>
@@ -831,7 +818,7 @@ function renderLibrary() {
       <label class="muted">${t('montage_tr')}</label><select id="mt-tr">${['fade', 'slide', 'zoom', 'black', 'none'].map((x) => `<option value="${x}">${t('tr_' + x)}</option>`).join('')}</select>
       <button class="btn brass" id="mt-go" ${S.picked.length < 2 ? 'disabled' : ''}>${t('montage_make')}</button>
       <div class="progress hidden" id="mt-prog" style="flex-basis:100%"><div></div></div></div>` : ''}
-    ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : S.libView === 'compact' ? 'as-compact' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
+    ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
       : emptyHtml('library')}`;
   $$('.chip[data-f]', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
   orgBind($('#view-library')); libSaving();
@@ -839,18 +826,15 @@ function renderLibrary() {
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $('#lib-folder').onclick = () => call('lib:openFolder');
-  $('#lib-import').onclick = () => importFlow(false);
-  $('#lib-sess').onclick = () => openSessions();
-  $('#lib-recap').onclick = () => openRecap();
-  $('#lib-cloud').onclick = () => cloudOpen(); // 1.3.11: the cloud page itself explains what it is (and Pro, when needed)
+  $('#lib-more').onclick = (e) => libMore(e.currentTarget);
   $('#lib-dur').onchange = (e) => { S.libDur = e.target.value; renderLibrary(); };
   $('#lib-sort').onchange = (e) => { S.libSort = e.target.value; renderLibrary(); };
   $$('[data-vm]').forEach((b) => (b.onclick = () => { S.libView = b.dataset.vm; try { localStorage.setItem('libView', S.libView); } catch {} renderLibrary(); }));
-  $('#lib-sel').onclick = () => { S.selecting = !S.selecting; S.picked = []; S.delSel = null; renderLibrary(); };
+  if ($('#lib-sel')) $('#lib-sel').onclick = () => { S.selecting = false; S.picked = []; renderLibrary(); };
   $('#lib-pick').onclick = () => { S.delSel = S.delSel ? null : new Set(); S.selecting = false; renderLibrary(); };
   if ($('#sel-all')) $('#sel-all').onclick = () => { $$('#view-library .clip').forEach((el) => S.delSel.add(el.dataset.file)); renderLibrary(); };
   if ($('#ls-free')) $('#ls-free').onclick = freeSpaceDialog;
-  if (!S._diskAt || Date.now() - S._diskAt > 60000) { S._diskAt = Date.now(); call('lib:disk').then((d) => { const was = JSON.stringify(S.disk); S.disk = d; const st = $('#view-library .lstats'); if (S.view === 'library' && JSON.stringify(d) !== was && st && S.clips.length) st.outerHTML = statsHtml(); }).catch(() => {}); }
+  if (!S._diskAt || Date.now() - S._diskAt > 60000) { S._diskAt = Date.now(); call('lib:disk').then((d) => { const was = JSON.stringify(S.disk); S.disk = d; if (JSON.stringify(d) !== was) diskDraw(); }).catch(() => {}); }
   $$('[data-bulk]').forEach((b) => (b.onclick = async () => {
     const files = [...S.delSel], kind = b.dataset.bulk;
     if (kind === 'org') return orgOpen(files.map((f) => S.clips.find((c) => c.file === f)).filter(Boolean));
@@ -1333,7 +1317,7 @@ async function renderSettings() {
   if (had) fetchDM(); // refreshed quietly for next time
   $('#view-settings').innerHTML = `
     <div class="page-head"><div><h1>${t('s_title')}</h1></div></div><div class="rule"></div>
-    <div class="card"><h2>${t('s_capture')}</h2><div id="pro-strip"></div>
+    <div class="card"><h2>${t('s_capture')}</h2>
       <div class="setting" style="display:block"><div class="txt"><b>${t('q_title')}</b><span>${t('q_d')}</span></div>
         <div class="qpre">${QPRE.map((q) => `<button class="qp ${q.match(s) ? 'on' : ''}" data-qp="${q.id}"><b>${t('q_' + q.id)}</b><span>${t('q_' + q.id + '_d')}</span><i class="num">${q.label}</i></button>`).join('')}</div></div>
       <div class="setting" style="display:block"><div class="txt"><b>${t('s_screens')}</b><span>${t('s_screens_d')}</span></div><div class="spacer"></div>
@@ -1347,6 +1331,7 @@ async function renderSettings() {
       ${setting(t('s_vfmt'), `<span id="vfmt-note">${vfmtNote()}</span>`, `<select id="s-vfmt">${['h264', 'hevc', 'av1'].map((k) => `<option value="${k}" ${(s.videoFormat || 'h264') === k ? 'selected' : ''} ${vfmtPlays(k) ? '' : 'disabled'}>${t('vf_' + k)}</option>`).join('')}</select>`)}
       ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, proTxt(x + ' Mbps'))).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
+      ${setting(t('encoder'), LL('يختاره Qumrh وحده حسب جهازك', 'Qumrh picks it by itself for your PC'), `<b class="num" id="s-enc" dir="ltr">${esc(encName(S.status))}</b>`)}
       ${setting(LL('احفظ أزرار اللعب مع المقاطع', 'Keep the game keys with clips'), LL('لتظهر على الفيديو في الإيديتور (لوحة المفاتيح والماوس ويد التحكم). ', 'To show them on the video in the editor (keyboard, mouse and controller). ') + EdKeys.privacy(), sw('s-keys', !!s.inputKeys))}
     </div>
     <div class="card"><h2>${t('s_audio')}</h2>
@@ -1406,7 +1391,6 @@ async function renderSettings() {
     <div class="card"><h2>${t('s_account')}</h2><div id="acct"></div></div>`;
   if (typeof renderAccount === 'function') renderAccount();
   groupSettings();
-  if (typeof proStrip === 'function') proStrip();
 
   // monitors
   $$('[data-prev]').forEach(async (ph) => { const u = await call('sys:screenPreview', Number(ph.dataset.prev), 640).catch(() => '') || await call('sys:monitorPreview', Number(ph.dataset.prev)).catch(() => ''); if (u) ph.outerHTML = `<img src="${u}">`; });
@@ -1572,17 +1556,24 @@ function stagger(root) {
 }
 const SUB = () => [
   ['grp', t('grp_rec')], ['hotkeys', t('nav_hotkeys'), 'i-key'], ['voice', t('nav_voice'), 'i-voice'],
-  ['set:0', t('s_capture'), 'i-cam'], ['set:1', t('s_audio'), 'i-voice'], ['set:8', t('s_pergame'), 'i-pad'], ['set:2', t('s_storage'), 'i-folder'],
-  ['set:4', t('s_facecam'), 'i-cam'], ['set:5', t('s_phone'), 'i-phone'],
-  ['grp', t('grp_app')], ['set:7', t('s_account'), 'i-user'], ['set:6', t('s_general'), 'i-gear'], ['about', t('nav_about'), 'i-info']];
+  ['set:0', t('s_capture'), 'i-cam'], ['set:1', t('s_audio'), 'i-voice'], ['set:2', t('s_storage'), 'i-folder'],
+  ['grp', t('grp_app')], ['set:7', t('s_account'), 'i-user'], ['set:6', t('s_general'), 'i-gear'], ['about', t('nav_about'), 'i-info'],
+  ['fold', LL('متقدم', 'Advanced')], ['set:8', t('s_pergame'), 'i-pad'], ['set:4', t('s_facecam'), 'i-cam'], ['set:5', t('s_phone'), 'i-phone']];
 const SET_ICON = ['i-cam', 'i-voice', 'i-folder', 'i-full', 'i-cam', 'i-phone', 'i-gear', 'i-user', 'i-pad'];
 function renderSub(view) {
   const on = ['settings', 'hotkeys', 'voice', 'about'].includes(view);
   document.body.classList.toggle('has-sub', on);
   if (!on) return;
   const cur = view === 'settings' ? 'set:' + (S.sec || 0) : view;
-  $('#sub').innerHTML = `<div class="sub-q">${icon('i-search')}<input type="text" id="set-q" placeholder="${t('set_search')}" value="${esc(S.setQ || '')}"></div>` + SUB().map(([k, l, ic]) => k === 'grp' ? `<div class="grp">${l}</div>` : `<div class="it ${k === cur ? 'on' : ''}" role="button" tabindex="0" ${k === cur ? 'aria-current="page"' : ''} data-sub="${k}"><svg aria-hidden="true"><use href="#${ic}"/></svg><span>${l}</span></div>`).join('')
+  $('#sub').innerHTML = `<div class="sub-q">${icon('i-search')}<input type="text" id="set-q" placeholder="${t('set_search')}" value="${esc(S.setQ || '')}"></div>` + (() => {
+    const item = ([k, l, ic]) => `<div class="it ${k === cur ? 'on' : ''}" role="button" tabindex="0" ${k === cur ? 'aria-current="page"' : ''} data-sub="${k}"><svg aria-hidden="true"><use href="#${ic}"/></svg><span>${l}</span></div>`;
+    // 1.4.8: what is set once (or never) waits under "Advanced"; it stays open while one of its pages is
+    const all = SUB(), f = all.findIndex(([k]) => k === 'fold'), more = all.slice(f + 1);
+    return all.slice(0, f).map((x) => (x[0] === 'grp' ? `<div class="grp">${x[1]}</div>` : item(x))).join('')
+      + `<details class="sub-more" ${S.subMore || more.some(([k]) => k === cur) ? 'open' : ''}><summary>${all[f][1]}<i></i></summary>${more.map(item).join('')}</details>`;
+  })()
     + `<div class="ver">Qumrh ${esc(S.version || '')}</div>`;
+  $('#sub .sub-more').ontoggle = (e) => { S.subMore = e.target.open; };
   const q = $('#set-q');
   q.oninput = async () => { S.setQ = q.value; if (S.view !== 'settings') { go('settings'); setTimeout(() => { const n = $('#set-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); setSearch(); }, 120); } else setSearch(); };
   $$('#sub [data-sub]').forEach((i) => (i.onclick = () => { S.setQ = ''; if ($('#set-q')) $('#set-q').value = ''; const k = i.dataset.sub; if (k.startsWith('set:')) { S.sec = Number(k.slice(4)); if (S.view === 'settings' && $('#view-settings .card')) { oneSection(); renderSub('settings'); $('#main').scrollTop = 0; pop($('#view-settings')); } else go('settings'); } else go(k); }));
@@ -1596,7 +1587,7 @@ function pop(root) {
 /** settings search: every matching row from every section, the rest hidden */
 // settings are shown in small labelled groups (what belongs together sits together); rarely touched ones fold away
 const SET_GROUPS = [
-  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor'], true]],
+  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor', '#s-enc'], true]],
   [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
   [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
   null, null, [['ph_can', ['#ph-ctl', '#ph-lib']]],
@@ -1740,7 +1731,7 @@ addEventListener('unhandledrejection', (e) => { try { call('sys:log', 'rejection
   window.smrh.on('settings-changed', async () => { S.settings = await call('settings:get'); renderStatus(); if (S.view === 'home' || (S.view === 'settings' && !document.activeElement?.matches('input,select'))) go(S.view); });
   // the recap after a game: its clips in the library
   window.smrh.on('open-library', async (d) => { if (d && d.view === 'settings') { S.sec = 0; go('settings'); return; } await refreshClips().catch(() => {}); S.filter = (d && d.game && (S.clips || []).some((c) => c.game === d.game)) ? d.game : 'all'; go('library'); });
-  window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); const st = $('#view-library .lstats'); if (S.view === 'library' && st) st.outerHTML = statsHtml(); });
+  window.smrh.on('disk-low', (d) => { S.disk = d; flash(t('disk_low'), 5000); diskDraw(); });
   window.smrh.on('update', (u) => { if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u); });
   window.smrh.on('log', (m) => console.log('[engine]', m));
   const u = await call('upd:get'); if (u && (u.mandatory || u.version !== S.settings.skipVersion)) showUpdate(u);

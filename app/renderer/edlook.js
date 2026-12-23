@@ -25,7 +25,6 @@ const lkSet = (L, k, v) => { if (k.includes('.')) { const [a, b] = k.split('.');
 
 const EdLook = {
   reset(ed) { ed.look = LK_DEF(); },
-  tabs() { return [['color', LK_ICONS.color, LL('الألوان', 'Color')], ['filt', LK_ICONS.filt, LL('الفلاتر', 'Filters')], ['vfx', LK_ICONS.vfx, LL('المؤثرات', 'Effects')], ['anim', LK_ICONS.anim, LL('الحركة', 'Animation')]]; },
   /** what goes to the export (null when nothing was changed) */
   out(ed) { const L = ed.look; if (!L) return null; return JSON.stringify(L) === JSON.stringify(LK_DEF()) ? null : JSON.parse(JSON.stringify(L)); },
   slider(k, label, min, max, step, val, unit = '') { return `<div class="lk-sl"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-elk="${k}"><input class="lk-num" type="number" min="${min}" max="${max}" step="${step}" value="${val}" data-elkn="${k}">${unit ? `<em>${unit}</em>` : ''}</div>`; },

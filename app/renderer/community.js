@@ -296,8 +296,7 @@ async function renderCommunity() {
   if (CM.tab === 'following') CM.tab = 'all';
   root.innerHTML = `
     ${CM.me ? '' : `<div class="hf-join"><div class="hf-join-t"><b>${cmT('gate_h')}</b><span>${cmT('gate_short')}</span></div><div class="cm-gate-btns row" id="hf-sso"></div></div>`}
-    <div class="hf-sec"><div class="hf-h"><h2>${cmT('games')}</h2><span class="grow"></span>
-      <div class="hf-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><input id="hf-q" placeholder="${cmT('search_ph')}" dir="auto" autocomplete="off"><div class="hf-res" id="hf-res" hidden></div></div></div><div class="hf-games" id="hf-games">${'<span class="hf-g sk"><i></i><b></b></span>'.repeat(7)}</div></div>
+    <div class="hf-sec" id="hf-games-sec" hidden><div class="hf-h"><h2>${cmT('games')}</h2></div><div class="hf-games" id="hf-games"></div></div>
     <div class="hf-sec" id="hf-friends-sec" hidden><div class="hf-h"><h2>${cmT('friends')}</h2></div><div class="hf-row" id="hf-friends"></div></div>
     <div class="hf-sec">
       <div class="hf-h"><h2 id="hf-title">${CM.game ? esc(CM.game) : cmT('public')}</h2>
@@ -310,26 +309,9 @@ async function renderCommunity() {
   $$('[data-cmtab]', root).forEach((b) => (b.onclick = () => { CM.tab = b.dataset.cmtab; $$('[data-cmtab]', root).forEach((x) => x.classList.toggle('on', x === b)); cmLoadFeed(); }));
   $('#cm-new', root).onclick = () => cmPickClip();
   if ($('#cm-drafts', root)) { $('#cm-drafts', root).onclick = () => cmDraftList(); cmDraftBadge(); }
-  cmBindSearch();
   cmLoadGames(); cmLoadFriends(); cmLoadFeed();
 }
 
-function cmBindSearch() {
-  const q = $('#hf-q'), res = $('#hf-res'); if (!q) return; let tm = null, seq = 0;
-  const hide = () => { res.hidden = true; };
-  q.oninput = () => { clearTimeout(tm); const v = q.value.trim(); if (!v) return hide(); tm = setTimeout(async () => {
-    const my = ++seq; let r; try { r = await call('cm:api', 'GET', '/api/s/search?q=' + encodeURIComponent(v)); } catch { return; } if (my !== seq) return;
-    res.hidden = false;
-    res.innerHTML = (r.games.length ? `<div class="hf-rh">${cmT('games')}</div>` + r.games.map((g) => `<button class="hf-ri" data-sg="${esc(g.name)}">${gameArt(g, 'gi')}<b dir="auto">${esc(g.name)}</b><em>${g.posts}</em></button>`).join('') : '')
-      + (r.users.length ? `<div class="hf-rh">${cmT('players')}</div>` + r.users.map((u) => `<button class="hf-ri" data-su="${esc(u.handle)}">${avatarHtml(u, 30)}<b>${nameHtml(u)}</b><em dir="ltr">@${esc(u.handle)}</em></button>`).join('') : '')
-      || `<p class="nt-empty">${cmT('no_results')}</p>`;
-    $$('[data-sg]', res).forEach((b) => (b.onclick = () => { hide(); q.value = ''; cmPickGame(b.dataset.sg); }));
-    $$('[data-su]', res).forEach((b) => (b.onclick = () => { hide(); cmProfile(b.dataset.su); }));
-  }, 220); };
-  q.onkeydown = (e) => { if (e.key === 'Escape') { q.value = ''; hide(); } };
-  q.onblur = () => setTimeout(hide, 180);
-  q.onfocus = () => { if (q.value.trim() && res.innerHTML) res.hidden = false; };
-}
 function cmPickGame(name) {
   if (name) return cmGamePage(name);
   CM.game = ''; 
@@ -356,10 +338,11 @@ function cmDrawGames(el, r) {
   const games = r.games || [], fol = r.followed || [];
   if (!el.isConnected) return;
   CM.followedGames = new Set(fol);
+  const sec = $('#hf-games-sec'); if (sec) sec.hidden = games.length < 5; // 1.4.8: a row of one or two games is only noise
+  if (games.length < 5) return;
   const all = `<button class="hf-g on" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
   // each game: its cover art (from the server, checked to be a real game), its proper name; every circle the same size
-  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('')
-    + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
+  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('');
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
   // arrows to move along the row (like a store shelf)
   let wrap = el.parentElement;

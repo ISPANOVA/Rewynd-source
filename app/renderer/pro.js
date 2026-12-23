@@ -50,25 +50,12 @@ function proMarkOpen(tier, since, mine) {
 const gemHtml = (tier, cls = '') => `<span class="pgem t-${tier} ${cls}">${proMark(tier)}</span>`;
 const myTier = () => proTierOf({ proSince: (S.pro && S.pro.since) || 0, proTier: (S.pro && S.pro.tier) || '' });
 
-/** The Pro panel at the top of Settings › Capture: one quiet line, and every perk as a small chip (🔒 or ✓). */
-function proStrip() {
-  const el = $('#pro-strip'); if (!el) return;
-  const s = S.pro || {}, on = !!s.active;
-  el.className = 'pst' + (on ? ' on' : '');
-  el.innerHTML = `<div class="pst-h">${gemHtml(on ? myTier() : 'clip', 'lg')}<div class="pst-t"><b>Qumrh Pro</b><span>${on ? PL(`مفعّل ${proUntil(s)} · كل ما يلي مفتوح لك`, `On ${proUntil(s)} · everything below is yours`)
-      : s.off ? PL('Pro متوقف على حسابك', 'Pro is switched off for your account') : PL('الميزات المقفلة تُفتح مع Pro', 'The locked extras open with Pro')}</span></div>
-    <button class="btn sm ${on ? 'ghost' : 'brass'}" id="ps-go">${on ? PL('اشتراكي', 'My plan') : PL('تعرّف على Pro', 'See Pro')}</button></div>
-    <div class="pst-c">${PRO_PERKS().map(([k, , sh, d]) => `<button type="button" class="pst-p ${on ? 'open' : ''}" data-pk="${k}" title="${esc(d)}"><i>${PRO_IC[k]}</i><span>${esc(sh)}</span><u>${on ? TICK : LOCK}</u></button>`).join('')}</div>`;
-  $('#ps-go', el).onclick = () => proOpen();
-  $$('[data-pk]', el).forEach((b) => (b.onclick = () => (b.dataset.pk === 'cloud' ? cloudOpen() : proOpen(on ? undefined : b.dataset.pk))));
-}
 async function proLoad(force) { try { const seen = S.pro && S.pro.lastSeen; S.pro = await call('pro:state', !!force); if (seen) S.pro.lastSeen = seen; } catch { S.pro = S.pro || { active: false }; } proChip(); return S.pro; }
 /** The mark in the top bar: "✦ Pro" to get it, the gem + Pro once you have it. Opens at once. */
 function proChip() {
   let b = $('#tb-pro');
   if (!b) { const me = $('#tb-me'); if (!me) return; b = document.createElement('button'); b.id = 'tb-pro'; b.type = 'button'; me.parentNode.insertBefore(b, me); b.onclick = () => proOpen(); }
   const on = !!(S.pro && S.pro.active);
-  proStrip();
   b.className = 'tb-pro' + (on ? ' on' : '');
   b.innerHTML = on ? `${gemHtml(myTier())}<span>Pro</span>` : `<svg class="tbp-sp" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 5-9 11L3 9z"/></svg><span>${PL('احصل على Pro', 'Get Pro')}</span>`; // 1.4.1: says what it does when Pro is off
   b.title = on ? `Qumrh Pro · ${tierName(myTier())}` : PL('تعرّف على Qumrh Pro', 'Get Qumrh Pro');

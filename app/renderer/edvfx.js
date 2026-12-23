@@ -14,10 +14,6 @@ let vxId = 0;
 
 const EdVfx = {
   reset(ed) { ed.tfx = []; ed.trans = []; ed.music = []; ed.append = []; ed.appendTr = 'fade'; this.stopMusic(); },
-  tabsLeft(ed) {
-    return [['lib', VX_ICONS.lib, LL('المكتبة', 'Library')], ['ovl', ED_ICONS.text, LL('نص', 'Text')], ['elm', VX_ICONS.elm, LL('عناصر', 'Elements')], ['fx', ED_ICONS.fx, t('tab_fx')],
-      ['tr', VX_ICONS.tr, LL('انتقالات', 'Transitions')], ['snd', VX_ICONS.snd, LL('أصوات', 'Sounds')]];
-  },
   panes(ed) {
     const p = (k, html) => `<div class="ed2-pane ${ed.tab === k ? '' : 'hidden'}" data-pane="${k}">${html}</div>`;
     return p('lib', '<div id="ed-lib"></div>') + p('elm', '<div id="ed-elm-side"></div>') + p('tr', '<div id="ed-trans"></div>') + p('snd', '<div id="ed-snd"></div>');

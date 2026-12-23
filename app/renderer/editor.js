@@ -106,11 +106,11 @@ const Editor = {
     }
     const c = this.clip, inf = this.info, sep = this.separate();
     // left: things you add to the clip · right: the clip's own settings · the panel between them shows the one picked
-    const left = [...EdVfx.tabsLeft(this), ['caps', ED_ICONS.caps, t('tab_caps')], EdKeys.tab(), ['vertical', ED_ICONS.vert, t('tab_vertical')]]; // 1.4.4: Library, Text, Elements, VFX, Transitions, Audio
-    const right = [['gen', ED_ICONS.gen, t('ed_general')], ['audio', ED_ICONS.mix, t('tab_audio')], ...EdLook.tabs(), ['out', ED_ICONS.save, t('tab_out')]]; // 1.4.4: Color, Filters, Effects, Animation
-    const label = Object.fromEntries([...left, ...right].map(([k, , l]) => [k, l]));
-    if (!label[this.tab]) this.tab = 'gen';
-    const railBtn = ([k, ic, lb]) => `<button data-tab="${k}" class="${this.tab === k && this.panel !== false ? 'on' : ''}" title="${esc(lb)}"><i>${ic}</i><span>${lb}</span></button>`;
+    // 1.4.8: seven tools instead of fifteen. Each opens one panel; what belongs together sits in it side by side (data-tab)
+    const GR = this.groups(), side = (x) => GR.filter((g) => g.side === x), grpOf = (k) => GR.find((g) => g.tabs.some(([q]) => q === k));
+    if (!grpOf(this.tab) || this.hideTab(this.tab)) this.tab = 'gen';
+    const cur = grpOf(this.tab);
+    const railBtn = (g) => `<button data-grp="${g.k}" class="${g === cur && this.panel !== false ? 'on' : ''} ${g.tabs.every(([k]) => this.hideTab(k)) ? 'hidden' : ''}" title="${esc(g.n)}"><i>${g.ic}</i><span>${g.n}</span></button>`;
     const lanes = sep ? inf.tracks.map((n, i) => i).filter((i) => i > 0 && !((inf.trackFiles[i] || {}).silent && !/^Micro(phone)?$|Game|^Mix/i.test(inf.tracks[i] || ''))) : inf.tracks.length ? [0] : [];
     root.innerHTML = `
       <div class="ed3-top">
@@ -118,14 +118,14 @@ const Editor = {
         <div class="ed-ht"><div class="ed3-name" dir="auto" title="${esc(c.name)}">${icon('i-edit')}<b>${esc(c.name.replace(/\.mp4$/i, ''))}</b></div></div>
         <span class="grow"></span>
         <button class="btn sm ed-style" id="ed-style" title="${LL('انسخ شكل هذا التعديل على فيديوهات أخرى', 'Copy this edit’s style onto other videos')}">${icon('i-copy')} ${LL('الشكل', 'Style')}</button>
-        <select class="ed3-orient" id="ed-orient" title="${t('ed_vertical')}"><option value="none" ${this.vmode === 'none' ? 'selected' : ''}>${t('ed_land')}</option><option value="v" ${this.vmode !== 'none' ? 'selected' : ''}>${t('ed_vert_short')}</option></select>
+        <select class="ed3-orient" id="ed-orient" title="${t('ed_vertical')}">${this.shapes().map(([k, n]) => `<option value="${k}" ${this.vmode === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <span class="grow"></span>
         <span class="ed-meta num" dir="ltr">${inf.width || '?'}×${inf.height || '?'} · ${Math.round(inf.fps)} fps</span>
         <button class="btn brass ed-savetop" id="ed-save">${icon('i-dl')} ${t('ed_render')}</button>
       </div>
       <div class="ed-bin hidden" id="ed-bin"></div>
       <div class="ed2 ed3 ${this.panel === false ? 'nopanel' : ''}" id="ed3">
-        <nav class="ed3-rail l">${left.map(railBtn).join('')}</nav>
+        <nav class="ed3-rail l">${side('l').map(railBtn).join('')}</nav>
         <div class="ed3-view ed2-view" id="ed-viewbox">
           <div class="stage" id="ed-stage">
             <video id="ed-video" src="${esc(c.url)}" preload="auto"></video>
@@ -138,7 +138,8 @@ const Editor = {
           </div>
         </div>
         <aside class="ed3-panel ed2-side ed-tools">
-          <div class="ed3-ph"><b id="ed-ptitle">${esc(label[this.tab])}</b><button class="ed3-px" id="ed-pclose" title="${t('ed_panel_x')}">✕</button></div>
+          <div class="ed3-ph"><b id="ed-ptitle">${esc(cur.n)}</b><button class="ed3-px" id="ed-pclose" title="${t('ed_panel_x')}">✕</button></div>
+          ${GR.map((g) => `<div class="ed3-sub ${g === cur ? '' : 'hidden'} ${g.tabs.length < 2 ? 'one' : ''}" data-edsub="${g.k}" role="tablist">${g.tabs.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" class="${k === this.tab ? 'on' : ''} ${this.hideTab(k) ? 'hidden' : ''}">${n}</button>`).join('')}</div>`).join('')}
           <div class="ed2-acc">
             <div class="ed2-pane ${this.tab === 'gen' ? '' : 'hidden'}" data-pane="gen">
               <div id="lk-gen">${EdLook.genHtml(this)}</div>
@@ -162,8 +163,7 @@ const Editor = {
             <div class="ed2-pane ${this.tab === 'ovl' ? '' : 'hidden'}" data-pane="ovl"><div id="ed-ovl-side"></div></div>
             ${EdVfx.panes(this)}
             <div class="ed2-pane ${this.tab === 'vertical' ? '' : 'hidden'}" data-pane="vertical">
-              <h3>${t('ed_vertical')}</h3>
-              <select id="ed-vmode" style="width:100%">${['none', 'center', 'blur', 'cam'].map((m) => `<option value="${m}" ${this.vmode === m ? 'selected' : ''}>${t('v_' + m)}</option>`).join('')}</select>
+              <select id="ed-vmode" class="hidden">${['none', 'center', 'blur', 'cam'].map((m) => `<option value="${m}" ${this.vmode === m ? 'selected' : ''}>${t('v_' + m)}</option>`).join('')}</select>
               <div class="item ${this.vmode === 'cam' ? '' : 'hidden'}" id="ed-camopts" style="margin-top:8px"><span class="muted">${t('s_cam_corner')}</span>
                 <select id="ed-camc">${['br', 'bl', 'tr', 'tl'].map((k) => `<option value="${k}" ${this.camCorner === k ? 'selected' : ''}>${t('c_' + k)}</option>`).join('')}</select>
                 <select id="ed-cams">${[16, 20, 24, 30, 36].map((x) => `<option value="${x}" ${this.camSize === x ? 'selected' : ''}>${x}%</option>`).join('')}</select></div>
@@ -192,7 +192,7 @@ const Editor = {
           </div>
           <div class="ed2-foot"><div class="progress hidden" id="ed-prog"><div></div></div><div class="hint" id="ed-msg" style="margin:0"></div></div>
         </aside>
-        <nav class="ed3-rail r">${right.map(railBtn).join('')}</nav>
+        <nav class="ed3-rail r">${side('r').map(railBtn).join('')}</nav>
       </div>
       <div class="ed3-bar transport" dir="ltr">
         <div class="ed3-bl">
@@ -309,16 +309,17 @@ const Editor = {
     $$('[data-mute]').forEach((b) => (b.onclick = () => { const i = Number(b.dataset.mute); this.muted[i] = !this.muted[i]; b.classList.toggle('on', this.muted[i]); b.innerHTML = this.muted[i] ? icon('i-mute') : icon('i-sound'); const row = b.closest('.lane'); if (row) row.classList.toggle('off', this.muted[i]); applyVol(); }));
     // tabs: one group of tools at a time
     // the rails: a tool opens its panel; the same tool again (or ✕) folds the panel away and the video gets the room
-    const showPanel = (open) => { this.panel = open; $('#ed3').classList.toggle('nopanel', !open); $$('[data-tab]').forEach((x) => x.classList.toggle('on', open && x.dataset.tab === this.tab)); requestAnimationFrame(edFit); };
-    $$('[data-tab]').forEach((b) => (b.onclick = () => {
-      if (this.tab === b.dataset.tab && this.panel !== false) return showPanel(false);
-      this.tab = b.dataset.tab; $$('[data-pane]').forEach((x) => x.classList.toggle('hidden', x.dataset.pane !== this.tab));
-      const ttl = $('#ed-ptitle'); if (ttl) ttl.textContent = (b.querySelector('span') || b).textContent; showPanel(true);
+    const GR = this.groups(), grpOf = (k) => GR.find((g) => g.tabs.some(([q]) => q === k));
+    const showPanel = (open) => { this.panel = open; $('#ed3').classList.toggle('nopanel', !open); this.paintTabs(); requestAnimationFrame(edFit); };
+    $$('[data-tab]').forEach((b) => (b.onclick = () => { this.tab = b.dataset.tab; this.lastTab = { ...this.lastTab, [grpOf(this.tab).k]: this.tab }; showPanel(true); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }));
+    $$('[data-grp]').forEach((b) => (b.onclick = () => {
+      const g = GR.find((x) => x.k === b.dataset.grp); if (g === grpOf(this.tab) && this.panel !== false) return showPanel(false);
+      const free = g.tabs.map(([k]) => k).filter((k) => !this.hideTab(k)), last = (this.lastTab || {})[g.k]; $(`[data-tab="${free.includes(last) ? last : free[0]}"]`).click();
     }));
     $('#ed-pclose').onclick = () => showPanel(false);
     $$('[data-ps]').forEach((b) => (b.onclick = () => { const sp = $('#ed-speed'); sp.value = b.dataset.ps; sp.dispatchEvent(new Event('change')); $$('[data-ps]').forEach((x) => x.classList.toggle('on', x === b)); }));
-    // the orientation at the top is the same choice as the Vertical panel (landscape, or 9:16 in the way picked there)
-    $('#ed-orient').onchange = (e) => { const vm = $('#ed-vmode'); if (!vm) return; vm.value = e.target.value === 'none' ? 'none' : (this.vmode !== 'none' ? this.vmode : 'center'); vm.dispatchEvent(new Event('change')); };
+    // the shape of the picture is picked at the top; a vertical one gets its own settings next to the picture's
+    $('#ed-orient').onchange = (e) => { const vm = $('#ed-vmode'); if (!vm) return; vm.value = e.target.value; vm.dispatchEvent(new Event('change')); if (!this.hideTab('vertical')) $('[data-tab="vertical"]').click(); };
     // drag a sound's block left / right to move it in time (double-click puts it back)
     const offLabel = (i) => { const o = this.offs[i] || 0, el = $(`[data-off="${i}"]`), ab = $(`[data-ab="${i}"]`); if (el) el.textContent = o ? `${o > 0 ? '+' : ''}${o.toFixed(2)}s` : ''; if (ab) { ab.style.left = (o / this.end0() * 100).toFixed(3) + '%'; ab.classList.toggle('moved', !!o); } };
     $$('.ablock:not(.fixed)').forEach((ab) => {
@@ -617,7 +618,7 @@ const Editor = {
 
   // ---------------- tools: vertical, slow part, text, blur, captions ----------------
   bindTools(v) {
-    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; this.placeFrames(); EdVfx.drawTrack(this); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode === 'none' ? 'none' : 'v'; };
+    $('#ed-vmode').onchange = (e) => { this.vmode = e.target.value; this.placeFrames(); EdVfx.drawTrack(this); $('#ed-camopts').classList.toggle('hidden', this.vmode !== 'cam'); const o = $('#ed-orient'); if (o) o.value = this.vmode; if (this.tab === 'vertical' && this.hideTab('vertical')) this.tab = 'gen'; this.paintTabs(); };
     $('#ed-camc').onchange = (e) => (this.camCorner = e.target.value);
     $('#ed-cams').onchange = (e) => (this.camSize = Number(e.target.value));
     const sel = () => ({ start: this.start, end: this.end });
@@ -729,6 +730,33 @@ const Editor = {
     setTimeout(() => document.addEventListener('mousedown', close, true));
     m.querySelectorAll('[data-pre]').forEach((b) => (b.onclick = () => { this.preset = b.dataset.pre; m.querySelectorAll('[data-pre]').forEach((x) => x.classList.toggle('on', x === b)); }));
     m.querySelectorAll('[data-sm]').forEach((b) => (b.onclick = () => { m.remove(); document.removeEventListener('mousedown', close, true); this.export(b.dataset.sm === 'replace'); }));
+  },
+
+  // the tools: what is added to the video on the first side, how the video itself looks on the other
+  groups() {
+    const caps = t('tab_caps');
+    return [
+      { k: 'text', side: 'l', ic: ED_ICONS.text, n: LL('نص وعناصر', 'Text & stickers'), tabs: [['ovl', LL('نص', 'Text')], ['elm', LL('عناصر', 'Stickers')]] },
+      { k: 'sound', side: 'l', ic: VX_ICONS.snd, n: LL('الأصوات', 'Sound'), tabs: [['snd', LL('لوحة الأصوات', 'Sound board')], ['audio', LL('مستوى الصوت', 'Volume')]] },
+      { k: 'caps', side: 'l', ic: ED_ICONS.caps, n: caps, tabs: [['caps', caps]] },
+      { k: 'clips', side: 'l', ic: VX_ICONS.lib, n: LL('مقاطع', 'Clips'), tabs: [['lib', LL('أضف مقطعًا', 'Add a clip')], ['tr', LL('الانتقالات', 'Transitions')]] },
+      { k: 'keys', side: 'r', ic: EdKeys.tab()[1], n: EdKeys.tab()[2], tabs: [['keys', EdKeys.tab()[2]]] },
+      { k: 'pic', side: 'r', ic: ED_ICONS.gen, n: LL('الصورة', 'Picture'), tabs: [['gen', t('ed_general')], ['color', LL('الألوان', 'Colours')], ['vertical', LL('الطولي', 'Vertical')]] },
+      { k: 'fx', side: 'r', ic: LK_ICONS.vfx, n: LL('المؤثرات', 'Effects'), tabs: [['fx', LL('لحظة', 'Moment')], ['filt', LL('الفلاتر', 'Filters')], ['vfx', LL('كل الفيديو', 'Whole clip')], ['anim', LL('بداية ونهاية', 'Start/end')]] },
+      { k: 'share', side: 'r', ic: icon('i-share'), n: t('share'), tabs: [['out', t('share')]] },
+    ];
+  },
+  /** tools that make no sense for this clip are not shown */
+  hideTab(k) { return (k === 'keys' && !(this.keys || (this.clip && this.clip.keys))) || (k === 'vertical' && !/^(center|cam)$/.test(this.vmode)); },
+  shapes() { return [['none', t('ed_land')], ['center', LL('طولي · قص', 'Vertical · crop')], ['blur', LL('طولي · خلفية ضبابية', 'Vertical · blurred sides')], ['cam', LL('طولي · الكاميرا فوق', 'Vertical · camera on top')]]; },
+  /** which tool is open */
+  paintTabs() {
+    const g = this.groups().find((x) => x.tabs.some(([k]) => k === this.tab)), open = this.panel !== false; if (!g || !$('#ed3')) return;
+    $$('[data-pane]').forEach((x) => x.classList.toggle('hidden', x.dataset.pane !== this.tab));
+    $$('.ed3-sub [data-tab]').forEach((x) => { x.classList.toggle('on', x.dataset.tab === this.tab); x.classList.toggle('hidden', this.hideTab(x.dataset.tab)); });
+    $$('[data-edsub]').forEach((x) => x.classList.toggle('hidden', x.dataset.edsub !== g.k));
+    $$('[data-grp]').forEach((x) => { const q = this.groups().find((z) => z.k === x.dataset.grp); x.classList.toggle('on', open && q.k === g.k); x.classList.toggle('hidden', q.tabs.every(([k]) => this.hideTab(k))); });
+    const ttl = $('#ed-ptitle'); if (ttl) ttl.textContent = g.n;
   },
 
   /** everything the export needs to know about this edit (also asked for clips that are not open: edstyle.js) */
