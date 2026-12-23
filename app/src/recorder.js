@@ -70,7 +70,7 @@ function bufDir(s) {
 
 const pro = require('./pro');
 // which graphics card family an encoder id belongs to, and the ids for each format
-const encFamily = (id) => { const x = String(id || ''); return /nvenc/.test(x) ? 'nvenc' : /amf/.test(x) ? 'amf' : /qsv/.test(x) ? 'qsv' : /x264/.test(x) ? 'x264' : ''; };
+const encFamily = (id) => { const x = String(id || ''); return /nvenc/.test(x) ? 'nvenc' : /amf/.test(x) ? 'amf' : /qsv/.test(x) ? 'qsv' : /x264|_cpu_/.test(x) ? 'x264' : ''; };
 const FMT_IDS = { hevc: { nvenc: 'obs_nvenc_hevc_tex', amf: 'h265_texture_amf', qsv: 'obs_qsv11_hevc' }, av1: { nvenc: 'obs_nvenc_av1_tex', amf: 'av1_texture_amf', qsv: 'obs_qsv11_av1' } };
 const FMT_RATE = { hevc: 0.65, av1: 0.55 }; // the same picture quality needs less data: clips come out that much smaller
 
@@ -335,7 +335,10 @@ class Recorder extends EventEmitter {
     return s.engine !== 'ffmpeg' && !this.obsFailed && bin.has(bin.obsHost()) && (monitors.length === 1 || s.captureMode === 'window' || s.captureMode === 'game' || s.captureMode === 'device');
   }
 
+  /** Qumrh's own capture engine: when it is turned on and there; it steps back for the libobs one until Qumrh is opened again if it stops twice */
+  ownWanted(s) { return !!s.ownEngine && !this.ownFailed && bin.has(bin.ownHost()); }
   async startObs(s, monitors, audioInputs) {
+    const own = this.own = this.ownWanted(s);
     const all = this.displays();
     const disp = (m) => all[m] || all[0];
     const outSize = (w, h) => { const oh = s.resolution === 'native' ? h : Math.min(h, Number(s.resolution) || h); return [Math.round(w * oh / h / 2) * 2, oh]; };
@@ -362,7 +365,7 @@ class Recorder extends EventEmitter {
       `appstart=${APP_T0}`, ...(mode === 'game' && this.gameWin ? [`game=${String(this.gameWin).replace(/[\r\n]/g, ' ').trim()}`] : []), // 1.4.6: the game is known to the engine from its first moment
       `cursor=${s.showCursor ? 1 : 0}`, `noise=${s.audio.noiseSuppression ? 1 : 0}`,
       `encoder=${this.encoderId(s)}`, `kbps_fmt=${Math.round(pro.cap('bitrate', s.bitrate) * 1000 * (FMT_RATE[this.fmtWanted(s)] || 1))}`,
-      `gpu=${this.forceAutoGpu ? 'auto' : (encFamily(s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)) || 'auto')}`,
+      `gpu=${this.forceAutoGpu || (own && s.encoder === 'auto') ? 'auto' : (encFamily(s.encoder !== 'auto' ? s.encoder : (this.encoder || s.lastEncoder)) || 'auto')}`,
     ];
     for (const a of audioInputs) {
       if (a.mode === 'silence') continue;
@@ -377,8 +380,8 @@ class Recorder extends EventEmitter {
     if (this.tracks.length === 1) this.tracks = [];
     this.running = true; this.engine = 'obs'; this.tags = pics.map((p) => p.tag); this.audioTag = ''; this.t0 = {};
     this.liveScreen = mode === 'screen' && pics.length === 1 && pics[0].tag !== 'mc' ? Number(monitors[0]) : null; // the screen being recorded (can be switched live)
-    if (!bin.has(bin.obsHost())) { this.emit('log', 'capture engine missing'); this.running = false; this.emit('status', this.status()); return; }
-    const p = bin.start(bin.obsHost(), [cfgFile], { priority: -5, cwd: path.dirname(bin.obsHost()) });
+    if (!own && !bin.has(bin.obsHost())) { this.emit('log', 'capture engine missing'); this.running = false; this.emit('status', this.status()); return; }
+    const host = own ? bin.ownHost() : bin.obsHost(), p = bin.start(host, [cfgFile], { priority: -5, cwd: path.dirname(host) });
     this.procs.push(p); p._tag = 'obs'; this.engineProc = p;
     if (this.gameWin) setTimeout(() => this.aimGame(this.gameWin, true), 1500);
     let buf = '', err = '';
@@ -389,7 +392,7 @@ class Recorder extends EventEmitter {
         buf += dd.toString(); let i;
         while ((i = buf.indexOf('\n')) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; if (cfg().lastEncoder !== this.encoder) try { settings.save({ lastEncoder: this.encoder }); } catch {} this.obsFailures = 0; this.ready = true; this.emit('log', 'obs engine ' + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
+          if (line.startsWith('STARTED')) { this.encoder = line.split(' ')[1]; if (cfg().lastEncoder !== this.encoder) try { settings.save({ lastEncoder: this.encoder }); } catch {} this.obsFailures = 0; this.ready = true; if (own) { const at = p; setTimeout(() => { if (this.engineProc === at && this.ready) this.ownFails = 0; }, 60e3); } this.emit('log', (own ? 'own engine ' : 'obs engine ') + line); this.emit('status', this.status()); clearTimeout(to); res(true); }
           else if (line.startsWith('ERROR')) { err = line; this.emit('log', 'obs engine ' + line); }
           else if (line.startsWith('LOG apptrack ')) { // "<track number>|<app name>": that track now belongs to this app
             const [n, label] = line.slice(13).split('|'); const kind = this.tracks[Number(n)];
@@ -416,11 +419,12 @@ class Recorder extends EventEmitter {
     if (!this.running || !this.procs.includes(p)) return;
     this.emit('log', `${this.engine === 'obs' ? 'obs engine' : 'ffmpeg'} exited (${code}): ${err}`);
     if (this.engine === 'obs') {
+      if (this.own) { this.ownFails = (this.ownFails || 0) + 1; if (this.ownFails >= 2) { this.ownFailed = true; this.obsFailures = 0; this.emit('log', 'own engine stopped twice: the other one records until Qumrh is opened again'); } }
       this.obsFailures = (this.obsFailures || 0) + 1;
       if (/no video encoder/i.test(err)) this.forceAutoGpu = true; // the chosen GPU encoder did not start: let the engine try all of them
       // safety net: if the engine stops while "a track per app" is on, that option is switched off and recording carries on the usual way
       // emergency only: if the engine stops twice in a row, sound is recorded the simple way until Rewynd is restarted (better than no recording)
-      if (this.perApp && this.obsFailures >= 2 && !this.perAppFailed) { this.perAppFailed = true; this.emit('log', 'per-app sound paused until restart after engine stops'); this.emit('perapp-off'); }
+      if (this.perApp && !this.own && this.obsFailures >= 2 && !this.perAppFailed) { this.perAppFailed = true; this.emit('log', 'per-app sound paused until restart after engine stops'); this.emit('perapp-off'); }
     }
     else if (p._tag === 'au') { /* sound process: just restart */ }
     else if (this.zeroCopy(cfg())) { // first try: keep the GPU encoder, but copy frames through the CPU
@@ -521,7 +525,7 @@ class Recorder extends EventEmitter {
   watchBlack(win) {
     clearInterval(this.blackTimer); this.blackTimer = null;
     this.blackHits = 0; this.blackSeg = ''; this.blackStep = win ? 'hook' : ''; this.blackUntil = Date.now() + 120000;
-    if (!win) return;
+    if (!win || this.own) { this.blackStep = ''; return; } // Qumrh's own engine looks after this itself
     this.blackTimer = setInterval(() => { this.blackCheck().catch(() => {}); }, 5000);
   }
   async blackCheck() {
@@ -643,16 +647,16 @@ class Recorder extends EventEmitter {
    *  room for the index is left at the front from the beginning. false = these pieces need the older way. */
   async joinFast(segs, out, wantSeconds, limit, tail = 0) {
     if (!segs.length || !segs.every((x) => /\.mp4$/.test(x.n))) return false;
-    let sum = 0, bytes = 0, begin = Infinity, wall = 0; const marks = [], lost = 1 / (Number(cfg().fps) || 60);
+    let sum = 0, bytes = 0, begin = Infinity, wall = 0; const marks = [], durs = [], own = this.own, lost = own ? 0 : 1 / (Number(cfg().fps) || 60); // Qumrh's own engine leaves nothing out, and says each piece's exact length
     // begin: when the first piece's first picture was taken (each piece's file is made as it begins; the earliest of these answers is
     // the closest). The engine leaves the last picture out of every piece it closes, so a clip runs one picture short for each piece:
     // marks holds the real moment each piece began next to its place in the clip (to put the keys pressed exactly where they belong).
-    for (const x of segs) { const d = mp4Seconds(x.p); try { const b = fs.statSync(x.p).birthtimeMs; if (b > 0) begin = Math.min(begin, b - wall * 1000); } catch {} marks.push([wall * 1000, sum * 1000]); if (d > 0) wall += d + lost; if (!(d > 0) || d > 60) { this.emit('log', `save: piece ${x.n} is not finished (${d})`); return false; } sum += d; try { bytes += fs.statSync(x.p).size; } catch { return false; } }
+    for (const x of segs) { const d = mp4Seconds(x.p); try { const b = fs.statSync(x.p).birthtimeMs; if (b > 0) begin = Math.min(begin, b - wall * 1000); } catch {} marks.push([wall * 1000, sum * 1000]); if (d > 0) wall += d + lost; if (!(d > 0) || d > 60) { this.emit('log', `save: piece ${x.n} is not finished (${d})`); return false; } sum += d; durs.push(d); try { bytes += fs.statSync(x.p).size; } catch { return false; } }
     if (!limit && tail > 0.05) limit = Math.max(1, sum - tail); // what came after the key was pressed is left out
     const total = limit > 0 ? Math.min(sum, limit) : sum, extra = wantSeconds > 0 ? total - wantSeconds : 0, cut = extra > 0.02;
     const { maps, meta, sounds } = this.joinTracks(wantSeconds);
     const list = path.join(os.tmpdir(), `rewynd_${Date.now()}_${Math.random().toString(36).slice(2)}.txt`);
-    fs.writeFileSync(list, segs.map((x) => `file '${x.p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+    fs.writeFileSync(list, segs.map((x, i) => `file '${x.p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'${own ? `\nduration ${durs[i].toFixed(6)}` : ''}`).join('\n'));
     const fps = Number(cfg().fps) || 60, room = Math.round(200e3 + total * (fps * 28 + sounds * 47 * 28));
     const args = (index) => ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...this.saveRate(bytes, sum), ...(cut ? ['-itsoffset', (-extra).toFixed(3)] : []),
       '-f', 'concat', '-safe', '0', '-i', list, ...maps, '-c', 'copy', '-bsf:a', 'aac_adtstoasc', ...(limit > 0 ? ['-t', (total - (cut ? extra : 0)).toFixed(3)] : []),
@@ -662,7 +666,7 @@ class Recorder extends EventEmitter {
       let r = await bin.run(bin.ffmpeg(), args(['-moov_size', String(room)]), opts);
       if (!r.ok && /moov_size|too small/i.test(r.stderr || '')) { this.emit('log', 'save: more room needed for the index'); r = await bin.run(bin.ffmpeg(), args([]), opts); } // the index goes at the end: every player reads that too
       if (!r.ok) { this.emit('log', 'save (one pass) failed: ' + String(r.stderr || '').trim().slice(-300)); try { fs.unlinkSync(out); } catch {} return false; }
-      this._begin = { out, t0: Number.isFinite(begin) ? begin - 100 : 0, /* a piece's file is made about 100 ms after its first picture was taken (measured) */ marks, cut: cut ? extra * 1000 : 0 };
+      this._begin = { out, t0: Number.isFinite(begin) ? begin - (own ? 0 : 100) : 0, /* a piece's file is made about 100 ms after its first picture was taken (measured) */ marks, cut: cut ? extra * 1000 : 0 };
       this.emit('log', `save: ${Math.round(bytes / 1e6)} MB, ${total.toFixed(1)} s of video, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       return true;
     } finally { try { fs.unlinkSync(list); } catch {} }

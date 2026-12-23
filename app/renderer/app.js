@@ -447,7 +447,7 @@ function vfmtNote() {
   return t('vf_d_' + w);
 }
 /** what does the encoding on this PC, in words */
-function encName(st) { const f = String((st || {}).encoder || ''); return !f ? '—' : (/nvenc/.test(f) ? 'NVIDIA NVENC' : /amf/.test(f) ? 'AMD AMF' : /qsv/.test(f) ? 'Intel QuickSync' : /x264/.test(f) ? 'CPU x264' : f) + (st.format === 'hevc' ? ' · HEVC' : st.format === 'av1' ? ' · AV1' : ''); }
+function encName(st) { const f = String((st || {}).encoder || ''); return !f ? '—' : (/nvenc/.test(f) ? 'NVIDIA NVENC' : /amf/.test(f) ? 'AMD AMF' : /qsv/.test(f) ? 'Intel QuickSync' : /x264|_cpu_/.test(f) ? 'CPU x264' : f) + (st.format === 'hevc' ? ' · HEVC' : st.format === 'av1' ? ' · AV1' : ''); }
 function renderHome(full) {
   const s = S.settings, st = S.status || {};
   const mode = s.captureMode || 'screen';
@@ -1333,6 +1333,7 @@ async function renderSettings() {
       ${setting(t('s_bitrate'), '', `<select id="s-br">${[6, 10, 16, 25, 40, 60].map((x) => opt(x, s.bitrate, x + ' Mbps')).join('')}${[80, 100].map((x) => opt(x, s.bitrate, proTxt(x + ' Mbps'))).join('')}</select>`)}
       ${setting(t('s_cursor'), '', sw('s-cursor', s.showCursor))}
       ${setting(t('encoder'), LL('يختاره Qumrh وحده حسب جهازك', 'Qumrh picks it by itself for your PC'), `<b class="num" id="s-enc" dir="ltr">${esc(encName(S.status))}</b>`)}
+      ${CM.me && CM.me.owner ? setting(LL('محرك التسجيل الجديد (تجربة)', 'New recording engine (trial)'), LL('يظهر لك وحدك. عند إيقافه يعود المحرك الحالي فورًا.', 'Only you see this. Turning it off brings the current engine back at once.'), sw('s-own', !!s.ownEngine)) : ''}
       ${setting(LL('احفظ أزرار اللعب مع المقاطع', 'Keep the game keys with clips'), LL('لتظهر على الفيديو في الإيديتور (لوحة المفاتيح والماوس ويد التحكم). ', 'To show them on the video in the editor (keyboard, mouse and controller). ') + EdKeys.privacy(), sw('s-keys', !!s.inputKeys))}
     </div>
     <div class="card"><h2>${t('s_audio')}</h2>
@@ -1422,6 +1423,7 @@ async function renderSettings() {
   bindSel('s-mode', 'monitorMode'); bindSel('s-buf', 'bufferSeconds', 1); bindSel('s-fps', 'fps', 1); bindSel('s-vfmt', 'videoFormat'); $('#s-vfmt').addEventListener('change', () => setTimeout(() => { const vn = $('#vfmt-note'); if (vn) vn.textContent = vfmtNote(); }, 300)); $('#s-fps').addEventListener('change', (e) => { const hi = Number(e.target.value) >= 60, w = $('#fps-warn'); if (w) { w.className = hi ? 'warn' : ''; w.textContent = hi ? t('fps_warn') : t('fps_d'); } if (hi) flash(t('fps_warn'), 6000, { kind: 'err' }); }); bindSel('s-res', 'resolution'); bindSel('s-br', 'bitrate', 1); bindSel('s-enc', 'encoder');
   if ($('#s-redetect')) $('#s-redetect').onclick = async () => { S.status = await call('rec:redetect'); renderStatus(); renderSettings(); };
   $('#s-keys').onchange = (e) => saveSettings({ inputKeys: e.target.checked });
+  if ($('#s-own')) $('#s-own').onchange = (e) => saveSettings({ ownEngine: e.target.checked });
   $('#s-cursor').onchange = (e) => saveSettings({ showCursor: e.target.checked });
   $('#s-clipsdir').onclick = async () => { const p = await call('sys:pickFolder', s.clipsDir); if (p) { await saveSettings({ clipsDir: p }); await refreshClips(); renderSettings(); } };
   const aud = (patch) => saveSettings({ audio: { ...S.settings.audio, ...patch } });
@@ -1588,7 +1590,7 @@ function pop(root) {
 /** settings search: every matching row from every section, the rest hidden */
 // settings are shown in small labelled groups (what belongs together sits together); rarely touched ones fold away
 const SET_GROUPS = [
-  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor', '#s-enc'], true]],
+  [['sg_quality', ['.qpre']], ['sg_what', ['.monitors', '#s-what', '#s-mode', '#s-buf']], ['sg_adv', ['#s-fps', '#s-res', '#s-vfmt', '#s-br', '#s-cursor', '#s-enc', '#s-own'], true]],
   [['sg_sources', ['#a-game', '#a-voice', '#a-mic', '#a-micdev', '#a-ns']], ['sg_levels', ['#a-vg', '#a-vv', '#a-vm']]],
   [['sg_where', ['#s-clipsdir', '#s-org']], ['sg_clean', ['#s-limit', '#s-clean']]],
   null, null, [['ph_can', ['#ph-ctl', '#ph-lib']]],

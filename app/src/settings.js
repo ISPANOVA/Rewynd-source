@@ -23,6 +23,7 @@ function defaults() {
     showCursor: true,
     inputKeys: false,            // 1.4.7: keep the game keys pressed with each clip, to show them on the video in the editor (off until it is turned on)
     engine: 'obs',               // obs (libobs: one clock, game/window capture) | ffmpeg
+    ownEngine: false,            // Qumrh's own capture engine instead of the libobs one (being tried out: off for everyone)
     captureMode: 'game',         // screen | window | game (game = record only while a game runs)
     captureWindow: '',           // OBS window string title:class:exe
     audio: {

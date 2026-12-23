@@ -59,7 +59,8 @@ bool VideoEnc::pull() { // one finished picture; false = nothing ready
   if (h == MF_E_TRANSFORM_NEED_MORE_INPUT) return false; if (h == MF_E_TRANSFORM_STREAM_CHANGE) { Com<IMFMediaType> mt; if (SUCCEEDED(t->GetOutputAvailableType(outId, 0, mt.put()))) t->SetOutputType(outId, mt.get(), 0); header(); t->GetOutputStreamInfo(outId, &osi); return true; }
   if (FAILED(h)) { if (!stop && !ending) logf("encoder %s: output %08lx", name.c_str(), h); bad = !ending; return false; }
   Com<IMFSample> s; if (o.pSample) { s = Com<IMFSample>(o.pSample); if (mine) o.pSample->AddRef(); } Com<IMFMediaBuffer> b; BYTE* p; DWORD n; if (!s || FAILED(s->ConvertToContiguousBuffer(b.put())) || FAILED(b->Lock(&p, nullptr, &n))) return true; LONGLONG ts = 0; s->GetSampleTime(&ts);
-  int64_t pts = -1; { std::lock_guard<std::mutex> l(m); while (!sent.empty()) { int64_t f = sent.front(); if (ts100(f) > ts + 20000) break; sent.pop_front(); pts = f; if (std::llabs(ts100(f) - ts) <= 20000) break; } } // (a picture the encoder skipped is passed over)
+  int64_t pts = -1; { std::lock_guard<std::mutex> l(m); size_t at = sent.size(); for (size_t i = 0; i < sent.size(); i++) if (std::llabs(ts100(sent[i]) - ts) <= 20000) { at = i; break; }
+    if (at == sent.size() && at) at = 0; /* an encoder with its own idea of the time: one after the other */ if (at < sent.size()) { pts = sent[at]; sent.erase(sent.begin() + at); } while (sent.size() > 40) sent.pop_front(); } // (a picture the encoder skipped is passed over)
   mp4::Bytes d; if (codec.sps.empty()) header(); bool k = mp4::sample(p, n, codec, d); b->Unlock(); if (pts < 0) return true; if (!d.empty() && codec.ready()) { outPics++; sink(std::move(d), pts, k, codec); } lastOut = now100(); if (stage.empty()) done = pts; return true;
 }
 void VideoEnc::events() {

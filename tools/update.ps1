@@ -97,6 +97,9 @@ if (-not (Test-Path (Join-Path $Obs 'obs-plugins\64bit\obs-outputs.dll'))) {
 foreach ($o in @((Join-Path $Obs 'bin\64bit\rewynd-obs.exe'), (Join-Path $Obs 'bin\64bit\rewynd-record.exe'), (Join-Path $Bin 'rewynd-audio.exe'), (Join-Path $Bin 'rewynd-voice.exe'))) { Remove-Item $o -Force -ErrorAction SilentlyContinue }
 & $csc /nologo /optimize+ /platform:x64 /target:winexe "/win32icon:$PSScriptRoot\..\app\assets\icon.ico" "/out:$Obs\bin\64bit\qumrh-record.exe" "$native\Wasapi.cs" "$native\RewyndObs.cs"
 if ($LASTEXITCODE -eq 0) { Ok 'record engine built' } else { Warn 'record engine build failed' }
+# Qumrh's own capture engine: built beforehand from app\native\rec (nothing here can compile it), copied next to the other programs
+$own = Join-Path $native 'rec\qumrh-capture.exe'
+if (Test-Path $own) { Copy-Item $own (Join-Path $Bin 'qumrh-capture.exe') -Force; Ok 'own capture engine copied' } else { Warn 'own capture engine missing' }
 # 1.3.8: the Microsoft Store bridge for Qumrh Pro, built against the Store parts every Windows 10/11 has (WinMetadata)
 $wm = Join-Path $env:WINDIR 'System32\WinMetadata'; $fw = [Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()
 $gac = Join-Path $env:WINDIR 'Microsoft.NET\assembly\GAC_MSIL'

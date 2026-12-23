@@ -1,10 +1,12 @@
 // Runs the recorder through situations written in a small script and notes what happened, how much it used, and when.
 //   rectest.exe <script.txt>   (everything it starts, it also ends)
+#include <initguid.h>
 #include "../base.h"
 #include <psapi.h>
 #include <pdh.h>
 #include <fstream>
 #include <thread>
+#include <mmdeviceapi.h>
 static FILE* lg; static int64_t t00; void out(const char* f, ...) { char b[2000]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a); static std::mutex m; std::lock_guard<std::mutex> g(m); fprintf(lg, "%8.3f  %s\n", (now100() - t00) / 1e7, b); fflush(lg); }
 struct Proc { PROCESS_INFORMATION pi{}; HANDLE in = nullptr, rd = nullptr; std::thread th; bool started = false; ~Proc() { if (pi.hProcess && WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 0); if (th.joinable()) th.join(); } };
 static std::map<std::string, std::unique_ptr<Proc>> ps; static HANDLE job;
@@ -30,6 +32,10 @@ int main(int ac, char** av) {
     else if (c == "min" || c == "max" || c == "back" || c == "front") { HWND h = winOf(a); if (h) { if (c == "front") { DWORD me = GetCurrentThreadId(), o = GetWindowThreadProcessId(GetForegroundWindow(), nullptr); AttachThreadInput(me, o, TRUE); SetForegroundWindow(h); BringWindowToTop(h); AttachThreadInput(me, o, FALSE); } else ShowWindowAsync(h, c == "min" ? SW_MINIMIZE : c == "max" ? SW_MAXIMIZE : SW_RESTORE); } out("-- %s %s%s", c.c_str(), a.c_str(), h ? "" : " (no window)"); }
     else if (c == "size" || c == "move") { std::string id = word(); int x = atoi(word().c_str()), y = atoi(a.c_str()); HWND h = winOf(id); SetWindowPos(h, nullptr, x, y, x, y, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS | (c == "size" ? SWP_NOMOVE : SWP_NOSIZE)); out("-- %s %s %d %d", c.c_str(), id.c_str(), x, y); }
     else if (c == "close") { auto i = ps.find(a); if (i != ps.end() && i->second) { HWND h = winOf(a); if (h) PostMessageW(h, WM_CLOSE, 0, 0); if (WaitForSingleObject(i->second->pi.hProcess, 3000) == WAIT_TIMEOUT) TerminateProcess(i->second->pi.hProcess, 1); if (i->second->th.joinable()) i->second->th.join(); ps.erase(i); } out("-- closed %s", a.c_str()); }
+    else if (c == "sound") { // sound next | sound back : Windows' default playback device goes to another one, and back
+      static std::wstring was; CoInitializeEx(nullptr, COINIT_MULTITHREADED); IMMDeviceEnumerator* e = nullptr; CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&e); IMMDevice* d = nullptr; LPWSTR id = nullptr; std::wstring now, to; if (e && SUCCEEDED(e->GetDefaultAudioEndpoint(eRender, eConsole, &d)) && SUCCEEDED(d->GetId(&id))) { now = id; CoTaskMemFree(id); }
+      if (a == "back") to = was; else { was = now; IMMDeviceCollection* l = nullptr; UINT n = 0; if (e && SUCCEEDED(e->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &l))) l->GetCount(&n); for (UINT i = 0; i < n && to.empty(); i++) { IMMDevice* q = nullptr; if (SUCCEEDED(l->Item(i, &q)) && SUCCEEDED(q->GetId(&id))) { if (now != id) to = id; CoTaskMemFree(id); } } }
+      static const GUID C = { 0x870af99c, 0x171d, 0x4f9e, { 0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9 } }, I = { 0xf8679f50, 0x850a, 0x41cf, { 0x9c, 0x72, 0x43, 0x0f, 0x29, 0x02, 0x90, 0xc8 } }; IUnknown* u = nullptr; HRESULT h = to.empty() ? E_FAIL : CoCreateInstance(C, nullptr, CLSCTX_ALL, I, (void**)&u); if (SUCCEEDED(h) && u) { typedef HRESULT(STDMETHODCALLTYPE * SD)(void*, LPCWSTR, ERole); SD f = (SD)(*(void***)u)[13]; for (int r = 0; r < 3; r++) h = f(u, to.c_str(), (ERole)r); u->Release(); } out("-- default sound device %s: %08lx", a.c_str(), h); }
     else if (c == "mode") { DEVMODEW m{}; m.dmSize = sizeof m; int w = atoi(word().c_str()); LONG r; if (!w) r = ChangeDisplaySettingsW(nullptr, 0); else { m.dmPelsWidth = w; m.dmPelsHeight = atoi(a.c_str()); m.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT; r = ChangeDisplaySettingsW(&m, CDS_FULLSCREEN); } out("-- screen size change %d: %ld", w, r); }
     else if (c == "join") { std::string nm = dir.substr(dir.rfind('\\') + 1); joinUp(dir, here + "\\..\\..\\app\\bin\\ffmpeg.exe", here + "\\o\\" + nm + ".mp4", a != "old"); }
     else if (c == "stop") { auto i = ps.find("rec"); if (i == ps.end() || !i->second) continue; DWORD w; WriteFile(i->second->in, "stop\n", 5, &w, nullptr); CloseHandle(i->second->in); DWORD z = WaitForSingleObject(i->second->pi.hProcess, 6000), code = 0; GetExitCodeProcess(i->second->pi.hProcess, &code); if (z == WAIT_TIMEOUT) TerminateProcess(i->second->pi.hProcess, 9); i->second->th.join(); out("-- stopped, code %ld%s", code, z == WAIT_TIMEOUT ? " (HAD TO BE ENDED)" : ""); ps.erase(i); } else out("?? %s", l.c_str()); }

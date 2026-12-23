@@ -3,6 +3,7 @@
 // Every sound has its real offset inside the piece, so joined pieces keep picture and sound exactly where they were.
 // Format: ISO/IEC 14496-12 / -14 / -15 (public standards). No Windows code here (tested on its own).
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -75,6 +76,7 @@ inline Bytes build(const Codec& c, const std::vector<AudioTrack>& at, const std:
     for (int64_t e = t0 + STEP;; e += STEP) { bool last = e >= t1; size_t f = vi; while (vi < v.size() && (last || v[vi].pts < e)) vi++; if (vi > f) ch.push_back({ 0, f, vi - f, 0 });
       for (size_t t = 0; t < a.size(); t++) { f = ai[t]; while (ai[t] < a[t].size() && (last || a[t][ai[t]].pos * (VTS / 6000) / (ATS / 6000) < e)) ai[t]++; if (ai[t] > f) ch.push_back({ (int)t + 1, f, ai[t] - f, 0 }); }
       if (last) break; } }
+  std::vector<int64_t> when(v.size()); bool mixed = false; for (size_t i = 0; i < v.size(); i++) { when[i] = v[i].pts; mixed |= i && v[i].pts < v[i - 1].pts; } if (mixed) std::sort(when.begin(), when.end()); // decoding order and showing order differ only if the encoder makes B pictures
   uint64_t data = 0; for (auto& x : ch) { x.off = data; for (size_t i = 0; i < x.n; i++) data += x.tr ? a[x.tr - 1][x.from + i].d.size() : v[x.from + i].d.size(); }
   uint32_t dur = (uint32_t)((t1 - t0) * (MTS / VTS)), mac = unixTime + 2082844800u;
   auto matrix = [](W& w) { static const uint32_t m[9] = { 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000 }; for (uint32_t x : m) w.u32(x); };
@@ -100,7 +102,8 @@ inline Bytes build(const Codec& c, const std::vector<AudioTrack>& at, const std:
                 else w.box("mp4a", [&] { const AudioTrack& x = at[t - 1]; w.zero(6); w.u16(1); w.zero(8); w.u16(2); w.u16(16); w.u32(0); w.u32((uint32_t)ATS << 16);
                     w.full("esds", 0, 0, [&] { int al = (int)x.asc.size(); w.u8(3); w.u8(23 + al); w.u16(t + 1); w.u8(0); w.u8(4); w.u8(13 + 2 + al); w.u8(0x40); w.u8(0x15); w.u24(6144); w.u32(x.kbps * 1000); w.u32(x.kbps * 1000); w.u8(5); w.u8(al); w.raw(x.asc); w.u8(6); w.u8(1); w.u8(2); }); }); });
               // times: runs of equal lengths
-              w.full("stts", 0, 0, [&] { std::vector<std::pair<uint32_t, uint32_t>> r; if (vid) for (size_t i = 0; i < n; i++) { uint32_t d = (uint32_t)((i + 1 < n ? v[i + 1].pts : t1) - v[i].pts); if (r.empty() || r.back().second != d) r.push_back({ 1, d }); else r.back().first++; } else r.push_back({ (uint32_t)n, 1024 }); w.u32((uint32_t)r.size()); for (auto& x : r) { w.u32(x.first); w.u32(x.second); } });
+              w.full("stts", 0, 0, [&] { std::vector<std::pair<uint32_t, uint32_t>> r; if (vid) for (size_t i = 0; i < n; i++) { uint32_t d = (uint32_t)((i + 1 < n ? when[i + 1] : t1) - when[i]); if (r.empty() || r.back().second != d) r.push_back({ 1, d }); else r.back().first++; } else r.push_back({ (uint32_t)n, 1024 }); w.u32((uint32_t)r.size()); for (auto& x : r) { w.u32(x.first); w.u32(x.second); } });
+              if (vid && mixed) w.full("ctts", 1, 0, [&] { w.u32((uint32_t)n); for (size_t i = 0; i < n; i++) { w.u32(1); w.u32((uint32_t)(int32_t)(v[i].pts - when[i])); } });
               if (vid) w.full("stss", 0, 0, [&] { std::vector<uint32_t> k; for (size_t i = 0; i < n; i++) if (v[i].key) k.push_back((uint32_t)i + 1); w.u32((uint32_t)k.size()); for (uint32_t x : k) w.u32(x); });
               std::vector<const Ch*> mine; for (auto& x : ch) if (x.tr == t) mine.push_back(&x);
               w.full("stsc", 0, 0, [&] { std::vector<std::pair<uint32_t, uint32_t>> r; for (size_t i = 0; i < mine.size(); i++) if (r.empty() || r.back().second != mine[i]->n) r.push_back({ (uint32_t)i + 1, (uint32_t)mine[i]->n }); w.u32((uint32_t)r.size()); for (auto& x : r) { w.u32(x.first); w.u32(x.second); w.u32(1); } });
@@ -122,16 +125,18 @@ public:
   void video(Bytes&& d, int64_t pts, bool key, const Codec& c) { // pictures arrive in order
     if (key && (q.empty() || pts - q.back().t0 >= minLen || !c.same(codec))) { if (!q.empty()) q.back().t1 = pts; codec = c; q.emplace_back(); P& p = q.back(); p.t0 = pts; p.c = c; p.a.resize(tracks.size()); p.file = open ? open(pts) : nullptr; place(); }
     if (q.empty()) return; // nothing before the first full picture
+    if (first.kind.empty()) first = c; else if (key && c.kind == first.kind && c.kind != "av1" && !c.same(first)) { // another encoder took over: its settings travel with its full pictures, so pieces of both play in one clip
+      Bytes b; for (const Bytes* n : { &c.vps, &c.sps, &c.pps }) if (!n->empty()) { uint32_t l = (uint32_t)n->size(); for (int i = 24; i >= 0; i -= 8) b.push_back((uint8_t)(l >> i)); b.insert(b.end(), n->begin(), n->end()); } b.insert(b.end(), d.begin(), d.end()); d = std::move(b); }
     q.back().v.push_back({ std::move(d), pts, key });
   }
   void audio(int track, Bytes&& d, int64_t pos) { wait.push_back({ track, { std::move(d), pos } }); place(); }
   // everything of the sound up to this place has arrived (all tracks): pieces that end before it can be closed
   void soundUpTo(int64_t pos) { heard = pos; while (q.size() > 1 && q.front().t1 >= 0 && (tracks.empty() || heard * 15 >= q.front().t1 * 8)) close(); }
   void finish(int64_t end) { if (!q.empty()) { if (q.back().v.empty()) q.pop_back(); else q.back().t1 = std::max(end, q.back().v.back().pts + 1); } while (!q.empty()) close(); }
-  size_t waiting() const { return q.size(); }
+  size_t waiting() const { return q.size(); } int64_t since() const { return q.empty() ? -1 : q.back().t0; } // when the piece being filled began
 private:
   struct P { int64_t t0 = 0, t1 = -1; Codec c; std::vector<VSamp> v; std::vector<std::vector<ASamp>> a; void* file = nullptr; };
-  std::deque<P> q; std::deque<std::pair<int, ASamp>> wait; int64_t heard = 0;
+  Codec first; std::deque<P> q; std::deque<std::pair<int, ASamp>> wait; int64_t heard = 0;
   void place() { // sound goes in the piece its beginning belongs to (90000/48000 = 15/8)
     while (!wait.empty()) { auto& x = wait.front(); int64_t t = x.second.pos * 15; P* to = nullptr; for (auto& p : q) if (t >= p.t0 * 8 && (p.t1 < 0 || t < p.t1 * 8)) { to = &p; break; }
       if (!to) { if (q.empty() ? wait.size() > 4000 : t < q.front().t0 * 8) { wait.pop_front(); continue; } return; }

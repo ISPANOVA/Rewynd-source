@@ -118,13 +118,16 @@ function placeToast(t) {
     t.setBounds({ x, y, width: TW, height: TH });
   } catch {}
 }
+// Qumrh's own small windows over a game are left out of the game's recording (the new engine records what the screen shows; needs Windows 10 2004+)
+function keepOut(w) { try { if (w && !w.isDestroyed() && Number(require('os').release().split('.')[2]) >= 19041) w.setContentProtection(!!recorder.own && recorder.running && recorder.liveScreen == null); } catch {} }
+recorder.on('status', () => { try { for (const w of [toastWin, ovWin, replayWin]) keepOut(w); } catch {} });
 function toastWindow() {
   if (toastWin && !toastWin.isDestroyed()) return toastWin;
   toastWin = new BrowserWindow({ width: TW, height: TH, frame: false, transparent: true, backgroundColor: '#00000000', resizable: false,
     alwaysOnTop: true, skipTaskbar: true, focusable: false, show: false, hasShadow: false, thickFrame: false, roundedCorners: false,
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } });
   toastWin.setAlwaysOnTop(true, 'screen-saver');
-  toastWin.setIgnoreMouseEvents(true);
+  toastWin.setIgnoreMouseEvents(true); keepOut(toastWin);
   toastReady = toastWin.loadFile(path.join(__dirname, 'renderer', 'toast.html')).catch(() => {}); // loaded ONCE, reused
   return toastWin;
 }
@@ -332,7 +335,7 @@ let ovOpen = false;
 function makeOverlay(d) {
   ovWin = new BrowserWindow({ x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, frame: false, transparent: true, backgroundColor: '#00000000',
     resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, show: false, hasShadow: false, thickFrame: false, roundedCorners: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } }); keepOut(ovWin);
   ovWin.on('blur', () => { if (ovOpen) hideOverlay(); });
   return ovWin.loadFile(path.join(__dirname, 'renderer', 'overlay.html')).catch(() => {});
 }
@@ -397,7 +400,7 @@ async function toggleReplay() {
   const x = corner.includes('l') ? wa.x + m : wa.x + wa.width - w - m, y = corner.includes('b') ? wa.y + wa.height - h - m : wa.y + m;
   replayWin = new BrowserWindow({ x, y, width: w, height: h, frame: false, resizable: false, movable: true, skipTaskbar: true, focusable: false, alwaysOnTop: true, show: false,
     backgroundColor: '#000000', hasShadow: true, roundedCorners: true, webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' } });
-  replayWin.setAlwaysOnTop(true, 'screen-saver', 2);
+  replayWin.setAlwaysOnTop(true, 'screen-saver', 2); keepOut(replayWin);
   replayWin.on('closed', () => { replayWin = null; });
   const s = settings.load();
   await replayWin.loadFile(path.join(__dirname, 'renderer', 'replay.html'), { query: { src: pathToFileURL(last.file).href, name: last.name.replace(/\.mp4$/i, ''), key: s.replayHotkey || '', lang: s.language, theme: s.theme || 'rewynd' } });
@@ -765,7 +768,7 @@ function buildTray() {
 
 // ---- IPC ----
 const withUrl = (c) => ({ ...c, url: pathToFileURL(c.file).href + '?v=' + c.size, thumbUrl: c.thumb ? pathToFileURL(c.thumb).href + '?v=' + c.size : '' });
-const CAPTURE_KEYS = ['facecam', 'engine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'videoFormat', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
+const CAPTURE_KEYS = ['facecam', 'engine', 'ownEngine', 'captureMode', 'captureWindow', 'captureDevice', 'captureDeviceAudio', 'bufferDir', 'bufferSeconds', 'fps', 'resolution', 'bitrate', 'encoder', 'videoFormat', 'monitors', 'monitorMode', 'showCursor', 'audio', 'avOffsetMs'];
 
 try { const lf = path.join(app.getPath('userData'), 'engine.log'), st = fs.statSync(lf); if (st.size > 6e6) { const n = 2e6, fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); fs.writeFileSync(lf, b); } } catch {}
 async function applySettings(patch) {
