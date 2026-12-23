@@ -23,6 +23,8 @@ private:
 
 class WindowCap { // Windows.Graphics.Capture: one window (even with others in front of it), or a screen when duplication is refused
 public:
+  static int64_t minStep; // the least time between two pictures
+  static bool framed; // Windows would not leave out its yellow frame
   static std::unique_ptr<WindowCap> open(std::shared_ptr<Gpu> g, HWND w, const Monitor* m, bool cursor, int fps, bool hdr, float white);
   bool tick(); bool alive() const { return ok; } Image im; Rectf inner; /* the part inside its frame */ HWND wnd = nullptr; int64_t lastNew = 0, born = 0; int frames = 0; float white = 1.f;
   ~WindowCap();

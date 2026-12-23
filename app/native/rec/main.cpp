@@ -32,18 +32,20 @@ static std::atomic<int64_t> beat{ 0 }; // counts the turns of the picture loop: 
 class Drive {
 public:
   std::string dir; std::atomic<int> behind{ 0 };
-  struct File { HANDLE h; std::wstring path; };
+  struct File { HANDLE h; std::wstring path; bool bad = false; };
+  struct Job { File* f; mp4::Bytes b; bool last; uint32_t mdat; };
   void start() { th = std::thread([this] { run(); }); }
   void* open(const std::string& prefix, int64_t t0pic) { // made the moment its first picture was taken, and stamped with exactly that moment (clips find it by that)
     FILETIME now; GetSystemTimePreciseAsFileTime(&now); ULARGE_INTEGER u; u.LowPart = now.dwLowDateTime; u.HighPart = now.dwHighDateTime; u.QuadPart -= now100() - (T0 + t0pic * 1000 / 9); FILETIME at{ u.LowPart, u.HighPart }, lt; SYSTEMTIME st; FileTimeToLocalFileTime(&at, &lt); FileTimeToSystemTime(&lt, &st);
     long long id = ((((st.wYear * 100LL + st.wMonth) * 100 + st.wDay) * 100 + st.wHour) * 100 + st.wMinute) * 100 + st.wSecond; { std::lock_guard<std::mutex> g(m); long long& l = last[prefix]; if (id <= l) id = l + 1; l = id; }
     std::wstring p = w16(dir + "\\" + prefix + "_" + std::to_string(id) + ".mp4"); HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr); if (h == INVALID_HANDLE_VALUE) { logf("piece can't be made: %lu", GetLastError()); return nullptr; } SetFileTime(h, &at, nullptr, nullptr); return new File{ h, p }; }
-  void write(void* f, mp4::Bytes&& b) { if (!f) return; std::lock_guard<std::mutex> g(m); q.emplace_back((File*)f, std::move(b)); behind = (int)q.size(); cv.notify_one(); }
+  void write(void* f, mp4::Bytes&& b, bool last = false, uint32_t mdat = 0) { if (!f) return; std::lock_guard<std::mutex> g(m); q.push_back({ (File*)f, std::move(b), last, mdat }); behind = (int)q.size(); cv.notify_one(); }
   void finish() { { std::lock_guard<std::mutex> g(m); end = true; cv.notify_one(); } if (th.joinable()) th.join(); }
 private:
-  void run() { for (;;) { std::pair<File*, mp4::Bytes> x; { std::unique_lock<std::mutex> l(m); cv.wait(l, [&] { return end || !q.empty(); }); if (q.empty()) return; x = std::move(q.front()); q.pop_front(); behind = (int)q.size(); }
-      DWORD w = 0; bool ok = WriteFile(x.first->h, x.second.data(), (DWORD)x.second.size(), &w, nullptr) && w == x.second.size(); DWORD e = GetLastError(); CloseHandle(x.first->h); if (!ok) { DeleteFileW(x.first->path.c_str()); if (fails++ % 30 == 0) out("LOG the drive refused a piece (%lu)%s", e, e == ERROR_DISK_FULL ? ": it is full" : ""); } delete x.first; } }
-  std::mutex m; std::condition_variable cv; std::deque<std::pair<File*, mp4::Bytes>> q; bool end = false; std::thread th; std::map<std::string, long long> last; int fails = 0;
+  void run() { for (;;) { Job x; { std::unique_lock<std::mutex> l(m); cv.wait(l, [&] { return end || !q.empty(); }); if (q.empty()) return; x = std::move(q.front()); q.pop_front(); behind = (int)q.size(); }
+      File* f = x.f; DWORD w = 0; auto put = [&](const void* p, size_t n) { if (f->bad || !n) return; if (!WriteFile(f->h, p, (DWORD)n, &w, nullptr) || w != n) { DWORD e = GetLastError(); f->bad = true; if (fails++ % 30 == 0) out("LOG the drive refused a piece (%lu)%s", e, e == ERROR_DISK_FULL ? ": it is full" : ""); } }; put(x.b.data(), x.b.size());
+      if (x.last) { if (x.mdat && !f->bad) { uint8_t z[4] = { (uint8_t)(x.mdat >> 24), (uint8_t)(x.mdat >> 16), (uint8_t)(x.mdat >> 8), (uint8_t)x.mdat }; SetFilePointer(f->h, 32, nullptr, FILE_BEGIN); put(z, 4); } CloseHandle(f->h); if (f->bad || !x.mdat) DeleteFileW(f->path.c_str()); delete f; } } }
+  std::mutex m; std::condition_variable cv; std::deque<Job> q; bool end = false; std::thread th; std::map<std::string, long long> last; int fails = 0;
 };
 static Drive drive;
 
@@ -63,21 +65,51 @@ template <class C> struct Opening { // things that take a moment to open are ope
   std::unique_ptr<C> ready() { if (f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready) return f.get(); return nullptr; } bool finished() { return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }
 };
 
+// Windows 10 draws a yellow frame around whatever its capture shows: there the plain copy of the screen comes first
+static bool framed() { static int v = -1; if (v < 0) { typedef LONG(WINAPI * RV)(OSVERSIONINFOW*); OSVERSIONINFOW o{ sizeof o }; RV f = (RV)(void*)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion"); v = f && !f(&o) && o.dwBuildNumber < 22000; } return v == 1 || WindowCap::framed; }
+
+// Two ways to see a full-screen program. Windows' capture gives the cleaner picture (some laptops sharpen every movement for their panel, and a plain
+// copy of the screen has those halos in it: 26 dB against 44 measured), but a few programs (OpenGL full screen) stand still in it, and some slow down
+// when both ways are open. So: Windows' capture first; when it stands still while the program fills the screen, the copy is looked at instead, and
+// kept if things do move there.
+struct Judge {
+  static const int64_t SEC = 10000000, FIRST = 4000000, LATER = 15000000; HWND key = nullptr; bool second = false, sure = false, healthy = false, tried = false; int64_t last = 0, base = 0, in = 0, sureAt = 0, rest = 20 * SEC, wait = FIRST; int n = 0, still = 0; std::string who;
+  void one(int64_t now, int64_t w) { second = false; last = now; n = still = 0; wait = w; }
+  void two(int64_t now) { second = true; base = in = now; n = 0; }
+  void reset(HWND k, int64_t now) { key = k; sure = healthy = tried = false; rest = 20 * SEC; one(now, FIRST); }
+  bool curious() const { return key && !sure; } // worth looking at the picture often
+  // k: the program that fills the screen and is in front (nullptr = none); open: the way in use is running; moved: 1 = the picture is another one than a moment ago, 0 = the same, -1 = not looked at. true = use the copy
+  bool tick(int64_t now, HWND k, bool open, int moved) {
+    if (!k) { if (!sure) key = nullptr; healthy = tried = false; one(now, FIRST); return false; } if (k != key) reset(k, now); if (sure && !second) two(now); n += moved == 1;
+    if (!second) { if (moved == 1 || !open) { last = now; still = 0; } still += moved == 0; if (n >= 5) { healthy = true; tried = false; n = 0; wait = LATER; } if (now - last > wait && still > 2) two(now); return second; }
+    if (sure) { if (healthy && now - sureAt > rest) { rest = std::min(rest * 2, 600 * SEC); sure = false; tried = true; one(now, FIRST); } return second; } // it did work before: looked at again now and then
+    if (!open) base = in = now;
+    if (n >= 4) { if (tried || now - in < SEC) { sure = true; sureAt = now; logf("%s: Windows' capture stands still here -> the copy of the screen is used", who.c_str()); } else { tried = true; one(now, FIRST); } } // things began to move just now: one more look at the first way before deciding
+    else if (now - base > SEC) { base = now; n = 0; if (healthy) { int64_t w = std::min(wait * 2, 30 * SEC); one(now, w); } } // both stand still: so does the program
+    return second; }
+};
+
 // one screen, whatever happens to it: a new resolution, full-screen games taking it, the lock screen, a cable pulled out
 struct ScreenSrc {
-  int x = 0, y = 0, index = -1; std::shared_ptr<Gpu> g; int fps = 60; bool cursor = true;
-  std::unique_ptr<ScreenCap> cap; std::unique_ptr<WindowCap> other; Opening<ScreenCap> op; Opening<WindowCap> op2; Image keep; Monitor mon; int64_t next = 0, lost = 0, failing = 0, saidAt = 0; HRESULT lastEnd = S_OK; int tries = 0; HRESULT why = S_OK; std::shared_ptr<HRESULT> w = std::make_shared<HRESULT>(S_OK); std::shared_ptr<Monitor> mm = std::make_shared<Monitor>();
-  void aim(int nx, int ny, int ni) { x = nx; y = ny; index = ni; drop(); keep = Image(); }
-  void drop() { cap.reset(); other.reset(); next = 0; failing = 0; tries = 0; }
-  bool tick() {
+  int x = 0, y = 0, index = -1; std::shared_ptr<Gpu> g; int fps = 60; bool cursor = true, copyOnly = false; // copyOnly: the plain copy, unless it can't be had
+  std::unique_ptr<ScreenCap> cap; std::unique_ptr<WindowCap> other; Opening<ScreenCap> op; Opening<WindowCap> op2; Image keep; Monitor mon; int64_t next = 0, next2 = 0, lost = 0, failing = 0, saidAt = 0, noCopy = 0, noCap = 0, frontAt = 0; HRESULT lastEnd = S_OK; int tries = 0, tries2 = 0; HRESULT why = S_OK; std::shared_ptr<HRESULT> w = std::make_shared<HRESULT>(S_OK); std::shared_ptr<Monitor> mm = std::make_shared<Monitor>(); Judge judge; HWND full = nullptr; int seen = 0; bool copying = false;
+  void aim(int nx, int ny, int ni) { x = nx; y = ny; index = ni; drop(); keep = Image(); mon = Monitor(); }
+  void drop() { cap.reset(); other.reset(); next = next2 = 0; failing = 0; tries = tries2 = 0; noCopy = noCap = 0; }
+  static HWND filler(const Monitor& m) { HWND f = GetForegroundWindow(); if (!f || !m.ok()) return nullptr; wchar_t c[32] = L""; GetClassNameW(f, c, 32); if (!wcscmp(c, L"Progman") || !wcscmp(c, L"WorkerW") || !wcscmp(c, L"Shell_TrayWnd")) return nullptr; RECT r; if (!GetWindowRect(f, &r)) return nullptr; return r.left <= m.x && r.top <= m.y && r.right >= m.x + m.w && r.bottom >= m.y + m.h2 ? f : nullptr; }
+  bool tick(int moved = -1) {
     int64_t now = now100(); bool ch = false;
-    if (op.finished()) { cap = op.ready(); if (cap) { mon = *mm; if (lost && now - lost > 500000) logf("screen picture back after %lld ms", (long long)((now - lost) / 10000)); lost = 0; failing = 0; tries = 0; other.reset(); } else { why = *w; if (!failing) failing = now; tries++; next = now + (tries < 20 ? 200000 : 2500000); if (tries == 1 || tries % 40 == 0) logf("screen %d,%d not given (%08lx)", x, y, why); } }
-    if (op2.finished()) { other = op2.ready(); if (other) logf("screen through window capture"); else failing = now; }
+    if (op.finished()) { cap = op.ready(); if (cap && !copying) cap.reset(); else if (cap) { mon = *mm; if (lost && now - lost > 500000) logf("screen picture back after %lld ms", (long long)((now - lost) / 10000)); lost = 0; failing = 0; tries = 0; seen = 0; } else { why = *w; if (!failing) failing = now; tries++; next = now + (tries < 20 ? 200000 : 2500000); if (tries == 1 || tries % 40 == 0) logf("screen %d,%d not given (%08lx)", x, y, why); } }
+    if (op2.finished()) { other = op2.ready(); if (other && copying) other.reset(); else if (other) { mon = *mm; tries2 = 0; seen = 0; } else { tries2++; next2 = now + 10000000; if (tries2 == 2) { logf("Windows' capture can't show this screen"); noCap = now + 600000000; } } }
     if (cap) { ch = cap->tick(); if (cap->im.tex) keep = cap->im; if (!cap->alive()) { lost = now; HRESULT e = cap->end; int fr = cap->frames; if (e != lastEnd || now - saidAt > 20000000) { logf("screen picture ended (%08lx) after %d pictures", e, fr); lastEnd = e; saidAt = now; } cap.reset(); next = now; } }
-    if (!cap && !op.busy() && now >= next && !(other && now < next + 50000000)) { auto G = g; auto W = w; auto MM = mm; int X = x, Y = y, N = index; op.go([=] { Monitor m = findMonitor(X, Y, N); *MM = m; if (!m.ok()) { *W = DXGI_ERROR_NOT_FOUND; return std::unique_ptr<ScreenCap>(); } auto c = ScreenCap::open(G, m, W.get()); return c; }); next = now + 50000000; }
-    // some PCs (a laptop whose screen hangs on the other graphics card) never give this one: Windows' other way is used
-    if (!cap && !other && !op2.busy() && failing && now - failing > (why == DXGI_ERROR_UNSUPPORTED ? 2000000 : 30000000) && why != E_ACCESSDENIED) { auto G = g; int X = x, Y = y, N = index, F = fps; bool C = cursor; failing = now + 50000000; op2.go([=] { Monitor m = findMonitor(X, Y, N); return m.ok() ? WindowCap::open(G, nullptr, &m, C, F, m.hdr, m.white) : std::unique_ptr<WindowCap>(); }); }
-    if (other && !cap) { if (other->tick()) { keep = other->im; ch = true; } if (!other->alive()) other.reset(); }
+    if (other) { if (other->tick()) { keep = other->im; ch = true; } if (!other->alive()) { other.reset(); next2 = now + 1000000; } }
+    if (now >= frontAt) { frontAt = now + 1000000; full = copyOnly ? nullptr : filler(mon); }
+    bool copy = copyOnly || framed() || now < noCap || judge.tick(now, full, copying ? (bool)cap : (bool)other, moved); if (copy && now < noCopy) copy = false;
+    if (copy != copying) { copying = copy; if (copy) { other.reset(); next = now; } else { cap.reset(); next2 = now; lost = 0; } failing = 0; }
+    auto G = g; auto W = w; auto MM = mm; int X = x, Y = y, N = index, F = fps; bool C = cursor;
+    if (copy && !cap && !op.busy() && now >= next) { op.go([=] { Monitor m = findMonitor(X, Y, N); *MM = m; if (!m.ok()) { *W = DXGI_ERROR_NOT_FOUND; return std::unique_ptr<ScreenCap>(); } auto c = ScreenCap::open(G, m, W.get()); return c; }); next = now + 50000000; }
+    if (!copy && !other && !op2.busy() && now >= next2) { op2.go([=] { Monitor m = findMonitor(X, Y, N); *MM = m; return m.ok() ? WindowCap::open(G, nullptr, &m, C, F, m.hdr, m.white) : std::unique_ptr<WindowCap>(); }); next2 = now + 10000000; }
+    // some PCs (a laptop whose screen hangs on the other graphics card) never give a copy: Windows' capture is used
+    if (copy && !cap && failing && now - failing > (why == DXGI_ERROR_UNSUPPORTED ? 2000000 : 30000000) && why != E_ACCESSDENIED) { logf("no copy of this screen -> Windows' capture"); noCopy = now + 600000000; failing = 0; }
     return ch;
   }
   bool has() const { return (bool)keep.srv; }
@@ -87,11 +119,9 @@ struct ScreenSrc {
     for (int i = 0; i < 2; i++) { const Image& im = i ? p.invert : p.look; if (!(i ? p.hasInvert : p.hasLook)) continue; Rectf s{ 0, 0, (float)im.w, (float)im.h }, d{ (float)p.x, (float)p.y, (float)im.w, (float)im.h }; float l = std::max(d.x, src.x), t = std::max(d.y, src.y), r = std::min(d.x + d.w, src.x + src.w), b = std::min(d.y + d.h, src.y + src.h); if (r <= l || b <= t) continue; s = { l - d.x, t - d.y, r - l, b - t }; c.draw(im, s, { dst.x + (l - src.x) * kx, dst.y + (t - src.y) * ky, (r - l) * kx, (b - t) * ky }, i ? INVERT : ALPHA); } }
 };
 
-// The game. Nothing is ever put inside it (safe with every anti-cheat). Two ways to see it, never both at once: some full-screen games (OpenGL,
-// Direct3D 9) stop giving one of them, or slow down badly, while both are open (measured).
-//   the screen it fills, while it is in front: works with every kind of full-screen game
-//   its own window: in a window, or behind other windows, which are then never in the recording
-// A way that gives nothing, or only black, hands over to the other. Between the two the last picture stays: never black.
+// The game. Nothing is ever put inside it (safe with every anti-cheat). Its own window is recorded (nothing that lies over it, nor other windows
+// it is behind); the part of the screen it is on only while that stands still or gives nothing (see Judge), and only while it is in front.
+// Between the two the last picture stays: never black.
 struct GameSrc {
   std::shared_ptr<Gpu> g; int fps = 60; bool cursor = true; ScreenSrc scr; bool scrOn = false; std::unique_ptr<WindowCap> win; Opening<WindowCap> op; std::string spec; HWND wnd = nullptr; DWORD pid = 0; bool isGame = true;
   struct Look { HWND wnd = nullptr; DWORD pid = 0; RECT client{}; int mx = 0, my = 0, mw = 0, mh = 0; bool front = false, big = false, full = false, mini = false; bool hdr = false; float white = 1; }; std::mutex m; Look look; std::thread th; std::atomic<bool> stop{ false }; std::string want; bool changed = true;
@@ -106,21 +136,22 @@ struct GameSrc {
         k.front = inFront(k.pid); }
       { std::lock_guard<std::mutex> l(m); look = k; } Sleep(100); } }
   static bool inFront(DWORD pid) { HWND f = GetForegroundWindow(); DWORD p = 0; if (f) GetWindowThreadProcessId(f, &p); return p && p == pid; }
-  static bool oldWindows() { static int v = -1; if (v < 0) { typedef LONG(WINAPI * RV)(OSVERSIONINFOW*); OSVERSIONINFOW o{ sizeof o }; RV f = (RV)(void*)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion"); v = f && !f(&o) && o.dwBuildNumber < 22000; } return v == 1; } // Windows 10 draws a yellow frame around a window that is recorded: the screen's way is used there whenever the game is in front
+  Judge judge;
+  bool uncovered(const Look& k) const { for (int y = 0; y < 9; y++) for (int x = 0; x < 16; x++) { HWND h = WindowFromPoint({ k.mx + (2 * x + 1) * k.mw / 32, k.my + (2 * y + 1) * k.mh / 18 }); if (!h || GetAncestor(h, GA_ROOT) != wnd) return false; } return true; } // it fills the screen and nothing lies over it, though another program has the keyboard
   void closeWin() { win.reset(); if (op.busy()) late.push_back(std::move(op.f)); op = Opening<WindowCap>(); openAt = 0; } std::vector<std::future<std::unique_ptr<WindowCap>>> late;
   void closeScr() { if (scrOn) { scrOn = false; scr.drop(); scr.keep = Image(); } }
-  bool tick(int bright) { // bright: how bright the picture that went out was (-1 = not known)
-    int64_t now = now100(); Look k; { std::lock_guard<std::mutex> l(m); k = look; } bool ch = false; for (size_t i = 0; i < late.size();) if (late[i].wait_for(std::chrono::seconds(0)) == std::future_status::ready) { late[i].get(); late.erase(late.begin() + i); } else i++;
-    if (k.wnd != wnd) { bool had = (bool)last.srv; wnd = k.wnd; pid = k.pid; closeWin(); closeScr(); badWin = badScr = frontAt = darkAt = 0; dark = darkTimes = fails = 0; shown = now_ = NONE; if (!wnd && had) logf("game window gone: its last picture stays"); if (wnd && had) { last = Image(); ch = true; } }
-    if (!wnd) return ch; bool front = k.front && !k.mini && inFront(pid), byScreen = front && (k.full || (k.big && oldWindows())); if (!front) frontAt = 0; else if (!frontAt) frontAt = now;
-    Way w = byScreen ? SCR : WIN; if (w == SCR && now < badScr) w = WIN; else if (w == WIN && now < badWin && front && k.big) w = SCR;
-    if (w == SCR && now_ == WIN && shown == WIN && win && now - win->lastNew < 1000000 && now - frontAt < 7000000 && now >= badWin) w = WIN; // back in front: a moment's calm before changing over
-    if (w != now_) { now_ = w; since = now; fails = 0; if (w == SCR) { closeWin(); scrOn = true; scr.g = g; scr.fps = fps; scr.cursor = cursor; scr.aim(k.mx, k.my, -1); } else closeScr(); }
-    if (w == SCR) { if (scr.x != k.mx || scr.y != k.my) scr.aim(k.mx, k.my, -1); bool n = scr.tick(); live = scr.has() && (scr.other || (scr.cap && scr.cap->frames > 0)); if (live && n) { float kx = scr.sw() / k.mw, ky = scr.sh() / k.mh; last = scr.keep; part = { k.client.left * kx, k.client.top * ky, (k.client.right - k.client.left) * kx, (k.client.bottom - k.client.top) * ky }; ch = true; }
+  bool tick(int bright, int moved) { // bright: how bright the picture that went out was (-1 = not known); moved: see Judge
+    int64_t now = now100(); Look k; { std::lock_guard<std::mutex> l(m); k = look; } bool ch = false, wNew = false, sNew = false; for (size_t i = 0; i < late.size();) if (late[i].wait_for(std::chrono::seconds(0)) == std::future_status::ready) { late[i].get(); late.erase(late.begin() + i); } else i++;
+    if (k.wnd != wnd) { bool had = (bool)last.srv; wnd = k.wnd; pid = k.pid; closeWin(); closeScr(); badWin = badScr = frontAt = darkAt = 0; dark = darkTimes = fails = 0; shown = now_ = NONE; judge.reset(nullptr, now); judge.who = "game"; if (!wnd && had) logf("game window gone: its last picture stays"); if (wnd && had) { last = Image(); ch = true; } }
+    if (!wnd) return ch; bool front = !k.mini && (inFront(pid) || (k.full && !k.front && uncovered(k))), byScreen = front && k.big && framed(); if (!front) frontAt = 0; else if (!frontAt) frontAt = now;
+    if (win) { wNew = win->tick(); if (!win->alive()) { win.reset(); openAt = now + 2000000; } } if (scrOn && front) sNew = scr.tick();
+    bool copy = judge.tick(now, front && k.full ? wnd : nullptr, now_ == SCR ? (bool)scr.cap : (bool)win, moved); static const std::string only = S("way"); /* our own tests */ Way w = only == "win" ? WIN : only == "scr" ? SCR : byScreen || copy ? SCR : WIN; if (w == SCR && now < badScr) w = WIN; else if (w == WIN && now < badWin && front && k.big) w = SCR; if (w == SCR && !front) w = WIN;
+    if (w != now_) { now_ = w; since = now; fails = 0; if (w == SCR) { closeWin(); scrOn = true; scr.g = g; scr.fps = fps; scr.cursor = cursor; scr.copyOnly = true; scr.aim(k.mx, k.my, -1); } else closeScr(); }
+    if (w == SCR) { if (scr.x != k.mx || scr.y != k.my) scr.aim(k.mx, k.my, -1); live = scr.has() && (scr.other || (scr.cap && scr.cap->frames > 0)); if (live && sNew) { float kx = scr.sw() / k.mw, ky = scr.sh() / k.mh; last = scr.keep; part = { k.client.left * kx, k.client.top * ky, (k.client.right - k.client.left) * kx, (k.client.bottom - k.client.top) * ky }; ch = true; }
       if (live) since = now; else if (now - since > 20000000) { logf("the screen gives nothing -> the game's window is tried"); badScr = now + 150000000; } }
     else { live = false; if (op.finished()) { auto x = op.ready(); if (x && x->wnd == wnd) win = std::move(x); else { openAt = now + 10000000; fails++; } }
       if (!win && !op.busy() && now >= openAt && !k.mini) { auto G = g; HWND h = wnd; bool C = cursor; int F = fps; bool H = k.hdr; float W = k.white; openAt = now + 10000000; op.go([=] { return WindowCap::open(G, h, nullptr, C, F, H, W); }); }
-      if (win) { bool n = win->tick(); if (n && win->im.srv) { last = win->im; part = win->inner; since = now; live = true; ch = true; } else live = win->frames > 0; if (!win->alive()) { win.reset(); openAt = now + 2000000; } }
+      if (win) { if (wNew && win->im.srv) { last = win->im; part = win->inner; since = now; live = true; ch = true; } else live = win->frames > 0; }
       if (front && k.big && (fails > 1 || (win && !win->frames && now - since > 15000000))) { logf("the game's window gives nothing -> the screen's is tried"); badWin = now + 300000000; fails = 0; } }
     // a black picture: is the other way black too?
     if (bright >= 0 && isGame && front && k.big && live && now > darkAt) { dark = bright <= 24 ? dark + 1 : 0; if (!dark) { darkTimes = 0; darkWay = NONE; } if (dark >= 2) { dark = 0; if (darkWay == NONE) { logf("black by the %s -> the other way is tried", w == SCR ? "screen" : "window"); darkWay = w; (w == SCR ? badScr : badWin) = now + 600000000; darkAt = now + 10000000; } else if (darkWay != w) { logf("both are black: a dark scene"); badScr = badWin = 0; darkWay = NONE; darkAt = now + 300000000LL * (1LL << std::min(darkTimes++, 5)); } } }
@@ -134,14 +165,14 @@ struct GameSrc {
 struct Picture {
   std::string prefix, kind; int x = 0, y = 0, bw = 0, bh = 0, ow = 0, oh = 0, index = -1, no = 0; std::string mons; std::shared_ptr<Gpu> g; Canvas canvas; std::unique_ptr<VideoEnc> enc; mp4::Cutter cut; std::mutex cm; int fps = 60;
   std::vector<std::unique_ptr<ScreenSrc>> screens; std::vector<Rectf> places; std::unique_ptr<GameSrc> game; std::unique_ptr<CamCap> dev, cam; Rectf camAt; std::vector<std::string> order; std::string codec = "h264"; size_t way = 0; int kbps = 0, kbpsFmt = 0;
-  int cur = -1; bool dirty = true; int64_t made = 0, left = 0, sameN = 0, brightAt = 0; std::atomic<int64_t> firstOut{ 0 }; int restarts = 0; int64_t restartAt = 0; bool dead = false;
+  int cur = -1; bool dirty = true; int64_t made = 0, left = 0, sameN = 0, brightAt = 0, blackAt = 0; std::vector<uint32_t> sums, was; std::atomic<int64_t> firstOut{ 0 }; int restarts = 0; int64_t restartAt = 0; bool dead = false;
 
   bool begin() {
     LUID card; bool have = false; if (kind != "device") { Monitor m = findMonitor(x, y, index); if (m.ok()) { card = m.card; have = true; } } g = gpuFor(have ? &card : nullptr); if (!g) g = gpuFor(nullptr); if (!g) return false; // the card the screen hangs on: the picture never has to travel between cards
     int w = ow & ~1, h = oh & ~1; if (w > 4096 && codec == "h264") { h = (int)(h * 4096LL / w) & ~1; w = 4096; logf("picture narrowed to 4096 (this format's limit)"); } if (!canvas.make(g, w, h, bw, bh)) return false; sources(); waitPic = now100() + 5000000; return encoder();
   }
   void sources() {
-    screens.clear(); places.clear(); bool cur = I("cursor", 1) != 0; auto add = [&](int X, int Y, int N, Rectf r) { std::unique_ptr<ScreenSrc> s(new ScreenSrc); s->g = g; s->x = X; s->y = Y; s->index = N; s->fps = fps; s->cursor = cur; screens.push_back(std::move(s)); places.push_back(r); };
+    screens.clear(); places.clear(); bool cur = I("cursor", 1) != 0; auto add = [&](int X, int Y, int N, Rectf r) { std::unique_ptr<ScreenSrc> s(new ScreenSrc); s->g = g; s->x = X; s->y = Y; s->index = N; s->fps = fps; s->cursor = cur; s->copyOnly = S("way") == "scr"; s->judge.who = "screen"; screens.push_back(std::move(s)); places.push_back(r); };
     if (kind == "screen") add(x, y, index, { 0, 0, (float)bw, (float)bh });
     else if (kind == "combined") { float at = 0; for (auto& q : split(mons, ',')) { auto p = split(q, ':'); if (p.size() < 4) continue; float w = (float)atof(p[2].c_str()), h = (float)atof(p[3].c_str()), sw = w * bh / h; add(atoi(p[0].c_str()), atoi(p[1].c_str()), p.size() > 4 ? atoi(p[4].c_str()) : -1, { at, 0, sw, (float)bh }); at += sw; } }
     else if (kind == "game" || kind == "window") { std::string t = game ? game->want : kind == "game" ? S("game") : S("window"); game.reset(); game.reset(new GameSrc); game->g = g; game->fps = fps; game->cursor = cur; game->isGame = kind == "game"; if (!t.empty()) game->aim(t); game->start(); }
@@ -155,7 +186,8 @@ struct Picture {
     return false;
   }
   bool tickSources() {
-    bool ch = false; for (auto& s : screens) ch |= s->tick(); int b = canvas.brightness(); if (game) ch |= game->tick(b); if (dev) ch |= dev->tick(*g); if (cam) ch |= cam->tick(*g); return ch;
+    bool ch = false; int top = -1; std::vector<Rectf> parts = places; if (parts.empty()) parts.push_back({ 0, 0, (float)bw, (float)bh }); bool saw = canvas.seen(parts, cam ? camAt : Rectf{}, sums, top); if (!saw) top = -1;
+    auto moved = [&](size_t k) { return !saw || was.size() != sums.size() || k >= sums.size() ? -1 : sums[k] != was[k] ? 1 : 0; }; for (size_t k = 0; k < screens.size(); k++) ch |= screens[k]->tick(moved(k)); if (game) { int64_t t = now100(); bool b = saw && t - blackAt > 9000000; if (b) blackAt = t; ch |= game->tick(b ? top : -1, moved(0)); } if (saw) was = sums; if (dev) ch |= dev->tick(*g); if (cam) ch |= cam->tick(*g); return ch;
   }
   void paint(int i) {
     canvas.begin(i); Rectf all{ 0, 0, (float)bw, (float)bh }; for (size_t k = 0; k < screens.size(); k++) if (screens[k]->has()) { Rectf s{ 0, 0, screens[k]->sw(), screens[k]->sh() }; screens[k]->draw(canvas, s, Canvas::fit(s.w, s.h, places[k])); }
@@ -176,7 +208,7 @@ struct Picture {
     if (made > fps && now100() - enc->lastOut > 40000000) { again("the encoder is silent"); left++; return; }
     bool ch = tickSources() || dirty; if (waitPic) { if (!hasAny() && now100() < waitPic) { dirty = true; return; } waitPic = 0; } /* the first picture is a real one, not black */ if (ch || cur < 0) { int i = canvas.pick(enc->done); if (i < 0) { left++; dirty = true; return; } paint(i); cur = i; dirty = false; } else sameN++;
     int64_t pts = n * mp4::VTS / fps; if (enc->put(canvas.tex(cur), pts)) { if (!made) logf("first picture %.3f", pts / 90.0); canvas.used(cur, pts); made++; } else left++;
-    if (game && now100() > brightAt) { brightAt = now100() + 10000000; canvas.sampleBrightness(cur); }
+    bool often = game && game->judge.curious(); for (auto& s : screens) often |= s->judge.curious(); if (often) brightAt = std::min(brightAt, now100() + 1200000); if ((game || often) && now100() > brightAt) { brightAt = now100() + (often ? 1200000 : 10000000); canvas.look(cur); }
   }
 };
 
@@ -203,8 +235,8 @@ static int run() {
   if (isDev) { int t = 0; for (auto& l : lines) if (l.kind == "game") t = l.track; SoundLine l; l.kind = "card"; l.mode = "card"; l.arg = S("device.audio"); l.track = t; lines.push_back(l); }
   for (size_t i = 0; i < tracks.size(); i++) { std::unique_ptr<AacEnc> a(new AacEnc); if (!a->make(160)) { out("ERROR this Windows has no sound encoder (Media Feature Pack)"); return 2; } tracks[i].asc = a->asc; aac.push_back(std::move(a)); }
   std::string e = S("encoder", "auto"), fam = S("gpu", "auto"), codec = e.find("hevc") != std::string::npos || e.find("h265") != std::string::npos ? "hevc" : e.find("av1") != std::string::npos ? "av1" : "h264"; bool cpuOnly = fam == "x264" || fam == "cpu" || e.find("x264") != std::string::npos;
-  T0 = now100() + 1000000; Mixer mx((int)tracks.size()); std::string started; bool any = false;
-  for (auto& p : pics) { p->order = cpuOnly ? std::vector<std::string>{ "cpu", "hw" } : std::vector<std::string>{ "hw", "cpu" }; p->codec = cpuOnly ? "h264" : codec; p->kbps = (int)I("kbps", 16000); p->kbpsFmt = (int)I("kbps_fmt", p->kbps); p->cut.tracks = tracks; p->cut.open = [q = p.get()](int64_t t) { return drive.open(q->prefix, t); }; p->cut.done = [](void* f, mp4::Bytes&& b) { drive.write(f, std::move(b)); }; p->cut.clock = [] { return (uint32_t)time(nullptr); }; if (p->begin()) any = true; else logf("picture %d could not start", p->no); }
+  WindowCap::minStep = I("minstep", I("fps", 60) > 60 ? 3000 : 5000) * 10; /* of a game that makes hundreds of pictures a second, no more than are needed are fetched (every one of them costs the game something) */ T0 = now100() + 1000000; Mixer mx((int)tracks.size()); std::string started; bool any = false;
+  for (auto& p : pics) { p->order = cpuOnly ? std::vector<std::string>{ "cpu", "hw" } : std::vector<std::string>{ "hw", "cpu" }; p->codec = cpuOnly ? "h264" : codec; p->kbps = (int)I("kbps", 16000); p->kbpsFmt = (int)I("kbps_fmt", p->kbps); p->cut.tracks = tracks; p->cut.open = [q = p.get()](int64_t t) { return drive.open(q->prefix, t); }; p->cut.part = [](void* f, mp4::Bytes&& b) { drive.write(f, std::move(b)); }; p->cut.done = [](void* f, mp4::Bytes&& b, uint32_t n) { drive.write(f, std::move(b), true, n); }; p->cut.clock = [] { return (uint32_t)time(nullptr); }; if (p->begin()) any = true; else logf("picture %d could not start", p->no); }
   if (!any) { out("ERROR no video encoder could start"); return 3; } if (now100() > T0 - 200000) T0 = now100() + 500000;
   logf("clock %.3f", (int64_t)T0 / 10000.0); Sounds snd; std::string cv; for (auto& p : pics) if (p->dev) cv = S("device"); snd.start(&mx, &T0, lines, I("noise", 1) != 0, S("device.audio"), cv);
   std::thread sound([&] { CoInitializeEx(nullptr, COINIT_MULTITHREADED); SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL); std::vector<int16_t> b(tracks.size() * 2048); const int64_t LAT = 9600; // 200 ms: every source has handed its sound over by then

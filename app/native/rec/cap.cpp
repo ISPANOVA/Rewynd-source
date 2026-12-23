@@ -62,6 +62,7 @@ void ScreenCap::pointer(const DXGI_OUTDUPL_FRAME_INFO& i) {
 }
 
 // ---------------- one window ----------------
+int64_t WindowCap::minStep = 10000; bool WindowCap::framed = false;
 static HRESULT factory(const wchar_t* cls, REFIID id, void** p) { HSTRING h; HRESULT r = WindowsCreateString(cls, (UINT32)wcslen(cls), &h); if (FAILED(r)) return r; r = RoGetActivationFactory(h, id, p); WindowsDeleteString(h); return r; }
 extern "C" HRESULT WINAPI CreateDirect3D11DeviceFromDXGIDevice(IDXGIDevice*, IInspectable**);
 std::unique_ptr<WindowCap> WindowCap::open(std::shared_ptr<Gpu> g, HWND w, const Monitor* m, bool cursor, int fps, bool hdr, float white) {
@@ -73,8 +74,8 @@ std::unique_ptr<WindowCap> WindowCap::open(std::shared_ptr<Gpu> g, HWND w, const
   s->item->get_Size(&s->size); if (s->size.w < 1 || s->size.h < 1) return nullptr;
   h = ps->CreateFreeThreaded(s->rt.get(), s->fmt, 3, s->size, s->pool.put()); if (FAILED(h)) { logf("window capture pool %08lx", h); return nullptr; }
   h = s->pool->CreateCaptureSession(s->item.get(), s->ses.put()); if (FAILED(h)) { logf("window capture session %08lx", h); return nullptr; }
-  Com<ICapSession2> s2; if (SUCCEEDED(s->ses.as(s2))) s2->put_Cursor(cursor); Com<ICapSession3> s3; if (SUCCEEDED(s->ses.as(s3))) { static bool asked = false; if (!asked) { asked = true; Com<ICapAccess> ac; if (SUCCEEDED(factory(L"Windows.Graphics.Capture.GraphicsCaptureAccess", __uuidof(ICapAccess), ac.putv()))) { Com<IUnknown> op; ac->RequestAccessAsync(0 /*no border*/, op.put()); } } h = s3->put_Border(FALSE); if (FAILED(h)) logf("window capture keeps Windows' border (%08lx)", h); }
-  Com<ICapSession5> s5; if (SUCCEEDED(s->ses.as(s5))) s5->put_MinInterval(10000); // every picture of the window: thinning them out here made the pace uneven
+  Com<ICapSession2> s2; if (SUCCEEDED(s->ses.as(s2))) s2->put_Cursor(cursor); Com<ICapSession3> s3; if (SUCCEEDED(s->ses.as(s3))) { static bool asked = false; if (!asked) { asked = true; Com<ICapAccess> ac; if (SUCCEEDED(factory(L"Windows.Graphics.Capture.GraphicsCaptureAccess", __uuidof(ICapAccess), ac.putv()))) { Com<IUnknown> op; ac->RequestAccessAsync(0 /*no border*/, op.put()); } } h = s3->put_Border(FALSE); if (FAILED(h)) framed = true; if (FAILED(h)) logf("window capture keeps Windows' border (%08lx)", h); }
+  Com<ICapSession5> s5; if (SUCCEEDED(s->ses.as(s5))) s5->put_MinInterval(minStep); // every picture of the window: thinning them out here made the pace uneven
   h = s->ses->StartCapture(); if (FAILED(h)) { logf("window capture start %08lx", h); return nullptr; } s->ok = true; return s;
 }
 WindowCap::~WindowCap() { Com<IClosableRt> c; if (ses && SUCCEEDED(ses.as(c))) c->Close(); c.reset(); if (pool && SUCCEEDED(pool.as(c))) c->Close(); }

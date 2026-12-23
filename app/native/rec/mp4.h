@@ -65,22 +65,17 @@ inline void config(W& w, const Codec& c) {
 }
 
 struct AudioTrack { std::string name; Bytes asc; int kbps = 160; };
-struct VSamp { Bytes d; int64_t pts; bool key; };
-struct ASamp { Bytes d; int64_t pos; };
+struct VSamp { Bytes d; int64_t pts; bool key; uint32_t n = 0; };
+struct ASamp { Bytes d; int64_t pos; uint32_t n = 0; };
+struct Ch { int tr; size_t from, n; uint64_t off; }; // a run of samples of one track inside the file (tr 0 = picture)
 
-// builds one finished piece. t0/t1: its beginning and end on the picture clock
-inline Bytes build(const Codec& c, const std::vector<AudioTrack>& at, const std::vector<VSamp>& v, const std::vector<std::vector<ASamp>>& a, int64_t t0, int64_t t1, uint32_t unixTime) {
-  // chunks of about half a second, picture then sounds: reading a piece from its start never jumps back and forth
-  struct Ch { int tr; size_t from, n; uint64_t off; }; std::vector<Ch> ch; const int64_t STEP = VTS / 2;
-  { size_t vi = 0; std::vector<size_t> ai(a.size(), 0);
-    for (int64_t e = t0 + STEP;; e += STEP) { bool last = e >= t1; size_t f = vi; while (vi < v.size() && (last || v[vi].pts < e)) vi++; if (vi > f) ch.push_back({ 0, f, vi - f, 0 });
-      for (size_t t = 0; t < a.size(); t++) { f = ai[t]; while (ai[t] < a[t].size() && (last || a[t][ai[t]].pos * (VTS / 6000) / (ATS / 6000) < e)) ai[t]++; if (ai[t] > f) ch.push_back({ (int)t + 1, f, ai[t] - f, 0 }); }
-      if (last) break; } }
+inline Bytes opening(const Codec& c) { W f; f.box("ftyp", [&] { f.str("isom"); f.u32(512); f.str("isom"); f.str("iso2"); f.str(c.kind == "av1" ? "av01" : c.kind == "hevc" ? "hvc1" : "avc1"); f.str("mp41"); }); f.u32(0); f.str("mdat"); return f.b; } // the data's size is filled in when the piece is finished: until then it reads as unfinished
+// the index of one finished piece (it follows the data). t0/t1: the piece's beginning and end on the picture clock
+inline Bytes index(const Codec& c, const std::vector<AudioTrack>& at, const std::vector<VSamp>& v, const std::vector<std::vector<ASamp>>& a, const std::vector<Ch>& ch, int64_t t0, int64_t t1, uint32_t unixTime) {
   std::vector<int64_t> when(v.size()); bool mixed = false; for (size_t i = 0; i < v.size(); i++) { when[i] = v[i].pts; mixed |= i && v[i].pts < v[i - 1].pts; } if (mixed) std::sort(when.begin(), when.end()); // decoding order and showing order differ only if the encoder makes B pictures
-  uint64_t data = 0; for (auto& x : ch) { x.off = data; for (size_t i = 0; i < x.n; i++) data += x.tr ? a[x.tr - 1][x.from + i].d.size() : v[x.from + i].d.size(); }
   uint32_t dur = (uint32_t)((t1 - t0) * (MTS / VTS)), mac = unixTime + 2082844800u;
   auto matrix = [](W& w) { static const uint32_t m[9] = { 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000 }; for (uint32_t x : m) w.u32(x); };
-  auto moov = [&](uint64_t base) { W w; w.box("moov", [&] {
+  W w; w.box("moov", [&] {
     w.full("mvhd", 0, 0, [&] { w.u32(mac); w.u32(mac); w.u32(MTS); w.u32(dur); w.u32(0x10000); w.u16(0x100); w.zero(10); matrix(w); w.zero(24); w.u32((uint32_t)a.size() + 2); });
     for (int t = 0; t <= (int)a.size(); t++) {
       bool vid = t == 0; if (!vid && a[t - 1].empty()) continue; size_t n = vid ? v.size() : a[t - 1].size();
@@ -107,41 +102,42 @@ inline Bytes build(const Codec& c, const std::vector<AudioTrack>& at, const std:
               if (vid) w.full("stss", 0, 0, [&] { std::vector<uint32_t> k; for (size_t i = 0; i < n; i++) if (v[i].key) k.push_back((uint32_t)i + 1); w.u32((uint32_t)k.size()); for (uint32_t x : k) w.u32(x); });
               std::vector<const Ch*> mine; for (auto& x : ch) if (x.tr == t) mine.push_back(&x);
               w.full("stsc", 0, 0, [&] { std::vector<std::pair<uint32_t, uint32_t>> r; for (size_t i = 0; i < mine.size(); i++) if (r.empty() || r.back().second != mine[i]->n) r.push_back({ (uint32_t)i + 1, (uint32_t)mine[i]->n }); w.u32((uint32_t)r.size()); for (auto& x : r) { w.u32(x.first); w.u32(x.second); w.u32(1); } });
-              w.full("stsz", 0, 0, [&] { w.u32(0); w.u32((uint32_t)n); for (size_t i = 0; i < n; i++) w.u32((uint32_t)(vid ? v[i].d.size() : a[t - 1][i].d.size())); });
-              w.full("stco", 0, 0, [&] { w.u32((uint32_t)mine.size()); for (auto* x : mine) w.u32((uint32_t)(base + x->off)); });
-            }); }); }); }); } }); return w.b; };
-  W f; f.box("ftyp", [&] { f.str("isom"); f.u32(512); f.str("isom"); f.str("iso2"); f.str(c.kind == "av1" ? "av01" : c.kind == "hevc" ? "hvc1" : "avc1"); f.str("mp41"); });
-  size_t ml = moov(0).size(); uint64_t base = f.b.size() + ml + 8; Bytes o; o.reserve(base + data); o = f.b; Bytes m = moov(base); o.insert(o.end(), m.begin(), m.end());
-  uint32_t mdat = (uint32_t)(data + 8); uint8_t mh[8] = { (uint8_t)(mdat >> 24), (uint8_t)(mdat >> 16), (uint8_t)(mdat >> 8), (uint8_t)mdat, 'm', 'd', 'a', 't' }; o.insert(o.end(), mh, mh + 8);
-  for (auto& x : ch) for (size_t i = 0; i < x.n; i++) { const Bytes& d = x.tr ? a[x.tr - 1][x.from + i].d : v[x.from + i].d; o.insert(o.end(), d.begin(), d.end()); }
-  return o;
+              w.full("stsz", 0, 0, [&] { w.u32(0); w.u32((uint32_t)n); for (size_t i = 0; i < n; i++) w.u32((uint32_t)(vid ? v[i].n : a[t - 1][i].n)); });
+              w.full("stco", 0, 0, [&] { w.u32((uint32_t)mine.size()); for (auto* x : mine) w.u32((uint32_t)x->off); });
+            }); }); }); }); } }); return w.b;
 }
 
-// Cuts the stream into pieces. open() is called the moment a piece begins (its file is made then), done() with the finished bytes.
+// Cuts the stream into pieces. open() is called the moment a piece begins (its file is made then), part() with its data every half second, done() with its index at the end.
 class Cutter {
 public:
   std::vector<AudioTrack> tracks; Codec codec; int64_t minLen = VTS * 19 / 10;
-  std::function<void*(int64_t t0)> open; std::function<void(void* file, Bytes&& all)> done; std::function<uint32_t()> clock;
+  std::function<void*(int64_t t0)> open; std::function<void(void* file, Bytes&& data)> part; std::function<void(void* file, Bytes&& index, uint32_t mdat)> done; /* mdat: the data's size, to be written at byte 32 */ std::function<uint32_t()> clock;
   void video(Bytes&& d, int64_t pts, bool key, const Codec& c) { // pictures arrive in order
     if (key && (q.empty() || pts - q.back().t0 >= minLen || !c.same(codec))) { if (!q.empty()) q.back().t1 = pts; codec = c; q.emplace_back(); P& p = q.back(); p.t0 = pts; p.c = c; p.a.resize(tracks.size()); p.file = open ? open(pts) : nullptr; place(); }
     if (q.empty()) return; // nothing before the first full picture
     if (first.kind.empty()) first = c; else if (key && c.kind == first.kind && c.kind != "av1" && !c.same(first)) { // another encoder took over: its settings travel with its full pictures, so pieces of both play in one clip
       Bytes b; for (const Bytes* n : { &c.vps, &c.sps, &c.pps }) if (!n->empty()) { uint32_t l = (uint32_t)n->size(); for (int i = 24; i >= 0; i -= 8) b.push_back((uint8_t)(l >> i)); b.insert(b.end(), n->begin(), n->end()); } b.insert(b.end(), d.begin(), d.end()); d = std::move(b); }
-    q.back().v.push_back({ std::move(d), pts, key });
+    uint32_t n = (uint32_t)d.size(); q.back().v.push_back({ std::move(d), pts, key, n });
   }
-  void audio(int track, Bytes&& d, int64_t pos) { wait.push_back({ track, { std::move(d), pos } }); place(); }
+  void audio(int track, Bytes&& d, int64_t pos) { uint32_t n = (uint32_t)d.size(); wait.push_back({ track, { std::move(d), pos, n } }); place(); }
   // everything of the sound up to this place has arrived (all tracks): pieces that end before it can be closed
-  void soundUpTo(int64_t pos) { heard = pos; while (q.size() > 1 && q.front().t1 >= 0 && (tracks.empty() || heard * 15 >= q.front().t1 * 8)) close(); }
+  void soundUpTo(int64_t pos) { heard = pos; while (q.size() > 1 && q.front().t1 >= 0 && (tracks.empty() || heard * 15 >= q.front().t1 * 8)) close(); if (!q.empty() && !q.front().v.empty()) hand(q.front(), std::min(tracks.empty() ? INT64_MAX : heard * 15 / 8, q.front().v.back().pts), false); }
   void finish(int64_t end) { if (!q.empty()) { if (q.back().v.empty()) q.pop_back(); else q.back().t1 = std::max(end, q.back().v.back().pts + 1); } while (!q.empty()) close(); }
   size_t waiting() const { return q.size(); } int64_t since() const { return q.empty() ? -1 : q.back().t0; } // when the piece being filled began
 private:
-  struct P { int64_t t0 = 0, t1 = -1; Codec c; std::vector<VSamp> v; std::vector<std::vector<ASamp>> a; void* file = nullptr; };
+  struct P { int64_t t0 = 0, t1 = -1; Codec c; std::vector<VSamp> v; std::vector<std::vector<ASamp>> a; void* file = nullptr; std::vector<Ch> ch; size_t vi = 0; std::vector<size_t> ai; int64_t next = 0; uint64_t off = 0; };
   Codec first; std::deque<P> q; std::deque<std::pair<int, ASamp>> wait; int64_t heard = 0;
   void place() { // sound goes in the piece its beginning belongs to (90000/48000 = 15/8)
     while (!wait.empty()) { auto& x = wait.front(); int64_t t = x.second.pos * 15; P* to = nullptr; for (auto& p : q) if (t >= p.t0 * 8 && (p.t1 < 0 || t < p.t1 * 8)) { to = &p; break; }
       if (!to) { if (q.empty() ? wait.size() > 4000 : t < q.front().t0 * 8) { wait.pop_front(); continue; } return; }
       to->a[x.first].push_back(std::move(x.second)); wait.pop_front(); }
   }
-  void close() { P p = std::move(q.front()); q.pop_front(); if (p.v.empty()) return; Bytes b = build(p.c, tracks, p.v, p.a, p.t0, p.t1, clock ? clock() : 0); if (done) done(p.file, std::move(b)); }
+  // half a second of picture, then of each sound: reading a piece from its start never jumps back and forth, and little is kept in memory
+  void hand(P& p, int64_t upTo, bool last) {
+    if (!p.next) { p.next = p.t0 + VTS / 2; p.ai.assign(p.a.size(), 0); } if (!last && p.next > upTo) return; Bytes o; if (!p.off) { o = opening(p.c); p.off = o.size(); }
+    for (; last || p.next <= upTo; p.next += VTS / 2) { bool end = last && p.next >= p.t1; auto put = [&](int tr, size_t f, size_t e, auto& l) { if (e <= f) return; p.ch.push_back({ tr, f, e - f, p.off }); for (size_t i = f; i < e; i++) { p.off += l[i].d.size(); o.insert(o.end(), l[i].d.begin(), l[i].d.end()); Bytes().swap(l[i].d); } };
+      size_t f = p.vi; while (p.vi < p.v.size() && (end || p.v[p.vi].pts < p.next)) p.vi++; put(0, f, p.vi, p.v); for (size_t t = 0; t < p.a.size(); t++) { auto& l = p.a[t]; f = p.ai[t]; while (p.ai[t] < l.size() && (end || l[p.ai[t]].pos * 15 < p.next * 8)) p.ai[t]++; put((int)t + 1, f, p.ai[t], l); } if (end) break; }
+    if (part) part(p.file, std::move(o)); }
+  void close() { P p = std::move(q.front()); q.pop_front(); if (p.v.empty()) { if (done) done(p.file, {}, 0); return; } hand(p, 0, true); Bytes b = index(p.c, tracks, p.v, p.a, p.ch, p.t0, p.t1, clock ? clock() : 0); if (done) done(p.file, std::move(b), (uint32_t)(p.off - 32)); }
 };
 } // namespace mp4

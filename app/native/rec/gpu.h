@@ -30,8 +30,8 @@ public:
   ID3D11Texture2D* tex(int i) const { return s[i].tex.get(); }
   void used(int i, int64_t pts) { s[i].last = pts; } void freeAll() { for (auto& x : s) x.last = INT64_MIN; } // a new encoder holds none of them
   int W = 0, H = 0; float bw = 0, bh = 0; std::shared_ptr<Gpu> gpu;
-  int brightness(); // 0..255, the brightest part of the last picture as it was a moment ago (-1: not known yet)
-  void sampleBrightness(int i);
+  bool seen(const std::vector<Rectf>& parts, Rectf skip, std::vector<uint32_t>& sum, int& top); // the last look(): a number for each part (the same number = nothing moved) and the brightest point. false: not known yet
+  void look(int i);
 private:
   struct Slot { Com<ID3D11Texture2D> tex; Com<ID3D11RenderTargetView> y, uv; int64_t last = INT64_MIN; }; std::vector<Slot> s; int cur = 0;
   Com<ID3D11Texture2D> tinyRead; bool asked = false;

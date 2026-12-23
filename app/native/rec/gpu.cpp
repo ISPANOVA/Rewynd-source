@@ -104,13 +104,13 @@ void Canvas::draw(const Image& im, Rectf a, Rectf d, Blend bl) {
 }
 void Canvas::end() { auto* c = gpu->ctx.get(); ID3D11RenderTargetView* n = nullptr; ID3D11ShaderResourceView* z = nullptr; c->OMSetRenderTargets(1, &n, nullptr); c->PSSetShaderResources(0, 1, &z); c->Flush(); }
 
-// a black picture can be told without unpacking video: a thin strip of the finished picture is read back a second later
-void Canvas::sampleBrightness(int i) {
+// is it black, does anything move: a net of points of the picture that went out, read a moment later (nothing waits for it)
+void Canvas::look(int i) {
   auto* g = gpu.get(); if (!tinyRead) { D3D11_TEXTURE2D_DESC d{ (UINT)W, (UINT)H, 1, 1, DXGI_FORMAT_NV12, { 1, 0 }, D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ, 0 }; if (FAILED(g->dev->CreateTexture2D(&d, nullptr, tinyRead.put()))) return; }
   g->ctx->CopyResource(tinyRead.get(), s[i].tex.get()); asked = true;
 }
-int Canvas::brightness() {
-  if (!asked) return -1; D3D11_MAPPED_SUBRESOURCE m; HRESULT h = gpu->ctx->Map(tinyRead.get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m); if (FAILED(h)) return -1; asked = false;
-  int top = 0; const uint8_t* p = (const uint8_t*)m.pData; for (int y = H / 32; y < H; y += H / 16) for (int x = W / 64; x < W; x += W / 32) top = std::max(top, (int)p[(size_t)y * m.RowPitch + x]);
-  gpu->ctx->Unmap(tinyRead.get(), 0); return top;
+bool Canvas::seen(const std::vector<Rectf>& parts, Rectf skip, std::vector<uint32_t>& sum, int& top) { // parts and skip in base units
+  if (!asked) return false; D3D11_MAPPED_SUBRESOURCE m; HRESULT h = gpu->ctx->Map(tinyRead.get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m); if (h == DXGI_ERROR_WAS_STILL_DRAWING) return false; asked = false; if (FAILED(h)) return false;
+  top = 0; sum.assign(parts.size(), 2166136261u); const uint8_t* p = (const uint8_t*)m.pData; float kx = bw / (float)W, ky = bh / (float)H; for (int y = H / 108; y < H; y += std::max(1, H / 54)) for (int x = W / 192; x < W; x += std::max(1, W / 96)) { int v = p[(size_t)y * m.RowPitch + x]; float X = x * kx, Y = y * ky; if (X >= skip.x && X < skip.x + skip.w && Y >= skip.y && Y < skip.y + skip.h) continue; top = std::max(top, v); for (size_t k = 0; k < parts.size(); k++) if (X >= parts[k].x && X < parts[k].x + parts[k].w) sum[k] = (sum[k] ^ (uint32_t)v) * 16777619u; }
+  gpu->ctx->Unmap(tinyRead.get(), 0); return true;
 }
