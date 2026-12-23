@@ -369,10 +369,11 @@ function renderChips() {
   const el = $('#tb-chips'); if (!el || !S.settings) return;
   const st = S.status || {}, s = S.settings, HL = (ar, en) => (s.language === 'en' ? en : ar);
   const cls = st.recording ? 'rec' : st.running ? 'on' : '';
-  // 1.4.8: on Home the recorder's own card says all this (state, keys, what is recorded), so the top bar shows it on the other pages only
-  const home = S.view === 'home', what = $('#tb-what'); el.hidden = home; if (what) what.hidden = home;
-  const fl = $('#tb-find span'); if (fl) fl.textContent = home ? HL('ابحث عن لاعب أو لعبة أو لقطة', 'Find a player, a game or a clip') : t('pal_btn');
-  el.innerHTML = `<button class="tbs ${cls}" data-chip="toggle" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.recording ? 'i-rec' : 'i-pad')}<span class="lb" id="tb-st"></span><b class="num" id="tb-clock"></b></button>`;
+  // 1.4.4: a quiet status like a game launcher's, then the keys to remember (no running clock)
+  const keys = (acc) => String(acc || '').split('+').filter(Boolean).map((k) => `<kbd>${esc(k.replace(/^Control$/i, 'Ctrl'))}</kbd>`).join('');
+  const hk = (s.hotkeys || []).slice(0, 1).filter((h) => h.accel).map((h) => `<span class="tbk" title="${esc(HL('احفظ آخر ', 'Save the last ') + durTxt(h.seconds))}">${keys(h.accel)}<i>${esc(HL('لقطة ', 'Clip ') + durTxt(h.seconds))}</i></span>`).join('');
+  const rk = s.recordHotkey ? `<span class="tbk">${keys(s.recordHotkey)}<i>${esc(HL('تسجيل طويل', 'Long recording'))}</i></span>` : '';
+  el.innerHTML = `<button class="tbs ${cls}" data-chip="toggle" title="${esc(st.running ? t('stop_replay') : t('start_replay'))}">${icon(st.recording ? 'i-rec' : 'i-pad')}<span class="lb" id="tb-st"></span><b class="num" id="tb-clock"></b></button>${hk}${rk}`;
   const tick = () => {
     const c = $('#tb-clock'), l = $('#tb-st'); if (!c) return;
     if (st.recording) { l.textContent = t('st_rec'); c.textContent = clock((Date.now() - st.recording.since) / 1000); }

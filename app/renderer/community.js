@@ -296,7 +296,7 @@ async function renderCommunity() {
   if (CM.tab === 'following') CM.tab = 'all';
   root.innerHTML = `
     ${CM.me ? '' : `<div class="hf-join"><div class="hf-join-t"><b>${cmT('gate_h')}</b><span>${cmT('gate_short')}</span></div><div class="cm-gate-btns row" id="hf-sso"></div></div>`}
-    <div class="hf-sec" id="hf-games-sec" hidden><div class="hf-h"><h2>${cmT('games')}</h2></div><div class="hf-games" id="hf-games"></div></div>
+    <div class="hf-sec"><div class="hf-h"><h2>${cmT('games')}</h2></div><div class="hf-games" id="hf-games">${'<span class="hf-g sk"><i></i><b></b></span>'.repeat(7)}</div></div>
     <div class="hf-sec" id="hf-friends-sec" hidden><div class="hf-h"><h2>${cmT('friends')}</h2></div><div class="hf-row" id="hf-friends"></div></div>
     <div class="hf-sec">
       <div class="hf-h"><h2 id="hf-title">${CM.game ? esc(CM.game) : cmT('public')}</h2>
@@ -338,11 +338,10 @@ function cmDrawGames(el, r) {
   const games = r.games || [], fol = r.followed || [];
   if (!el.isConnected) return;
   CM.followedGames = new Set(fol);
-  const sec = $('#hf-games-sec'); if (sec) sec.hidden = games.length < 5; // 1.4.8: a row of one or two games is only noise
-  if (games.length < 5) return;
   const all = `<button class="hf-g on" data-game=""><i class="all">${icon('i-grid')}</i><b>${cmT('games_all')}</b></button>`;
   // each game: its cover art (from the server, checked to be a real game), its proper name; every circle the same size
-  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('');
+  el.innerHTML = all + games.map((g) => `<button class="hf-g ${CM.followedGames.has(g.name) ? 'fol' : ''}" data-game="${esc(g.name)}" title="${esc(g.name)} · ${g.posts} ${cmT('g_clips')}">${gameArt(g)}<b dir="auto">${esc(g.name)}</b><small class="num">${nfmt(g.posts)}</small></button>`).join('')
+    + (games.length ? '' : `<span class="hf-g-none">${cmT('no_games')}</span>`);
   $$('[data-game]', el).forEach((b) => (b.onclick = () => cmPickGame(b.dataset.game)));
   // arrows to move along the row (like a store shelf)
   let wrap = el.parentElement;
