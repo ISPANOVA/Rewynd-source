@@ -248,7 +248,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.4.7-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.4.9-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -348,6 +348,9 @@ async function schema(env) {
   // members from before: since their first code, else from now (the join date can be set by hand, so it is not used)
   await env.DB.prepare("UPDATE users SET pro_since = COALESCE((SELECT MIN(r.created) FROM pro_redeems r WHERE r.uid = users.id), ?) WHERE pro_until > ? AND COALESCE(pro_since, 0) < ?").bind(now(), now(), Date.UTC(2026, 0, 1)).run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_codes (code TEXT PRIMARY KEY, days REAL NOT NULL, uses INTEGER DEFAULT 1, used INTEGER DEFAULT 0, expires INTEGER DEFAULT 0, note TEXT DEFAULT \'\', created INTEGER, active INTEGER DEFAULT 1)').run().catch(() => {});
+  // 1.4.9: which account a Store subscription belongs to (one subscription, one account), and what is needed to ask Microsoft about it again
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_store (rid TEXT PRIMARY KEY, uid TEXT, skey TEXT DEFAULT \'\', key_at INTEGER DEFAULT 0, base INTEGER DEFAULT 0, checked INTEGER DEFAULT 0, created INTEGER)').run().catch(() => {});
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS pro_store_uid ON pro_store (uid)').run().catch(() => {});
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pro_redeems (code TEXT, uid TEXT, created INTEGER, PRIMARY KEY (code, uid))').run().catch(() => {});
   // 1.3.7: invites (each account's code, who invited whom), crash reports the player agreed to send, YouTube / TikTok connections waiting for the app
   for (const c of ["users ADD COLUMN invite TEXT DEFAULT ''", "users ADD COLUMN invited_by TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE ' + c).run().catch(() => {});
@@ -860,6 +863,7 @@ async function linkRefresh(env, req, k) {
 }
 
 // ---------------- 1.3.8: Microsoft Store check (Azure app the owner registers; off until its keys are set) ----------------
+let MSOK = { at: 0, ok: false };
 const msOn = (env) => !!(env.MS_TENANT_ID && env.MS_CLIENT_ID && env.MS_CLIENT_SECRET);
 async function msToken(env, resource) {
   const r = await fetch(`https://login.microsoftonline.com/${env.MS_TENANT_ID}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -878,6 +882,54 @@ async function msRecurrences(env, b2bKey) {
     const j = await r.json().catch(() => ({})); out.push(...(j.items || [])); cont = j.continuationToken || ''; if (!cont) break;
   }
   return out;
+}
+// 1.4.9: one subscription = one account, and the server asks Microsoft again by itself (a refund ends Pro here too)
+const subIds = (env) => String(env.MS_PRO_IDS || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+const subMine = (env, x) => { const ids = subIds(env); return !ids.length || ids.includes(String(x.productId || '').toUpperCase()); };
+const subLive = (x) => ['Active', 'InDunning'].includes(x.recurrenceState) && Date.parse(x.expirationTime) > now(); // Canceled is an end, with or without the money back (auto-renew switched off stays Active)
+const subOver = (x) => ['Canceled', 'Inactive', 'Failed'].includes(x.recurrenceState);
+const subUntil = (x) => Date.parse(x.expirationTime) + 2 * 864e5; // two days of grace while the Store renews
+const subPlan = (env, x) => (String(x.productId || '').toUpperCase() === String(env.MS_PRO_YEAR || '').toUpperCase() ? 'year' : 'month');
+/** The account the app named when the Store made the key: a key made for one account is no use to another. */
+function keyUser(key) {
+  try { const p = JSON.parse(atob(String(key).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p['http://schemas.microsoft.com/marketplace/2015/08/claims/key/userId'] || ''); } catch { return ''; }
+}
+/** Tie a subscription to this account; false when it already belongs to another one (that still exists). */
+async function subBind(env, rid, uid, key, base) {
+  const t = now();
+  await env.DB.prepare('INSERT OR IGNORE INTO pro_store (rid, uid, skey, key_at, base, checked, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rid, uid, key, t, base, t, t).run();
+  await env.DB.prepare('UPDATE pro_store SET uid = ?, base = 0 WHERE rid = ? AND uid != ? AND NOT EXISTS (SELECT 1 FROM users WHERE id = pro_store.uid)').bind(uid, rid, uid).run();
+  const r = await env.DB.prepare('UPDATE pro_store SET skey = ?, key_at = ?, checked = ?, base = MAX(base, ?) WHERE rid = ? AND uid = ?').bind(key, t, t, base, rid, uid).run();
+  return !!(r.meta && r.meta.changes);
+}
+/** Pro from the Store is over: what a gift or a code had given before stays. */
+async function subEnd(env, uid, base) {
+  const t = now(), left = Number(base || 0) > t;
+  await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ? AND pro_src = 'store'").bind(left ? Number(base) : t, left ? 'gift' : 'store', left ? 'gift' : '', uid).run();
+}
+/** Ask Microsoft again about subscriptions not looked at for 20 hours: one account's (when its app says hello) or the oldest few (every 6 hours). */
+export async function subRecheck(env, uid) {
+  if (!msOn(env)) return 0;
+  const old = now() - 20 * 3600e3;
+  const q = uid ? env.DB.prepare('SELECT * FROM pro_store WHERE uid = ? AND checked < ? LIMIT 3').bind(uid, old) : env.DB.prepare('SELECT * FROM pro_store WHERE checked < ? ORDER BY checked LIMIT 8').bind(old);
+  const rows = (await q.all().catch(() => ({ results: [] }))).results || []; if (!rows.length) return 0;
+  let ended = 0;
+  for (const row of rows) {
+    const mine = await env.DB.prepare('UPDATE pro_store SET checked = ? WHERE rid = ? AND checked = ?').bind(now(), row.rid, row.checked).run();
+    if (!mine.meta || !mine.meta.changes) continue; // someone else is on it
+    let key = row.skey;
+    if (key && now() - Number(row.key_at || 0) > 20 * 864e5) { // a key lasts 30 days
+      const t = await msToken(env, 'https://onestore.microsoft.com');
+      const r = t && await fetch('https://purchase.mp.microsoft.com/v6.0/b2b/keys/renew', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ serviceTicket: t, key }) }).catch(() => null);
+      const j = r && r.ok ? await r.json().catch(() => ({})) : {};
+      if (j.key) { key = String(j.key).slice(0, 8000); await env.DB.prepare('UPDATE pro_store SET skey = ?, key_at = ? WHERE rid = ?').bind(key, now(), row.rid).run(); }
+    }
+    const list = key ? await msRecurrences(env, key) : null; if (!list) continue; // no answer: nothing changes, the date it has still counts
+    const x = list.find((i) => String(i.id || '') === row.rid); if (!x) continue;
+    if (subOver(x)) { await env.DB.prepare('DELETE FROM pro_store WHERE rid = ?').bind(row.rid).run(); await subEnd(env, row.uid, row.base); ended++; }
+    else if (subLive(x)) await env.DB.prepare("UPDATE users SET pro_until = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ? AND pro_src = 'store' AND COALESCE(pro_off, 0) = 0 AND pro_until < ?").bind(subUntil(x), row.uid, subUntil(x)).run();
+  }
+  return ended;
 }
 // ---------------- 1.3.8: the Pro cloud ----------------
 const CLOUD_PART = 64 * 1048576; // pieces of 64 MB (a request may carry up to ~100 MB)
@@ -953,6 +1005,11 @@ export async function social(req, env, url, ctx) {
     const t = await msToken(env, 'https://onestore.microsoft.com/b2b/keys/create/purchase');
     return t ? J({ ticket: t, user: uid }) : J({ error: 'microsoft refused' }, 502);
   }
+  // are the Store check's keys there, and does Microsoft take them? (yes / no only, asked at most every 10 minutes)
+  if (p === '/api/s/pro/health' && M === 'GET') {
+    if (msOn(env) && now() - MSOK.at > 600e3) MSOK = { at: now(), ok: !!(await msToken(env, 'https://onestore.microsoft.com')) };
+    return J({ keys: msOn(env), ok: msOn(env) && MSOK.ok });
+  }
   // 1.3.9 the app asks every ~30 s whether this account's Pro changed (one indexed row), so a gift, a code or a removal shows at once
   if (p === '/api/s/pro/ping' && M === 'GET') {
     if (!uid) return J({ rev: 0, active: false });
@@ -984,20 +1041,26 @@ export async function social(req, env, url, ctx) {
     if (!uid) return need();
     if (!msOn(env)) return J({ error: 'store check not set up' }, 503);
     const b = await req.json().catch(() => ({})); const key = String(b.purchaseKey || '').slice(0, 8000); if (!key) return J({ error: 'no key' }, 400);
+    const ku = keyUser(key); if (ku && ku !== uid) return J({ error: 'key of another account' }, 403);
     const r = await msRecurrences(env, key); if (!r) return J({ error: 'microsoft refused' }, 502);
-    const ids = String(env.MS_PRO_IDS || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
-    const live = r.filter((x) => (!ids.length || ids.includes(String(x.productId || '').toUpperCase())) && ['Active', 'Canceled', 'InDunning'].includes(x.recurrenceState) && Date.parse(x.expirationTime) > now());
-    const best = live.sort((a, c) => Date.parse(c.expirationTime) - Date.parse(a.expirationTime))[0];
-    const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_off FROM users WHERE id = ?').bind(uid).first();
-    if (u && u.pro_off) return J({ pro: false, off: true }); // the owner switched Pro off for this account
-    if (best) {
-      const until = Date.parse(best.expirationTime) + 2 * 864e5; // two days of grace while the Store renews
-      const plan = String(best.productId || '').toUpperCase() === String(env.MS_PRO_YEAR || '').toUpperCase() ? 'year' : 'month';
-      await proGrant(env, uid, Math.max(until, ['gift', 'code'].includes(u.pro_src) ? Number(u.pro_until || 0) : 0), 'store', plan);
+    const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_off FROM users WHERE id = ?').bind(uid).first(); if (!u) return need();
+    if (u.pro_off) return J({ pro: false, off: true }); // the owner switched Pro off for this account
+    const live = r.filter((x) => subMine(env, x) && subLive(x)).sort((a, c) => Date.parse(c.expirationTime) - Date.parse(a.expirationTime));
+    const given = ['gift', 'code'].includes(u.pro_src) && isPro(u.pro_until) ? Number(u.pro_until) : 0;
+    for (const best of live) {
+      const rid = String(best.id || '');
+      if (rid && !(await subBind(env, rid, uid, key, given))) continue; // this one is another account's
+      const row = rid ? await env.DB.prepare('SELECT base FROM pro_store WHERE rid = ?').bind(rid).first() : null;
+      const until = Math.max(subUntil(best), Number((row && row.base) || given)), plan = subPlan(env, best);
+      await proGrant(env, uid, until, 'store', plan);
       return J({ pro: true, until, plan, autoRenew: !!best.autoRenew });
     }
-    if (u && u.pro_src === 'store') await env.DB.prepare("UPDATE users SET pro_until = ? WHERE id = ?").bind(Math.min(Number(u.pro_until || 0), now()), uid).run();
-    return J({ pro: false });
+    const over = live.length || (r.some((x) => subMine(env, x) && subOver(x)) && !r.some((x) => subMine(env, x) && !subOver(x))); // an empty or half-renewed answer ends nothing
+    if (over && u.pro_src === 'store' && isPro(u.pro_until)) {
+      const row = await env.DB.prepare('SELECT MAX(base) b FROM pro_store WHERE uid = ?').bind(uid).first();
+      await env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(uid).run(); await subEnd(env, uid, row && row.b);
+    }
+    return J({ pro: !over && u.pro_src === 'store' && isPro(u.pro_until), until: Number(u.pro_until || 0), other: live.length > 0 });
   }
   // the Pro cloud: clips kept until the player deletes them, within a storage quota; big files go up in parts
   if (p === '/api/s/cloud' && M === 'GET') {
@@ -1111,7 +1174,7 @@ export async function social(req, env, url, ctx) {
   }
   if (p === '/api/s/me') {
     if (!uid) return need();
-    if (M === 'GET') { return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
+    if (M === 'GET') { if (ctx && ctx.waitUntil) ctx.waitUntil(subRecheck(env, uid).catch(() => {})); return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
     if (M === 'PATCH') {
       const b = await req.json().catch(() => ({}));
       const sets = [], args = [];
@@ -1890,7 +1953,7 @@ async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
     env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM blocks WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM saves WHERE uid = ?').bind(id),
-    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }
@@ -2185,6 +2248,7 @@ async function admin(req, env, url) {
       const b = await req.json().catch(() => ({}));
       if (b.remove) { // 1.4.1: take Pro away (a gift or a code) — the player is a normal free account again: can buy it or use a code
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 0, pro_src = '', pro_plan = '', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
+        await env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(m[1]).run(); // its Store subscription may go to another account of theirs
         return J({ active: false, off: false, until: 0, removed: true });
       }
       if (b.off) { // switch Pro off now (and keep it off: Store checks and codes don't bring it back until the owner gives it again)

@@ -1,4 +1,4 @@
-import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive } from './social.js';
+import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive, subRecheck } from './social.js';
 // Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
@@ -155,7 +155,7 @@ export default {
   async fetch(req, env, ctx) { return secure(await handle(req, env, ctx), new URL(req.url)); },
   // mail to support@qumrh.com (Email Routing sends it to this worker): it becomes a ticket in the control panel
   async email(message, env, ctx) { try { await inboundEmail(message, env); } catch (e) { console.log('mail in failed', e && e.message); } },
-  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); ctx.waitUntil(warmGames(env, 40).catch(() => {})); },
+  async scheduled(_ev, env, ctx) { ctx.waitUntil((async () => { await subRecheck(env).catch(() => {}); await cleanup(env); })()); ctx.waitUntil(warmGames(env, 40).catch(() => {})); },
 };
 
 // ---- 1.4.2 search engines: one address per language (/ar, /en), what each page is about, a sitemap ----
