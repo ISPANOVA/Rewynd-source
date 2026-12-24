@@ -51,7 +51,7 @@ function film() {
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return L('الآن', 'just now'); if (m < 60) return L(`قبل ${arDur(m * 60)}`, `${m} min ago`); const h = Math.round(m / 60); if (h < 24) return L(`قبل ${h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h <= 10 ? h + ' ساعات' : h + ' ساعة'}`, `${h} h ago`); const d = Math.round(h / 24); return L(`قبل ${d === 1 ? 'يوم' : d === 2 ? 'يومين' : d <= 10 ? d + ' أيام' : d + ' يومًا'}`, `${d} d ago`); };
 const titleOf = (c) => { const base = String(c.name || '').replace(/\.mp4$/i, ''), g = String(c.game || ''); if (!/ \d{4}-\d\d-\d\d \d\d-\d\d-\d\d/.test(base)) return base; return /^desktop$/i.test(g) || !g ? L('سطح المكتب', 'Desktop') : g; }; // a clip the person named keeps that name
 function clips() {
-  const wait = D.saving ? `<div class="cl wait"><span class="pic"><i class="ring"></i></span><b>${L('جارٍ تجهيز الفيديو', 'Preparing your video')}</b></div>` : '';
+  const wait = D.saving ? `<div class="cl wait"><span class="pic"><i class="ring"></i></span><b>${L('جاري تجهيز الفيديو', 'Preparing your video')}</b></div>` : '';
   const l = D.clips.slice(0, wait ? 3 : 4); if (!l.length && !wait) return `<div class="none">${L('لقطاتك تظهر هنا بعد حفظ أول واحدة.', 'Your clips show up here after you save the first one.')}</div>`;
   return `<div class="clips">${wait}${l.map((c, i) => `<button class="cl" data-c="${i}"><span class="pic"${c.thumbUrl ? ` style="background-image:url('${esc(c.thumbUrl).replace(/\\/g, '/')}')"` : ''}><em class="num">${clock(c.duration || 0)}</em></span><b><bdi>${esc(titleOf(c))}</bdi></b><span class="s">${ago(c.created)}</span></button>`).join('')}</div>`;
 }
@@ -118,7 +118,7 @@ function open(c) {
   v.src = c.url; v.play().catch(() => {});
   $('#v-back').onclick = back; $('#v-edit').onclick = () => call('overlay:app', 'edit', c.file);
   $('#v-fav').onclick = async (e) => { const b = e.currentTarget; c.favorite = !c.favorite; b.classList.toggle('on', c.favorite); await call('lib:favorite', c.name, c.favorite).catch(() => {}); };
-  $('#v-copy').onclick = async (e) => { const b = e.currentTarget, s = $('span', b); b.disabled = true; s.textContent = L('جارٍ التجهيز…', 'Preparing…'); try { await call('share:copyFile', c.file); s.textContent = L('نُسخ، الصقه في أي محادثة', 'Copied: paste it in any chat'); } catch { s.textContent = L('تعذّر النسخ', 'Could not copy'); } b.disabled = false; };
+  $('#v-copy').onclick = async (e) => { const b = e.currentTarget, s = $('span', b); b.disabled = true; s.textContent = L('جاري التجهيز…', 'Preparing…'); try { await call('share:copyFile', c.file); s.textContent = L('نُسخ، الصقه في أي محادثة', 'Copied: paste it in any chat'); } catch { s.textContent = L('تعذّر النسخ', 'Could not copy'); } b.disabled = false; };
   $('#v-del').onclick = async (e) => { const b = e.currentTarget; if (!b.classList.contains('sure')) { b.classList.add('sure'); $('span', b).textContent = L('تأكيد الحذف', 'Delete it?'); setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('sure'); $('span', b).textContent = L('احذف', 'Delete'); } }, 3000); return; } b.disabled = true; v.pause(); v.removeAttribute('src'); v.load(); await call('lib:remove', c.file).catch(() => {}); back(); };
 }
 function back() { clip = null; const v = $('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } $('#card').classList.remove('playing'); $('#play').innerHTML = ''; load(); }

@@ -769,7 +769,7 @@ const BUSY = {
       this.el.innerHTML = `<i class="bz-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle class="v" cx="18" cy="18" r="15" pathLength="100"/></svg><span class="bz-ok">${icon('i-check')}</span></i><b></b><em class="num" dir="ltr"></em>`;
       document.body.appendChild(this.el);
     }
-    $('b', this.el).textContent = n > 1 ? LL(`جارٍ تجهيز الفيديوهات (${n})`, `Preparing your videos (${n})`) : LL('جارٍ تجهيز الفيديو', 'Preparing your video');
+    $('b', this.el).textContent = n > 1 ? LL(`جاري تجهيز الفيديوهات (${n})`, `Preparing your videos (${n})`) : LL('جاري تجهيز الفيديو', 'Preparing your video');
     // another small window may already sit in this corner (an upload, the last session): this one goes above it
     const other = $$('#upq, .ss-card').find((x) => x.offsetParent !== null || x.getClientRects().length), r = other && other.getBoundingClientRect();
     this.el.style.bottom = r && r.right > innerWidth - 60 ? Math.round(innerHeight - r.top + 12) + 'px' : '';

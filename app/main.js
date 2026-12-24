@@ -434,6 +434,7 @@ function showOverlay(d) {
   ovOpen = true; ovUsed = ovAt = Date.now(); recorder.holdTill = ovAt + 3 * 60e3; // what the menu shows can still be saved while it is open
   ovWin.setBounds(d.bounds); ovWin.setAlwaysOnTop(true, 'screen-saver', 1);
   ovWin.show(); ovWin.focus(); ovWin.moveTop();
+  recorder.emit('log', 'quick menu opened');
   ovWin.webContents.executeJavaScript('window.rwOpen && window.rwOpen()').catch(() => {});
 }
 
@@ -724,7 +725,7 @@ function runCommand(argv) {
 async function toggleRecording(want) {
   if (want === 'start' && recorder.rec) return; if (want === 'stop' && !recorder.rec) return;
   if (recorder.rec) {
-    toast(L('جارٍ إنهاء التسجيل…', 'Finishing recording…'), '', 'busy', false);
+    toast(L('جاري إنهاء التسجيل…', 'Finishing recording…'), '', 'busy', false);
     await recorder.recordStop(); toast(L('تم حفظ التسجيل', 'Recording saved'), '', 'ok');
     if (recorder.recOnly && recorder.running) {
       recorder.recOnly = false;
@@ -1117,21 +1118,34 @@ function ipc() {
   });
   h('usage:off', () => { usage.stop(); return true; });
   h('usage:copy', (png) => { const im = nativeImage.createFromDataURL(String(png)); if (im.isEmpty()) throw new Error('no picture'); clipboard.writeImage(im); return true; });
-  h('sys:logs', async () => {
+  // The log, made to be understood without a word from the player: this PC, how it is set, what went wrong lately, then everything.
+  async function logText(most) {
     const os = require('os'), s = settings.load(), lf = path.join(app.getPath('userData'), 'engine.log');
-    let tail = ''; try { const st = fs.statSync(lf), n = Math.min(st.size, 1_200_000), fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString('utf8'); } catch {}
+    let tail = ''; try { const st = fs.statSync(lf), n = Math.min(st.size, most), fd = fs.openSync(lf, 'r'), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString('utf8'); if (n < st.size) tail = tail.slice(tail.indexOf('\n') + 1); } catch {}
     const gpu = await app.getGPUInfo('basic').catch(() => ({}));
     const hide = /token|webhook|password|secret|key$/i;
     const safe = JSON.parse(JSON.stringify(s, (k, v) => (hide.test(k) ? (v ? '[hidden]' : v) : v)));
+    const bad = tail.split(/\r?\n/).filter((l) => /\] (engine )?! |engine stopped|engine ERROR|did not start|failed|refused|NO ENCODER|uncaught|unhandled|problem noted|not possible here|set up again|next encoder|can't show|stands still|black by the|the PC slept|driver stopped/i.test(l)).slice(-120);
+    const mem = app.getAppMetrics().reduce((a, m) => a + (m.memory ? m.memory.workingSetSize : 0), 0) / 1024;
     const head = [
-      `Qumrh ${app.getVersion()} — ${new Date().toISOString()}`,
-      `Windows ${os.release()} ${os.arch()} · CPU ${os.cpus()[0] && os.cpus()[0].model} ×${os.cpus().length} · RAM ${Math.round(os.totalmem() / 1073741824)} GB`,
+      `Qumrh ${app.getVersion()}${STORE ? ' (Microsoft Store)' : ''} — ${new Date().toISOString()} (PC time ${new Date().toString().slice(0, 33)})`,
+      `Windows ${os.release()} ${os.arch()} · CPU ${os.cpus()[0] && os.cpus()[0].model} ×${os.cpus().length} · RAM ${Math.round(os.totalmem() / 1073741824)} GB, free ${(os.freemem() / 1073741824).toFixed(1)} · on for ${Math.round(os.uptime() / 3600)} h · Qumrh takes ${Math.round(mem)} MB`,
       `GPU ${((gpu.gpuDevice || []).map((g) => `${g.vendorId}:${g.deviceId}${g.active ? ' (active)' : ''} ${g.driverVersion || ''}`).join(' | ')) || '?'}`,
+      `Screens ${screen.getAllDisplays().map((d) => `${Math.round(d.size.width * d.scaleFactor)}x${Math.round(d.size.height * d.scaleFactor)} @${d.displayFrequency} ×${d.scaleFactor} at ${d.bounds.x},${d.bounds.y}${d.internal ? ' (laptop)' : ''}${d.id === screen.getPrimaryDisplay().id ? ' (main)' : ''} ${d.colorDepth} bit`).join(' | ')}`,
       `Recorder ${JSON.stringify(recorder.status())}`,
       `Settings ${JSON.stringify(safe)}`,
+      `----- what went wrong (${bad.length}) -----`, ...bad.map((l) => l.slice(0, 400)),
       '----- log -----',
     ].join('\n');
-    return head + '\n' + tail;
+    return scrub(head + '\n' + tail);
+  }
+  h('sys:logs', () => logText(1_200_000));
+  // the same as a file on the desktop, to hand to whoever helps
+  h('sys:logsSave', async () => {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0'), name = `Qumrh-log-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+    const txt = '\ufeff' + await logText(3_000_000); let file = path.join(app.getPath('desktop'), name);
+    try { fs.writeFileSync(file, txt, 'utf8'); } catch { file = path.join(app.getPath('documents'), name); fs.writeFileSync(file, txt, 'utf8'); } // a desktop that can't be written to
+    shell.showItemInFolder(file); return name;
   });
   // repair: the recorder starts clean (its own temp files, the picked encoder, the failure memory) — clips and settings stay
   h('sys:repair', async () => {

@@ -211,6 +211,7 @@ class Recorder extends EventEmitter {
     if (mode === 'device' && s.captureDevice) lines.push(`device=${String(s.captureDevice).replace(/[|\r\n]/g, '')}`);
     if (mode === 'device' && s.captureDeviceAudio) lines.push(`device.audio=${String(s.captureDeviceAudio).replace(/[|\r\n]/g, '')}`);
     if (s.facecam && s.facecam.enabled && s.facecam.device) lines.push(`cam=${String(s.facecam.device).replace(/[|\r\n]/g, '')}|${s.facecam.corner || 'br'}|${s.facecam.size || 24}`);
+    this.emit('log', `asked for: ${mode}, ${pics.map((p) => p.line.split('|').slice(2, 8).join(' ')).join(' + ')} (x y w h -> w h), ${s.fps} fps, ${s.bitrate} Mbps, ${this.fmtWanted(s)}, ${s.encoder === 'libx264' ? 'processor' : 'card'}${this.lighter ? ', way ' + this.lighter : ''}, sounds ${audioInputs.map((a) => a.kind + ':' + a.mode).join(' ') || 'none'}${s.facecam && s.facecam.enabled ? ', camera' : ''}, replay ${s.bufferSeconds} s`);
     const cfgFile = path.join(require('electron').app.getPath('userData'), 'capture-run.txt');
     fs.writeFileSync(cfgFile, lines.join('\n'), 'utf8');
     this.tracks = ['mix', ...audioInputs.map((a) => a.kind)];
@@ -533,6 +534,7 @@ class Recorder extends EventEmitter {
     if (!this.running) throw new Error('buffer not running');
     const drop = Math.ceil(Math.max(0, Number(opts.skipEnd) || 0) / SEG); // pieces recorded after the moment that matters (a game that closed 20 s ago)
     const s = cfg(), endAt = Number(opts.endAt) > 0 ? Math.min(Date.now(), Number(opts.endAt)) : Date.now(); // endAt: the clip ends when the quick menu was opened, not when its button was pressed
+    this.emit('log', `clip asked: ${seconds} s by ${source}, ${Math.round(this.bufferedSeconds())} s held${this.ready ? '' : ', engine NOT ready'}`);
     this.saving++; this.emit('status', this.status());
     try {
       // name lookup runs while the current segment receives the moment the user reacted to
@@ -551,7 +553,7 @@ class Recorder extends EventEmitter {
         // "don't overlap": start right after the previous clip of this session
         // (opts.whole: the person pointed at the very moment in the quick menu: it is that long, whatever was saved before)
         if (!opts.whole && s.noOverlap && this.lastSaved[tag] && this.lastSaved[tag].session === this.session) segs = segs.filter((x) => x.i > this.lastSaved[tag].i);
-        if (!segs.length) continue;
+        if (!segs.length) { this.emit('log', `! clip: nothing to save from ${tag} (${all.length} pieces there)`); continue; }
         this.lastSaved[tag] = { session: this.session, i: segs[segs.length - 1].i };
         const suffix = this.tags.length > 1 ? ` (${tag === 'mc' ? 'all screens' : 'screen ' + (Number(tag.slice(1)) + 1)})` : '';
         const out = path.join(s.clipsDir, `${base}${suffix}.mp4`);
@@ -579,7 +581,7 @@ class Recorder extends EventEmitter {
     if (!this.running || this.rec) return;
     const start = {};
     for (const tag of this.tags) { const segs = this.segments(tag); start[tag] = segs.length ? segs[segs.length - 1].i : 0; }
-    this.rec = { start, since: Date.now(), ranges: [], pausedAt: null, ignore: {}, pausedMs: 0, pauseT: 0 };
+    this.rec = { start, since: Date.now(), ranges: [], pausedAt: null, ignore: {}, pausedMs: 0, pauseT: 0 }; this.emit('log', 'recording started');
     this.emit('status', this.status());
   }
 
@@ -599,7 +601,7 @@ class Recorder extends EventEmitter {
     if (!this.rec) return [];
     const rec = this.rec; const s = cfg();
     if (rec.pausedAt) this.recordPause();
-    const stopAt = Date.now();
+    const stopAt = Date.now(); this.emit('log', `recording stopped after ${Math.round((stopAt - rec.since) / 1000)} s`);
     this.saving++; this.emit('status', this.status());
     const files = [];
     try {

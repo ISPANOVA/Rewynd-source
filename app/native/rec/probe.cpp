@@ -10,6 +10,17 @@
 #include <functiondiscoverykeys_devpkey.h>
 
 static const GUID SUB_AV1 = { 0x31305641, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
+// the same in a few lines, written to the log each time the engine starts: a log then says which PC it came from
+void aboutPc() {
+  typedef LONG(WINAPI * RGV)(OSVERSIONINFOEXW*); OSVERSIONINFOEXW v{}; v.dwOSVersionInfoSize = sizeof v; if (auto f = (RGV)(void*)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion")) f(&v); logf("pc: windows build %lu", v.dwBuildNumber);
+  Com<IDXGIFactory1> fac; if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), fac.putv()))) return;
+  for (UINT i = 0; i < 8; i++) {
+    Com<IDXGIAdapter1> ad; if (fac->EnumAdapters1(i, ad.put()) != S_OK) break; DXGI_ADAPTER_DESC1 d; ad->GetDesc1(&d); if (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) continue; LARGE_INTEGER uv{}; ad->CheckInterfaceSupport(__uuidof(IDXGIDevice), &uv);
+    logf("pc: card %s, %llu MB, driver %u.%u.%u.%u", u8(d.Description).c_str(), (unsigned long long)(d.DedicatedVideoMemory >> 20), HIWORD(uv.HighPart), LOWORD(uv.HighPart), HIWORD(uv.LowPart), LOWORD(uv.LowPart));
+    for (UINT o = 0; o < 8; o++) { Com<IDXGIOutput> ou; if (ad->EnumOutputs(o, ou.put()) != S_OK) break; DXGI_OUTPUT_DESC od; ou->GetDesc(&od); Com<IDXGIOutput6> o6; DXGI_OUTPUT_DESC1 d1{}; if (SUCCEEDED(ou.as(o6))) o6->GetDesc1(&d1); DEVMODEW m{}; m.dmSize = sizeof m; EnumDisplaySettingsW(od.DeviceName, ENUM_CURRENT_SETTINGS, &m);
+      logf("pc:   its screen %ldx%ld at %ld,%ld, %lu Hz, turned %d, %u bits%s", od.DesktopCoordinates.right - od.DesktopCoordinates.left, od.DesktopCoordinates.bottom - od.DesktopCoordinates.top, od.DesktopCoordinates.left, od.DesktopCoordinates.top, m.dmDisplayFrequency, od.Rotation, d1.BitsPerColor, d1.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 ? ", HDR" : ""); }
+  }
+}
 int probe() {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED); MFStartup(MF_VERSION, MFSTARTUP_LITE);
   typedef LONG(WINAPI * RGV)(OSVERSIONINFOEXW*); OSVERSIONINFOEXW v{}; v.dwOSVersionInfoSize = sizeof v; if (auto f = (RGV)(void*)GetProcAddress(GetModuleHandleA("ntdll"), "RtlGetVersion")) f(&v);

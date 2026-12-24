@@ -78,7 +78,7 @@ const EdStyle = {
   /** one clip after the other (never two at once: the PC stays free for other things) */
   async batch(clips, st, parts) {
     let stop = false, done = 0; const bad = [], n = clips.length;
-    const m = modal(`<div class="es"><h2>${LL('جارٍ تطبيق الشكل', 'Applying the style')}</h2><p class="es-now" dir="auto" id="eb-n"></p><div class="progress"><div id="eb-p"></div></div><p class="hint num" id="eb-c" dir="ltr"></p><div class="row" style="margin-top:14px"><button class="btn" id="eb-x">${LL('توقّف بعد المقطع الحالي', 'Stop after this clip')}</button></div></div>`, { locked: true });
+    const m = modal(`<div class="es"><h2>${LL('جاري تطبيق الشكل', 'Applying the style')}</h2><p class="es-now" dir="auto" id="eb-n"></p><div class="progress"><div id="eb-p"></div></div><p class="hint num" id="eb-c" dir="ltr"></p><div class="row" style="margin-top:14px"><button class="btn" id="eb-x">${LL('توقّف بعد المقطع الحالي', 'Stop after this clip')}</button></div></div>`, { locked: true });
     const bar = $('#eb-p', m.el), off = window.smrh.on('progress', ({ kind, p }) => { if (kind === 'export') bar.style.width = ((done + bad.length + p) / n * 100).toFixed(1) + '%'; });
     $('#eb-x', m.el).onclick = (e) => { stop = true; e.target.disabled = true; };
     for (const c of clips) {

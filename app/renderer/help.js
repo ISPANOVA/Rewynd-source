@@ -44,6 +44,7 @@ async function renderHelp() {
       <button class="hp2-tool" id="hp-tour"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></i><span><b>${HL('جولة في البرنامج', 'Tour of the app')}</b><em>${HL('تشرح لك أهم الأماكن في دقيقة.', 'Shows you the main places in a minute.')}</em></span></button>
       <button class="hp2-tool" id="hp-fix"><i>${HELP_IC.repair}</i><span><b>${HL('وضع الإصلاح', 'Repair mode')}</b><em>${HL('يعيد تشغيل التسجيل نظيفًا. لقطاتك وإعداداتك لا تتأثر.', 'Restarts recording clean. Your clips and settings stay safe.')}</em></span></button>
       <button class="hp2-tool" id="hp-logs"><i>${HELP_IC.logs}</i><span><b>${HL('أرسل السجلات', 'Send logs')}</b><em>${HL('عندما يطلبها الفريق ليعرف سبب المشكلة.', 'When the team asks, so they can find the cause.')}</em></span></button>
+      <button class="hp2-tool" id="hp-logf"><i><svg viewBox="0 0 24 24"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></i><span><b>${HL('احفظ ملف السجلات', 'Save the log file')}</b><em>${HL('ملف واحد على سطح المكتب يوضّح ما حدث في التسجيل.', 'One file on your desktop that shows what happened while recording.')}</em></span></button>
       <button class="hp2-tool" id="hp-use"><i><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></i><span><b>${HL('استهلاك الجهاز', 'PC usage')}</b><em>${HL('كم يأخذ Qumrh من المعالج والذاكرة والقرص، في صورة واحدة.', 'What Qumrh takes from the processor, memory and drive, in one picture.')}</em></span></button>
       <button class="hp2-tool" id="hp-mail"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></i><span><b>${HL('راسلنا بالبريد', 'E-mail us')}</b><em dir="ltr">support@qumrh.com</em></span></button>
     </section>
@@ -57,6 +58,11 @@ async function renderHelp() {
   $('#hp-new2').onclick = () => helpNewTicket();
   $('#hp-tour').onclick = () => showTour(true);
   $('#hp-logs').onclick = helpSendLogs;
+  $('#hp-logf').onclick = async (e) => {
+    const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+    try { await call('sys:logsSave'); flash(HL('حُفظ ملف السجلات على سطح المكتب', 'The log file is on your desktop'), 4500); } catch (x) { flash(friendly(x.message), 4500); }
+    b.disabled = false;
+  };
   $('#hp-fix').onclick = helpRepair;
   $('#hp-mine').onclick = () => helpMine();
   $('#hp-use').onclick = () => PU.open();

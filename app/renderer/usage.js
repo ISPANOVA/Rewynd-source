@@ -29,7 +29,7 @@ const PU = {
   cols() { const st = this.x.st; return [[LL('الآن', 'Now'), st.now ? { n: 1, ...st.now } : { n: 0 }, ''], [LL('أثناء اللعب (النافذة مصغّرة)', 'While playing (window minimised)'), st.back || { n: 0 }, LL('صغّر النافذة لتُقاس', 'Minimise the window to measure it')], [LL('أثناء حفظ لقطة', 'While saving a clip'), st.save || { n: 0 }, LL('احفظ لقطة لتُقاس', 'Save a clip to measure it')]]; },
   draw() {
     const host = this.m && $('#pu-b', this.m.el); if (!host) return; const st = this.x.st;
-    if (!st || !st.now) { host.innerHTML = `<div class="pu-w"><div class="spin-lg"></div><span>${LL('جارٍ القياس…', 'Measuring…')}</span></div>`; return; }
+    if (!st || !st.now) { host.innerHTML = `<div class="pu-w"><div class="spin-lg"></div><span>${LL('جاري القياس…', 'Measuring…')}</span></div>`; return; }
     const K = [['cpu', LL('المعالج', 'Processor'), this.pc], ['mb', LL('الذاكرة', 'Memory'), this.mb], ['io', LL('قراءة وكتابة القرص', 'Drive reading and writing'), this.io]];
     host.innerHTML = `<div class="pu-g">${this.cols().map(([n, v, none], i) => `<div class="pu-c ${i ? '' : 'now'}"><h4>${n}</h4>${v.n ? K.map(([k, l, f]) => `<div class="pu-n ${this.lv(k, v[k])}"><span>${l}</span><b class="num" dir="ltr">${f(v[k])}</b>${i ? `<em>${LL('الأعلى', 'highest')} <i class="num" dir="ltr">${f(v[k + 'X'])}</i></em>` : ''}</div>`).join('') : `<p>${none}</p>`}</div>`).join('')}</div>
       <div class="pu-t">${this.parts().map(([k, n]) => { const g = st.now.parts[k]; return `<div><span>${n}</span><b class="num" dir="ltr">${this.pc(g.cpu)}</b><b class="num" dir="ltr">${this.mb(g.mb)}</b><b class="num" dir="ltr">${k === 'rec' || k === 'help' ? this.io(g.io) : '—'}</b></div>`; }).join('')}</div>

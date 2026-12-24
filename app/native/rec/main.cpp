@@ -17,6 +17,7 @@
 #include <ctime>
 
 int probe();
+void aboutPc();
 static std::mutex outM; static HANDLE outH;
 void out(const char* f, ...) { char b[1700]; va_list a; va_start(a, f); int n = vsnprintf(b, sizeof b - 2, f, a); va_end(a); if (n < 0) return; n = std::min(n, (int)sizeof b - 3); b[n++] = '\n'; std::lock_guard<std::mutex> g(outM); DWORD w; WriteFile(outH, b, n, &w, nullptr); }
 
@@ -124,14 +125,20 @@ struct ScreenSrc {
 // Between the two the last picture stays: never black.
 struct GameSrc {
   std::shared_ptr<Gpu> g; int fps = 60; bool cursor = true; ScreenSrc scr; bool scrOn = false; std::unique_ptr<WindowCap> win; Opening<WindowCap> op; std::string spec; HWND wnd = nullptr; DWORD pid = 0; bool isGame = true;
-  struct Look { HWND wnd = nullptr; DWORD pid = 0; RECT client{}; int mx = 0, my = 0, mw = 0, mh = 0; bool front = false, big = false, full = false, mini = false; bool hdr = false; float white = 1; }; std::mutex m; Look look; std::thread th; std::atomic<bool> stop{ false }; std::string want; bool changed = true;
+  struct Look { HWND wnd = nullptr; DWORD pid = 0; RECT client{}; int mx = 0, my = 0, mw = 0, mh = 0; bool front = false, big = false, full = false, mini = false; bool hdr = false; float white = 1; DWORD guard = 0; }; std::mutex m; Look look; std::thread th; std::atomic<bool> stop{ false }; std::string want; bool changed = true;
   enum Way { NONE, WIN, SCR }; Way shown = NONE, now_ = NONE; int64_t openAt = 0, badWin = 0, badScr = 0, since = 0, frontAt = 0, darkAt = 0; int dark = 0, fails = 0, darkTimes = 0; Way darkWay = NONE; Image last; Rectf part{}; bool live = false; RECT client{}; int mw = 1, mh = 1;
   void start() { th = std::thread([this] { watch(); }); } ~GameSrc() { stop = true; if (th.joinable()) th.join(); }
   void aim(const std::string& s) { std::lock_guard<std::mutex> l(m); if (s == want) return; want = s; changed = true; logf("game target %s", s.empty() ? "none (waiting for a game)" : s.c_str()); }
+  // for the logs: what kind of window it is, so that a problem with one game can be understood without that game
+  static void about(HWND h, const Monitor& mon) {
+    wchar_t c[80] = L""; GetClassNameW(h, c, 80); RECT r{}; GetClientRect(h, &r); DWORD pid = 0; GetWindowThreadProcessId(h, &pid); const char* admin = "?"; HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid), t = nullptr;
+    if (p) { if (OpenProcessToken(p, TOKEN_QUERY, &t)) { TOKEN_ELEVATION e{}; DWORD n = 0; if (GetTokenInformation(t, TokenElevation, &e, sizeof e, &n)) admin = e.TokenIsElevated ? "yes" : "no"; CloseHandle(t); } else admin = "closed to us"; CloseHandle(p); } else admin = "closed to us";
+    logf("about the window: class %s, inside %ldx%ld, style %08lx/%08lx, screen %dx%d hdr %d, as administrator: %s", u8(c).c_str(), r.right, r.bottom, (DWORD)GetWindowLongW(h, GWL_STYLE), (DWORD)GetWindowLongW(h, GWL_EXSTYLE), mon.w, mon.h2, (int)mon.hdr, admin);
+  }
   void watch() { // which window it is, where it is, is it in front: ten times a second, away from the pictures
-    Monitor mon; HMONITOR mh = nullptr; HWND h = nullptr; std::string w; int64_t findAt = 0; while (!stop) { { std::lock_guard<std::mutex> l(m); if (changed) { changed = false; w = want; h = nullptr; findAt = 0; } } Look k; int64_t now = now100();
-      if (!w.empty()) { if (h && !IsWindow(h)) { h = nullptr; findAt = 0; } if (now >= findAt) { HWND n = findWindow(w); if (n && n != h) { wchar_t t[200] = L""; GetWindowTextW(n, t, 200); logf("%s window: %s", isGame ? "game" : "chosen", u8(t).c_str()); } if (n || !h) h = n; findAt = now + (h ? 10000000 : 3000000); } }
-      if (h) { k.wnd = h; GetWindowThreadProcessId(h, &k.pid); k.mini = IsIconic(h); POINT o{ 0, 0 }; RECT c; HMONITOR q = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST); MONITORINFO mi{ sizeof mi }; GetMonitorInfoW(q, &mi); if (q != mh || !mon.ok() || mon.w != mi.rcMonitor.right - mi.rcMonitor.left) { mh = q; mon = monitorOf(h); } k.mx = mi.rcMonitor.left; k.my = mi.rcMonitor.top; k.mw = mi.rcMonitor.right - k.mx; k.mh = mi.rcMonitor.bottom - k.my; k.hdr = mon.hdr; k.white = mon.white;
+    Monitor mon; HMONITOR mh = nullptr; HWND h = nullptr; std::string w; int64_t findAt = 0; HWND told = nullptr; DWORD guard = 0; while (!stop) { { std::lock_guard<std::mutex> l(m); if (changed) { changed = false; w = want; h = nullptr; findAt = 0; } } Look k; int64_t now = now100();
+      if (!w.empty()) { if (h && !IsWindow(h)) { h = nullptr; findAt = 0; } if (now >= findAt) { HWND n = findWindow(w); if (n && n != h) { wchar_t t[200] = L""; GetWindowTextW(n, t, 200); logf("%s window: %s", isGame ? "game" : "chosen", u8(t).c_str()); } if (n || !h) h = n; findAt = now + (h ? 10000000 : 3000000); DWORD a = 0; if (h && GetWindowDisplayAffinity(h, &a) && a != guard) logf(a ? "! this program keeps its window out of recordings (%lu): it will be black" : "this program allows recording again (%lu)", a); guard = h ? a : 0; } }
+      if (h) { k.wnd = h; GetWindowThreadProcessId(h, &k.pid); k.mini = IsIconic(h); POINT o{ 0, 0 }; RECT c; HMONITOR q = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST); MONITORINFO mi{ sizeof mi }; GetMonitorInfoW(q, &mi); if (q != mh || !mon.ok() || mon.w != mi.rcMonitor.right - mi.rcMonitor.left) { mh = q; mon = monitorOf(h); } k.mx = mi.rcMonitor.left; k.my = mi.rcMonitor.top; k.mw = mi.rcMonitor.right - k.mx; k.mh = mi.rcMonitor.bottom - k.my; k.hdr = mon.hdr; k.white = mon.white; k.guard = guard; if (h != told && !k.mini) { told = h; about(h, mon); }
         if (!k.mini && GetClientRect(h, &c) && ClientToScreen(h, &o)) { RECT r{ std::max(0L, o.x - k.mx), std::max(0L, o.y - k.my), std::min((LONG)k.mw, o.x - k.mx + c.right), std::min((LONG)k.mh, o.y - k.my + c.bottom) }; if (r.right > r.left && r.bottom > r.top) { k.client = r; int64_t a = (int64_t)(r.right - r.left) * (r.bottom - r.top), all = (int64_t)k.mw * k.mh; k.big = a * 5 > all; k.full = a * 100 >= all * 97; } }
         k.front = inFront(k.pid); }
       { std::lock_guard<std::mutex> l(m); look = k; } Sleep(100); } }
@@ -166,6 +173,8 @@ struct Picture {
   std::string prefix, kind; int x = 0, y = 0, bw = 0, bh = 0, ow = 0, oh = 0, index = -1, no = 0; std::string mons; std::shared_ptr<Gpu> g; Canvas canvas; std::unique_ptr<VideoEnc> enc; mp4::Cutter cut; std::mutex cm; int fps = 60;
   std::vector<std::unique_ptr<ScreenSrc>> screens; std::vector<Rectf> places; std::unique_ptr<GameSrc> game; std::unique_ptr<CamCap> dev, cam; Rectf camAt; std::vector<std::string> order; std::string codec = "h264"; size_t way = 0; int kbps = 0, kbpsFmt = 0;
   int cur = -1; bool dirty = true; int64_t made = 0, left = 0, sameN = 0, brightAt = 0, blackAt = 0; std::vector<uint32_t> sums, was; std::atomic<int64_t> firstOut{ 0 }; int restarts = 0; int64_t restartAt = 0; bool dead = false;
+  // how the recording is doing, for the logs (see health)
+  int looks = 0, darks = 0, stills = 0, topMax = 0; std::atomic<int64_t> bytes{ 0 }; int64_t hMade = 0, hSame = 0, hLeft = 0, hBytes = 0, hAt = 0, saidH = 0, blackSince = 0, slowSince = 0; std::string state = "-";
 
   bool begin() {
     LUID card; bool have = false; if (kind != "device") { Monitor m = findMonitor(x, y, index); if (m.ok()) { card = m.card; have = true; } } g = gpuFor(have ? &card : nullptr); if (!g) g = gpuFor(nullptr); if (!g) return false; // the card the screen hangs on: the picture never has to travel between cards
@@ -181,12 +190,12 @@ struct Picture {
   }
   bool encoder() {
     enc.reset(); for (; way < order.size(); way++) { EncSet s; s.family = order[way]; s.codec = codec; s.w = canvas.W; s.h = canvas.H; s.fps = fps; s.kbps = codec == "h264" ? kbps : kbpsFmt; s.quality = (int)I("quality", 33); { auto q = split(S("enctest"), ','); for (size_t i = 0; i < 6 && i < q.size(); i++) if (!q[i].empty()) s.t[i] = atoi(q[i].c_str()); q = split(S("nvtest"), ','); for (size_t i = 0; i < 10 && i < q.size(); i++) if (!q[i].empty()) s.nv[i] = atoi(q[i].c_str()); }
-      auto mk = [&] { return VideoEnc::make(g, s, [this](mp4::Bytes&& d, int64_t pts, bool key, const mp4::Codec& c) { std::lock_guard<std::mutex> l(cm); cut.video(std::move(d), pts, key, c); if (!firstOut) firstOut = now100(); }); };
+      auto mk = [&] { return VideoEnc::make(g, s, [this](mp4::Bytes&& d, int64_t pts, bool key, const mp4::Codec& c) { bytes += (int64_t)d.size(); std::lock_guard<std::mutex> l(cm); cut.video(std::move(d), pts, key, c); if (!firstOut) firstOut = now100(); }); };
       enc = mk(); if (!enc && codec != "h264") { logf("%s not possible here -> h264", codec.c_str()); codec = "h264"; s.codec = codec; s.kbps = kbps; enc = mk(); } if (enc) { enc->key(); return true; } }
     return false;
   }
   bool tickSources() {
-    bool ch = false; int top = -1; std::vector<Rectf> parts = places; if (parts.empty()) parts.push_back({ 0, 0, (float)bw, (float)bh }); bool saw = canvas.seen(parts, cam ? camAt : Rectf{}, sums, top); if (!saw) top = -1;
+    bool ch = false; int top = -1; std::vector<Rectf> parts = places; if (parts.empty()) parts.push_back({ 0, 0, (float)bw, (float)bh }); bool saw = canvas.seen(parts, cam ? camAt : Rectf{}, sums, top); if (!saw) top = -1; else { looks++; darks += top <= 24; stills += was == sums; topMax = std::max(topMax, top); }
     auto moved = [&](size_t k) { return !saw || was.size() != sums.size() || k >= sums.size() ? -1 : sums[k] != was[k] ? 1 : 0; }; for (size_t k = 0; k < screens.size(); k++) ch |= screens[k]->tick(moved(k)); if (game) { int64_t t = now100(); bool b = saw && t - blackAt > 9000000; if (b) blackAt = t; ch |= game->tick(b ? top : -1, moved(0)); } if (saw) was = sums; if (dev) ch |= dev->tick(*g); if (cam) ch |= cam->tick(*g); return ch;
   }
   void paint(int i) {
@@ -208,7 +217,20 @@ struct Picture {
     if (made > fps && now100() - enc->lastOut > 40000000) { again("the encoder is silent"); left++; return; }
     bool ch = tickSources() || dirty; if (waitPic) { if (!hasAny() && now100() < waitPic) { dirty = true; return; } waitPic = 0; } /* the first picture is a real one, not black */ if (ch || cur < 0) { int i = canvas.pick(enc->done); if (i < 0) { left++; dirty = true; return; } paint(i); cur = i; dirty = false; } else sameN++;
     int64_t pts = n * mp4::VTS / fps; if (enc->put(canvas.tex(cur), pts)) { if (!made) logf("first picture %.3f", pts / 90.0); canvas.used(cur, pts); made++; } else left++;
-    bool often = game && game->judge.curious(); for (auto& s : screens) often |= s->judge.curious(); if (often) brightAt = std::min(brightAt, now100() + 1200000); if ((game || often) && now100() > brightAt) { brightAt = now100() + (often ? 1200000 : 10000000); canvas.look(cur); }
+    bool often = game && game->judge.curious(); for (auto& s : screens) often |= s->judge.curious(); if (often) brightAt = std::min(brightAt, now100() + 1200000); if (now100() > brightAt) { brightAt = now100() + (often ? 1200000 : game ? 10000000 : 20000000); canvas.look(cur); }
+  }
+  // Every ten seconds: is there a picture, does it move, does it keep pace? One line when that changes, one a minute otherwise. A line that starts
+  // with "!" is a problem, so a log says by itself what went wrong and when.
+  void health(int64_t now, const std::string& rest, bool minute) {
+    if (!hAt) hAt = now - 100000000;
+    double sec = std::max(1.0, (now - hAt) / 1e7); int64_t nw = (made - sameN) - (hMade - hSame), lo = left - hLeft; double mbps = (bytes - hBytes) * 8 / sec / 1e6; hAt = now; hMade = made; hSame = sameN; hLeft = left; hBytes = bytes;
+    std::string way = "screen", win; if (game) { GameSrc::Look k; { std::lock_guard<std::mutex> l(game->m); k = game->look; } way = !k.wnd ? "nothing yet" : game->now_ == GameSrc::SCR ? "the game's screen" : "the game's window"; char b[160]; snprintf(b, sizeof b, ", game %ldx%ld at %ld,%ld%s%s%s%s", k.client.right - k.client.left, k.client.bottom - k.client.top, k.client.left, k.client.top, k.full ? " full" : k.big ? " big" : " small", k.front ? " in front" : " behind", k.mini ? " minimised" : "", k.guard ? " LOCKED" : ""); if (k.wnd) win = b; }
+    else if (dev) way = "capture card"; else if (!screens.empty()) way = screens[0]->copying ? "screen (copy)" : "screen (Windows)";
+    bool wait = game && !game->wnd, black = looks >= 3 && darks == looks && !wait, slow = lo > fps * sec / 10; std::string st = way + (black ? " black" : "") + (slow ? " slow" : "") + (looks >= 3 && stills >= looks - 1 ? " still" : "");
+    if (black && !blackSince) { blackSince = now; logf("! black picture from %s", way.c_str()); } else if (!black && blackSince && looks) { logf("! the picture is back after %.0f s of black", (now - blackSince) / 1e7); blackSince = 0; }
+    if (slow && !slowSince) { slowSince = now; logf("! pictures are being left out (%lld in %.0f s): the card or the encoder can't keep up", (long long)lo, sec); } else if (!slow && slowSince) { logf("! it keeps pace again after %.0f s", (now - slowSince) / 1e7); slowSince = 0; }
+    if (st != state || minute || now - saidH > 590000000) { state = st; saidH = now; logf("health %s: from %s, new %.1f/s, left out %lld, brightest %d, black %d/%d, still %d/%d, %.1f Mbps, %s%s%s", prefix.c_str(), way.c_str(), nw / sec, (long long)lo, topMax, darks, looks, stills, looks, mbps, enc ? enc->id.c_str() : "NO ENCODER", win.c_str(), rest.c_str()); }
+    looks = darks = stills = topMax = 0;
   }
 };
 
@@ -241,13 +263,13 @@ static int run() {
   WindowCap::minStep = I("minstep", I("fps", 60) > 60 ? 3000 : 5000) * 10; /* of a game that makes hundreds of pictures a second, no more than are needed are fetched (every one of them costs the game something) */ T0 = now100() + 1000000; Mixer mx((int)tracks.size()); std::string started; bool any = false;
   for (auto& p : pics) { p->order = cpuOnly ? std::vector<std::string>{ "cpu", "hw", "windows" } : std::vector<std::string>{ "hw", "windows", "cpu" }; if (!S("order").empty()) p->order = split(S("order"), ','); /* Qumrh starts again after a driver took the engine down: without the way that did it */ p->codec = cpuOnly ? "h264" : codec; p->kbps = (int)I("kbps", 16000); p->kbpsFmt = (int)I("kbps_fmt", p->kbps); p->cut.tracks = tracks; p->cut.open = [q = p.get()](int64_t t) { return drive.open(q->prefix, t); }; p->cut.part = [](void* f, mp4::Bytes&& b) { drive.write(f, std::move(b)); }; p->cut.done = [](void* f, mp4::Bytes&& b, uint32_t n) { drive.write(f, std::move(b), true, n); }; p->cut.clock = [] { return (uint32_t)time(nullptr); }; if (p->begin()) any = true; else logf("picture %d could not start", p->no); }
   if (!any) { out("ERROR no video encoder could start"); return 3; } if (now100() > T0 - 200000) T0 = now100() + 500000;
-  logf("clock %.3f", (int64_t)T0 / 10000.0); Sounds snd; sounds = &snd; std::string cv; for (auto& p : pics) if (p->dev) cv = S("device"); snd.start(&mx, &T0, lines, I("noise", 1) != 0, S("device.audio"), cv);
-  std::thread sound([&] { CoInitializeEx(nullptr, COINIT_MULTITHREADED); SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL); std::vector<int16_t> b(tracks.size() * 2048); const int64_t LAT = 9600; // 200 ms: every source has handed its sound over by then
-    while (running) { int64_t upto = (now100() - T0) * 48 / 10000 - LAT; for (int w = 0; upto - mx.at() > 96000 && w < 40 && running; w++) { Sleep(50); upto = (now100() - T0) * 48 / 10000 - LAT; } /* the PC slept: the picture loop puts the clock right first */ while (mx.at() + 1024 <= upto) { uint32_t quiet = 0; mx.take(1024, b.data(), quiet); for (size_t t = 0; t < aac.size(); t++) aac[t]->put(&b[t * 2048], quiet >> t & 1, [&](mp4::Bytes&& d, int64_t pos) { for (size_t i = 0; i < pics.size(); i++) { std::lock_guard<std::mutex> l(pics[i]->cm); pics[i]->cut.audio((int)t, i + 1 < pics.size() ? mp4::Bytes(d) : std::move(d), pos); } }); } for (auto& p : pics) { std::lock_guard<std::mutex> l(p->cm); p->cut.soundUpTo(mx.at() - AacEnc::HOLDS * 1024); } Sleep(40); } CoUninitialize(); });
+  std::thread(aboutPc).detach(); logf("clock %.3f", (int64_t)T0 / 10000.0); Sounds snd; sounds = &snd; std::string cv; for (auto& p : pics) if (p->dev) cv = S("device"); snd.start(&mx, &T0, lines, I("noise", 1) != 0, S("device.audio"), cv);
+  std::vector<std::atomic<int>> peak(tracks.size()); for (auto& x : peak) x = 0; std::thread sound([&] { CoInitializeEx(nullptr, COINIT_MULTITHREADED); SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL); std::vector<int16_t> b(tracks.size() * 2048); const int64_t LAT = 9600; // 200 ms: every source has handed its sound over by then
+    while (running) { int64_t upto = (now100() - T0) * 48 / 10000 - LAT; for (int w = 0; upto - mx.at() > 96000 && w < 40 && running; w++) { Sleep(50); upto = (now100() - T0) * 48 / 10000 - LAT; } /* the PC slept: the picture loop puts the clock right first */ while (mx.at() + 1024 <= upto) { uint32_t quiet = 0; mx.take(1024, b.data(), quiet); for (size_t t = 0; t < aac.size(); t++) if (!(quiet >> t & 1)) { int v = 0; const int16_t* q = &b[t * 2048]; for (int i = 0; i < 2048; i += 4) v = std::max(v, abs((int)q[i])); if (v > peak[t]) peak[t] = v; } for (size_t t = 0; t < aac.size(); t++) aac[t]->put(&b[t * 2048], quiet >> t & 1, [&](mp4::Bytes&& d, int64_t pos) { for (size_t i = 0; i < pics.size(); i++) { std::lock_guard<std::mutex> l(pics[i]->cm); pics[i]->cut.audio((int)t, i + 1 < pics.size() ? mp4::Bytes(d) : std::move(d), pos); } }); } for (auto& p : pics) { std::lock_guard<std::mutex> l(p->cm); p->cut.soundUpTo(mx.at() - AacEnc::HOLDS * 1024); } Sleep(40); } CoUninitialize(); });
   // a graphics driver can hang inside a call and never come back: the engine then ends itself, and Qumrh starts it again
   std::thread([] { int64_t last = -1; int same = 0; while (running) { Sleep(1000); int64_t b = beat; same = b == last ? same + 1 : 0; last = b; if (same >= 12) { out("ERROR the graphics driver stopped answering"); TerminateProcess(GetCurrentProcess(), 5); } } }).detach();
   DWORD ti = 0; HANDLE mm = AvSetMmThreadCharacteristicsW(L"Capture", &ti); HANDLE tm = CreateWaitableTimerExW(nullptr, nullptr, 2 /*high resolution*/, TIMER_ALL_ACCESS); if (!tm) { timeBeginPeriod(1); tm = CreateWaitableTimerW(nullptr, FALSE, nullptr); }
-  int64_t k = 0, late = 0, worst = 0, statAt = now100() + 600000000, bornAt = now100(), lastNow = now100(), lastAwake = awake(); bool told = false;
+  int64_t k = 0, late = 0, worst = 0, statAt = now100() + 100000000, bornAt = now100(), lastNow = now100(), lastAwake = awake(); bool told = false; int mins = 0;
   while (running) {
     int64_t due = T0 + k * 10000000LL / fps, now = now100(); if (due > now) { LARGE_INTEGER d; d.QuadPart = -(due - now); SetWaitableTimer(tm, &d, 0, nullptr, nullptr, FALSE); WaitForSingleObject(tm, 200); now = now100(); }
     { int64_t u = awake(), slept = (now - lastNow) - (u - lastAwake) + fakeSleep.exchange(0); lastNow = now; lastAwake = u; if (slept > 10000000) { T0 += slept; logf("the PC slept for %.0f s: the recording goes on from now", slept / 1e7); for (auto& p : pics) if (p->enc) { p->enc->lastOut = now; p->enc->key(); } } } beat++;
@@ -256,14 +278,23 @@ static int run() {
     { std::vector<std::string> c; { std::lock_guard<std::mutex> g(cmdM); c.swap(cmds); } for (auto& x : c) command(x); }
     WindowCap::every = 10000000LL / fps; WindowCap::due = T0 + k * 10000000LL / fps; int64_t a = now100(); for (auto& p : pics) if (!p->dead) p->step(k); int64_t took = now100() - a; worst = std::max(worst, took); k++;
     if (!told) { bool all = true; for (auto& p : pics) if (!p->firstOut) all = false; if (all) { told = true; std::string tr; for (auto& x : names) tr += (tr.empty() ? "" : ",") + x; out("STARTED %s pictures=%d tracks=%s", pics[0]->enc ? pics[0]->enc->id.c_str() : "?", (int)pics.size(), tr.c_str()); } else if (now - bornAt > 150000000) { out("ERROR no video encoder gave a picture"); running = false; } }
-    if (now > statAt) { statAt = now + 600000000; for (auto& p : pics) logf("minute: pictures %lld, unchanged %lld, left out %lld, late %lld, slowest %.1f ms, pieces waiting %d, sound late %lld", (long long)p->made, (long long)p->sameN, (long long)p->left, (long long)late, worst / 10000.0, drive.behind.load(), (long long)mx.late); worst = 0; }
+    if (now > statAt) { // every ten seconds
+      statAt = now + 100000000; std::string r = ", sound"; for (size_t t = 1; t < tracks.size(); t++) { int v = peak[t].exchange(0); char x[60]; if (v) snprintf(x, sizeof x, " %s %.0f dB", names[t - 1].c_str(), 20 * log10(v / 32767.0)); else snprintf(x, sizeof x, " %s -", names[t - 1].c_str()); r += x; } peak[0] = 0;
+      FILETIME a, b, kt, ut; static int64_t cpu = 0; static int64_t cpuAt = bornAt; double use = 0; if (GetProcessTimes(GetCurrentProcess(), &a, &b, &kt, &ut)) { int64_t c = ((int64_t)kt.dwHighDateTime << 32) + kt.dwLowDateTime + ((int64_t)ut.dwHighDateTime << 32) + ut.dwLowDateTime; SYSTEM_INFO si; GetSystemInfo(&si); use = 100.0 * (c - cpu) / std::max<int64_t>(1, now - cpuAt) / si.dwNumberOfProcessors; cpu = c; cpuAt = now; }
+      char x[200]; snprintf(x, sizeof x, ", late %lld, slowest %.1f ms, pieces waiting %d, sound late %lld, cpu %.1f%%", (long long)late, worst / 10000.0, drive.behind.load(), (long long)mx.late, use); worst = 0; bool minute = ++mins % 6 == 1; for (auto& p : pics) p->health(now, r + x, minute);
+    }
   }
   if (mm) AvRevertMmThreadCharacteristics(mm); sound.join(); for (auto& p : pics) if (p->enc) p->enc->finish(); { for (auto& p : pics) { std::lock_guard<std::mutex> l(p->cm); p->cut.finish(k * mp4::VTS / fps); } } drive.finish(); logf("pictures %lld, unchanged %lld, left out %lld, late %lld", (long long)pics[0]->made, (long long)pics[0]->sameN, (long long)pics[0]->left, (long long)late);
   return 0;
 }
 
+// a stop nobody asked for says where it was: the part (a driver's file, or ours) and the place in it
+static LONG WINAPI fell(EXCEPTION_POINTERS* e) {
+  static LONG once = 0; if (InterlockedExchange(&once, 1)) return EXCEPTION_EXECUTE_HANDLER; void* at = e->ExceptionRecord->ExceptionAddress; HMODULE m = nullptr; char f[MAX_PATH] = "?"; GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)at, &m); if (m) GetModuleFileNameA(m, f, MAX_PATH); const char* n = strrchr(f, '\\');
+  char b[400]; int k = snprintf(b, sizeof b, "ERROR fell over: %08lx in %s+%llx\n", e->ExceptionRecord->ExceptionCode, n ? n + 1 : f, (unsigned long long)((char*)at - (char*)m)); DWORD w; WriteFile(outH, b, k, &w, nullptr); TerminateProcess(GetCurrentProcess(), 6); return EXCEPTION_EXECUTE_HANDLER;
+}
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
-  outH = GetStdHandle(STD_OUTPUT_HANDLE); int n; LPWSTR* a = CommandLineToArgvW(GetCommandLineW(), &n); if (n < 2) return 1; if (!wcscmp(a[1], L"--probe")) return probe(); if (!wcscmp(a[1], L"--aac") && n > 2) return aacTest(a[2]);
+  outH = GetStdHandle(STD_OUTPUT_HANDLE); SetUnhandledExceptionFilter(fell); std::set_terminate([] { out("ERROR fell over: an error nobody caught"); TerminateProcess(GetCurrentProcess(), 6); }); int n; LPWSTR* a = CommandLineToArgvW(GetCommandLineW(), &n); if (n < 2) return 1; if (!wcscmp(a[1], L"--fall")) *(volatile int*)(size_t)n = 1; if (!wcscmp(a[1], L"--probe")) return probe(); if (!wcscmp(a[1], L"--aac") && n > 2) return aacTest(a[2]);
   std::ifstream f(std::string(u8(a[1])).c_str()); { HANDLE h = CreateFileW(a[1], GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); if (h == INVALID_HANDLE_VALUE) { out("ERROR no run file"); return 1; } std::string all; char b[4096]; DWORD r; while (ReadFile(h, b, sizeof b, &r, nullptr) && r) all.append(b, r); CloseHandle(h); for (auto& l : split(all, '\n')) { size_t e = l.find('='); if (e == std::string::npos || !e) continue; std::string v = l.substr(e + 1); while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back(); cfg[l.substr(0, e)] = v; } }
   std::thread([] { HANDLE in = GetStdHandle(STD_INPUT_HANDLE); std::string s; char b[512]; DWORD r; while (ReadFile(in, b, sizeof b, &r, nullptr) && r) { s.append(b, r); size_t p; while ((p = s.find('\n')) != std::string::npos) { std::string l = s.substr(0, p); s.erase(0, p + 1); while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back(); if (l == "stop") { running = false; return; } std::lock_guard<std::mutex> g(cmdM); cmds.push_back(l); } } running = false; }).detach();
   int r = 1; r = run(); fflush(nullptr); TerminateProcess(GetCurrentProcess(), r); return r; // Windows takes everything back at once

@@ -30,7 +30,7 @@ const EdVfx = {
       ${usable ? `<div class="ol-chips"><button type="button" class="ol-chip ${on ? '' : 'kf-add'}" id="vt-go">${on ? LL('أعد التحليل', 'Analyse again') : '◎ ' + LL('تتبّع الحركة', 'Follow the action')}</button>${on ? `<button type="button" class="ol-chip" id="vt-off">${LL('أوقف التتبّع', 'Stop following')}</button>` : ''}</div><div class="hint" id="vt-msg">${on ? LL('التتبّع يعمل — شغّل الفيديو لترى الإطار يتحرك.', 'Following — play the video to see the frame move.') : ''}</div>`
         : `<div class="hint">${LL(`اختر «${t('v_center')}» أو «${t('v_cam')}» أولًا.`, `Pick “${t('v_center')}” or “${t('v_cam')}” first.`)}</div>`}`;
     const go = $('#vt-go', host); if (go) go.onclick = async () => {
-      go.disabled = true; $('#vt-msg', host).textContent = LL('جارٍ تحليل الحركة…', 'Looking for the action…');
+      go.disabled = true; $('#vt-msg', host).textContent = LL('جاري تحليل الحركة…', 'Looking for the action…');
       try { ed.vtrack = await call('ed:track', ed.clip.file, ed.start, ed.end); this.drawTrack(ed); }
       catch (e) { $('#vt-msg', host).textContent = t('error') + ': ' + e.message; go.disabled = false; }
     };
