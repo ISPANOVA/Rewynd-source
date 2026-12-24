@@ -507,7 +507,7 @@ function scrub(t) {
   const os = require('os'); let u = ''; try { u = os.userInfo().username; } catch {}
   let x = String(t || '');
   if (u && u.length > 1) x = x.split(u).join('<user>');
-  return x.replace(/(token|key|secret|password|webhook)([^\n]{0,4}[:=]\s*)\S+/gi, '$1$2[hidden]').replace(/https:\/\/(discord(app)?\.com)\/api\/webhooks\/\S+/gi, 'https://$1/api/webhooks/[hidden]')
+  return x.replace(/(token|key|secret|password|webhook)([^\n]{0,4}[:=]\s*")[^"\n]*/gi, '$1$2[hidden]').replace(/(token|key|secret|password|webhook)([^\n]{0,4}[:=]\s*)(?!["{[])[^\s"}\]]+/gi, '$1$2[hidden]').replace(/https:\/\/(discord(app)?\.com)\/api\/webhooks\/\S+/gi, 'https://$1/api/webhooks/[hidden]')
     .replace(/[A-Za-z0-9_-]{32,}/g, '[hidden]');
 }
 function crashLogTail() {
@@ -1143,7 +1143,7 @@ function ipc() {
   // the same as a file on the desktop, to hand to whoever helps
   h('sys:logsSave', async () => {
     const d = new Date(), p = (n) => String(n).padStart(2, '0'), name = `Qumrh-log-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
-    const txt = '\ufeff' + await logText(3_000_000); let file = path.join(app.getPath('desktop'), name);
+    const txt = '\ufeff' + await logText(1_500_000); let file = path.join(app.getPath('desktop'), name);
     try { fs.writeFileSync(file, txt, 'utf8'); } catch { file = path.join(app.getPath('documents'), name); fs.writeFileSync(file, txt, 'utf8'); } // a desktop that can't be written to
     shell.showItemInFolder(file); return name;
   });
