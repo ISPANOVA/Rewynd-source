@@ -99,7 +99,8 @@
       "ar",
       "en-US"
     ],
-    "afterPack": "build/fuses.js"
+    "afterPack": "build/fuses.js",
+    "appxManifestCreated": "build/manifest.js"
   },
   "dependencies": {
     "onnxruntime-node": "1.20.1"

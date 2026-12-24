@@ -62,8 +62,18 @@ void ScreenCap::pointer(const DXGI_OUTDUPL_FRAME_INFO& i) {
 }
 
 // ---------------- one window ----------------
-int64_t WindowCap::minStep = 10000, WindowCap::due = 0, WindowCap::every = 0; bool WindowCap::framed = false;
+int64_t WindowCap::minStep = 10000, WindowCap::due = 0, WindowCap::every = 0; std::atomic<bool> WindowCap::framed{ false }; static std::atomic<bool> granted{ true };
 static HRESULT factory(const wchar_t* cls, REFIID id, void** p) { HSTRING h; HRESULT r = WindowsCreateString(cls, (UINT32)wcslen(cls), &h); if (FAILED(r)) return r; r = RoGetActivationFactory(h, id, p); WindowsDeleteString(h); return r; }
+// A program from the Store may only leave the yellow frame out after Windows said yes (Windows may put the question to the person, once). Until then the
+// frame is counted as there, so the plain copy of the screen comes first; when the yes arrives everything changes over by itself.
+void WindowCap::askBare(int pretend) {
+  typedef LONG(WINAPI * PF)(UINT32*, PWSTR); PF pf = (PF)(void*)GetProcAddress(GetModuleHandleA("kernel32"), "GetCurrentPackageFullName"); UINT32 n = 0; bool store = pretend || (pf && pf(&n, nullptr) != 15700 /* no package */); if (store) { granted = false; framed = true; }
+  auto done = std::make_shared<std::atomic<bool>>(false); std::thread([store, done, pretend] { CoInitializeEx(nullptr, COINIT_MULTITHREADED); int32_t st = 0, r = -1; HRESULT h, e = S_OK; {
+      Com<ICapAccess> ac; Com<IUnknown> op; Com<IAsyncInfoRt> ai; h = factory(L"Windows.Graphics.Capture.GraphicsCaptureAccess", __uuidof(ICapAccess), ac.putv()); if (SUCCEEDED(h)) h = ac->RequestAccessAsync(0 /* no frame */, op.put());
+      if (SUCCEEDED(h) && op && SUCCEEDED(op.as(ai))) { for (int i = 0; i < 12000 && SUCCEEDED(ai->get_Status(&st)) && !st; i++) { if (i == 40) logf("yellow frame: Windows is asking"); Sleep(i < 40 ? 5 : 50); } if (st == 1) ((IAsyncAnswerRt*)op.get())->GetResults(&r); else ai->get_ErrorCode(&e); } }
+    if (pretend) { Sleep(6000); r = pretend == 1 ? 4 : 2; } logf("yellow frame: %s, asked %08lx, answer %d (4 = may be left out), %08lx", store ? "Store package" : "no package", h, r, e); if (store && r == 4) { granted = true; framed = false; } *done = true; CoUninitialize(); }).detach();
+  for (int i = 0; store && !pretend && i < 30 && !*done; i++) Sleep(10);
+}
 extern "C" HRESULT WINAPI CreateDirect3D11DeviceFromDXGIDevice(IDXGIDevice*, IInspectable**);
 std::unique_ptr<WindowCap> WindowCap::open(std::shared_ptr<Gpu> g, HWND w, const Monitor* m, bool cursor, int fps, bool hdr, float white) {
   std::unique_ptr<WindowCap> s(new WindowCap); s->g = g; s->wnd = w; s->white = white; s->fmt = hdr ? 10 /*RGBA16F*/ : 87 /*BGRA8*/; s->born = now100();
@@ -74,7 +84,7 @@ std::unique_ptr<WindowCap> WindowCap::open(std::shared_ptr<Gpu> g, HWND w, const
   s->item->get_Size(&s->size); if (s->size.w < 1 || s->size.h < 1) return nullptr;
   h = ps->CreateFreeThreaded(s->rt.get(), s->fmt, 4, s->size, s->pool.put()); if (FAILED(h)) { logf("window capture pool %08lx", h); return nullptr; }
   h = s->pool->CreateCaptureSession(s->item.get(), s->ses.put()); if (FAILED(h)) { logf("window capture session %08lx", h); return nullptr; }
-  Com<ICapSession2> s2; if (SUCCEEDED(s->ses.as(s2))) s2->put_Cursor(cursor); Com<ICapSession3> s3; if (SUCCEEDED(s->ses.as(s3))) { static bool asked = false; if (!asked) { asked = true; Com<ICapAccess> ac; if (SUCCEEDED(factory(L"Windows.Graphics.Capture.GraphicsCaptureAccess", __uuidof(ICapAccess), ac.putv()))) { Com<IUnknown> op; ac->RequestAccessAsync(0 /*no border*/, op.put()); } } h = s3->put_Border(FALSE); if (FAILED(h)) framed = true; if (FAILED(h)) logf("window capture keeps Windows' border (%08lx)", h); }
+  Com<ICapSession2> s2; if (SUCCEEDED(s->ses.as(s2))) s2->put_Cursor(cursor); if (SUCCEEDED(s->ses.as(s->look3))) { s->bare = granted; h = s->look3->put_Border(FALSE); if (FAILED(h)) { framed = true; logf("window capture keeps Windows' border (%08lx)", h); } }
   Com<ICapSession5> s5; if (minStep && SUCCEEDED(s->ses.as(s5))) s5->put_MinInterval(minStep); // every picture of the window: thinning them out here made the pace uneven
   h = s->ses->StartCapture(); if (FAILED(h)) { logf("window capture start %08lx", h); return nullptr; } s->ok = true; return s;
 }
@@ -95,7 +105,7 @@ int64_t WindowCap::choose() {
   double x = (gap + W * 0.6) / PARTS; x -= std::ceil(x); return due + (int64_t)(x * every); // somewhere in the step that just ended
 }
 bool WindowCap::tick() {
-  if (!ok) return false; Com<ICapFrame> last; for (int i = 0; i < 5; i++) { Got n; if (FAILED(pool->TryGetNextFrame(n.f.put()))) { ok = false; return false; } if (!n.f) break; n.at = 0; n.f->get_SystemRelativeTime(&n.at); if (every) { learn(n.at + 20000); } got.push_back(std::move(n)); }
+  if (!ok) return false; if (!bare && granted) { bare = true; if (look3) look3->put_Border(FALSE); } Com<ICapFrame> last; for (int i = 0; i < 5; i++) { Got n; if (FAILED(pool->TryGetNextFrame(n.f.put()))) { ok = false; return false; } if (!n.f) break; n.at = 0; n.f->get_SystemRelativeTime(&n.at); if (every) { learn(n.at + 20000); } got.push_back(std::move(n)); }
   if (got.empty()) { if (wnd && !IsWindow(wnd)) ok = false; return false; }
   int64_t upto = choose(); size_t pick = got.size(); for (size_t i = 0; i < got.size(); i++) if (got[i].at <= upto) pick = i; if (pick == got.size()) { if (got.size() < 3) return false; /* its turn is the next step */ pick = 0; } last = std::move(got[pick].f); got.erase(got.begin(), got.begin() + pick + 1);
   SizeI cs{}; last->get_ContentSize(&cs); Com<ID3DSurfaceRt> su; Com<IDxgiAccessRt> ac; Com<ID3D11Texture2D> t; if (FAILED(last->get_Surface(su.put())) || FAILED(su.as(ac)) || FAILED(ac->GetInterface(__uuidof(ID3D11Texture2D), t.putv()))) return false;

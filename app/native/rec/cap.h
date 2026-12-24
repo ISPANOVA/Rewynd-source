@@ -25,12 +25,13 @@ class WindowCap { // Windows.Graphics.Capture: one window (even with others in f
 public:
   static int64_t minStep; // the least time between two pictures
   static int64_t due, every; // the moment this picture of the recording stands for, and the time between two of them
-  static bool framed; // Windows would not leave out its yellow frame
+  static std::atomic<bool> framed; // Windows would not leave out its yellow frame
+  static void askBare(int pretend = 0); // asks Windows, once, to leave it out
   static std::unique_ptr<WindowCap> open(std::shared_ptr<Gpu> g, HWND w, const Monitor* m, bool cursor, int fps, bool hdr, float white);
   bool tick(); bool alive() const { return ok; } Image im; Rectf inner; /* the part inside its frame */ HWND wnd = nullptr; int64_t lastNew = 0, born = 0; int frames = 0; float white = 1.f;
   ~WindowCap();
 private:
-  std::shared_ptr<Gpu> g; Com<ICapItem> item; Com<ICapPool> pool; Com<ICapSession> ses; Com<ID3DDeviceRt> rt; SizeI size{}; int fmt = 87; bool ok = false; void crop(); struct Got { Com<ICapFrame> f; int64_t at; }; std::vector<Got> got; /* come, not used yet */ static const int PARTS = 24; float when[PARTS] = {}, all = 0; int gap = -1; void learn(int64_t at); int64_t choose();
+  std::shared_ptr<Gpu> g; Com<ICapItem> item; Com<ICapPool> pool; Com<ICapSession> ses; Com<ICapSession3> look3; bool bare = false; Com<ID3DDeviceRt> rt; SizeI size{}; int fmt = 87; bool ok = false; void crop(); struct Got { Com<ICapFrame> f; int64_t at; }; std::vector<Got> got; /* come, not used yet */ static const int PARTS = 24; float when[PARTS] = {}, all = 0; int gap = -1; void learn(int64_t at); int64_t choose();
 };
 
 class CamCap { // a camera or a capture card, through Windows' own camera system; its pictures are read on their own thread
