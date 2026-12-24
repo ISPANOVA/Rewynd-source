@@ -525,7 +525,7 @@ class Recorder extends EventEmitter {
     const segs = this.segments(tag).filter((x) => /\.mp4$/.test(x.n)).slice(0, -1).map((x) => ({ ...x, b: born(x) })); if (!segs.length) return '';
     const pick = list.map((sec) => { const t = at - sec * 1000; let k = segs.length - 1; while (k > 0 && segs[k].b > t) k--; return segs[k]; });
     const out = path.join(os.tmpdir(), `smrh_ov_${Date.now()}.jpg`), fc = pick.map((_, i) => `[${i}:v]trim=end_frame=1,scale=320:180:force_original_aspect_ratio=increase:flags=fast_bilinear,crop=320:180,setsar=1,format=yuvj420p[v${i}]`).join(';') + (pick.length > 1 ? `;${pick.map((_, i) => `[v${i}]`).join('')}hstack=inputs=${pick.length}[o]` : ';[v0]null[o]');
-    const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...pick.flatMap((x) => ['-threads', '1', '-an', '-i', x.p]), '-filter_complex', fc, '-map', '[o]', '-frames:v', '1', '-q:v', '5', out], { timeout: 8000 });
+    const r = await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...pick.flatMap((x) => ['-probesize', '32', '-analyzeduration', '0', '-t', '0.05', '-threads', '1', '-an', '-i', x.p]), '-filter_complex', fc, '-map', '[o]', '-frames:v', '1', '-q:v', '5', out], { timeout: 8000, priority: 0 }); // someone is waiting for it, and it is over in a moment
     try { const b = fs.readFileSync(out); fs.unlinkSync(out); return b.length ? 'data:image/jpeg;base64,' + b.toString('base64') : ''; } catch { this.emit('log', 'quick menu pictures: ' + String(r.stderr || '').slice(0, 200)); return ''; }
   }
 
