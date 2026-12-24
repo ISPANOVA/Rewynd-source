@@ -295,7 +295,7 @@ async function takeShot() {
 // ---- pick a part of the screen (like ShareX): saved in the library AND copied, ready for Ctrl+V ----
 let snipWin = null, snipImg = null;
 async function regionShot() {
-  if (snipWin) return;
+  if (snipWin) return; fgSay('mark');
   try {
     const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
@@ -314,9 +314,9 @@ async function regionShot() {
     snipWin.setBounds(d.bounds); snipWin.show(); snipWin.focus();
   } catch (e) { if (snipWin) try { snipWin.close(); } catch {} toast(L('تعذّرت لقطة الشاشة', 'Screenshot failed'), '', 'err'); }
 }
+const snipBye = () => { const w = snipWin; if (w) giveBack(w, () => { try { w.close(); } catch {} }); };
 async function snipDone(r) {
-  const img = snipImg; snipImg = null;
-  if (snipWin) try { snipWin.close(); } catch {}
+  const img = snipImg; snipImg = null; snipBye();
   if (!img || !r || r.w < 0.004 || r.h < 0.004) return;
   const sz = img.getSize();
   const cut = img.crop({ x: Math.round(r.x * sz.width), y: Math.round(r.y * sz.height), width: Math.max(1, Math.round(r.w * sz.width)), height: Math.max(1, Math.round(r.h * sz.height)) });
@@ -418,8 +418,12 @@ function checkDisk() {
   send('disk-low', dk);
 }
 
+// the keyboard goes back to the game when one of Qumrh's windows over it closes: Windows leaves it nowhere, and the game needed a click
+const fgSay = (x) => { try { if (fgWatch && fgWatch.stdin.writable) fgWatch.stdin.write(x + '\n'); } catch {} };
+function giveBack(w, then) { if (w && !w.isDestroyed() && w.isFocused() && fgWatch) { fgSay('back'); setTimeout(then, 90); } else then(); }
 function toggleOverlay() {
   if (ovWin && !ovWin.isDestroyed() && ovWin.isVisible() && ovOpen) { hideOverlay(); return; }
+  fgSay('mark');
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   if (!ovWin || ovWin.isDestroyed()) makeOverlay(d).then(() => showOverlay(d));
   else if (ovWin.webContents.isLoading()) ovWin.webContents.once('did-finish-load', () => showOverlay(d));
@@ -1034,9 +1038,9 @@ function ipc() {
   h('voice:state', () => voice.state());
   h('voice:download', () => voice.download());
   h('snip:done', (r) => snipDone(r));
-  h('snip:cancel', () => { snipImg = null; if (snipWin) try { snipWin.close(); } catch {} return true; });
+  h('snip:cancel', () => { snipImg = null; snipBye(); return true; });
   const ovHide = () => { ovOpen = false; recorder.holdTill = 0; if (ovWin && !ovWin.isDestroyed()) ovWin.hide(); };
-  h('overlay:close', () => { ovHide(); return true; });
+  h('overlay:close', () => { ovOpen = false; recorder.holdTill = 0; giveBack(ovWin, () => { if (!ovOpen) ovHide(); }); return true; });
   // 'home' | 'library' | 'edit' + a clip's file: the window opens there
   h('overlay:app', (page, file) => { ovHide(); createWindow(); const go = () => (page === 'home' ? null : send('open-library', page === 'edit' ? { edit: String(file) } : { view: 'library' })); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', () => setTimeout(go, 600)); else go(); return true; });
   // everything the quick menu shows, asked for once each time it opens

@@ -25,7 +25,7 @@ const I = {
   cut: P('<circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8.300 8.300 20 17M8.300 15.700 20 7"/>'), bin: P('<path d="M4 7h16M9 7V4.500h6V7M6 7l1 13h10l1-13"/>'), ok: P('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
 };
 const close = () => { if (closing) return; openNo++; document.body.classList.remove('open'); clearInterval(timer); const v = $('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } closing = setTimeout(() => { closing = null; call('overlay:close').catch(() => {}); }, 190); };
-const after = (fn) => { close(); setTimeout(fn, 270); }; // the menu is gone before the picture is taken
+const after = (fn) => { close(); setTimeout(fn, 340); }; // the menu is gone before the picture is taken
 
 /** where the strip can begin: the lengths the person's own keys save, and the usual ones between them, up to what the replay holds */
 function steps() {

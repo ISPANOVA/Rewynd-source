@@ -328,9 +328,31 @@ namespace Smrh
             try { var b = new StringBuilder(1024); int n = b.Capacity; return QueryFullProcessImageName(h, 0, b, ref n) ? b.ToString() : ""; }
             finally { CloseHandle(h); }
         }
+        // the window the person was in before one of Qumrh's own windows over the game (the quick menu, the area picker) took the keyboard.
+        // "mark" on stdin: one is about to open. "back": it is closing, the keyboard goes back to that window (a game gets it at once, no click needed)
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int how);
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        static IntPtr before = IntPtr.Zero;
+        static bool OverGame(IntPtr h) // one of Qumrh's windows that stay on top of everything
+        {
+            if ((GetWindowLong(h, -20) & 8) == 0) return false;
+            int pid; GetWindowThreadProcessId(h, out pid); try { using (var p = Process.GetProcessById(pid)) return p.ProcessName.Equals("Qumrh", StringComparison.OrdinalIgnoreCase); } catch { return false; }
+        }
+        static void Before(IntPtr h) { if (h != IntPtr.Zero && h != before && !OverGame(h)) before = h; }
+        static void Back()
+        {
+            IntPtr f = GetForegroundWindow(), b = before; if (b == IntPtr.Zero || b == f || !IsWindow(b) || (f != IntPtr.Zero && !OverGame(f))) return; // gone, or the person already went somewhere else
+            int pid; uint me = GetCurrentThreadId(), t = f == IntPtr.Zero ? 0 : (uint)GetWindowThreadProcessId(f, out pid); bool on = t != 0 && t != me && AttachThreadInput(me, t, true);
+            if (IsIconic(b)) ShowWindowAsync(b, 9); BringWindowToTop(b); SetForegroundWindow(b); if (on) AttachThreadInput(me, t, false);
+        }
         static int FgWatch()
         {
-            new Thread(() => { try { Console.In.ReadToEnd(); } catch { } Environment.Exit(0); }) { IsBackground = true }.Start();
+            new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { l = l.Trim(); if (l == "mark") Before(GetForegroundWindow()); else if (l == "back") Back(); } } catch { } Environment.Exit(0); }) { IsBackground = true }.Start();
             Smrh.OutFix.Utf8();
             string last = "", lastName = ""; int lastPid = -1;
             while (true)
@@ -340,6 +362,7 @@ namespace Smrh
                     IntPtr h = GetForegroundWindow();
                     if (h != IntPtr.Zero)
                     {
+                        Before(h);
                         int pid; GetWindowThreadProcessId(h, out pid);
                         string name = ""; if (pid == lastPid) name = lastName; else { try { using (var fp = Process.GetProcessById(pid)) name = fp.ProcessName; } catch { } lastPid = name.Length > 0 ? pid : -1; lastName = name; } // the name is asked for once per program, not every 1.5 seconds
                         bool full = false; FgRect r; int pct = 0;
