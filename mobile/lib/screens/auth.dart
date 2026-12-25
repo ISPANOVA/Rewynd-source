@@ -1,0 +1,275 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/api.dart';
+import '../core/app_state.dart';
+
+import '../ui/kit.dart';
+import '../ui/theme.dart';
+
+/// True when there is an account; otherwise it opens the sign-in page.
+bool needAccount() {
+  if (app.signedIn) return true;
+  unawaited(push<void>(const SignInScreen(), full: true));
+  return false;
+}
+
+/// Google and Discord sign-in happen on their own page in the phone's browser; the app then asks our server for the result.
+Future<String?> browserSignIn(String url, String state, {required bool Function() alive}) async {
+  final u = Uri.parse(url);
+  if (!await launchUrl(u, mode: LaunchMode.inAppBrowserView, browserConfiguration: const BrowserConfiguration(showTitle: true))) {
+    await launchUrl(u, mode: LaunchMode.externalApplication);
+  }
+  final end = DateTime.now().add(const Duration(minutes: 10));
+  while (DateTime.now().isBefore(end) && alive()) {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    try {
+      final r = await Api.get('/auth/poll', query: {'s': state});
+      if (r['token'] != null || r['linked'] == true) {
+        try {
+          await closeInAppWebView();
+        } catch (_) {}
+        return r['linked'] == true ? 'linked' : '${r['token']}';
+      }
+    } on ApiError catch (e) {
+      // not started yet = "expired" for the first moments; keep asking
+      if (e.status == 404 && DateTime.now().isAfter(end.subtract(const Duration(minutes: 9)))) return null;
+    }
+  }
+  return null;
+}
+
+class SignInScreen extends StatefulWidget {
+  const SignInScreen({super.key});
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  bool _new = false, _busy = false, _show = false, _mail = true, _google = true, _discord = true, _agree = false;
+  String _wait = '', _err = '';
+  J? _verify;
+  Timer? _tick;
+  int _left = 0;
+  final _h = TextEditingController(), _p = TextEditingController(), _e = TextEditingController(), _n = TextEditingController(), _c = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(Api.get('/api/s/providers').then((r) {
+      if (mounted) {
+        setState(() {
+          _google = r['google'] == true;
+          _discord = r['discord'] == true;
+        });
+      }
+    }, onError: (_) {}));
+    unawaited(Api.get('/api/s/mailon').then((r) {
+      if (mounted) setState(() => _mail = r['on'] == true);
+    }, onError: (_) {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    for (final x in [_h, _p, _e, _n, _c]) {
+      x.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _done(String token) async {
+    await app.signIn(token);
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    toast(L('أهلًا ${app.me?.name ?? ''}', 'Welcome ${app.me?.name ?? ''}'));
+  }
+
+  Future<void> _go(Future<J> Function() f) async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _err = '';
+    });
+    try {
+      final r = await f();
+      if (r['verify'] == true) {
+        _verify = r;
+        _countdown(55);
+        if (r['mailError'] == true) _err = friendly(ApiError('mail', 502));
+      } else if (r['token'] != null) {
+        await _done('${r['token']}');
+        return;
+      }
+    } catch (e) {
+      _err = friendly(e);
+      if (e is ApiError && e.code == 'banned' && '${e.body['reason'] ?? ''}'.isNotEmpty) _err += ' (${e.body['reason']})';
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _countdown(int s) {
+    _left = s;
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || --_left <= 0) t.cancel();
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _provider(String k) async {
+    if (_wait.isNotEmpty) return;
+    final s = Api.randomState();
+    setState(() {
+      _wait = k;
+      _err = '';
+    });
+    String? t;
+    try {
+      t = await browserSignIn('$kBase/auth/$k/start?s=$s', s, alive: () => mounted && _wait == k);
+    } catch (e) {
+      _err = friendly(e);
+    }
+    if (t != null && t != 'linked') {
+      await _done(t);
+      return;
+    }
+    if (mounted) setState(() => _wait = '');
+  }
+
+  Widget _prov(String k, String name, Color bg, Color fg, IconData i) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+              onTap: () => _provider(k),
+              child: SizedBox(
+                  height: 50,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (_wait == k) SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: fg)) else Icon(i, color: fg, size: 22),
+                    const SizedBox(width: 10),
+                    Text(L('المتابعة باستخدام $name', 'Continue with $name'), style: ts(15, w: 600, c: fg)),
+                  ])))));
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(leading: _verify == null ? CloseButton(onPressed: () => Navigator.pop(context)) : BackButton(onPressed: () => setState(() => _verify = null))),
+      body: Center(
+          child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: AutofillGroup(child: _verify == null ? _form() : _code())))));
+
+  Widget _form() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Center(child: Logo(size: 64)),
+        const SizedBox(height: 18),
+        Text(_new ? L('أنشئ حسابك في Qumrh', 'Create your Qumrh account') : L('سجّل الدخول إلى Qumrh', 'Sign in to Qumrh'), textAlign: TextAlign.center, style: ts(23, w: 700)),
+        const SizedBox(height: 6),
+        Text(L('الحساب نفسه الذي تستخدمه في برنامج الكمبيوتر.', 'The same account you use on your PC.'), textAlign: TextAlign.center, style: ts(14, c: C.text2)),
+        const SizedBox(height: 26),
+        if (_discord) _prov('discord', 'Discord', const Color(0xFF5865F2), Colors.white, Icons.discord),
+        if (_google) _prov('google', 'Google', Colors.white, const Color(0xFF1F1F1F), Icons.g_mobiledata_rounded),
+        if (_wait.isNotEmpty)
+          Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: [
+                Expanded(child: Text(L('أكمل الدخول في الصفحة التي فُتحت، ثم ارجع إلى هنا.', 'Finish signing in on the page that opened, then come back here.'), style: ts(13, c: C.text2))),
+                TextButton(onPressed: () => setState(() => _wait = ''), child: Text(L('إلغاء', 'Cancel'), style: ts(13, w: 600, c: C.a))),
+              ])),
+        if (_google || _discord)
+          Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [const Expanded(child: Divider(color: C.line2)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(L('أو', 'or'), style: ts(13, c: C.mute))), const Expanded(child: Divider(color: C.line2))])),
+        if (_new) ...[
+          TextField(controller: _n, maxLength: 40, buildCounter: _noCount, decoration: InputDecoration(hintText: L('الاسم الظاهر', 'Display name'))),
+          const SizedBox(height: 10),
+        ],
+        TextField(controller: _h, autocorrect: false, enableSuggestions: false, textDirection: TextDirection.ltr, autofillHints: const [AutofillHints.username], decoration: InputDecoration(hintText: L('اسم المستخدم', 'Username')), textInputAction: TextInputAction.next),
+        if (_new && _mail) ...[
+          const SizedBox(height: 10),
+          TextField(controller: _e, textDirection: TextDirection.ltr, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: InputDecoration(hintText: L('البريد الإلكتروني', 'E-mail')), textInputAction: TextInputAction.next),
+        ],
+        const SizedBox(height: 10),
+        TextField(
+            controller: _p,
+            obscureText: !_show,
+            textDirection: TextDirection.ltr,
+            autofillHints: [_new ? AutofillHints.newPassword : AutofillHints.password],
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+                hintText: L('كلمة المرور', 'Password'), suffixIcon: IconButton(tooltip: L('إظهار', 'Show'), icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: C.mute, size: 21), onPressed: () => setState(() => _show = !_show)))),
+        if (_new)
+          InkWell(
+              onTap: () => setState(() => _agree = !_agree),
+              child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    Checkbox(value: _agree, activeColor: C.a, checkColor: C.onA, onChanged: (v) => setState(() => _agree = v ?? false)),
+                    Expanded(child: Text(L('أوافق على الشروط وسياسة الخصوصية', 'I accept the Terms and the Privacy Policy'), style: ts(13, c: C.text2))),
+                  ]))),
+        if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err, textAlign: TextAlign.center, style: ts(13.5, w: 500, c: C.bad))),
+        const SizedBox(height: 16),
+        Btn(_new ? L('إنشاء الحساب', 'Create account') : L('دخول', 'Sign in'), wide: true, busy: _busy, onTap: _new && !_agree ? null : _submit),
+        const SizedBox(height: 6),
+        TextButton(
+            onPressed: () => setState(() {
+                  _new = !_new;
+                  _err = '';
+                }),
+            child: Text(_new ? L('لديك حساب؟ سجّل الدخول', 'Have an account? Sign in') : L('ليس لديك حساب؟ أنشئ واحدًا', 'No account? Create one'), style: ts(14, w: 600, c: C.a))),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          TextButton(onPressed: () => launchUrl(Uri.parse('$kBase/terms')), child: Text(L('الشروط', 'Terms'), style: ts(12.5, c: C.mute))),
+          TextButton(onPressed: () => launchUrl(Uri.parse('$kBase/privacy')), child: Text(L('الخصوصية', 'Privacy'), style: ts(12.5, c: C.mute))),
+        ]),
+      ]);
+
+  void _submit() {
+    if (_busy) return;
+    unawaited(_go(() => _new
+        ? Api.post('/api/s/register', {'handle': _h.text.trim().toLowerCase(), 'password': _p.text, 'name': _n.text.trim(), if (_mail) 'email': _e.text.trim()})
+        : Api.post('/api/s/login', {'handle': _h.text.trim(), 'password': _p.text})));
+  }
+
+  Widget _code() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Icon(Icons.mark_email_read_rounded, size: 60, color: C.a),
+        const SizedBox(height: 16),
+        Text(L('افحص بريدك', 'Check your e-mail'), textAlign: TextAlign.center, style: ts(23, w: 700)),
+        const SizedBox(height: 6),
+        Text(L('أرسلنا رمزًا من 6 أرقام إلى\n${_verify!['email']}', 'We sent a 6-digit code to\n${_verify!['email']}'), textAlign: TextAlign.center, style: ts(14, c: C.text2, h: 1.6)),
+        const SizedBox(height: 22),
+        TextField(
+            controller: _c,
+            autofocus: true,
+            maxLength: 6,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            style: ts(28, w: 700).copyWith(letterSpacing: 10),
+            buildCounter: _noCount,
+            onChanged: (v) {
+              if (v.length == 6) _confirm();
+            }),
+        if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err, textAlign: TextAlign.center, style: ts(13.5, w: 500, c: C.bad))),
+        const SizedBox(height: 16),
+        Btn(L('تأكيد', 'Confirm'), wide: true, busy: _busy, onTap: _confirm),
+        TextButton(
+            onPressed: _left > 0
+                ? null
+                : () => attempt(() async {
+                      await Api.post('/api/s/verify/resend', {'handle': _verify!['handle']});
+                      _countdown(55);
+                    }, ok: L('أُرسل رمز جديد', 'A new code was sent')),
+            child: Text(_left > 0 ? L('إرسال رمز جديد بعد $_left ث', 'Send a new code in $_left s') : L('إرسال رمز جديد', 'Send a new code'), style: ts(14, w: 600, c: _left > 0 ? C.mute : C.a))),
+      ]);
+
+  void _confirm() {
+    if (_busy || _c.text.length != 6) return;
+    unawaited(_go(() => Api.post('/api/s/verify', {'handle': _verify!['handle'], 'code': _c.text})));
+  }
+}
+
+Widget? _noCount(BuildContext c, {required int currentLength, required bool isFocused, required int? maxLength}) => null;

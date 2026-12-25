@@ -1,0 +1,177 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api.dart';
+import 'models.dart';
+
+/// The account, the settings and the unread numbers — one object for the whole app.
+class AppState extends ChangeNotifier {
+  late SharedPreferences prefs;
+  String lang = 'ar';
+  Color accent = const Color(0xFFFF5B3A);
+  bool black = false; // pure black background (OLED screens)
+  bool autoplay = true, muted = true, dataSaver = false, haptics = true, notify = true, loop = true;
+  bool onboarded = false;
+  Me? me;
+  int unreadNotes = 0, unreadDm = 0;
+  Timer? _poll;
+  bool paused = false;
+
+  bool get ar => lang == 'ar';
+  bool get signedIn => Api.token.isNotEmpty;
+
+  Future<void> load() async {
+    prefs = await SharedPreferences.getInstance();
+    lang = prefs.getString('lang') ?? (PlatformDispatcher.instance.locale.languageCode == 'ar' ? 'ar' : 'en');
+    accent = Color(prefs.getInt('accent') ?? 0xFFFF5B3A);
+    black = prefs.getBool('black') ?? false;
+    autoplay = prefs.getBool('autoplay') ?? true;
+    muted = prefs.getBool('muted') ?? true;
+    dataSaver = prefs.getBool('dataSaver') ?? false;
+    haptics = prefs.getBool('haptics') ?? true;
+    notify = prefs.getBool('notify') ?? true;
+    loop = prefs.getBool('loop') ?? true;
+    onboarded = prefs.getBool('onboarded') ?? false;
+    Api.token = await Vault.read();
+    Api.onSignedOut = () => unawaited(_dropSession());
+    if (signedIn) {
+      final c = prefs.getString('me');
+      if (c != null) {
+        try {
+          me = Me(Map<String, dynamic>.from(jsonDecode(c) as Map));
+        } catch (_) {}
+      }
+      unawaited(refreshMe());
+    }
+    _poll = Timer.periodic(const Duration(seconds: 45), (_) => unawaited(counts()));
+    unawaited(counts());
+  }
+
+  void set(String key, Object value) {
+    switch (key) {
+      case 'lang':
+        lang = value as String;
+      case 'accent':
+        accent = Color(value as int);
+      case 'black':
+        black = value as bool;
+      case 'autoplay':
+        autoplay = value as bool;
+      case 'muted':
+        muted = value as bool;
+      case 'dataSaver':
+        dataSaver = value as bool;
+      case 'haptics':
+        haptics = value as bool;
+      case 'notify':
+        notify = value as bool;
+      case 'loop':
+        loop = value as bool;
+      case 'onboarded':
+        onboarded = value as bool;
+    }
+    if (value is String) unawaited(prefs.setString(key, value));
+    if (value is bool) unawaited(prefs.setBool(key, value));
+    if (value is int) unawaited(prefs.setInt(key, value));
+    notifyListeners();
+  }
+
+  Future<void> signIn(String token) async {
+    Api.token = token;
+    await Vault.write(token);
+    await refreshMe();
+    unawaited(counts());
+    notifyListeners();
+  }
+
+  void setMe(J j) {
+    me = Me(j);
+    unawaited(prefs.setString('me', jsonEncode(j)));
+    notifyListeners();
+  }
+
+  Future<void> refreshMe() async {
+    if (!signedIn) return;
+    try {
+      setMe(Map<String, dynamic>.from((await Api.get('/api/s/me'))['me'] as Map));
+    } on ApiError catch (_) {}
+  }
+
+  Future<void> signOut() async {
+    try {
+      await Api.post('/api/s/signout');
+    } catch (_) {}
+    await _dropSession();
+  }
+
+  Future<void> _dropSession() async {
+    if (Api.token.isEmpty) return;
+    Api.token = '';
+    me = null;
+    unreadDm = unreadNotes = 0;
+    Post.clear();
+    await prefs.remove('me');
+    for (final k in prefs.getKeys().where((k) => k.startsWith('c:')).toList()) {
+      await prefs.remove(k);
+    }
+    await Vault.write('');
+    notifyListeners();
+  }
+
+  Future<void> counts() async {
+    if (!signedIn || paused) return;
+    try {
+      final r = await Future.wait([Api.get('/api/s/notes/count'), Api.get('/api/s/dm/count')]);
+      final a = (r[0]['unread'] as num?)?.toInt() ?? 0, b = (r[1]['unread'] as num?)?.toInt() ?? 0;
+      if (a != unreadNotes || b != unreadDm) {
+        unreadNotes = a;
+        unreadDm = b;
+        notifyListeners();
+      }
+      unawaited(prefs.setInt('seenN', a));
+      unawaited(prefs.setInt('seenD', b));
+    } catch (_) {}
+  }
+
+  void clearNotes() {
+    unreadNotes = 0;
+    unawaited(prefs.setInt('seenN', 0));
+    notifyListeners();
+  }
+
+  // ---- the last answer of a page, shown at once while the new one loads (and when there is no internet) ----
+  J? cached(String key) {
+    try {
+      final s = prefs.getString('c:$key');
+      return s == null ? null : Map<String, dynamic>.from(jsonDecode(s) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void cache(String key, J j) => unawaited(prefs.setString('c:$key', jsonEncode(j)));
+
+  void tick() {
+    if (haptics) unawaited(HapticFeedback.selectionClick());
+  }
+
+  void bump() {
+    if (haptics) unawaited(HapticFeedback.lightImpact());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+}
+
+final AppState app = AppState();
+
+/// Arabic / English text side by side.
+String L(String ar, String en) => app.lang == 'ar' ? ar : en;

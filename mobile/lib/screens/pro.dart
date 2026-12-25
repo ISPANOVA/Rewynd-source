@@ -1,0 +1,60 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../core/api.dart';
+import '../core/app_state.dart';
+import '../ui/kit.dart';
+import '../ui/theme.dart';
+import 'auth.dart';
+
+class ProScreen extends StatelessWidget {
+  const ProScreen({super.key});
+
+  Future<void> _code() async {
+    if (!needAccount()) return;
+    final c = await askText(L('كود Pro', 'Pro code'), hint: 'QUMRH-…', max: 32, ltr: true, yes: L('تفعيل', 'Use it'));
+    if (c == null) return;
+    await attempt(() async {
+      final r = await Api.post('/api/s/pro/redeem', {'code': c});
+      await app.refreshMe();
+      toast(r['life'] == true ? L('أصبح لديك Pro مدى الحياة!', 'You now have Pro for life!') : L('تفعّل Pro لمدة ${r['days']} يومًا!', 'Pro is on for ${r['days']} days!'));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final me = app.me, on = me?.proOn ?? false, i = me?.proInfo ?? {};
+        final perks = [
+          (Icons.cloud_rounded, L('100 جيجابايت سحابية', '100 GB of cloud'), L('مقاطع كمبيوترك على هاتفك بجودتها الكاملة', 'Your PC clips on your phone in full quality')),
+          (Icons.high_quality_rounded, L('نشر بالجودة الكاملة', 'Posts in full quality'), L('حتى 4K، بلا حد 40 ميجابايت', 'Up to 4K, without the 40 MB limit')),
+          (Icons.gif_box_rounded, L('صورة وغلاف متحركان', 'Moving picture and cover'), L('GIF على ملفك', 'GIFs on your profile')),
+          (Icons.workspace_premium_rounded, L('كل الإطارات وتأثيرات الاسم', 'Every frame and name effect'), L('مفتوحة من أول يوم', 'Open from day one')),
+          (Icons.military_tech_rounded, L('علامة Pro تتطور معك', 'A Pro mark that grows'), L('يتغير شكلها كلما طالت مدة اشتراكك', 'Its shape changes the longer you stay')),
+        ];
+        return Scaffold(
+            appBar: AppBar(title: const Text('Qumrh Pro')),
+            body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+              Center(child: SvgPicture.asset('assets/svg/pro_${on ? me!.proTier : 'timeless'}.svg', width: 96)),
+              const SizedBox(height: 14),
+              Text(on ? L('أنت مشترك في Pro', 'You’re on Pro') : L('المزيد من Qumrh', 'More of Qumrh'), textAlign: TextAlign.center, style: ts(23, w: 700)),
+              if (on)
+                Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(i['life'] == true ? L('مدى الحياة', 'For life') : L('حتى ${day((i['until'] as num).toInt())}', 'Until ${day((i['until'] as num).toInt())}'), textAlign: TextAlign.center, style: ts(14, c: C.text2))),
+              const SizedBox(height: 20),
+              Container(
+                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
+                  child: Column(children: [
+                    for (final p in perks)
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [Icon(p.$1, color: C.a, size: 26), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.$2, style: ts(15, w: 600)), Text(p.$3, style: ts(13, c: C.text2))]))]))
+                  ])),
+              const SizedBox(height: 18),
+              if (!on) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(L('لا يمكن الاشتراك من داخل تطبيق الهاتف. إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'You can’t subscribe inside the phone app. If your account has Pro, it works here by itself.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
+              Btn(L('لدي كود', 'I have a code'), kind: on ? 1 : 0, wide: true, icon: Icons.redeem_rounded, onTap: _code),
+            ]));
+      });
+}

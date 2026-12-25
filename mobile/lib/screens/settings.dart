@@ -1,0 +1,274 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../core/api.dart';
+import '../core/app_state.dart';
+import '../core/background.dart';
+import '../core/models.dart';
+import '../core/share.dart';
+import '../ui/kit.dart';
+import '../ui/rich.dart';
+import '../ui/theme.dart';
+import 'auth.dart';
+import 'edit_profile.dart';
+import 'lists.dart';
+import 'notifications.dart';
+import 'pro.dart';
+import 'support.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  Widget _sw(IconData i, String t, String key, bool v, {String? sub, void Function(bool)? after}) => Tile(i, t,
+      sub: sub,
+      trailing: Switch(
+          value: v,
+          onChanged: (x) {
+            app.set(key, x);
+            after?.call(x);
+          }),
+      onTap: () {
+        app.set(key, !v);
+        after?.call(!v);
+      });
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final me = app.me;
+        return Scaffold(
+            appBar: AppBar(title: Text(L('الإعدادات', 'Settings'))),
+            body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+              if (me != null) ...[
+                Group([
+                  Tile(Icons.person_rounded, L('تعديل الملف', 'Edit profile'), onTap: () => push<void>(const EditProfileScreen())),
+                  Tile(Icons.workspace_premium_rounded, 'Qumrh Pro', value: me.proOn ? L('مفعّل', 'On') : null, onTap: () => push<void>(const ProScreen())),
+                  Tile(Icons.card_giftcard_rounded, L('ادعُ أصدقاءك', 'Invite friends'), sub: L('أسبوع Pro لك ولكل صديق', 'A Pro week for you and each friend'), onTap: () => push<void>(const InviteScreen())),
+                  Tile(Icons.bookmark_rounded, L('المحفوظات', 'Saved'), onTap: () => push<void>(const SavedScreen())),
+                ]),
+                Group(title: L('الحساب والخصوصية', 'Account and privacy'), [
+                  Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: Switch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
+                  if (me.private) Tile(Icons.person_add_rounded, L('طلبات المتابعة', 'Follow requests'), value: me.requests > 0 ? '${me.requests}' : null, onTap: () => push<void>(const RequestsScreen())),
+                  Tile(Icons.key_rounded, L('كلمة المرور', 'Password'), onTap: () => push<void>(const PasswordScreen())),
+                  Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join('، '), onTap: () => push<void>(const LinksScreen())),
+                  Tile(Icons.block_rounded, L('المحظورون والمكتومون', 'Blocked and muted'), onTap: () => push<void>(const BlocksScreen())),
+                  Tile(Icons.verified_rounded, L('توثيق الحساب', 'Verified account'), onTap: () => _verify(me)),
+                ]),
+              ],
+              Group(title: L('التشغيل', 'Playback'), [
+                _sw(Icons.play_circle_rounded, L('تشغيل تلقائي في القوائم', 'Play by itself in lists'), 'autoplay', app.autoplay),
+                _sw(Icons.repeat_rounded, L('تكرار المقطع', 'Loop clips'), 'loop', app.loop),
+                _sw(Icons.data_saver_on_rounded, L('توفير البيانات', 'Data saver'), 'dataSaver', app.dataSaver, sub: L('لا يحمّل الفيديو إلا عندما تفتحه', 'Loads a video only when you open it')),
+              ]),
+              Group(title: L('المظهر', 'Look'), [
+                Tile(Icons.translate_rounded, L('اللغة', 'Language'), value: app.ar ? 'العربية' : 'English', onTap: () => menu([for (final l in [('ar', 'العربية'), ('en', 'English')]) Act(app.lang == l.$1 ? Icons.check_circle_rounded : Icons.circle_outlined, l.$2, () => app.set('lang', l.$1))])),
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Row(children: [
+                      const Icon(Icons.palette_rounded, size: 22, color: C.text2),
+                      const SizedBox(width: 14),
+                      Expanded(
+                          child: Wrap(spacing: 10, runSpacing: 10, children: [
+                        for (final c in C.accents)
+                          Semantics(button: true, label: L('لون', 'Colour'), child: GestureDetector(onTap: () => app.set('accent', c), child: Container(width: 32, height: 32, decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: app.accent.toARGB32() == c ? Colors.white : Colors.transparent, width: 3)))))
+                      ])),
+                    ])),
+                _sw(Icons.dark_mode_rounded, L('خلفية سوداء تمامًا', 'Pure black background'), 'black', app.black, sub: L('توفر البطارية على شاشات OLED', 'Saves battery on OLED screens')),
+                _sw(Icons.vibration_rounded, L('اهتزاز خفيف عند اللمس', 'Light vibration on touch'), 'haptics', app.haptics),
+              ]),
+              Group(title: L('الإشعارات', 'Notifications'), [
+                _sw(Icons.notifications_active_rounded, L('نبّهني وأنا خارج التطبيق', 'Tell me when the app is closed'), 'notify', app.notify, sub: L('يفحص كل فترة، فقد يتأخر الإشعار قليلًا', 'Checks every now and then, so a notice may come a little late'), after: (v) => unawaited(v ? Background.on(ask: true) : Background.off())),
+              ]),
+              Group(title: L('المساعدة', 'Help'), [
+                Tile(Icons.support_agent_rounded, L('تواصل مع الفريق', 'Contact the team'), onTap: () {
+                  if (needAccount()) push<void>(const SupportScreen());
+                }),
+                Tile(Icons.description_rounded, L('الشروط', 'Terms'), onTap: () => openUrl('$kBase/terms')),
+                Tile(Icons.privacy_tip_rounded, L('سياسة الخصوصية', 'Privacy Policy'), onTap: () => openUrl('$kBase/privacy')),
+                Tile(Icons.computer_rounded, L('حمّل Qumrh للكمبيوتر', 'Get Qumrh for PC'), onTap: () => openUrl('$kBase/')),
+                Tile(Icons.cleaning_services_rounded, L('مسح الصور المؤقتة', 'Clear cached pictures'), onTap: () async {
+                  await DefaultCacheManager().emptyCache();
+                  PaintingBinding.instance.imageCache.clear();
+                  toast(L('تم المسح', 'Cleared'));
+                }),
+              ]),
+              if (me != null)
+                Group(title: ' ', [
+                  Tile(Icons.logout_rounded, L('تسجيل الخروج', 'Sign out'), color: C.bad, onTap: () async {
+                    if (!await ask(L('تسجيل الخروج؟', 'Sign out?'), yes: L('خروج', 'Sign out'), danger: true)) return;
+                    await app.signOut();
+                    navKey.currentState!.popUntil((r) => r.isFirst);
+                  }),
+                  if (!me.owner) Tile(Icons.delete_forever_rounded, L('حذف الحساب', 'Delete account'), color: C.bad, onTap: () => _delete(me)),
+                ]),
+              const SizedBox(height: 26),
+              const Center(child: Opacity(opacity: .5, child: Logo(size: 30, color: Colors.white))),
+              const SizedBox(height: 8),
+              FutureBuilder(future: PackageInfo.fromPlatform(), builder: (_, s) => Text('Qumrh ${s.data?.version ?? ''}', textAlign: TextAlign.center, style: ts(12.5, c: C.mute))),
+            ]));
+      });
+
+  Future<void> _private(bool v) async {
+    if (!v && !await ask(L('جعل الحساب عامًا؟', 'Make the account public?'), sub: L('كل من ينتظر موافقتك سيصبح متابعًا، ومقاطعك التي كانت عامة ستعود عامة.', 'Everyone waiting for you becomes a follower, and clips that were public become public again.'), yes: L('نعم', 'Yes'))) return;
+    await attempt(() async => app.setMe(Map<String, dynamic>.from((await Api.patch('/api/s/me', {'private': v}))['me'] as Map)), ok: v ? L('حسابك خاص الآن', 'Your account is private now') : L('حسابك عام الآن', 'Your account is public now'));
+  }
+
+  Future<void> _verify(Me me) async {
+    if (me.verified) return toast(L('حسابك موثّق بالفعل.', 'Your account is already verified.'));
+    J? r;
+    if (!await attempt(() async => r = await Api.get('/api/s/me/verify'))) return;
+    if (r?['req'] is Map && (r!['req'] as Map)['status'] == 'wait') return toast(L('طلبك قيد المراجعة.', 'Your request is being reviewed.'));
+    final t = await askText(L('طلب توثيق الحساب', 'Ask for verification'), sub: L('اكتب لنا من أنت، مع روابط قنواتك إن وجدت.', 'Tell us who you are, with links to your channels if you have any.'), max: 500, lines: 4, yes: L('إرسال الطلب', 'Send request'));
+    if (t != null) await attempt(() => Api.post('/api/s/me/verify', {'note': t}), ok: L('أُرسل طلبك إلى الفريق', 'Your request was sent to the team'));
+  }
+
+  Future<void> _delete(Me me) async {
+    final t = await askText(L('حذف الحساب نهائيًا', 'Delete the account for good'), sub: L('تُحذف مقاطعك وتعليقاتك ورسائلك وكل ما في حسابك، ولا يمكن استعادتها. اكتب اسم المستخدم «${me.handle}» للتأكيد.', 'Your clips, comments, messages and everything in the account are deleted and can’t be brought back. Type your username “${me.handle}” to confirm.'), ltr: true, max: 40, yes: L('حذف الحساب', 'Delete account'));
+    if (t == null) return;
+    if (t.replaceFirst('@', '') != me.handle) return toast(L('اسم المستخدم غير مطابق.', 'The username doesn’t match.'), bad: true);
+    if (await attempt(() => Api.del('/api/s/me'))) {
+      await app.signOut();
+      navKey.currentState!.popUntil((r) => r.isFirst);
+      toast(L('حُذف حسابك', 'Your account was deleted'));
+    }
+  }
+}
+
+class PasswordScreen extends StatefulWidget {
+  const PasswordScreen({super.key});
+  @override
+  State<PasswordScreen> createState() => _PasswordScreenState();
+}
+
+class _PasswordScreenState extends State<PasswordScreen> {
+  final _o = TextEditingController(), _n = TextEditingController();
+  bool _busy = false;
+  bool get _has => app.me?.identities.any((i) => i['provider'] == 'local') ?? false;
+  @override
+  void dispose() {
+    _o.dispose();
+    _n.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(L('كلمة المرور', 'Password'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(_has ? L('اكتب كلمة المرور الحالية ثم الجديدة.', 'Type your current password, then the new one.') : L('أضف كلمة مرور لتدخل باسم المستخدم أيضًا.', 'Add a password to sign in with your username too.'), style: ts(14, c: C.text2, h: 1.6)),
+        const SizedBox(height: 14),
+        if (_has) ...[TextField(controller: _o, obscureText: true, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('الحالية', 'Current'))), const SizedBox(height: 10)],
+        TextField(controller: _n, obscureText: true, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('الجديدة (8 أحرف على الأقل)', 'New (at least 8 characters)'))),
+        const SizedBox(height: 16),
+        Btn(L('حفظ', 'Save'), wide: true, busy: _busy, onTap: () async {
+          setState(() => _busy = true);
+          final ok = await attempt(() async => app.setMe(Map<String, dynamic>.from((await Api.post('/api/s/password', {'old': _o.text, 'password': _n.text}))['me'] as Map)), ok: L('تغيّرت كلمة المرور', 'Password changed'));
+          if (!mounted) return;
+          setState(() => _busy = false);
+          if (ok && context.mounted) Navigator.pop(context);
+        }),
+      ]));
+}
+
+class LinksScreen extends StatefulWidget {
+  const LinksScreen({super.key});
+  @override
+  State<LinksScreen> createState() => _LinksScreenState();
+}
+
+class _LinksScreenState extends State<LinksScreen> {
+  String _busy = '';
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => Scaffold(
+          appBar: AppBar(title: Text(L('طرق الدخول', 'Ways to sign in'))),
+          body: ListView(children: [
+            Group([
+              for (final p in [('discord', 'Discord', Icons.discord), ('google', 'Google', Icons.g_mobiledata_rounded)])
+                () {
+                  final i = app.me?.identities.where((x) => x['provider'] == p.$1).firstOrNull;
+                  return Tile(p.$3, p.$2, sub: i == null ? null : '${i['email']}', trailing: Btn(i == null ? L('ربط', 'Link') : L('إلغاء', 'Remove'), small: true, kind: 1, busy: _busy == p.$1, onTap: () async {
+                    if (i != null) {
+                      if (!await ask(L('إلغاء ربط ${p.$2}؟', 'Remove ${p.$2}?'), yes: L('إلغاء الربط', 'Remove'), danger: true)) return;
+                      if (await attempt(() => Api.del('/api/s/link/${p.$1}'))) await app.refreshMe();
+                      return;
+                    }
+                    setState(() => _busy = p.$1);
+                    await attempt(() async {
+                      final r = await Api.post('/api/s/link', {'provider': p.$1});
+                      final x = await browserSignIn('${r['url']}', '${r['state']}', alive: () => mounted);
+                      if (x == 'linked') toast(L('تم الربط', 'Linked'));
+                      await app.refreshMe();
+                    });
+                    if (mounted) setState(() => _busy = '');
+                  }));
+                }()
+            ]),
+          ])));
+}
+
+class BlocksScreen extends StatelessWidget {
+  const BlocksScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(L('المحظورون والمكتومون', 'Blocked and muted'))),
+      body: Loader<List<J>>(
+          load: () async => jList((await Api.get('/api/s/me/blocks'))['list']),
+          builder: (_, l, reload) => l.isEmpty
+              ? Empty(icon: Icons.sentiment_satisfied_rounded, title: L('لا أحد هنا', 'Nobody here'))
+              : ListView(children: [
+                  for (final x in l)
+                    UserRow(User(Map<String, dynamic>.from(x['user'] as Map)), trailing: Btn(x['kind'] == 'block' ? L('إلغاء الحظر', 'Unblock') : L('إلغاء الكتم', 'Unmute'), small: true, kind: 1, onTap: () async {
+                      if (await attempt(() => Api.del('/api/s/users/${(x['user'] as Map)['id']}/${x['kind']}'))) await reload();
+                    }))
+                ])));
+}
+
+class InviteScreen extends StatelessWidget {
+  const InviteScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(L('ادعُ أصدقاءك', 'Invite friends'))),
+      body: Loader<J>(
+          load: () => Api.get('/api/s/me/invite'),
+          builder: (_, r, reload) => ListView(padding: const EdgeInsets.all(16), children: [
+                Container(
+                    padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+                    decoration: BoxDecoration(color: C.a, borderRadius: const BorderRadius.only(topLeft: Radius.circular(40), topRight: Radius.circular(40), bottomLeft: Radius.circular(40), bottomRight: Radius.circular(8))),
+                    child: Column(children: [
+                      Text(L('كودك', 'Your code'), style: ts(14, w: 600, c: C.onA)),
+                      const SizedBox(height: 6),
+                      GestureDetector(onTap: () => copy('${r['code']}'), child: Text('${r['code']}', style: ts(38, w: 800, c: C.onA, h: 1.1).copyWith(letterSpacing: 6))),
+                      const SizedBox(height: 10),
+                      Text(L('عندما يسجل صديقك بهذا الكود، يحصل كل منكما على أسبوع Pro و${r['xp']} نقطة.', 'When a friend joins with it, you both get a Pro week and ${r['xp']} points.'), textAlign: TextAlign.center, style: ts(14, w: 500, c: C.onA, h: 1.6)),
+                    ])),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(child: Btn(L('نسخ الرابط', 'Copy link'), kind: 1, wide: true, icon: Icons.link_rounded, onTap: () => copy('${r['link']}', L('تم نسخ الرابط', 'Link copied')))),
+                  const SizedBox(width: 10),
+                  Expanded(child: Btn(L('مشاركة', 'Share'), wide: true, icon: Icons.ios_share_rounded, onTap: () => shareText(L('تعال معي على Qumrh! استخدم كودي ${r['code']} لنحصل على أسبوع Pro:\n${r['link']}', 'Join me on Qumrh! Use my code ${r['code']} and we both get a Pro week:\n${r['link']}')))),
+                ]),
+                const SizedBox(height: 20),
+                Text(L('أصدقاء انضموا: ${r['count']}', 'Friends who joined: ${r['count']}'), textAlign: TextAlign.center, style: ts(15, w: 600)),
+                Text(L('أسابيع Pro لأول ${r['proMax']} أصدقاء', 'Pro weeks for your first ${r['proMax']} friends'), textAlign: TextAlign.center, style: ts(13, c: C.mute)),
+                if (r['canEnter'] == true) ...[
+                  const SizedBox(height: 22),
+                  Btn(L('لدي كود من صديق', 'I have a friend’s code'), kind: 2, wide: true, onTap: () async {
+                    final c = await askText(L('كود صديقك', 'Your friend’s code'), max: 12, ltr: true, yes: L('تفعيل', 'Use it'));
+                    if (c == null) return;
+                    if (await attempt(() => Api.post('/api/s/me/invite', {'code': c}), ok: L('تفعّل الكود، ولكل منكما هدية!', 'Code used. You both got your gift!'))) {
+                      await app.refreshMe();
+                      await reload();
+                    }
+                  }),
+                ] else if (r['invitedBy'] is Map) Padding(padding: const EdgeInsets.only(top: 16), child: Text(L('انضممت بدعوة من ${(r['invitedBy'] as Map)['name']}', 'You joined with an invite from ${(r['invitedBy'] as Map)['name']}'), textAlign: TextAlign.center, style: ts(13, c: C.mute))),
+              ])));
+}
+
+void hidekb() => unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));

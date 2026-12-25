@@ -1,0 +1,13 @@
+include: package:flutter_lints/flutter.yaml
+analyzer:
+  exclude:
+    - integration_test/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+  errors:
+    non_constant_identifier_names: ignore
+linter:
+  rules:
+    unawaited_futures: true
