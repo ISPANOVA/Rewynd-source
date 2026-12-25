@@ -353,3 +353,13 @@ Future<Uint8List> _backdrop(Project p, Size s, Rect hole) async {
     c.restore();
   });
 }
+
+/// Videos left in the temporary folder for more than a day are removed when the app opens.
+Future<void> tidyTemp() async {
+  try {
+    final d = await getTemporaryDirectory(), old = DateTime.now().subtract(const Duration(days: 1));
+    for (final f in [...d.listSync(), if (Directory('${d.path}/shared').existsSync()) ...Directory('${d.path}/shared').listSync()]) {
+      if (f is File && RegExp(r'\.(mp4|mov)$', caseSensitive: false).hasMatch(f.path) && f.lastModifiedSync().isBefore(old)) f.deleteSync();
+    }
+  } catch (_) {}
+}

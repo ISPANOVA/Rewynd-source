@@ -65,16 +65,31 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
-  Future<void> _open() async {
-    for (final x in {for (final a in p.parts) a.m.path}) {
-      if (_v[x] != null) continue;
-      final v = _v[x] = fileVideo(x);
-      try {
-        await v.initialize();
-      } catch (_) {
-        toast(L('تعذّر فتح هذا الفيديو.', 'This video can’t be opened.'), bad: true);
-      }
+  final Map<String, Future<void>> _init = {};
+  final List<String> _used = [];
+
+  /// A phone can only play a few videos at once, so at most three stay open; the others open when their turn comes.
+  Future<VideoPlayerController?> _need(String x) async {
+    _used
+      ..remove(x)
+      ..add(x);
+    final v = _v[x] ??= fileVideo(x);
+    try {
+      await (_init[x] ??= v.initialize());
+    } catch (_) {
+      if (_used.contains(x)) toast(L('تعذّر فتح هذا الفيديو.', 'This video can’t be opened.'), bad: true);
+      return null;
     }
+    while (_used.length > 3) {
+      final old = _used.removeAt(0), o = _v.remove(old);
+      _init.removeWhere((k, _) => k == old);
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(o?.dispose()));
+    }
+    return mounted ? v : null;
+  }
+
+  Future<void> _open() async {
+    if (p.parts.isNotEmpty) await _need(p.parts.first.m.path);
     if (!mounted) return;
     setState(() => _ready = true);
     await _seek(0);
@@ -111,14 +126,20 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     _seeking = true;
     final old = _cur;
     _i = i;
-    final part = p.parts[i], v = _cur!;
-    if (old != v) await old?.pause();
+    final part = p.parts[i];
+    if (old != _v[part.m.path]) await old?.pause();
+    final v = await _need(part.m.path);
+    if (v == null) {
+      _seeking = false;
+      return;
+    }
     await v.setPlaybackSpeed(part.speed);
     await v.setVolume(part.volume.clamp(0, 1));
     await v.seekTo(Duration(milliseconds: part.from));
     if (_playing) await v.play();
     _seeking = false;
     if (mounted) setState(() {});
+    if (i + 1 < p.parts.length) unawaited(_need(p.parts[i + 1].m.path));
   }
 
   Future<void> _seek(int ms, {bool? play}) async {
@@ -132,13 +153,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     _seeking = true;
     final old = _cur;
     _i = i;
-    final part = p.parts[i], v = _cur;
+    final part = p.parts[i];
     _pos.value = ms;
+    if (old != _v[part.m.path]) await old?.pause();
+    final v = await _need(part.m.path);
     if (v == null || !v.value.isInitialized) {
       _seeking = false;
       return;
     }
-    if (old != v) await old?.pause();
     await v.setPlaybackSpeed(part.speed);
     await v.setVolume(part.volume.clamp(0, 1));
     await v.seekTo(Duration(milliseconds: part.from + (left * part.speed).round()));

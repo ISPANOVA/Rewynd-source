@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/background.dart';
+import 'core/edit.dart' show tidyTemp;
 import 'core/incoming.dart';
 import 'screens/create.dart';
 import 'screens/shell.dart';
@@ -48,6 +49,7 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
     await Background.start();
     _notes();
     if (kIsWeb) return;
+    unawaited(tidyTemp());
     // links (qumrh://p/…) and videos sent here from another app
     _links = AppLinks().uriLinkStream.listen((u) {
       if (u.scheme == 'file') {
