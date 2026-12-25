@@ -20,7 +20,7 @@ Running Gradle task 'assembleRelease'...
 Loading package information...                                                  
 Loading local repository...                                                     
 
-Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 25444 bytes (98.5% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 25620 bytes (98.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
 Checking the license for package CMake 3.22.1 in /usr/local/lib/android/sdk/licenses
 License for package CMake 3.22.1 accepted.
 Preparing "Install CMake 3.22.1 v.3.22.1".
@@ -31,11 +31,11 @@ Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Caught exception: Already watching path: /home/runner/work/Rewynd-source/Rewynd-source/mobile/android
-Running Gradle task 'assembleRelease'...                          710.2s
-✓ Built build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk (24.2MB)
-✓ Built build/app/outputs/flutter-apk/app-arm64-v8a-release.apk (26.3MB)
-✓ Built build/app/outputs/flutter-apk/app-x86_64-release.apk (27.8MB)
-package: name='com.qumrh.app' versionCode='2005' versionName='1.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+Running Gradle task 'assembleRelease'...                          560.9s
+✓ Built build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk (24.3MB)
+✓ Built build/app/outputs/flutter-apk/app-arm64-v8a-release.apk (26.4MB)
+✓ Built build/app/outputs/flutter-apk/app-x86_64-release.apk (27.9MB)
+package: name='com.qumrh.app' versionCode='2006' versionName='1.0.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 minSdkVersion:'24'
 targetSdkVersion:'36'
 uses-permission: name='android.permission.INTERNET'
@@ -94,8 +94,8 @@ V2 Signer: public key SHA-256 digest: 1fb0c6a5d1ac58a13f33a32bf60ca85d03e019a3ef
 V2 Signer: public key SHA-1 digest: d39348e0040ba532d42fd3be028308a8cf84ea53
 V2 Signer: public key MD5 digest: 2858b013eea10c2c64af6b9d8f646e4c
 Verification successful
-total 49356
-drwxr-xr-x 2 runner runner     4096 Dec 25 16:17 .
-drwxr-xr-x 7 runner runner     4096 Dec 25 16:17 ..
--rw-r--r-- 1 runner runner 24238216 Dec 25 16:17 Qumrh-1.1.0-old-phones-32bit.apk
--rw-r--r-- 1 runner runner 26288828 Dec 25 16:17 Qumrh-1.1.0.apk
+total 49516
+drwxr-xr-x 2 runner runner     4096 Dec 25 19:34 .
+drwxr-xr-x 7 runner runner     4096 Dec 25 19:34 ..
+-rw-r--r-- 1 runner runner 24336600 Dec 25 19:34 Qumrh-1.0.0-old-phones-32bit.apk
+-rw-r--r-- 1 runner runner 26354444 Dec 25 19:34 Qumrh-1.0.0.apk
