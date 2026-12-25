@@ -13,7 +13,7 @@
 /Applications/Xcode_26.6.0.app
 /Applications/Xcode_26.6.app
 /Applications/Xcode.app
-Fri Dec 25 14:19:18 UTC 2026
+Fri Dec 25 15:45:22 UTC 2026
 Xcode 26.6
 Build version 17F113
 Resolving dependencies...
@@ -25,7 +25,7 @@ Downloading packages...
   material_color_utilities 0.13.0 (0.13.1 available)
   meta 1.18.3 (1.19.0 available)
   objective_c 9.5.0 (9.6.4 available)
-  petitparser 7.0.2 (7.3.0 available)
+  petitparser 7.0.2 (7.4.0 available)
   record_use 0.6.0 (1.1.1 available)
   shared_preferences_foundation 2.5.7 (2.6.2 available)
   test_api 0.7.12 (0.7.16 available)
@@ -35,10 +35,24 @@ Got dependencies!
 13 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
+Xcode is fetching Swift Package Manager dependencies. This may take several minutes...
+  Fetching from https://github.com/firebase/firebase-ios-sdk...     
+  Fetching from https://github.com/google/app-check.git...      
+  Fetching from https://github.com/google/grpc-binary.git...     
+  Fetching from https://github.com/firebase/leveldb.git...      
+  Fetching from https://github.com/google/abseil-cpp-binary.git...     
+  Fetching from https://github.com/google/interop-ios-for-google-sdks.git...     
+  Fetching from https://github.com/google/GoogleUtilities.git...     
+  Fetching from https://github.com/google/gtm-session-fetcher.git...     
+  Fetching from https://github.com/google/GoogleDataTransport.git...     
+  Fetching from https://github.com/firebase/nanopb.git...       
+  Fetching from https://github.com/google/promises.git...       
+  Fetching from https://github.com/google/GoogleAppMeasurement.git...     
+  Fetching from https://github.com/googleads/google-ads-on-device-conversion-ios-sdk...     
 Building com.qumrh.app for device (ios-release)...
 Running Xcode build...                                          
-Xcode build done.                                           91.8s
-✓ Built build/ios/iphoneos/Runner.app (27.9MB)
+Xcode build done.                                           116.7s
+✓ Built build/ios/iphoneos/Runner.app (33.1MB)
 {
   "BGTaskSchedulerPermittedIdentifiers" => [
     0 => "com.qumrh.app.check"
@@ -82,7 +96,7 @@ Xcode build done.                                           91.8s
   ]
   "CFBundleName" => "Qumrh"
   "CFBundlePackageType" => "APPL"
-  "CFBundleShortVersionString" => "1.0.3"
+  "CFBundleShortVersionString" => "1.1.0"
   "CFBundleSignature" => "????"
   "CFBundleSupportedPlatforms" => [
     0 => "iPhoneOS"
@@ -96,7 +110,7 @@ Xcode build done.                                           91.8s
       ]
     }
   ]
-  "CFBundleVersion" => "4"
+  "CFBundleVersion" => "5"
   "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
   "DTPlatformBuild" => "23F81a"
   "DTPlatformName" => "iphoneos"
@@ -157,38 +171,55 @@ Xcode build done.                                           91.8s
   "UIViewControllerBasedStatusBarAppearance" => true
 }
 Payload/Runner.app:
-total 11136
-drwxr-xr-x  25 runner  staff      800 Dec 25 14:21 .
-drwxr-xr-x   3 runner  staff       96 Dec 25 14:21 ..
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 app_links_app_links.bundle
--rw-r--r--   1 runner  staff      347 Dec 25 14:21 AppFrameworkInfo.plist
--rw-r--r--   1 runner  staff     1913 Dec 25 14:21 AppIcon60x60@2x.png
--rw-r--r--   1 runner  staff     2291 Dec 25 14:21 AppIcon76x76@2x~ipad.png
--rw-r--r--   1 runner  staff    81272 Dec 25 14:21 Assets.car
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 Base.lproj
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 file_picker_darwin_file_picker_darwin.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 flutter_local_notifications_flutter_local_notifications.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 flutter_secure_storage_darwin_flutter_secure_storage_darwin.bundle
-drwxr-xr-x   5 runner  staff      160 Dec 25 14:21 Frameworks
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 gal_gal.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 image_picker_ios_image_picker_ios.bundle
--rw-r--r--   1 runner  staff     2922 Dec 25 14:21 Info.plist
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 package_info_plus_package_info_plus.bundle
--rw-r--r--   1 runner  staff        8 Dec 25 14:21 PkgInfo
--rwxr-xr-x   1 runner  staff  5596096 Dec 25 14:21 Runner
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 share_plus_share_plus.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 shared_preferences_foundation_shared_preferences_foundation.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 sqflite_darwin_sqflite_darwin.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 url_launcher_ios_url_launcher_ios.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 video_player_avfoundation_video_player_avfoundation.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 wakelock_plus_wakelock_plus.bundle
-drwxr-xr-x   4 runner  staff      128 Dec 25 14:21 workmanager_apple_workmanager_apple.bundle
+total 19520
+drwxr-xr-x  42 runner  staff     1344 Dec 25 15:48 .
+drwxr-xr-x   3 runner  staff       96 Dec 25 15:48 ..
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 app_links_app_links.bundle
+-rw-r--r--   1 runner  staff      347 Dec 25 15:48 AppFrameworkInfo.plist
+-rw-r--r--   1 runner  staff     1913 Dec 25 15:48 AppIcon60x60@2x.png
+-rw-r--r--   1 runner  staff     2291 Dec 25 15:48 AppIcon76x76@2x~ipad.png
+-rw-r--r--   1 runner  staff    81272 Dec 25 15:48 Assets.car
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 background_downloader_background_downloader.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 Base.lproj
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 connectivity_plus_connectivity_plus.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 file_picker_darwin_file_picker_darwin.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 Firebase_FirebaseCore.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 Firebase_FirebaseCoreInternal.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 Firebase_FirebaseInstallations.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 Firebase_FirebaseMessaging.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 firebase_messaging_firebase_messaging.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 flutter_local_notifications_flutter_local_notifications.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 flutter_secure_storage_darwin_flutter_secure_storage_darwin.bundle
+drwxr-xr-x   5 runner  staff      160 Dec 25 15:48 Frameworks
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 gal_gal.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleDataTransport_GoogleDataTransport.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-AppDelegateSwizzler.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-Environment.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-Logger.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-Network.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-NSData.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-Reachability.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 GoogleUtilities_GoogleUtilities-UserDefaults.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 image_picker_ios_image_picker_ios.bundle
+-rw-r--r--   1 runner  staff     2922 Dec 25 15:48 Info.plist
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 nanopb_nanopb.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 package_info_plus_package_info_plus.bundle
+-rw-r--r--   1 runner  staff        8 Dec 25 15:48 PkgInfo
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 Promises_FBLPromises.bundle
+-rwxr-xr-x   1 runner  staff  9890168 Dec 25 15:48 Runner
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 share_plus_share_plus.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 shared_preferences_foundation_shared_preferences_foundation.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 sqflite_darwin_sqflite_darwin.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 url_launcher_ios_url_launcher_ios.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 video_player_avfoundation_video_player_avfoundation.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 wakelock_plus_wakelock_plus.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 15:48 workmanager_apple_workmanager_apple.bundle
 
 Payload/Runner.app/Frameworks:
 total 0
-drwxr-xr-x   5 runner  staff  160 Dec 25 14:21 .
-drwxr-xr-x  25 runner  staff  800 Dec 25 14:21 ..
-drwxr-xr-x   6 runner  staff  192 Dec 25 14:21 App.framework
-drwx------   9 runner  staff  288 Dec 25 14:21 Flutter.framework
-drwxr-xr-x   5 runner  staff  160 Dec 25 14:21 objective_c.framework
-Fri Dec 25 14:21:14 UTC 2026
+drwxr-xr-x   5 runner  staff   160 Dec 25 15:48 .
+drwxr-xr-x  42 runner  staff  1344 Dec 25 15:48 ..
+drwxr-xr-x   6 runner  staff   192 Dec 25 15:48 App.framework
+drwx------   9 runner  staff   288 Dec 25 15:48 Flutter.framework
+drwxr-xr-x   5 runner  staff   160 Dec 25 15:48 objective_c.framework
+Fri Dec 25 15:48:58 UTC 2026
