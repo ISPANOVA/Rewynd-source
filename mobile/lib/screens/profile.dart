@@ -202,6 +202,15 @@ class ProfileScreenState extends State<ProfileScreen> {
             Positioned(bottom: 0, left: 0, right: 0, child: Center(child: Tap(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
               Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(u, size: 96)),
               if (me) PositionedDirectional(bottom: 4, end: 2, child: Container(width: 28, height: 28, decoration: BoxDecoration(color: C.a, shape: BoxShape.circle, border: Border.all(color: C.bg, width: 3)), child: const Icon(Icons.edit_rounded, size: 13, color: C.onA))),
+              // the level sits on the picture's edge, like a player card
+              PositionedDirectional(
+                  bottom: 1,
+                  start: me ? 0 : null,
+                  end: me ? null : 0,
+                  child: Tap(
+                      onTap: () => levelSheet(u),
+                      label: L('المستوى', 'Level'),
+                      child: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 29)))),
             ])))),
           ])),
       Padding(
@@ -209,11 +218,12 @@ class ProfileScreenState extends State<ProfileScreen> {
           child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: NameText(u, size: 21, weight: 700)),
-              const SizedBox(width: 8),
-              Tap(onTap: () => levelSheet(u), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 28)),
               if (u.private) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_rounded, size: 16, color: C.mute)),
             ]),
-            Tap(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', textDirection: TextDirection.ltr, style: ts(13.5, c: C.mute))),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(child: Tap(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(13.5, c: C.mute)))),
+              if (u.role == 'dev' || u.role == 'team') Text('  ·  ${u.role == 'dev' ? L('مطوّر Qumrh', 'Qumrh developer') : L('فريق Qumrh', 'Qumrh team')}', style: ts(13, w: 600, c: C.a)),
+            ]),
             const SizedBox(height: 10),
             Row(children: [
               _stat(nf(u.posts > 0 ? u.posts : _posts.length), L('مقاطع', 'Clips'), null),

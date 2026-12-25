@@ -10,6 +10,7 @@ import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import 'motion.dart';
+import 'pro_mark.dart';
 import 'theme.dart';
 
 export 'motion.dart';
@@ -299,7 +300,8 @@ class Avatar extends StatelessWidget {
 const _verified =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81C14.67 2.63 13.43 1.75 12 1.75s-2.67.88-3.34 2.19c-1.39-.46-2.9-.2-3.91.81s-1.27 2.52-.81 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34z"/><path fill="#fff" d="M10.54 16.2 6.8 12.46l1.41-1.41 2.33 2.33 5.25-5.25 1.41 1.41z"/></svg>';
 
-/// A player's name with everything that belongs to it: the name effect, the blue check, the team mark and the Pro mark.
+/// A player's name with everything that belongs to it: the name effect, the blue check and one mark
+/// (Pro, or the team's shield). What the player is to Qumrh is written in words on the profile.
 class NameText extends StatelessWidget {
   const NameText(this.u, {super.key, this.size = 14, this.weight = 600, this.marks = true, this.center = false, this.color});
   final User u;
@@ -323,13 +325,13 @@ class NameText extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: t),
       if (u.verified) Padding(padding: const EdgeInsetsDirectional.only(start: 4), child: SvgPicture.string(_verified, width: size + 2, height: size + 2)),
-      if (marks && (u.role == 'dev' || u.role == 'team'))
-        Container(
-            margin: const EdgeInsetsDirectional.only(start: 5),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(color: u.role == 'dev' ? const Color(0xFF5B6CFF) : C.gold, borderRadius: BorderRadius.circular(6)),
-            child: Text(u.role == 'dev' ? L('المطوّر', 'DEV') : L('الفريق', 'TEAM'), style: ts(size * .62, w: 700, c: u.role == 'dev' ? Colors.white : Colors.black))),
-      if (marks && u.pro) Padding(padding: const EdgeInsetsDirectional.only(start: 4), child: SvgPicture.asset('assets/svg/pro_${u.proTier}.svg', width: size + 4, height: size + 4)),
+      if (marks && u.pro)
+        GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => proSheet(u),
+            child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(5, 3, 3, 3), child: Semantics(button: true, label: 'Qumrh Pro', child: ProGem(u.proTier, size: size + 4))))
+      else if (marks && u.role == 'team')
+        Padding(padding: const EdgeInsetsDirectional.only(start: 5), child: Icon(Icons.shield_rounded, size: size, color: C.gold, semanticLabel: L('فريق Qumrh', 'Qumrh team'))),
     ]);
   }
 }

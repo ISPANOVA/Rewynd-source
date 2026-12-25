@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../ui/kit.dart';
+import '../ui/pro_mark.dart';
 import '../ui/theme.dart';
 import 'auth.dart';
 
@@ -38,13 +38,21 @@ class ProScreen extends StatelessWidget {
         return Scaffold(
             appBar: AppBar(title: const Text('Qumrh Pro')),
             body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-              Center(child: SvgPicture.asset('assets/svg/pro_${on ? me!.proTier : 'timeless'}.svg', width: 96)),
+              Center(child: Tap(onTap: on ? () => proSheet(me!) : null, child: ProGem(on ? me!.proTier : 'timeless', size: 96))),
               const SizedBox(height: 14),
               Text(on ? L('أنت مشترك في Pro', 'You’re on Pro') : L('المزيد من Qumrh', 'More of Qumrh'), textAlign: TextAlign.center, style: ts(23, w: 700)),
               if (on)
                 Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(i['life'] == true ? L('مدى الحياة', 'For life') : L('حتى ${day((i['until'] as num).toInt())}', 'Until ${day((i['until'] as num).toInt())}'), textAlign: TextAlign.center, style: ts(14, c: C.text2))),
+              if (on) ...[
+                const SizedBox(height: 16),
+                Tap(onTap: () => proSheet(me), scale: .98, child: Container(padding: const EdgeInsets.fromLTRB(16, 13, 16, 13), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)), child: Column(children: [
+                  Row(children: [Expanded(child: Text(L('علامتك الآن: ${tierName(me!.proTier)}', 'Your mark: ${tierName(me.proTier)}'), style: ts(14.5, w: 600))), const Icon(Icons.chevron_right_rounded, color: C.mute)]),
+                  const SizedBox(height: 10),
+                  ProProgress(me).bar(),
+                ]))),
+              ],
               const SizedBox(height: 20),
               Container(
                   decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
