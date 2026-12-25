@@ -2,26 +2,23 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/app_state.dart';
 
-/// Colours. The background is a touch warm, like the app on the PC; the accent is the player's own choice.
+/// Colours: Qumrh is yellow on black, the same two as on the PC.
 class C {
-  static Color get bg => app.black ? const Color(0xFF000000) : const Color(0xFF0A0A0D);
-  static Color get card => app.black ? const Color(0xFF0D0D10) : const Color(0xFF131318);
-  static Color get card2 => app.black ? const Color(0xFF16161A) : const Color(0xFF1C1C23);
-  static Color get card3 => const Color(0xFF292932);
+  static const bg = Color(0xFF000000);
+  static const card = Color(0xFF0F0F11);
+  static const card2 = Color(0xFF18181B);
+  static const card3 = Color(0xFF27272B);
   static const line = Color(0x14FFFFFF);
   static const line2 = Color(0x26FFFFFF);
-  static const text = Color(0xFFF5F2EA);
-  static const text2 = Color(0xFFB9B3A8);
-  static const mute = Color(0xFF87817A);
+  static const text = Color(0xFFF2F3F5);
+  static const text2 = Color(0xFFBFC1C7);
+  static const mute = Color(0xFF8D8F96);
   static const ok = Color(0xFF4ADE80);
   static const bad = Color(0xFFFF5D64);
   static const gold = Color(0xFFFFC93C);
-  static Color get a => app.accent;
-  static Color get onA => a.computeLuminance() > .42 ? const Color(0xFF16100C) : Colors.white;
-
-  static const accents = [0xFFFF5B3A, 0xFFFFC93C, 0xFF3FD18B, 0xFF38BDF8, 0xFF7C6CFF, 0xFFFF4FB8, 0xFFE8E4DA];
+  static const a = Color(0xFFFFC93C);
+  static const onA = Color(0xFF141005);
 }
 
 ThemeData buildTheme() {

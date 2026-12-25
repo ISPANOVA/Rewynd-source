@@ -29,7 +29,7 @@ class ProScreen extends StatelessWidget {
       builder: (context, _) {
         final me = app.me, on = me?.proOn ?? false, i = me?.proInfo ?? {};
         final perks = [
-          (Icons.cloud_rounded, L('100 جيجابايت سحابية', '100 GB of cloud'), L('مقاطع كمبيوترك على هاتفك بجودتها الكاملة', 'Your PC clips on your phone in full quality')),
+          (Icons.cloud_rounded, L('100 جيجابايت سحابية', '100 GB of cloud'), L('مقاطعك بجودتها الكاملة، حتى والكمبيوتر مغلق', 'Your clips in full quality, even while the PC is off')),
           (Icons.high_quality_rounded, L('نشر بالجودة الكاملة', 'Posts in full quality'), L('حتى 4K، بلا حد 40 ميجابايت', 'Up to 4K, without the 40 MB limit')),
           (Icons.gif_box_rounded, L('صورة وغلاف متحركان', 'Moving picture and cover'), L('GIF على ملفك', 'GIFs on your profile')),
           (Icons.workspace_premium_rounded, L('كل الإطارات وتأثيرات الاسم', 'Every frame and name effect'), L('مفتوحة من أول يوم', 'Open from day one')),
@@ -53,8 +53,10 @@ class ProScreen extends StatelessWidget {
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [Icon(p.$1, color: C.a, size: 26), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.$2, style: ts(15, w: 600)), Text(p.$3, style: ts(13, c: C.text2))]))]))
                   ])),
               const SizedBox(height: 18),
-              if (!on) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(L('لا يمكن الاشتراك من داخل تطبيق الهاتف. إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'You can’t subscribe inside the phone app. If your account has Pro, it works here by itself.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
-              Btn(L('لدي كود', 'I have a code'), kind: on ? 1 : 0, wide: true, icon: Icons.redeem_rounded, onTap: _code),
+              if (!on) ...[
+              Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(L('لا يمكن الاشتراك من داخل تطبيق الهاتف. إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'You can’t subscribe inside the phone app. If your account has Pro, it works here by itself.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
+              Btn(L('لدي كود', 'I have a code'), wide: true, icon: Icons.redeem_rounded, onTap: _code),
+              ],
             ]));
       });
 }

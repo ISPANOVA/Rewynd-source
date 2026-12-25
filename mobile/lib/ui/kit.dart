@@ -79,6 +79,11 @@ String friendly(Object e) {
     'gifs off': L('البحث عن GIF غير متاح الآن.', 'GIF search is not available right now.'),
     'already asked': L('طلبك قيد المراجعة.', 'Your request is being reviewed.'),
     'wait a week': L('يمكنك الطلب مرة أخرى بعد أسبوع.', 'You can ask again in a week.'),
+    'pc gone': L('لم يعد هذا المقطع موجودًا على الكمبيوتر.', 'This clip is no longer on the PC.'),
+    'pc long': L('هذا المقطع طويل جدًا للإرسال. قصّه على الكمبيوتر أولًا.', 'This clip is too long to send. Trim it on the PC first.'),
+    'pc error': L('لم يستطع الكمبيوتر إرسال المقطع. حاول مرة أخرى.', 'The PC could not send the clip. Try again.'),
+    'pc quiet': L('لم يرد الكمبيوتر. تأكد أن Qumrh مفتوح عليه.', 'Your PC did not answer. Make sure Qumrh is open there.'),
+    'google refused': L('لم يكتمل الدخول بحساب Google. حاول مرة أخرى.', 'Google sign-in did not finish. Try again.'),
     'store subscription active': L('لديك اشتراك فعّال بالفعل.', 'You already have a running subscription.'),
   };
   if (e.code.startsWith('bad link')) return L('أحد الروابط غير صحيح.', 'One of the links is not right.');
@@ -199,6 +204,9 @@ class Pull extends StatelessWidget {
 }
 
 // ---------------- pictures ----------------
+/// The same picture (and size in memory) [Pic] shows, to decode it ahead of time.
+ImageProvider picOf(String url, int w) => ResizeImage.resizeIfNeeded(w, null, CachedNetworkImageProvider(url));
+
 class Pic extends StatelessWidget {
   const Pic(this.url, {super.key, this.fit = BoxFit.cover, this.width, this.height, this.fallback, this.cacheW});
   final String url;
@@ -216,7 +224,8 @@ class Pic extends StatelessWidget {
       width: width,
       height: height,
       memCacheWidth: cacheW,
-      fadeInDuration: const Duration(milliseconds: 160),
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
       placeholder: (_, _) => fb,
       errorWidget: (_, _, _) => fb,
     );
@@ -303,7 +312,8 @@ class NameText extends StatelessWidget {
     if (u.nfx == 'gradient') g = const [Color(0xFFFFD86B), Color(0xFFFF7A3A), Color(0xFFFF4D8D)];
     if (u.nfx == 'rainbow') g = const [Color(0xFFFF4D5E), Color(0xFFFFC93C), Color(0xFF3FD18B), Color(0xFF38BDF8), Color(0xFFB98AFF)];
     if (g != null) {
-      t = ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: (r) => LinearGradient(colors: g!).createShader(r), child: t);
+      final w = size * .62 * u.name.length.clamp(3, 26);
+      t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: center ? TextAlign.center : null, style: ts(size, w: weight).copyWith(color: null, foreground: Paint()..shader = LinearGradient(colors: g, tileMode: TileMode.mirror).createShader(Rect.fromLTWH(0, 0, w, size))));
     } else if (u.nfx == 'glow') {
       t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(size, w: weight, c: Colors.white).copyWith(shadows: const [Shadow(color: Color(0xD9FFC93C), blurRadius: 10), Shadow(color: Color(0x73FFC93C), blurRadius: 22)]));
     }
@@ -539,14 +549,14 @@ class Seg<T> extends StatelessWidget {
 }
 
 // ---------------- sheets and questions ----------------
-Future<T?> sheet<T>(Widget Function(BuildContext) b, {bool tall = false}) => showModalBottomSheet<T>(
+Future<T?> sheet<T>(Widget Function(BuildContext) b, {bool tall = false, double part = .86}) => showModalBottomSheet<T>(
     context: navKey.currentContext!,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (c) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: SafeArea(top: false, child: tall ? SizedBox(height: MediaQuery.sizeOf(c).height * .86, child: b(c)) : ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .86), child: b(c)))));
+        child: SafeArea(top: false, child: tall ? SizedBox(height: MediaQuery.sizeOf(c).height * part, child: b(c)) : ConstrainedBox(constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .86), child: b(c)))));
 
 class Act {
   const Act(this.icon, this.label, this.run, {this.danger = false, this.sub});

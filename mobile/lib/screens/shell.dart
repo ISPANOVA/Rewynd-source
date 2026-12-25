@@ -83,7 +83,7 @@ class _ShellState extends State<Shell> {
                         Expanded(
                             child: Semantics(
                                 button: true,
-                                label: L('مقطع جديد', 'New clip'),
+                                label: L('منشور جديد', 'New post'),
                                 child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () async {
@@ -106,7 +106,7 @@ class _ShellState extends State<Shell> {
                                 child: InkResponse(
                                     onTap: () => _go(4),
                                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      if (app.me == null) Icon(Icons.person_outline_rounded, size: 25, color: _i == 4 ? C.text : C.mute) else Container(padding: const EdgeInsets.all(1.6), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _i == 4 ? C.a : Colors.transparent, width: 1.8)), child: Avatar(app.me, size: 23, frame: '')),
+                                      if (app.me == null) Icon(Icons.person_outline_rounded, size: 25, color: _i == 4 ? C.text : C.mute) else SizedBox.square(dimension: 25, child: DecoratedBox(position: DecorationPosition.foreground, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _i == 4 ? C.a : Colors.transparent, width: 2)), child: Avatar(app.me, size: 25, frame: ''))),
                                       const SizedBox(height: 3),
                                       Text(L('ملفي', 'Me'), textScaler: TextScaler.noScaling, style: ts(10.5, w: _i == 4 ? 700 : 500, c: _i == 4 ? C.text : C.mute)),
                                     ])))),

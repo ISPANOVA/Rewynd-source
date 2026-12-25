@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/edit.dart';
+import '../core/mine.dart' show mine;
 import '../core/models.dart';
 import '../core/share.dart';
 import '../core/upload.dart';
@@ -18,12 +19,12 @@ import '../ui/post_bits.dart';
 import '../ui/theme.dart';
 import 'auth.dart';
 import 'editor.dart';
-import 'library.dart' show keepExport;
 import 'post_screen.dart';
 
 /// The last step before a clip goes up: its words, game, cover, who sees it and when.
 class ComposeScreen extends StatefulWidget {
-  const ComposeScreen({super.key, this.project, this.cloud, this.replyTo, this.title = '', this.game = ''});
+  const ComposeScreen({super.key, this.project, this.cloud, this.replyTo, this.title = '', this.game = '', this.ready = false});
+  final bool ready; // already small enough (a copy the PC made): it goes up as it is
   final Project? project;
   final J? cloud; // a full-quality clip already in the account's cloud
   final Post? replyTo;
@@ -145,7 +146,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     } else {
       // Pro keeps full quality (it goes up through the cloud); everyone else gets the best quality that fits in 40 MB
       const most = 38 * 1024 * 1024;
-      file = p.plain && p.parts.first.m.bytes < most && p.parts.first.m.path.toLowerCase().endsWith('.mp4') && app.prefs.getBool('asIs') == true ? p.parts.first.m.path : await makeVideo(p, maxBytes: pro ? null : most);
+      file = p.plain && p.parts.first.m.bytes < most && p.parts.first.m.path.toLowerCase().endsWith('.mp4') && (widget.ready || app.prefs.getBool('asIs') == true) ? p.parts.first.m.path : await makeVideo(p, maxBytes: pro ? null : most);
       if (file != null) {
         final m = await Media.of(file), x = XFile(file, mimeType: 'video/mp4'), len = await x.length();
         q.addAll({'w': m.w.round(), 'h': m.h.round(), 'dur': (m.ms / 1000).round().clamp(1, _max ~/ 1000)});
@@ -167,7 +168,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           await Api.sendBytes('PUT', '/api/s/posts/$id/thumb', _cover!, type: 'image/jpeg');
         } catch (_) {}
       }
-      if (file != null && !(p!.plain)) await keepExport(file, _ms, _t.text.trim());
+      if (file != null && !(p!.plain)) await mine.keepExport(file, _ms, _t.text.trim());
       if (!mounted) return;
       Navigator.of(context).popUntil((r) => r.isFirst);
       await _posted(id, '${done!['vis']}');

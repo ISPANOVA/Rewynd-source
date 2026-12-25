@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/background.dart';
+import '../core/mine.dart' show mine;
 import '../core/models.dart';
 import '../core/share.dart';
 import '../ui/kit.dart';
@@ -15,6 +16,7 @@ import '../ui/rich.dart';
 import '../ui/theme.dart';
 import 'auth.dart';
 import 'edit_profile.dart';
+import 'library.dart' show LibraryScreen, pcMenu;
 import 'lists.dart';
 import 'notifications.dart';
 import 'pro.dart';
@@ -41,12 +43,29 @@ class SettingsScreen extends StatelessWidget {
       listenable: app,
       builder: (context, _) {
         final me = app.me;
+        if (me != null && !mine.known) unawaited(Future.microtask(mine.open));
         return Scaffold(
             appBar: AppBar(title: Text(L('الإعدادات', 'Settings'))),
             body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
               if (me != null) ...[
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    child: Material(
+                        color: C.card,
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                            onTap: () => push<void>(const EditProfileScreen()),
+                            child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(children: [
+                                  Avatar(me, size: 54),
+                                  const SizedBox(width: 13),
+                                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(me, size: 16.5, weight: 700), Text(L('تعديل الملف', 'Edit profile'), style: ts(13, c: C.mute))])),
+                                  const Icon(Icons.chevron_right_rounded, color: C.mute),
+                                ]))))),
                 Group([
-                  Tile(Icons.person_rounded, L('تعديل الملف', 'Edit profile'), onTap: () => push<void>(const EditProfileScreen())),
+                  ListenableBuilder(listenable: mine, builder: (_, _) => Tile(Icons.computer_rounded, L('كمبيوترك', 'Your PC'), value: mine.current == null ? L('غير مربوط', 'Not connected') : iso('${mine.current!['name']}'), onTap: () => mine.pcs.isEmpty ? push<void>(Scaffold(appBar: AppBar(title: Text(L('كمبيوترك', 'Your PC'))), body: const LibraryScreen())) : pcMenu())),
                   Tile(Icons.workspace_premium_rounded, 'Qumrh Pro', value: me.proOn ? L('مفعّل', 'On') : null, onTap: () => push<void>(const ProScreen())),
                   Tile(Icons.card_giftcard_rounded, L('ادعُ أصدقاءك', 'Invite friends'), sub: L('أسبوع Pro لك ولكل صديق', 'A Pro week for you and each friend'), onTap: () => push<void>(const InviteScreen())),
                   Tile(Icons.bookmark_rounded, L('المحفوظات', 'Saved'), onTap: () => push<void>(const SavedScreen())),
@@ -55,7 +74,7 @@ class SettingsScreen extends StatelessWidget {
                   Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: Switch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
                   if (me.private) Tile(Icons.person_add_rounded, L('طلبات المتابعة', 'Follow requests'), value: me.requests > 0 ? '${me.requests}' : null, onTap: () => push<void>(const RequestsScreen())),
                   Tile(Icons.key_rounded, L('كلمة المرور', 'Password'), onTap: () => push<void>(const PasswordScreen())),
-                  Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join('، '), onTap: () => push<void>(const LinksScreen())),
+                  Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join(L('، ', ', ')), onTap: () => push<void>(const LinksScreen())),
                   Tile(Icons.block_rounded, L('المحظورون والمكتومون', 'Blocked and muted'), onTap: () => push<void>(const BlocksScreen())),
                   Tile(Icons.verified_rounded, L('توثيق الحساب', 'Verified account'), onTap: () => _verify(me)),
                 ]),
@@ -65,20 +84,8 @@ class SettingsScreen extends StatelessWidget {
                 _sw(Icons.repeat_rounded, L('تكرار المقطع', 'Loop clips'), 'loop', app.loop),
                 _sw(Icons.data_saver_on_rounded, L('توفير البيانات', 'Data saver'), 'dataSaver', app.dataSaver, sub: L('لا يحمّل الفيديو إلا عندما تفتحه', 'Loads a video only when you open it')),
               ]),
-              Group(title: L('المظهر', 'Look'), [
+              Group(title: L('التطبيق', 'App'), [
                 Tile(Icons.translate_rounded, L('اللغة', 'Language'), value: app.ar ? 'العربية' : 'English', onTap: () => menu([for (final l in [('ar', 'العربية'), ('en', 'English')]) Act(app.lang == l.$1 ? Icons.check_circle_rounded : Icons.circle_outlined, l.$2, () => app.set('lang', l.$1))])),
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                    child: Row(children: [
-                      const Icon(Icons.palette_rounded, size: 22, color: C.text2),
-                      const SizedBox(width: 14),
-                      Expanded(
-                          child: Wrap(spacing: 10, runSpacing: 10, children: [
-                        for (final c in C.accents)
-                          Semantics(button: true, label: L('لون', 'Colour'), child: GestureDetector(onTap: () => app.set('accent', c), child: Container(width: 32, height: 32, decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: app.accent.toARGB32() == c ? Colors.white : Colors.transparent, width: 3)))))
-                      ])),
-                    ])),
-                _sw(Icons.dark_mode_rounded, L('خلفية سوداء تمامًا', 'Pure black background'), 'black', app.black, sub: L('توفر البطارية على شاشات OLED', 'Saves battery on OLED screens')),
                 _sw(Icons.vibration_rounded, L('اهتزاز خفيف عند اللمس', 'Light vibration on touch'), 'haptics', app.haptics),
               ]),
               Group(title: L('الإشعارات', 'Notifications'), [
@@ -201,8 +208,8 @@ class _LinksScreenState extends State<LinksScreen> {
                     }
                     setState(() => _busy = p.$1);
                     await attempt(() async {
-                      final r = await Api.post('/api/s/link', {'provider': p.$1});
-                      final x = await browserSignIn('${r['url']}', '${r['state']}', alive: () => mounted);
+                      final r = await Api.post('/api/s/link', {'provider': p.$1, 'app': true});
+                      final x = await sheetSignIn('${r['url']}', '${r['state']}');
                       if (x == 'linked') toast(L('تم الربط', 'Linked'));
                       await app.refreshMe();
                     });

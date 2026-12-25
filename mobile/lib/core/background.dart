@@ -106,7 +106,7 @@ class Background {
         id: id,
         title: t,
         body: b,
-        notificationDetails: NotificationDetails(android: AndroidNotificationDetails(ch, chName, importance: Importance.high, priority: Priority.high, color: const Color(0xFFFF5B3A)), iOS: const DarwinNotificationDetails()),
+        notificationDetails: NotificationDetails(android: AndroidNotificationDetails(ch, chName, importance: Importance.high, priority: Priority.high, color: const Color(0xFFFFC93C)), iOS: const DarwinNotificationDetails()),
         payload: payload);
   }
 }

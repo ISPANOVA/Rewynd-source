@@ -1,16 +1,16 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/edit.dart';
-import '../core/models.dart' show jList;
+import '../core/mine.dart';
+import '../core/models.dart';
 import '../core/share.dart';
 import '../core/upload.dart';
 import '../ui/kit.dart';
@@ -19,34 +19,10 @@ import '../ui/video.dart';
 import 'auth.dart';
 import 'compose.dart';
 import 'create.dart';
-import 'editor.dart';
+import 'editor.dart' show EditorScreen, fileVideo;
 import 'pro.dart';
 
-// ---- videos made on this phone: kept in the app's own folder until you delete them ----
-Future<Directory> _dir() async => Directory('${(await getApplicationDocumentsDirectory()).path}/videos').create(recursive: true);
-List<J> _made() {
-  try {
-    return jList(jsonDecode(app.prefs.getString('made') ?? '[]'));
-  } catch (_) {
-    return [];
-  }
-}
-
-Future<void> keepExport(String file, int ms, String title) async {
-  if (kIsWeb) return;
-  try {
-    final d = await _dir(), n = 'q${DateTime.now().millisecondsSinceEpoch}';
-    await File(file).copy('${d.path}/$n.mp4');
-    final t = await Media.cover(file, ms ~/ 3);
-    if (t != null) await File('${d.path}/$n.jpg').writeAsBytes(t);
-    final l = _made()..insert(0, {'n': n, 'ms': ms, 'title': title.length > 60 ? title.substring(0, 60) : title, 'at': DateTime.now().millisecondsSinceEpoch, 'size': await File(file).length()});
-    await app.prefs.setString('made', jsonEncode(l));
-    madeChanged.value++;
-  } catch (_) {}
-}
-
-final madeChanged = ValueNotifier<int>(0);
-
+/// The library: everything recorded on the PC, the cloud, and what was made here.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
   @override
@@ -54,157 +30,400 @@ class LibraryScreen extends StatefulWidget {
 }
 
 class LibraryScreenState extends State<LibraryScreen> with AutomaticKeepAliveClientMixin {
-  String _tab = 'pc';
-  J? _cloud;
-  Object? _e;
-  String _path = '', _q = '', _sort = 'new';
-
   @override
   bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    _cloud = app.cached('cloud');
-    if (!kIsWeb) unawaited(_dir().then((d) => mounted ? setState(() => _path = d.path) : null));
-    unawaited(load());
-  }
-
-  Future<void> load() async {
-    if (!app.signedIn) return;
-    try {
-      final r = await Api.get('/api/s/cloud');
-      app.cache('cloud', r);
-      if (mounted) {
-        setState(() {
-          _cloud = r;
-          _e = null;
-        });
-      }
-    } catch (e) {
-      if (mounted && _cloud == null) setState(() => _e = e);
-    }
-  }
+  Future<void> load() => mine.load();
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return SafeArea(
-        bottom: false,
-        child: ListenableBuilder(
-            listenable: Listenable.merge([app, madeChanged]),
-            builder: (context, _) => Column(children: [
-                  Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 10, 8),
-                      child: Row(children: [
-                        Expanded(child: Text(L('مكتبتي', 'My library'), style: ts(22, w: 800))),
-                        Btn(L('مقطع جديد', 'New clip'), small: true, icon: Icons.add_rounded, onTap: () => createStart()),
-                      ])),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Seg<String>(value: _tab, onChanged: (v) => setState(() => _tab = v), items: [('pc', L('من الكمبيوتر', 'From my PC')), ('here', L('على الهاتف', 'On this phone'))])),
-                  const SizedBox(height: 8),
-                  Expanded(child: _tab == 'pc' ? _pc() : _here()),
-                ])));
+    return SafeArea(bottom: false, child: MyClips(head: Text(L('مكتبتي', 'My library'), style: ts(22, w: 800)), onPick: (c) => openClip(c)));
+  }
+}
+
+/// The grid of my own clips, by day, with the PC it comes from on top. Used by the library and by "New clip".
+class MyClips extends StatefulWidget {
+  const MyClips({super.key, required this.onPick, this.head, this.top});
+  final void Function(MyClip) onPick;
+  final Widget? head;
+  final Widget? top;
+  @override
+  State<MyClips> createState() => _MyClipsState();
+}
+
+class _MyClipsState extends State<MyClips> {
+  String _f = 'all', _q = '';
+  bool _find = false, _on = false;
+  List<Object> _rows = [];
+  int _cols = 2;
+  Object _made = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(mine.open());
   }
 
-  // ---- clips the PC put in the account's cloud ----
-  Widget _pc() {
-    if (!app.signedIn) return Empty(icon: Icons.cloud_rounded, title: L('مقاطع كمبيوترك هنا', 'Your PC clips, here'), sub: L('سجّل الدخول بالحساب نفسه لتجد مقاطعك السحابية.', 'Sign in with the same account to find your cloud clips.'), action: L('تسجيل الدخول', 'Sign in'), onAction: needAccount);
-    final c = _cloud;
-    if (c == null) return _e != null ? Failed(_e!, load) : const Rewinding();
-    var l = [for (final x in jList(c['clips'])) if (_q.isEmpty || '${x['title']}'.toLowerCase().contains(_q)) x];
-    switch (_sort) {
-      case 'old':
-        l = l.reversed.toList();
-      case 'big':
-        l.sort((a, b) => (b['size'] as num).compareTo(a['size'] as num));
-      case 'long':
-        l.sort((a, b) => (b['dur'] as num).compareTo(a['dur'] as num));
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = TickerMode.valuesOf(context).enabled; // only while this page is the one on the screen
+    if (on == _on) return;
+    _on = on;
+    mine.watch(on);
+    if (on && mine.known) unawaited(mine.load());
+  }
+
+  @override
+  void dispose() {
+    if (_on) mine.watch(false);
+    super.dispose();
+  }
+
+  List<MyClip> _list() {
+    final l = switch (_f) {
+      'cloud' => mine.cloudClips,
+      'phone' => mine.phoneClips,
+      'fav' => [for (final c in mine.pcClips) if (c.fav) c],
+      final f when f.startsWith('g:') => [for (final c in mine.pcClips) if (c.game == f.substring(2)) c],
+      _ => mine.all
+    };
+    return _q.isEmpty ? l : [for (final c in l) if (c.title.toLowerCase().contains(_q) || c.game.toLowerCase().contains(_q)) c];
+  }
+
+  String _day(int t) {
+    final d = DateTime.fromMillisecondsSinceEpoch(t), n = DateTime.now(), a = DateTime(n.year, n.month, n.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+    return a <= 0 ? L('اليوم', 'Today') : a == 1 ? L('أمس', 'Yesterday') : day(t, year: d.year != n.year);
+  }
+
+  /// Rows of the list (a day, or a line of clips) are worked out once per change, not on every frame.
+  void _build(int cols) {
+    final key = Object.hash(_f, _q, cols, mine.pcClips, mine.cloudClips, mine.phoneClips, app.lang);
+    if (key == _made) return;
+    _made = key;
+    _cols = cols;
+    final l = _list(), rows = <Object>[];
+    var last = '';
+    List<MyClip>? line;
+    for (final c in l) {
+      final d = _day(c.at);
+      if (d != last) {
+        last = d;
+        rows.add(d);
+        line = null;
+      }
+      if (line == null || line.length == cols) rows.add(line = []);
+      line.add(c);
     }
-    final used = (c['usedBytes'] as num?) ?? 0, all = (c['quotaBytes'] as num?) ?? 1, pro = c['pro'] == true;
-    return Pull(
-        onRefresh: load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-          if (pro || l.isNotEmpty) ...[
-            Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
-                child: Column(children: [
-                  Row(children: [
-                    Icon(Icons.cloud_rounded, color: C.a, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(L('${iso(size(used))} من ${iso(size(all))}', '${size(used)} of ${size(all)}'), style: ts(14, w: 600))),
-                    if (pro) TextButton.icon(onPressed: _upload, icon: const Icon(Icons.upload_rounded, size: 18), label: Text(L('رفع فيديو', 'Upload'), style: ts(13, w: 600, c: C.a))),
-                  ]),
-                  const SizedBox(height: 8),
-                  ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 6, value: (used / all).clamp(0, 1).toDouble(), color: C.a, backgroundColor: C.card3)),
-                ])),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: TextField(decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search_rounded, color: C.mute, size: 20), hintText: L('ابحث في مقاطعك…', 'Search your clips…')), onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))),
-              RoundBtn(Icons.swap_vert_rounded, color: C.text2, tip: L('الترتيب', 'Sort'), onTap: () => menu([
-                    for (final s in [('new', L('الأحدث', 'Newest')), ('old', L('الأقدم', 'Oldest')), ('long', L('الأطول', 'Longest')), ('big', L('الأكبر حجمًا', 'Biggest'))]) Act(_sort == s.$1 ? Icons.check_circle_rounded : Icons.circle_outlined, s.$2, () => setState(() => _sort = s.$1))
-                  ])),
-            ]),
-            const SizedBox(height: 12),
-          ],
-          if (l.isEmpty && _q.isNotEmpty)
-            Empty(icon: Icons.search_off_rounded, title: L('لا توجد نتائج', 'Nothing found'))
-          else if (l.isEmpty)
-            pro
-                ? Empty(icon: Icons.cloud_upload_rounded, title: L('السحابة فارغة', 'Your cloud is empty'), sub: L('في برنامج الكمبيوتر، اختر «رفع إلى السحابة» على أي مقطع، فيظهر هنا بجودته الكاملة.', 'On your PC, pick “Upload to the cloud” on any clip and it shows up here in full quality.'))
-                : Empty(icon: Icons.cloud_rounded, title: L('مقاطع كمبيوترك في جيبك', 'Your PC clips in your pocket'), sub: L('مع Qumrh Pro تصل مقاطعك إلى هنا بجودتها الكاملة، فتعدّلها وتنشرها من هاتفك.', 'With Qumrh Pro your clips arrive here in full quality, ready to edit and post from your phone.'), action: L('ما هو Pro؟', 'What is Pro?'), onAction: () => push<void>(const ProScreen()))
-          else
-            LayoutBuilder(
-                builder: (_, b) => Wrap(spacing: 10, runSpacing: 14, children: [
-                      for (final x in l)
-                        SizedBox(
-                            width: (b.maxWidth - 10 * ((b.maxWidth / 260).ceil() - 1)) / (b.maxWidth / 260).ceil(),
-                            child: _card(Pic('${x['thumb']}', cacheW: 480, fallback: Container(color: C.card2, child: const Icon(Icons.movie_rounded, color: C.mute))), '${x['title']}'.isEmpty ? L('مقطع', 'Clip') : '${x['title']}', '${iso(size(x['size'] as num))} · ${iso(ago((x['created'] as num).toInt()))}', (x['dur'] as num?) ?? 0, () => _cloudClip(x)))
-                    ])),
-        ]));
+    _rows = rows;
   }
 
-  Widget _card(Widget pic, String t, String s, num dur, VoidCallback f) => GestureDetector(
-      onTap: f,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AspectRatio(
-            aspectRatio: 16 / 10,
-            child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(fit: StackFit.expand, children: [
-                  pic,
-                  if (dur > 0) PositionedDirectional(bottom: 7, end: 7, child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .65), borderRadius: BorderRadius.circular(7)), child: Text(clock(dur), style: ts(11.5, w: 600, c: Colors.white)))),
-                ]))),
-        const SizedBox(height: 6),
-        Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
-        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: C.mute)),
-      ]));
-
-  Future<void> _upload() async {
-    final f = await ImagePicker().pickVideo(source: ImageSource.gallery);
-    if (f == null) return;
-    final t = await askText(L('اسم المقطع', 'Clip name'), max: 120, yes: L('رفع', 'Upload'));
-    if (t == null) return;
-    final id = await withProgress<String>(L('جاري الرفع إلى السحابة…', 'Uploading to your cloud…'), (on, c) => cloudUpload(f, t, on: on, cancel: c), sub: L('اترك التطبيق مفتوحًا', 'Keep the app open'));
-    if (id != null) {
-      toast(L('وصل المقطع إلى سحابتك', 'It’s in your cloud'));
-      await load();
-    }
-  }
-
-  Future<void> _cloudClip(J x) async {
-    final t = '${x['title']}';
-    await push<void>(ClipViewer(url: '${x['file']}', title: t, acts: [
-      Act(Icons.public_rounded, L('نشر بالجودة الكاملة', 'Post in full quality'), () {
-        if (((x['dur'] as num?) ?? 0) > (app.me?.longClips ?? false ? 185 : 65)) {
-          toast(L('النشر حتى 65 ثانية. افتح المقطع في المحرر وقصّه أولًا.', 'Posts are up to 65 seconds. Open it in the editor and trim it first.'), bad: true);
-          return;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([app, mine]),
+      builder: (context, _) {
+        _build((MediaQuery.sizeOf(context).width / 260).ceil().clamp(2, 5));
+        final games = <String, int>{};
+        for (final c in mine.pcClips) {
+          if (c.game.isNotEmpty) games[c.game] = (games[c.game] ?? 0) + 1;
         }
-        push<void>(ComposeScreen(cloud: x, title: t));
+        final gs = games.entries.toList()..sort((a, b) => b.value - a.value);
+        final any = mine.pcClips.isNotEmpty || mine.cloudClips.isNotEmpty || mine.phoneClips.isNotEmpty;
+        return Column(children: [
+          if (widget.head != null)
+            Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 6, 4),
+                child: SizedBox(
+                    height: 48,
+                    child: Row(children: [
+                      Expanded(
+                          child: _find
+                              ? TextField(
+                                  autofocus: true,
+                                  decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search_rounded, color: C.mute, size: 20), hintText: L('ابحث بالاسم أو اللعبة…', 'Search by name or game…')),
+                                  onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))
+                              : widget.head!),
+                      if (any)
+                        RoundBtn(_find ? Icons.close_rounded : Icons.search_rounded, size: 46, tip: L('بحث', 'Search'), onTap: () => setState(() {
+                              _find = !_find;
+                              _q = '';
+                            })),
+                    ]))),
+          ?widget.top,
+          if (app.signedIn && mine.linked) _device(),
+          if (any)
+            Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 2),
+                child: Seg<String>(scroll: true, value: _f, onChanged: (v) => setState(() => _f = v), items: [
+                  ('all', L('الكل', 'All')),
+                  if (mine.pcClips.any((c) => c.fav)) ('fav', L('المفضلة', 'Favourites')),
+                  if (mine.cloudClips.isNotEmpty || (app.me?.proOn ?? false)) ('cloud', L('السحابة', 'Cloud')),
+                  if (mine.phoneClips.isNotEmpty) ('phone', L('على الهاتف', 'On this phone')),
+                  for (final g in gs.take(12)) ('g:${g.key}', iso(g.key)),
+                ])),
+          Expanded(
+              child: Pull(
+                  onRefresh: mine.load,
+                  child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+                    if (_f == 'cloud' && app.signedIn) SliverToBoxAdapter(child: _cloudBar()),
+                    if (!app.signedIn)
+                      SliverToBoxAdapter(child: Empty(icon: Icons.computer_rounded, title: L('مقاطع كمبيوترك هنا', 'Your PC clips, here'), sub: L('سجّل الدخول بالحساب نفسه الذي تستخدمه على الكمبيوتر.', 'Sign in with the same account you use on your PC.'), action: L('تسجيل الدخول', 'Sign in'), onAction: needAccount))
+                    else if (!mine.known)
+                      SliverToBoxAdapter(child: mine.error != null ? Failed(mine.error!, () => unawaited(mine.load())) : const Padding(padding: EdgeInsets.all(48), child: Rewinding()))
+                    else if (!mine.linked)
+                      const SliverToBoxAdapter(child: _Connect())
+                    else if (mine.pcs.isEmpty)
+                      const SliverToBoxAdapter(child: _Waiting()),
+                    if (_rows.isEmpty && mine.known && mine.linked && mine.pcs.isNotEmpty)
+                      SliverToBoxAdapter(
+                          child: _q.isNotEmpty
+                              ? Empty(icon: Icons.search_off_rounded, title: L('لا توجد نتائج', 'Nothing found'))
+                              : _f == 'cloud'
+                                  ? Empty(icon: Icons.cloud_rounded, title: L('السحابة فارغة', 'Your cloud is empty'), sub: L('افتح أي مقطع واختر «حفظ في السحابة» ليبقى متاحًا حتى والكمبيوتر مغلق.', 'Open any clip and pick “Keep in my cloud” to have it even while the PC is off.'))
+                                  : Empty(icon: Icons.movie_rounded, title: L('لا توجد مقاطع بعد', 'No clips yet'), sub: L('العب واضغط زر الحفظ على الكمبيوتر، فيظهر المقطع هنا خلال لحظات.', 'Play and press your save key on the PC; the clip shows up here in moments.'))),
+                    SliverPadding(
+                        padding: const EdgeInsets.only(bottom: 28),
+                        sliver: SliverList.builder(
+                            itemCount: _rows.length,
+                            itemBuilder: (_, i) {
+                              final r = _rows[i];
+                              if (r is String) return Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text(r, style: ts(14, w: 700, c: C.text2)));
+                              final l = r as List<MyClip>;
+                              return Padding(
+                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    for (var k = 0; k < _cols; k++) ...[
+                                      if (k > 0) const SizedBox(width: 10),
+                                      Expanded(child: k < l.length ? ClipTile(l[k], onTap: () => widget.onPick(l[k])) : const SizedBox.shrink()),
+                                    ]
+                                  ]));
+                            })),
+                  ]))),
+        ]);
+      });
+
+  Widget _device() {
+    final p = mine.current;
+    if (p == null) return const SizedBox.shrink();
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+        child: Material(
+            color: C.card,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+                onTap: pcMenu,
+                child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
+                    child: Row(children: [
+                      Icon(Icons.computer_rounded, size: 22, color: mine.online ? C.a : C.mute),
+                      const SizedBox(width: 11),
+                      Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(iso('${p['name']}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, w: 700)),
+                        Row(children: [
+                          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: mine.online ? C.ok : C.mute)),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text(mine.online ? L('متصل · ${clipsN(mine.pcClips.length)}', 'Online · ${clipsN(mine.pcClips.length)}') : L('غير متصل، آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'Offline, last seen ${ago((p['seen'] as num).toInt())}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))),
+                        ]),
+                      ])),
+                      Text(mine.pcs.length > 1 ? L('تغيير', 'Change') : L('خيارات', 'Options'), style: ts(12.5, w: 600, c: C.text2)),
+                      const Icon(Icons.expand_more_rounded, color: C.mute, size: 20),
+                    ])))));
+  }
+
+  Widget _cloudBar() {
+    final pro = mine.cloud['pro'] == true;
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+        child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Row(children: [
+                const Icon(Icons.cloud_rounded, color: C.a, size: 22),
+                const SizedBox(width: 10),
+                Expanded(child: Text(L('${iso(size(mine.used))} من ${iso(size(mine.quota))}', '${size(mine.used)} of ${size(mine.quota)}'), style: ts(14, w: 600))),
+                if (pro) Btn(L('رفع فيديو', 'Upload'), small: true, kind: 1, icon: Icons.upload_rounded, onTap: uploadToCloud),
+              ]),
+              const SizedBox(height: 10),
+              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 6, value: (mine.used / mine.quota).clamp(0, 1).toDouble(), color: C.a, backgroundColor: C.card3)),
+            ])));
+  }
+}
+
+/// Which PC the library shows; also where it is disconnected.
+Future<void> pcMenu() => menu([
+      for (final p in mine.pcs)
+        Act(p['id'] == mine.pc ? Icons.check_circle_rounded : Icons.computer_rounded, '${p['name']}', () => mine.pick('${p['id']}'),
+            sub: '${clipsN((p['n'] as num?) ?? 0)} · ${p['online'] == true ? L('متصل', 'online') : L('آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'last seen ${ago((p['seen'] as num).toInt())}')}'),
+      Act(Icons.add_rounded, L('إضافة كمبيوتر آخر', 'Add another PC'), () => ask(L('أضف كمبيوترًا آخر', 'Add another PC'), sub: L('افتح Qumrh على الكمبيوتر الآخر وسجّل الدخول بالحساب نفسه، فيظهر هنا وحده.', 'Open Qumrh on the other PC and sign in with the same account; it shows up here by itself.'), yes: L('حسنًا', 'OK'))),
+      Act(Icons.link_off_rounded, L('إلغاء الربط', 'Disconnect'), () async {
+        if (!await ask(L('إلغاء ربط الكمبيوتر؟', 'Disconnect your PC?'), sub: L('تختفي قائمة مقاطع الكمبيوتر من الهاتف وتُحذف من حسابك. المقاطع نفسها تبقى على الكمبيوتر.', 'The list of PC clips leaves this phone and your account. The clips themselves stay on the PC.'), yes: L('إلغاء الربط', 'Disconnect'), danger: true)) return;
+        await attempt(mine.unlink, ok: L('أُلغي الربط', 'Disconnected'));
+      }, danger: true),
+    ], title: L('كمبيوترك', 'Your PC'));
+
+Future<void> uploadToCloud() async {
+  final f = await ImagePicker().pickVideo(source: ImageSource.gallery);
+  if (f == null) return;
+  final t = await askText(L('اسم المقطع', 'Clip name'), max: 120, yes: L('رفع', 'Upload'));
+  if (t == null) return;
+  final id = await withProgress<String>(L('جاري الرفع إلى السحابة…', 'Uploading to your cloud…'), (on, c) => cloudUpload(f, t, on: on, cancel: c), sub: L('اترك التطبيق مفتوحًا', 'Keep the app open'));
+  if (id != null) {
+    toast(L('وصل المقطع إلى سحابتك', 'It’s in your cloud'));
+    await mine.load();
+  }
+}
+
+/// Before the first time: what connecting does, in plain words, and one button.
+class _Connect extends StatefulWidget {
+  const _Connect();
+  @override
+  State<_Connect> createState() => _ConnectState();
+}
+
+class _ConnectState extends State<_Connect> {
+  bool _busy = false;
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Row(children: [Icon(Icons.computer_rounded, size: 40, color: C.text), SizedBox(width: 10), Icon(Icons.sync_alt_rounded, size: 24, color: C.a), SizedBox(width: 10), Icon(Icons.smartphone_rounded, size: 36, color: C.text)]),
+            const SizedBox(height: 18),
+            Text(L('اربط كمبيوترك', 'Connect your PC'), style: ts(21, w: 800)),
+            const SizedBox(height: 6),
+            Text(L('يظهر هنا كل ما سجّلته على الكمبيوتر، ويصل كل مقطع جديد وحده.', 'Everything you recorded on your PC shows here, and each new clip arrives by itself.'), style: ts(14.5, c: C.text2, h: 1.6)),
+            const SizedBox(height: 14),
+            for (final x in [
+              (Icons.list_alt_rounded, L('يرسل الكمبيوتر قائمة المقاطع وصورًا صغيرة لها إلى حسابك فقط.', 'Your PC sends the list of clips and small pictures of them, to your account only.')),
+              (Icons.play_circle_rounded, L('الفيديو نفسه لا يُرسل إلا عندما تفتحه، وتُحذف نسخته بعد يوم.', 'A video itself is sent only when you open it, and that copy is deleted after a day.')),
+            ])
+              Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(x.$1, size: 20, color: C.mute), const SizedBox(width: 10), Expanded(child: Text(x.$2, style: ts(13, c: C.text2, h: 1.55)))])),
+            const SizedBox(height: 8),
+            Btn(L('ربط الكمبيوتر', 'Connect my PC'), wide: true, busy: _busy, icon: Icons.link_rounded, onTap: () async {
+              setState(() => _busy = true);
+              await attempt(mine.link);
+              if (mounted) setState(() => _busy = false);
+            }),
+          ])));
+}
+
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+  @override
+  Widget build(BuildContext context) => Empty(
+      icon: Icons.computer_rounded,
+      title: L('افتح Qumrh على الكمبيوتر', 'Open Qumrh on your PC'),
+      sub: L('استخدم الحساب نفسه (@${iso(app.me?.handle ?? '')})، والإصدار 1.4.10 أو أحدث. تظهر مقاطعك هنا خلال نصف دقيقة.', 'Use the same account (@${app.me?.handle ?? ''}) and version 1.4.10 or newer. Your clips show up here within half a minute.'),
+      action: L('إلغاء الربط', 'Disconnect'),
+      onAction: () => attempt(mine.unlink));
+}
+
+class ClipTile extends StatelessWidget {
+  const ClipTile(this.c, {super.key, required this.onTap});
+  final MyClip c;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    const none = ColoredBox(color: C.card2, child: Center(child: Icon(Icons.movie_rounded, color: C.mute)));
+    return Semantics(
+        button: true,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AspectRatio(
+                  aspectRatio: 16 / 9.4,
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (c.from == From.phone && !kIsWeb) Image.file(File(c.pic), fit: BoxFit.cover, cacheWidth: 480, errorBuilder: (_, _, _) => none) else Pic(c.pic, cacheW: 480, fallback: none),
+                        PositionedDirectional(
+                            top: 6,
+                            start: 6,
+                            child: Row(children: [
+                              if (c.cloud.isNotEmpty) _mark(Icons.cloud_rounded, L('في السحابة', 'In the cloud')),
+                              if (c.from == From.phone) _mark(Icons.smartphone_rounded, L('على الهاتف', 'On this phone')),
+                              if (c.fav) _mark(Icons.star_rounded, L('مفضل', 'Favourite'), C.a),
+                            ])),
+                        if (c.dur > 0) PositionedDirectional(bottom: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(6)), child: Text(clock(c.dur), style: ts(11.5, w: 600, c: Colors.white, h: 1.15)))),
+                      ]))),
+              const SizedBox(height: 7),
+              Text(c.name.isEmpty ? L('مقطع', 'Clip') : iso(c.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
+              Text(c.title.isNotEmpty && c.game.isNotEmpty ? '${iso(c.game)} · ${hm(c.at)}' : hm(c.at), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: C.mute)),
+            ])));
+  }
+
+  Widget _mark(IconData i, String t, [Color col = Colors.white]) => Container(margin: const EdgeInsetsDirectional.only(end: 4), padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .66), borderRadius: BorderRadius.circular(6)), child: Icon(i, size: 13, color: col, semanticLabel: t));
+}
+
+// ---------------- what happens when a clip is picked ----------------
+/// Asks the PC for a clip and waits for it: '' when it can't be had. Answers the address of the video (or, for the cloud, its id).
+Future<String?> fromPc(MyClip c, {String kind = 'view'}) async {
+  if (!mine.online) {
+    await mine.load(cloudToo: false);
+    if (!mine.online) {
+      await ask(L('كمبيوترك غير متصل', 'Your PC is offline'), sub: L('الفيديو نفسه محفوظ على «${mine.current?['name'] ?? ''}». شغّله وافتح Qumrh عليه، ثم حاول مرة أخرى. لتشاهد مقطعًا والكمبيوتر مغلق، احفظه في السحابة أولًا.', 'The video itself is on “${mine.current?['name'] ?? ''}”. Turn it on, open Qumrh there and try again. To watch a clip while the PC is off, keep it in your cloud first.'), yes: L('حسنًا', 'OK'));
+      return null;
+    }
+  }
+  return withProgress<String>(kind == 'cloud' ? L('الكمبيوتر يرفع المقطع إلى سحابتك…', 'Your PC is sending the clip to your cloud…') : L('جاري إحضار المقطع من الكمبيوتر…', 'Getting the clip from your PC…'), (on, CancelToken stop) async {
+    var a = await Api.post('/api/s/pc/ask', {'pc': mine.pc, 'clip': c.id, 'kind': kind});
+    final id = '${a['id']}', end = DateTime.now().add(Duration(minutes: kind == 'cloud' ? 60 : 12));
+    var quiet = DateTime.now();
+    var last = '';
+    while (true) {
+      if ('${a['state']}' == 'done') return kind == 'cloud' ? '${a['cloud']}' : '${a['url']}';
+      if ('${a['state']}' == 'fail') throw ApiError('pc ${a['err']}', 400);
+      if (stop.isCancelled) {
+        unawaited(Api.del('/api/s/pc/ask/$id').then((_) {}, onError: (_) {}));
+        throw ApiError('cancelled', -1);
+      }
+      final now = '${a['state']}${a['pct']}';
+      if (now != last) {
+        last = now;
+        quiet = DateTime.now();
+      }
+      if (DateTime.now().difference(quiet).inSeconds > (a['state'] == 'wait' ? 50 : 150) || DateTime.now().isAfter(end)) throw ApiError('pc quiet', 408);
+      on(((a['pct'] as num?) ?? 0) / 100);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      a = await Api.get('/api/s/pc/ask/$id');
+    }
+  }, sub: L('يصل خلال لحظات', 'It takes a moment'));
+}
+
+J? _inCloud(MyClip c) => c.cloud.isEmpty ? null : mine.cloudClips.where((x) => x.id == c.cloud).firstOrNull?.raw;
+int get _most => (app.me?.longClips ?? false) ? 185 : 65;
+
+/// Opens one of my clips to watch, post, edit, save or share it.
+Future<void> openClip(MyClip c) async {
+  final t = c.name;
+  if (c.from == From.phone) {
+    final f = mine.fileOf(c);
+    await push<void>(ClipViewer(file: f, title: t, onPost: () => postFile(f, title: c.title), acts: [
+      Act(Icons.content_cut_rounded, L('قص وتعديل', 'Trim and edit'), () => openEditor([f], title: c.title)),
+      Act(Icons.download_rounded, L('حفظ في الهاتف', 'Save to the phone'), () async {
+        if (await putInGallery(f)) toast(L('حُفظ في ألبوم Qumrh', 'Saved to the Qumrh album'));
       }),
-      Act(Icons.content_cut_rounded, L('تعديل على الهاتف', 'Edit on the phone'), () async {
+      Act(Icons.ios_share_rounded, L('إرسال إلى تطبيق آخر', 'Send to another app'), () => shareFile(f)),
+      Act(Icons.delete_outline_rounded, L('حذف', 'Delete'), () async {
+        if (!await ask(L('حذف هذا الفيديو من التطبيق؟', 'Delete this video from the app?'), yes: L('حذف', 'Delete'), danger: true)) return;
+        await mine.removeHere(c);
+        navKey.currentState!.pop();
+      }, danger: true),
+    ]));
+    return;
+  }
+  final x = c.from == From.cloud ? c.raw : _inCloud(c);
+  if (x != null) {
+    await push<void>(ClipViewer(url: '${x['file']}', title: t, onPost: () => postClip(c), acts: [
+      Act(Icons.content_cut_rounded, L('قص وتعديل', 'Trim and edit'), () async {
         final f = await fetchVideo('${x['file']}', 'cloud-${x['id']}');
-        if (f != null) await openEditor([f], title: t);
+        if (f != null) await openEditor([f], title: c.title, game: c.game);
       }),
       Act(Icons.link_rounded, L('نسخ الرابط', 'Copy link'), () => copy('${x['url']}', L('تم نسخ الرابط', 'Link copied'))),
       Act(Icons.ios_share_rounded, L('مشاركة الرابط', 'Share the link'), () => shareText('$t\n${x['url']}')),
@@ -213,57 +432,70 @@ class LibraryScreenState extends State<LibraryScreen> with AutomaticKeepAliveCli
         if (!await ask(L('حذف هذا المقطع من السحابة؟', 'Delete this clip from the cloud?'), sub: L('سيتوقف رابطه عن العمل، ولا يمكن استعادته من هنا.', 'Its link stops working and it can’t be brought back from here.'), yes: L('حذف', 'Delete'), danger: true)) return;
         if (await attempt(() => Api.del('/api/s/cloud/${x['id']}'), ok: L('حُذف', 'Deleted'))) {
           navKey.currentState!.pop();
-          await load();
+          await mine.load();
         }
       }, danger: true),
     ]));
+    return;
   }
-
-  // ---- made here ----
-  Widget _here() {
-    final l = _made();
-    if (l.isEmpty) return Empty(icon: Icons.movie_creation_rounded, title: L('لا توجد فيديوهات هنا بعد', 'Nothing here yet'), sub: L('كل فيديو تصنعه في المحرر يبقى هنا.', 'Every video you make in the editor stays here.'), action: L('اختر فيديو من هاتفك', 'Pick a video from your phone'), onAction: () => createStart());
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
-      LayoutBuilder(
-          builder: (_, b) => Wrap(spacing: 10, runSpacing: 14, children: [
-                for (final x in l)
-                  SizedBox(
-                      width: (b.maxWidth - 10 * ((b.maxWidth / 260).ceil() - 1)) / (b.maxWidth / 260).ceil(),
-                      child: _card(Image.file(File('$_path/${x['n']}.jpg'), fit: BoxFit.cover, cacheWidth: 480, errorBuilder: (_, _, _) => Container(color: C.card2, child: const Icon(Icons.movie_rounded, color: C.mute))), '${x['title']}'.isEmpty ? L('فيديو', 'Video') : '${x['title']}', '${iso(size(x['size'] as num))} · ${iso(ago((x['at'] as num).toInt()))}', (x['ms'] as num) / 1000, () => _mine(x)))
-              ])),
-    ]);
-  }
-
-  Future<void> _mine(J x) async {
-    final f = '$_path/${x['n']}.mp4';
-    await push<void>(ClipViewer(file: f, title: '${x['title']}', acts: [
-      Act(Icons.public_rounded, L('نشر في Qumrh', 'Post on Qumrh'), () async {
-        final m = await Media.of(f);
-        await push<void>(ComposeScreen(project: Project()..parts = [Part(m)], title: '${x['title']}'));
-      }),
-      Act(Icons.content_cut_rounded, L('تعديل', 'Edit'), () => openEditor([f], title: '${x['title']}')),
-      Act(Icons.download_rounded, L('حفظ في الهاتف', 'Save to the phone'), () async {
-        if (await putInGallery(f)) toast(L('حُفظ في ألبوم Qumrh', 'Saved to the Qumrh album'));
-      }),
-      Act(Icons.ios_share_rounded, L('إرسال إلى تطبيق آخر', 'Send to another app'), () => shareFile(f)),
-      Act(Icons.delete_outline_rounded, L('حذف', 'Delete'), () async {
-        if (!await ask(L('حذف هذا الفيديو من التطبيق؟', 'Delete this video from the app?'), yes: L('حذف', 'Delete'), danger: true)) return;
-        await app.prefs.setString('made', jsonEncode(_made()..removeWhere((y) => y['n'] == x['n'])));
-        for (final e in ['mp4', 'jpg']) {
-          unawaited(File('$_path/${x['n']}.$e').delete().then((_) {}, onError: (_) {}));
-        }
-        madeChanged.value++;
-        navKey.currentState!.pop();
-      }, danger: true),
-    ]));
-  }
+  final url = await fromPc(c);
+  if (url == null || url.isEmpty) return;
+  Future<String?> here() => fetchVideo(url, 'pc-${c.id}');
+  await push<void>(ClipViewer(url: url, title: t, note: L('نسخة خفيفة للمشاهدة من الكمبيوتر', 'A light copy from your PC'), onPost: () => postClip(c, url: url), acts: [
+    Act(Icons.content_cut_rounded, L('قص وتعديل', 'Trim and edit'), () async {
+      final f = await here();
+      if (f != null) await openEditor([f], title: c.title, game: c.game);
+    }),
+    Act(Icons.download_rounded, L('حفظ في الهاتف', 'Save to the phone'), () => saveToGallery(url, 'pc-${c.id}')),
+    Act(Icons.ios_share_rounded, L('إرسال إلى تطبيق آخر', 'Send to another app'), () async {
+      final f = await here();
+      if (f != null) await shareFile(f, text: c.title);
+    }),
+    Act(Icons.cloud_upload_rounded, L('حفظ في السحابة بالجودة الكاملة', 'Keep in my cloud, in full quality'), () async {
+      if (!(app.me?.proOn ?? false)) return push<void>(const ProScreen());
+      if (await fromPc(c, kind: 'cloud') != null) {
+        toast(L('وصل المقطع إلى سحابتك', 'It’s in your cloud'));
+        await mine.load();
+      }
+    }, sub: L('يبقى متاحًا حتى والكمبيوتر مغلق', 'Stays available while the PC is off')),
+  ]));
 }
+
+/// Straight to "post": the clip arrives if it has to, then only its words are left. Longer ones are trimmed first.
+Future<void> postClip(MyClip c, {String url = '', Post? replyTo}) async {
+  if (!needAccount()) return;
+  if (c.from == From.phone) return postFile(mine.fileOf(c), title: c.title, replyTo: replyTo);
+  final x = c.from == From.cloud ? c.raw : _inCloud(c), long = c.dur > _most;
+  if (x != null && !long) {
+    await push<void>(ComposeScreen(cloud: x, title: c.title, game: c.game, replyTo: replyTo));
+    return;
+  }
+  String? f;
+  if (x != null) {
+    f = await fetchVideo('${x['file']}', 'cloud-${x['id']}');
+  } else {
+    final u = url.isNotEmpty ? url : await fromPc(c);
+    if (u != null && u.isNotEmpty) f = await fetchVideo(u, 'pc-${c.id}');
+  }
+  if (f != null) await postFile(f, title: c.title, game: c.game, replyTo: replyTo, light: x == null);
+}
+
+Future<void> postFile(String f, {String title = '', String game = '', Post? replyTo, bool light = false}) => attempt(() async {
+      final m = await Media.of(f);
+      if (m.ms > _most * 1000 + 999) {
+        toast(L('المقطع أطول من $_most ثانية، فاختر الجزء الذي تريده.', 'This clip is over $_most seconds, so pick the part you want.'));
+        await push<void>(EditorScreen(project: Project()..parts = [Part(m, from: m.ms - _most * 1000 > 0 ? m.ms - 30000 : 0)], title: title, game: game, replyTo: replyTo));
+      } else {
+        await push<void>(ComposeScreen(project: Project()..parts = [Part(m)], title: title, game: game, replyTo: replyTo, ready: light));
+      }
+    });
 
 /// A video on its own page with what you can do with it.
 class ClipViewer extends StatefulWidget {
-  const ClipViewer({super.key, this.url = '', this.file = '', required this.title, required this.acts});
-  final String url, file, title;
+  const ClipViewer({super.key, this.url = '', this.file = '', required this.title, required this.acts, this.onPost, this.note = ''});
+  final String url, file, title, note;
   final List<Act> acts;
+  final FutureOr<void> Function()? onPost;
   @override
   State<ClipViewer> createState() => _ClipViewerState();
 }
@@ -291,13 +523,21 @@ class _ClipViewerState extends State<ClipViewer> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(widget.title, maxLines: 1), actions: [
-        if (_v.value.isInitialized && _v.value.aspectRatio > 1) RoundBtn(Icons.screen_rotation_rounded, tip: L('ملء الشاشة', 'Full screen'), onTap: () => push<void>(FullscreenClip(_v, title: widget.title))),
+      appBar: AppBar(title: Text(widget.title.isEmpty ? L('مقطع', 'Clip') : iso(widget.title), maxLines: 1), actions: [
+        if (_v.value.isInitialized && _v.value.aspectRatio > 1) RoundBtn(Icons.screen_rotation_rounded, size: 46, tip: L('ملء الشاشة', 'Full screen'), onTap: () => push<void>(FullscreenClip(_v, title: widget.title))),
         const SizedBox(width: 6),
       ]),
       body: ListView(children: [
         AspectRatio(aspectRatio: (_v.value.isInitialized ? _v.value.aspectRatio : 16 / 9).clamp(.75, 2.4), child: ColoredBox(color: Colors.black, child: Player(controller: _v))),
-        const SizedBox(height: 14),
+        if (widget.note.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Text(widget.note, style: ts(12.5, c: C.mute))),
+        if (widget.onPost != null)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+              child: Btn(L('نشر في Qumrh', 'Post on Qumrh'), wide: true, icon: Icons.publish_rounded, onTap: () {
+                unawaited(_v.pause());
+                unawaited(Future.sync(widget.onPost!));
+              })),
+        const SizedBox(height: 12),
         Group([
           for (final a in widget.acts)
             Tile(a.icon, a.label, sub: a.sub, color: a.danger ? C.bad : null, trailing: const SizedBox.shrink(), onTap: () {

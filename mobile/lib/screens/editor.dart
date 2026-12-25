@@ -13,12 +13,12 @@ import 'package:video_player/video_player.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/edit.dart';
+import '../core/mine.dart' show mine;
 import '../core/models.dart';
 import '../core/share.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'compose.dart';
-import 'library.dart';
 
 VideoPlayerController fileVideo(String path) =>
     kIsWeb ? VideoPlayerController.networkUrl(Uri.parse(path)) : VideoPlayerController.file(File(path), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
@@ -308,7 +308,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (q == null) return;
     final f = await makeVideo(p, side: q);
     if (f == null) return;
-    await keepExport(f, p.ms, p.labels.isEmpty ? widget.title : p.labels.first.text);
+    await mine.keepExport(f, p.ms, p.labels.isEmpty ? widget.title : p.labels.first.text);
     if (save) {
       if (await putInGallery(f)) toast(L('حُفظ في ألبوم Qumrh', 'Saved to the Qumrh album'));
     } else {
@@ -715,7 +715,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       SizedBox(
           height: 32,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final c in [0xFFFFFFFF, 0xFF0A0A0D, 0xFFFF5B3A, 0xFFFFC93C, 0xFF3FD18B, 0xFF38BDF8, 0xFF7C6CFF, 0xFFFF4FB8, 0xFFFF2E2E])
+            for (final c in [0xFFFFFFFF, 0xFF0A0A0D, 0xFFFFC93C, 0xFFFF5B3A, 0xFF3FD18B, 0xFF38BDF8, 0xFF7C6CFF, 0xFFFF4FB8, 0xFFFF2E2E])
               GestureDetector(onTap: () => _change(() => l.color = c), child: Container(width: 30, height: 30, margin: const EdgeInsetsDirectional.only(end: 9), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: l.color == c ? C.a : Colors.white24, width: l.color == c ? 3 : 1))))
           ])),
       _slide(L('الحجم', 'Size'), l.size * 5, .15, 1, (v) => setState(() => l.size = v / 5), end: () {}),

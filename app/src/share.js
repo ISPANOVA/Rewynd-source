@@ -17,6 +17,7 @@ const cloud = () => CLOUD;
 let cancelled = false; const sending = new Set();
 function begin() { cancelled = false; }
 function isCancelled() { return cancelled; }
+const idle = () => !sending.size && !(bin.currentJob && bin.currentJob.exitCode === null && !bin.currentJob.killed); // nothing is being made or sent right now
 function cancel() {
   cancelled = true;
   for (const r of sending) try { r.destroy(new Error('CANCELLED')); } catch {}
@@ -353,4 +354,4 @@ function copyFile(file) {
   return bin.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Set-Clipboard -Path '${file.replace(/'/g, "''")}'`], { timeout: 8000 });
 }
 
-module.exports = { begin, isCancelled, hookInfo, cancel, openDiscord, upload, cloudUpload, unshare, discord, social, copyFile, config, cloud, request };
+module.exports = { idle, begin, isCancelled, hookInfo, cancel, openDiscord, upload, cloudUpload, unshare, discord, social, copyFile, config, cloud, request };

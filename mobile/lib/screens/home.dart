@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../core/api.dart';
 import '../core/app_state.dart';
@@ -32,6 +33,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
   Object? _e;
   bool _busy = false;
   J? _announce;
+  List<Post> _best = [];
 
   @override
   bool get wantKeepAlive => true;
@@ -46,6 +48,9 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     widget.shown.addListener(_vis);
     app.posted.addListener(load);
     unawaited(load());
+    final w = app.cached('feed:top');
+    if (w != null) _best = Post.list(w['posts']);
+    unawaited(_top());
     unawaited(Api.get('/api/s/announce').then((r) {
       final a = r['announce'];
       if (a is Map && mounted) setState(() => _announce = Map<String, dynamic>.from(a));
@@ -69,6 +74,14 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     } else {
       unawaited(load());
     }
+  }
+
+  Future<void> _top() async {
+    try {
+      final r = await Api.get('/api/s/feed', query: {'tab': 'top'});
+      app.cache('feed:top', r);
+      if (mounted) setState(() => _best = Post.list(r['posts']));
+    } catch (_) {}
   }
 
   Future<void> load() async {
@@ -120,11 +133,36 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     unawaited(load());
   }
 
-  Future<void> _open(int i, Duration at) async {
+  Future<void> _open(int i, Duration at, {bool talk = false}) async {
     feed.pause();
-    await push<void>(ReelsScreen(posts: _l[tab]!, start: i, at: at, more: _more));
+    await push<void>(ReelsScreen(posts: _l[tab]!, start: i, at: at, more: _more, openComments: talk));
     if (mounted && widget.shown.value) feed.resume();
   }
+
+  /// The pictures of the next clips are decoded before they come into view.
+  void _ahead(int i) {
+    final l = _l[tab];
+    if (l == null || app.dataSaver) return;
+    for (var k = i + 1; k <= i + 2 && k < l.length; k++) {
+      if (l[k].thumb.isNotEmpty) unawaited(precacheImage(picOf(l[k].thumb, fullW(context)), context, onError: (_, _) {}));
+    }
+  }
+
+  Widget _tabs() => SizedBox(
+      height: 44,
+      child: Row(children: [
+        for (final t in [('all', L('الجديد', 'New')), ('following', L('أتابعهم', 'Following')), ('top', L('الأفضل', 'Top'))])
+          Expanded(
+              child: Semantics(
+                  button: true,
+                  selected: tab == t.$1,
+                  child: InkWell(
+                      onTap: () => _pick(t.$1),
+                      child: Stack(alignment: Alignment.center, children: [
+                        Text(t.$2, style: ts(14.5, w: tab == t.$1 ? 700 : 500, c: tab == t.$1 ? C.text : C.mute)),
+                        Positioned(bottom: 0, child: AnimatedContainer(duration: const Duration(milliseconds: 180), curve: Curves.easeOut, width: tab == t.$1 ? 30 : 0, height: 3, decoration: BoxDecoration(color: C.a, borderRadius: BorderRadius.circular(2)))),
+                      ])))),
+      ]));
 
   @override
   Widget build(BuildContext context) {
@@ -135,27 +173,27 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
         child: Column(children: [
           ListenableBuilder(
               listenable: app,
-              builder: (_, _) => Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 8, 4),
-                  child: Row(children: [
-                    const Logo(size: 28),
-                    const SizedBox(width: 9),
-                    Text('Qumrh', style: ts(20, w: 800)),
-                    const Spacer(),
-                    if (app.signedIn) ...[
-                      RoundBtn(Icons.chat_bubble_outline_rounded, tip: L('الرسائل', 'Messages'), badge: app.unreadDm, onTap: () => _away(const MessagesScreen())),
-                      RoundBtn(Icons.notifications_none_rounded, size: 44, tip: L('الإشعارات', 'Notifications'), badge: app.unreadNotes, onTap: () => _away(const NotificationsScreen())),
-                    ] else
-                      Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Btn(L('دخول', 'Sign in'), small: true, onTap: needAccount)),
+              builder: (_, _) => SizedBox(
+                  height: 50,
+                  width: double.infinity,
+                  child: Stack(alignment: Alignment.center, children: [
+                    Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [const Logo(size: 26), const SizedBox(width: 8), Text('Qumrh', style: ts(20, w: 800))]),
+                    PositionedDirectional(
+                        end: 6,
+                        child: app.signedIn
+                            ? Row(children: [
+                                RoundBtn(Icons.chat_bubble_outline_rounded, size: 46, tip: L('الرسائل', 'Messages'), badge: app.unreadDm, onTap: () => _away(const MessagesScreen())),
+                                RoundBtn(Icons.notifications_none_rounded, size: 46, tip: L('الإشعارات', 'Notifications'), badge: app.unreadNotes, onTap: () => _away(const NotificationsScreen())),
+                              ])
+                            : Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Btn(L('دخول', 'Sign in'), small: true, onTap: needAccount))),
                   ]))),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: Seg<String>(value: tab, onChanged: _pick, items: [('all', L('الجديد', 'New')), ('following', L('أتابعهم', 'Following')), ('top', L('الأفضل', 'Top'))])),
+          _tabs(),
+          const Divider(height: 1, color: C.line),
           Expanded(
               child: NotificationListener<ScrollNotification>(
                   onNotification: (n) {
-                    if (n is ScrollEndNotification || n is ScrollUpdateNotification && (n.dragDetails == null)) feed.kick();
-                    if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 900 && !_busy && l != null && l.isNotEmpty) {
+                    feed.heard(n);
+                    if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 1600 && !_busy && l != null && l.isNotEmpty && !_end.contains(tab)) {
                       _busy = true;
                       unawaited(_more(l.last).then((_) {}, onError: (_) {}).whenComplete(() => _busy = false));
                     }
@@ -166,11 +204,13 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
                       child: ListView.builder(
                           controller: _sc,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(top: 4, bottom: 20),
-                          itemCount: 1 + (l == null || l.isEmpty ? 1 : l.length + 1),
+                          padding: const EdgeInsets.only(top: 12, bottom: 20),
+                          addAutomaticKeepAlives: false,
+                          scrollCacheExtent: const ScrollCacheExtent.pixels(700),
+                          itemCount: l == null || l.isEmpty ? 2 : l.length + 2,
                           itemBuilder: (_, i) {
-                            if (i == 0) return _banner();
-                            if (l == null) return _e != null ? Failed(_e!, load) : const Padding(padding: EdgeInsets.all(48), child: Rewinding());
+                            if (i == 0) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_banner(), if (tab == 'all') _week()]);
+                            if (l == null) return _e != null ? Failed(_e!, () => unawaited(load())) : const Padding(padding: EdgeInsets.all(60), child: Rewinding());
                             if (l.isEmpty) {
                               return tab == 'following'
                                   ? Empty(icon: Icons.group_rounded, title: L('تابع لاعبين وألعابًا', 'Follow players and games'), sub: L('تظهر مقاطعهم هنا أولًا بأول.', 'Their clips show up here as they post.'))
@@ -178,8 +218,27 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
                             }
                             if (i == l.length + 1) return Padding(padding: const EdgeInsets.all(26), child: _end.contains(tab) ? const Center(child: Opacity(opacity: .35, child: Logo(size: 26, color: Colors.white))) : const Rewinding(size: 26));
                             final p = l[i - 1];
-                            return PostCard(p, feed, key: ValueKey('$tab${p.id}'), onOpen: (at) => _open(i - 1, at), onGone: () => setState(() => l.remove(p)));
+                            _ahead(i - 1);
+                            return PostCard(p, feed, key: ValueKey('$tab${p.id}'), onOpen: (at) => _open(i - 1, at), onTalk: () => _open(i - 1, Duration.zero, talk: true), onGone: () => setState(() => l.remove(p)));
                           })))),
+        ]));
+  }
+
+  /// The week's best, above the newest clips.
+  Widget _week() {
+    if (_best.length < 3) return const SizedBox.shrink();
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 4, 4),
+              child: Row(children: [
+                const Icon(Icons.emoji_events_rounded, color: C.a, size: 20),
+                const SizedBox(width: 7),
+                Expanded(child: Text(L('أفضل مقاطع الأسبوع', 'Best of the week'), style: ts(15.5, w: 700))),
+                TextButton(onPressed: () => _pick('top'), child: Text(L('الكل', 'See all'), style: ts(13, w: 600, c: C.a))),
+              ])),
+          TopRow(_best),
         ]));
   }
 

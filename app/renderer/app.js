@@ -1378,6 +1378,10 @@ async function renderSettings() {
         ${setting(t('s_cam_size'), '', `<select id="fc-size">${[16, 20, 24, 30, 36].map((x) => opt(x, (s.facecam || {}).size || 24, x + '%')).join('')}</select>`)}
       </div>
     </div>
+    <div class="card ph2-card"><h2>${LL('تطبيق Qumrh للهاتف', 'The Qumrh phone app')}</h2>
+      ${setting(LL('اعرض مكتبة هذا الكمبيوتر في التطبيق', 'Show this PC’s library in the app'), LL('بعد أن تربط الكمبيوتر من التطبيق، تظهر قائمة لقطاتك وصورها على هاتفك. لا يُرسل الفيديو نفسه إلا عندما تفتحه من الهاتف.', 'Once you connect the PC from the app, your clips and their pictures show on your phone. A video itself is sent only when you open it there.'), sw('ph-app', s.phoneApp !== false))}
+      <div class="ph2-st" id="ph-app-st" style="margin:2px 0 8px"></div>
+    </div>
     <div class="card ph2-card"><h2>${t('s_phone')}</h2>
       <div class="ph2-hero ${s.phone && s.phone.enabled ? 'on' : ''}">${setting(t('s_phone_on'), t('ph_sub'), sw('ph-on', s.phone && s.phone.enabled))}</div>
       <div id="ph-link"></div>
@@ -1497,6 +1501,13 @@ async function renderSettings() {
     $('#ph-copy').onclick = () => { call('share:copyText', i.url); flash(t('copied')); };
     $('#ph-new').onclick = async () => { await call('phone:newLink').catch(() => {}); S.settings = await call('settings:get'); flash(t('ph_new_ok')); showPhone(); };
   };
+  const showApp = async () => {
+    const el = $('#ph-app-st'); if (!el) return; const r = await call('remote:state').catch(() => null);
+    el.classList.toggle('live', !!(r && r.on));
+    el.innerHTML = `<i></i>${!r || !r.enabled ? LL('متوقف على هذا الكمبيوتر', 'Off on this PC') : r.on ? LL('مربوط بهاتفك', 'Connected to your phone') : LL('لم يُربط بعد: افتح «مكتبتي» في تطبيق الهاتف واضغط «ربط الكمبيوتر»', 'Not connected yet: open Library in the phone app and tap “Connect my PC”')}`;
+  };
+  $('#ph-app').onchange = async (e) => { await saveSettings({ phoneApp: e.target.checked }); setTimeout(showApp, 1500); };
+  S.showApp = showApp; showApp(); if (!S.remoteOn) { S.remoteOn = true; window.smrh.on('remote', () => S.showApp && S.showApp()); }
   $('#ph-on').onchange = async (e) => { await saveSettings({ phone: { ...S.settings.phone, enabled: e.target.checked } }); setTimeout(showPhone, 400); };
   $('#ph-ctl').onchange = (e) => saveSettings({ phone: { ...S.settings.phone, control: e.target.checked } });
   $('#ph-lib').onchange = (e) => saveSettings({ phone: { ...S.settings.phone, library: e.target.checked } });

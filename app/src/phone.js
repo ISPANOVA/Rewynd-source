@@ -11,7 +11,7 @@ const settings = require('./settings');
 let server = null, hooks = {}, port = 0, version = 0;
 
 function init(h) { hooks = h || {}; }
-function changed() { version++; }
+function changed() { version++; hooks.changed && hooks.changed(); }
 
 function lanIp() {
   const all = [];

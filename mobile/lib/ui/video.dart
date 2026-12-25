@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,8 +13,36 @@ import 'theme.dart';
 
 VideoPlayerController netVideo(String url) => VideoPlayerController.networkUrl(Uri.parse(url), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false));
 
-/// In the lists only one clip plays at a time: the one nearest the middle of the screen. The others are just pictures, so memory and
-/// battery stay low.
+/// Players that are no longer needed are closed when nothing is moving: closing one takes a few milliseconds of the phone's main
+/// thread, which showed as a hitch when it happened in the middle of a scroll.
+class Bin {
+  static final List<VideoPlayerController> _l = [];
+  static Timer? _t;
+  static bool moving = false;
+  static void drop(VideoPlayerController? v) {
+    if (v == null) return;
+    if (v.value.isInitialized) unawaited(v.pause());
+    _l.add(v);
+    if (!moving || _l.length > 4) _soon();
+  }
+
+  static void _soon() {
+    _t?.cancel();
+    _t = Timer(const Duration(milliseconds: 260), () {
+      if (_l.isEmpty) return;
+      unawaited(_l.removeAt(0).dispose());
+      if (_l.isNotEmpty) _soon();
+    });
+  }
+
+  static void still() {
+    moving = false;
+    if (_l.isNotEmpty) _soon();
+  }
+}
+
+/// In the lists only one clip plays at a time: the one nearest the middle of the screen, chosen once the list stops. While it moves
+/// nothing is opened or closed.
 class FeedPlay extends ChangeNotifier {
   final Map<String, BuildContext> _cards = {};
   String current = '';
@@ -24,7 +51,7 @@ class FeedPlay extends ChangeNotifier {
 
   void add(String id, BuildContext c) {
     _cards[id] = c;
-    kick();
+    if (!Bin.moving) kick();
   }
 
   void remove(String id, BuildContext c) {
@@ -32,9 +59,22 @@ class FeedPlay extends ChangeNotifier {
     if (current == id) current = '';
   }
 
+  /// Give every list's scroll notices to this.
+  bool heard(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollStartNotification) {
+      Bin.moving = true;
+      _t?.cancel();
+    } else if (n is ScrollEndNotification) {
+      Bin.still();
+      kick();
+    }
+    return false;
+  }
+
   void kick() {
     _t?.cancel();
-    _t = Timer(const Duration(milliseconds: 180), pick);
+    _t = Timer(const Duration(milliseconds: 220), pick);
   }
 
   void pick() {
@@ -61,6 +101,7 @@ class FeedPlay extends ChangeNotifier {
 
   void pause() {
     on = false;
+    _t?.cancel();
     _set('');
   }
 
@@ -81,6 +122,9 @@ class FeedPlay extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// How wide a full-width picture is on this screen, in real pixels (never decoded bigger than that).
+int fullW(BuildContext c) => (MediaQuery.sizeOf(c).width * MediaQuery.devicePixelRatioOf(c)).round().clamp(320, 1080);
 
 /// The picture of a clip in a list; when it is this clip's turn it plays silently in place.
 class InlineClip extends StatefulWidget {
@@ -111,7 +155,7 @@ class _InlineClipState extends State<InlineClip> {
     widget.feed.removeListener(_turn);
     widget.feed.remove(widget.p.id, context);
     _seen?.cancel();
-    unawaited(_v?.dispose());
+    Bin.drop(_v);
     super.dispose();
   }
 
@@ -121,10 +165,9 @@ class _InlineClipState extends State<InlineClip> {
       unawaited(_start());
     } else if (!mine && _v != null) {
       _seen?.cancel();
-      final v = _v!;
+      Bin.drop(_v);
       _v = null;
       _ready = false;
-      unawaited(v.dispose());
       if (mounted) setState(() {});
     }
   }
@@ -145,33 +188,34 @@ class _InlineClipState extends State<InlineClip> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.p;
+    final p = widget.p, v = _v;
     return GestureDetector(
-        onTap: () => widget.onOpen?.call(_v?.value.position ?? Duration.zero),
+        onTap: () => widget.onOpen?.call(v?.value.position ?? Duration.zero),
         child: Stack(fit: StackFit.expand, children: [
-          Container(color: C.card2),
-          if (p.tall) ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: Opacity(opacity: .5, child: Pic(p.thumb, cacheW: 120))),
-          Pic(p.thumb, fit: p.tall ? BoxFit.contain : BoxFit.cover, fallback: const SizedBox.shrink()),
-          if (_ready && _v != null) FittedBox(fit: p.tall ? BoxFit.contain : BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: _v!.value.size.width, height: _v!.value.size.height, child: VideoPlayer(_v!))),
-          PositionedDirectional(
-              bottom: 10,
-              end: 10,
-              child: _ready && _v != null
-                  ? GestureDetector(
-                      onTap: () {
-                        app.set('muted', !app.muted);
-                        unawaited(_v?.setVolume(app.muted ? 0 : 1));
-                        setState(() {});
-                      },
-                      child: _tag(Icon(app.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, size: 17, color: Colors.white)))
-                  : p.dur > 0
-                      ? _tag(Text(clock(p.dur), style: ts(11.5, w: 600, c: Colors.white, h: 1.2)))
-                      : const SizedBox.shrink()),
-          if (_ready && _v != null) Positioned(left: 0, right: 0, bottom: 0, child: ThinBar(_v!)),
+          const ColoredBox(color: C.card),
+          Pic(p.thumb, cacheW: fullW(context), fallback: const SizedBox.shrink()),
+          if (_ready && v != null) RepaintBoundary(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v)))),
+          if (_ready && v != null)
+            PositionedDirectional(
+                top: 4,
+                end: 4,
+                child: Semantics(
+                    button: true,
+                    label: L('الصوت', 'Sound'),
+                    child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          app.toggleMute();
+                          unawaited(v.setVolume(app.muted ? 0 : 1));
+                        },
+                        child: Padding(padding: const EdgeInsets.all(8), child: _tag(ValueListenableBuilder(valueListenable: app.mute, builder: (_, m, _) => Icon(m ? Icons.volume_off_rounded : Icons.volume_up_rounded, size: 18, color: Colors.white)))))))
+          else if (p.dur > 0)
+            PositionedDirectional(bottom: 10, end: 10, child: _tag(Text(clock(p.dur), style: ts(11.5, w: 600, c: Colors.white, h: 1.2)))),
+          if (_ready && v != null) Positioned(left: 0, right: 0, bottom: 0, child: RepaintBoundary(child: ThinBar(v))),
         ]));
   }
 
-  Widget _tag(Widget w) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .62), borderRadius: BorderRadius.circular(9)), child: w);
+  Widget _tag(Widget w) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .62), borderRadius: BorderRadius.circular(9)), child: w);
 }
 
 class ThinBar extends StatelessWidget {
@@ -261,9 +305,9 @@ class _PlayerState extends State<Player> with TickerProviderStateMixin {
                 child: ValueListenableBuilder(
                     valueListenable: v,
                     builder: (_, x, _) => Stack(fit: StackFit.expand, alignment: Alignment.center, children: [
-                          if (!x.isInitialized && widget.poster.isNotEmpty) Pic(widget.poster, fit: widget.cover ? BoxFit.cover : BoxFit.contain, fallback: const SizedBox.shrink()),
+                          if (!x.isInitialized && widget.poster.isNotEmpty) Pic(widget.poster, cacheW: fullW(context), fit: widget.cover ? BoxFit.cover : BoxFit.contain, fallback: const SizedBox.shrink()),
                           if (x.isInitialized)
-                            FittedBox(fit: widget.cover ? BoxFit.cover : BoxFit.contain, clipBehavior: Clip.hardEdge, child: SizedBox(width: x.size.width, height: x.size.height, child: VideoPlayer(v))),
+                            RepaintBoundary(child: FittedBox(fit: widget.cover ? BoxFit.cover : BoxFit.contain, clipBehavior: Clip.hardEdge, child: SizedBox(width: x.size.width, height: x.size.height, child: VideoPlayer(v)))),
                           if (x.hasError)
                             Center(child: _bubble(Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.videocam_off_rounded, color: Colors.white, size: 30), const SizedBox(height: 6), Text(L('تعذّر تشغيل المقطع', 'This clip can’t be played'), style: ts(13, c: Colors.white))])))
                           else if (!x.isInitialized || x.isBuffering && x.isPlaying)

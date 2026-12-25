@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
@@ -19,29 +23,44 @@ bool needAccount() {
   return false;
 }
 
-/// Google and Discord sign-in happen on their own page in the phone's browser; the app then asks our server for the result.
-Future<String?> browserSignIn(String url, String state, {required bool Function() alive}) async {
-  final u = Uri.parse(url);
-  if (!await launchUrl(u, mode: LaunchMode.inAppBrowserView, browserConfiguration: const BrowserConfiguration(showTitle: true))) {
-    await launchUrl(u, mode: LaunchMode.externalApplication);
+/// Discord (and Google on the iPhone) sign in on their own page, in a sheet over the app that closes by itself when it is done.
+/// Our server then hands over the account for this one sign-in's secret number.
+Future<String?> sheetSignIn(String url, String state) async {
+  try {
+    await FlutterWebAuth2.authenticate(url: url, callbackUrlScheme: 'qumrh-auth', options: const FlutterWebAuth2Options(preferEphemeral: false));
+  } on PlatformException catch (_) {
+    // closed by hand, or by the phone: the sign-in may still have gone through, so the server is asked once more below
   }
-  final end = DateTime.now().add(const Duration(minutes: 10));
-  while (DateTime.now().isBefore(end) && alive()) {
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
+  for (var i = 0; i < 4; i++) {
     try {
       final r = await Api.get('/auth/poll', query: {'s': state});
-      if (r['token'] != null || r['linked'] == true) {
-        try {
-          await closeInAppWebView();
-        } catch (_) {}
-        return r['linked'] == true ? 'linked' : '${r['token']}';
-      }
+      if (r['linked'] == true) return 'linked';
+      if (r['token'] != null) return '${r['token']}';
     } on ApiError catch (e) {
-      // not started yet = "expired" for the first moments; keep asking
-      if (e.status == 404 && DateTime.now().isAfter(end.subtract(const Duration(minutes: 9)))) return null;
+      if (e.status == 404) return null;
     }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
   }
   return null;
+}
+
+/// Android's own account picker, inside the app: no web page. Null = closed by the player; throws when the phone can't show it.
+Future<J?> googleInside() async {
+  final id = '${(await Api.get('/api/s/providers'))['googleApp'] ?? ''}';
+  if (id.isEmpty) throw StateError('off');
+  final g = GoogleSignInPlatform.instance, t = DateTime.now();
+  await g.init(InitParameters(serverClientId: id));
+  final AuthenticationResults r;
+  try {
+    r = await g.authenticate(const AuthenticateParameters());
+  } on GoogleSignInException catch (e) {
+    // "cancelled" within a moment is the phone saying it can't, not the player
+    if (e.code == GoogleSignInExceptionCode.canceled && DateTime.now().difference(t).inMilliseconds > 1500) return null;
+    throw StateError(e.code.name);
+  }
+  final note = r.authenticationTokens.idToken;
+  if (note == null) throw StateError('no note');
+  return Api.post('/api/s/google', {'idToken': note});
 }
 
 class SignInScreen extends StatefulWidget {
@@ -124,14 +143,26 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _provider(String k) async {
     if (_wait.isNotEmpty) return;
-    final s = Api.randomState();
     setState(() {
       _wait = k;
       _err = '';
     });
     String? t;
     try {
-      t = await browserSignIn('$kBase/auth/$k/start?s=$s', s, alive: () => mounted && _wait == k);
+      var page = true;
+      if (k == 'google' && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          final r = await googleInside();
+          page = false;
+          if (r != null) t = '${r['token']}';
+        } on ApiError {
+          rethrow;
+        } catch (_) {} // no Google services on this phone: the page does it
+      }
+      if (page) {
+        final s = 'qapp${Api.randomState()}';
+        t = await sheetSignIn('$kBase/auth/$k/start?s=$s', s);
+      }
     } catch (e) {
       _err = friendly(e);
     }
@@ -173,15 +204,8 @@ class _SignInScreenState extends State<SignInScreen> {
         const SizedBox(height: 6),
         Text(L('الحساب نفسه الذي تستخدمه في برنامج الكمبيوتر.', 'The same account you use on your PC.'), textAlign: TextAlign.center, style: ts(14, c: C.text2)),
         const SizedBox(height: 26),
-        if (_discord) _prov('discord', 'Discord', const Color(0xFF5865F2), Colors.white, Icons.discord),
         if (_goog) _prov('google', 'Google', Colors.white, const Color(0xFF1F1F1F), Icons.g_mobiledata_rounded),
-        if (_wait.isNotEmpty)
-          Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(children: [
-                Expanded(child: Text(L('أكمل الدخول في الصفحة التي فُتحت، ثم ارجع إلى هنا.', 'Finish signing in on the page that opened, then come back here.'), style: ts(13, c: C.text2))),
-                TextButton(onPressed: () => setState(() => _wait = ''), child: Text(L('إلغاء', 'Cancel'), style: ts(13, w: 600, c: C.a))),
-              ])),
+        if (_discord) _prov('discord', 'Discord', const Color(0xFF5865F2), Colors.white, Icons.discord),
         if (_goog || _discord)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

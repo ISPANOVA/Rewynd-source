@@ -7,6 +7,7 @@ import { clean as filterText } from './filter.js';
 import { parseMail, stripQuoted, buildMail } from './mime.js';
 import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey, CATALOG } from './games.js';
 export { warmGames };
+import { pcApi, pcPing, pcMedia, pcSchema, pcWipe } from './pc.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
@@ -248,7 +249,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.4.9-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.4.10-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -389,6 +390,7 @@ async function schema(env) {
   await env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) SELECT provider, pid, id, email, created FROM users').run().catch(() => {});
   // the owner's account is marked as the developer of Qumrh (can be changed from the admin panel)
   await env.DB.prepare("UPDATE users SET role = 'dev' WHERE id = 'X6t3gn9eXyfw' AND (role IS NULL OR role = '')").run().catch(() => {});
+  await pcSchema(env); // 1.4.10: the PC library in the phone app
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)").bind(SCHEMA_V).run();
   ready = true;
@@ -423,50 +425,32 @@ async function uniqueHandle(env, hint) {
   return 'p' + rnd(9).toLowerCase();
 }
 
-function donePage(ok, msg) {
+function donePage(ok, msg, state) {
+  const app = /^qapp/.test(state || ''); // started from the phone app: the page closes itself and the app comes back
   return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title>
 <style>html,body{margin:0;height:100%;background:#232428;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center}
 .c{text-align:center;max-width:420px;padding:24px}.i{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:${ok ? 'rgba(58,214,120,.14)' : 'rgba(255,201,60,.14)'};color:${ok ? '#3ad678' : '#ffc93c'};font-size:30px}
-h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#8d94a3}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p></div>
-${ok ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8' } });
+h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#8d94a3}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p>${app ? '<p style="margin-top:22px"><a href="qumrh-auth://done" style="display:inline-block;background:#ffc93c;color:#141005;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:12px">Back to Qumrh · العودة إلى Qumrh</a></p>' : ''}</div>
+${app ? `<script>${ok ? "location.replace('qumrh-auth://done')" : ''}</script>` : ok ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
-// Google and Discord know one return address (OAUTH_ORIGIN): sign-in starts on any of our addresses and comes back there
+// Google and Discord only accept return addresses that were registered with them: each has its own (OAUTH_GOOGLE / OAUTH_DISCORD),
+// sign-in starts on any of our addresses and comes back there
+const backTo = (env, prov, url) => `${env['OAUTH_' + prov.toUpperCase()] || env.OAUTH_ORIGIN || url.origin}/auth/${prov}/callback`;
 async function authStart(env, prov, url) {
   const P = PROVIDERS[prov]; if (!P || !P.id(env)) return J({ error: 'provider not set up' }, 400);
   const state = clean(url.searchParams.get('s'), 64);
   if (!/^[A-Za-z0-9]{24,64}$/.test(state)) return J({ error: 'bad state' }, 400);
   const had = await env.DB.prepare('SELECT link_uid FROM auth_states WHERE state = ?').bind(state).first();
   if (!had || !had.link_uid) await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token) VALUES (?, ?, NULL)').bind(state, now()).run();
-  const q = new URLSearchParams({ client_id: P.id(env), redirect_uri: `${env.OAUTH_ORIGIN || url.origin}/auth/${prov}/callback`, response_type: 'code', scope: P.scope, state, prompt: prov === 'google' ? 'select_account' : 'consent' });
+  const q = new URLSearchParams({ client_id: P.id(env), redirect_uri: backTo(env, prov, url), response_type: 'code', scope: P.scope, state, prompt: prov === 'google' ? 'select_account' : 'consent' });
   return Response.redirect(`${P.auth}?${q}`, 302);
 }
 
-async function authCallback(env, prov, url) {
-  const P = PROVIDERS[prov]; if (!P) return donePage(false, 'Unknown provider');
-  const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
-  const st = await env.DB.prepare('SELECT created, link_uid FROM auth_states WHERE state = ?').bind(state).first();
-  if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This sign-in link expired. Try again from Qumrh.');
-  const tr = await fetch(P.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: `${env.OAUTH_ORIGIN || url.origin}/auth/${prov}/callback` }) });
-  const tj = await tr.json().catch(() => ({}));
-  if (!tj.access_token) return donePage(false, 'The provider did not accept the sign-in.');
-  const me = await P.me(tj.access_token);
-  if (!me.pid) return donePage(false, 'Could not read your account.');
-  const ban = await env.DB.prepare('SELECT reason FROM bans WHERE (provider = ? AND pid = ?) OR (email != \'\' AND email = ?)').bind(prov, String(me.pid), clean(me.email, 120) || '-').first();
-  const idn = await env.DB.prepare('SELECT uid FROM identities WHERE provider = ? AND pid = ?').bind(prov, String(me.pid)).first();
-  // linking a second sign-in (Google or Discord) to an account that is already signed in
-  if (st.link_uid) {
-    if (ban) return donePage(false, 'This account is banned. هذا الحساب محظور.');
-    if (idn && idn.uid !== st.link_uid) return donePage(false, 'This ' + prov + ' account already belongs to another Qumrh account. Delete that account first, or use another one. هذا الحساب مرتبط بحساب Qumrh آخر.');
-    await env.DB.batch([
-      env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), st.link_uid, clean(me.email, 120), now()),
-      env.DB.prepare("UPDATE auth_states SET token = 'linked' WHERE state = ?").bind(state),
-    ]);
-    return donePage(true, 'Linked. You can sign in with it from now on. تم الربط، ويمكنك الدخول به من الآن.');
-  }
+/** The account of a Google or Discord player (made on the first sign-in) and a new sign-in key for it. */
+async function enter(env, prov, me, ban, idn) {
   let u = idn ? await env.DB.prepare('SELECT id, banned, ban_reason FROM users WHERE id = ?').bind(idn.uid).first() : null;
-  if (ban || (u && u.banned)) return donePage(false, 'This account is banned from the Qumrh community. هذا الحساب محظور من مجتمع Qumrh.' + ((ban && ban.reason) || (u && u.ban_reason) ? ' — ' + ((ban && ban.reason) || u.ban_reason) : ''));
+  if (ban || (u && u.banned)) return { ban: (ban && ban.reason) || (u && u.ban_reason) || '' };
   if (!u) {
     const id = rnd(12), handle = await uniqueHandle(env, me.hint);
     await env.DB.batch([
@@ -477,11 +461,63 @@ async function authCallback(env, prov, url) {
   } else if (me.email) await env.DB.prepare("UPDATE users SET email = ? WHERE id = ? AND (email IS NULL OR email = '')").bind(clean(me.email, 120), u.id).run();
   logIt(env, null, u.id, 'login', u.id, prov);
   const token = rnd(40);
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(await tokHash(token), u.id, now()),
-    env.DB.prepare('UPDATE auth_states SET token = ? WHERE state = ?').bind(token, state),
-  ]);
-  return donePage(true, 'You can go back to Qumrh now. يمكنك العودة إلى Qumrh الآن.');
+  await env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(await tokHash(token), u.id, now()).run();
+  return { token, uid: u.id };
+}
+
+// 1.4.10 the phone's own Google account picker (no web page): Google signs a note saying who it is; its signature, its age and that it
+// was made for Qumrh are all checked here before anyone is let in.
+let GKEYS = { at: 0, keys: [] };
+const unb64 = (x) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function googleNote(env, jwt) {
+  try {
+    const [h, b, sig] = String(jwt).split('.'); const head = JSON.parse(new TextDecoder().decode(unb64(h))), x = JSON.parse(new TextDecoder().decode(unb64(b)));
+    if (head.alg !== 'RS256') return null;
+    let k = GKEYS.keys.find((y) => y.kid === head.kid);
+    if (!k || now() - GKEYS.at > 6 * 3600e3) { const r = await fetch('https://www.googleapis.com/oauth2/v3/certs'); GKEYS = { at: now(), keys: (await r.json()).keys || [] }; k = GKEYS.keys.find((y) => y.kid === head.kid); }
+    if (!k) return null;
+    const key = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: k.n, e: k.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64(sig), new TextEncoder().encode(`${h}.${b}`)))) return null;
+    if (!['accounts.google.com', 'https://accounts.google.com'].includes(x.iss) || x.aud !== env.GOOGLE_CLIENT_ID || !x.sub) return null;
+    if (Number(x.exp) * 1000 < now() - 60e3 || Number(x.iat) * 1000 > now() + 300e3) return null;
+    return { pid: String(x.sub), name: x.name || String(x.email || '').split('@')[0], avatar: x.picture || '', hint: String(x.email || '').split('@')[0], email: x.email_verified ? x.email || '' : '' };
+  } catch { return null; }
+}
+async function googleToken(env, req) {
+  const b = await req.json().catch(() => ({})), me = await googleNote(env, b.idToken); if (!me) return J({ error: 'google refused' }, 401);
+  const ban = await env.DB.prepare("SELECT reason FROM bans WHERE (provider = 'google' AND pid = ?) OR (email != '' AND email = ?)").bind(me.pid, clean(me.email, 120) || '-').first();
+  const idn = await env.DB.prepare("SELECT uid FROM identities WHERE provider = 'google' AND pid = ?").bind(me.pid).first();
+  const r = await enter(env, 'google', me, ban, idn); if (r.ban !== undefined) return J({ error: 'banned', reason: r.ban }, 403);
+  return J({ token: r.token, me: await meOf(env, r.uid) });
+}
+
+async function authCallback(env, prov, url) {
+  const state0 = url.searchParams.get('state') || '', done = (ok, msg) => donePage(ok, msg, state0);
+  const P = PROVIDERS[prov]; if (!P) return done(false, 'Unknown provider');
+  const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
+  const st = await env.DB.prepare('SELECT created, link_uid FROM auth_states WHERE state = ?').bind(state).first();
+  if (!st || now() - st.created > 15 * 60e3 || !code) return done(false, 'This sign-in link expired. Try again from Qumrh.');
+  const tr = await fetch(P.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: backTo(env, prov, url) }) });
+  const tj = await tr.json().catch(() => ({}));
+  if (!tj.access_token) return done(false, 'The provider did not accept the sign-in.');
+  const me = await P.me(tj.access_token);
+  if (!me.pid) return done(false, 'Could not read your account.');
+  const ban = await env.DB.prepare('SELECT reason FROM bans WHERE (provider = ? AND pid = ?) OR (email != \'\' AND email = ?)').bind(prov, String(me.pid), clean(me.email, 120) || '-').first();
+  const idn = await env.DB.prepare('SELECT uid FROM identities WHERE provider = ? AND pid = ?').bind(prov, String(me.pid)).first();
+  // linking a second sign-in (Google or Discord) to an account that is already signed in
+  if (st.link_uid) {
+    if (ban) return done(false, 'This account is banned. هذا الحساب محظور.');
+    if (idn && idn.uid !== st.link_uid) return done(false, 'This ' + prov + ' account already belongs to another Qumrh account. Delete that account first, or use another one. هذا الحساب مرتبط بحساب Qumrh آخر.');
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), st.link_uid, clean(me.email, 120), now()),
+      env.DB.prepare("UPDATE auth_states SET token = 'linked' WHERE state = ?").bind(state),
+    ]);
+    return done(true, 'Linked. You can sign in with it from now on. تم الربط، ويمكنك الدخول به من الآن.');
+  }
+  const r = await enter(env, prov, me, ban, idn); if (r.ban !== undefined) return done(false, 'This account is banned from the Qumrh community. هذا الحساب محظور من مجتمع Qumrh.' + (r.ban ? ' — ' + r.ban : ''));
+  await env.DB.prepare('UPDATE auth_states SET token = ? WHERE state = ?').bind(r.token, state).run();
+  return done(true, 'You can go back to Qumrh now. يمكنك العودة إلى Qumrh الآن.');
 }
 
 async function authPoll(env, url) {
@@ -661,6 +697,7 @@ async function mediaKey(env, key) {
   if (MEDIA_OK.size > 500) MEDIA_OK.clear(); MEDIA_OK.set(id, { at: Date.now(), k }); return k;
 }
 async function serveMedia(env, req, key) {
+  if (key.startsWith('pc/')) return pcMedia(env, req, key);
   if (!env.CLIPS || key.startsWith('s/logs/')) return new Response('not found', { status: 404 }); // logs are for the team only
   // 1.4.5: a Pro full-quality post keeps its file in the owner's cloud ("cloud/<uid>/<id>.mp4"): it is served only while a post
   // uses it (it used to answer "not found", so the clip showed 0:00 and never played)
@@ -973,12 +1010,13 @@ export async function social(req, env, url, ctx) {
   if ((m = /^\/auth\/(google|discord)\/start$/.exec(p))) return authStart(env, m[1], url);
   if ((m = /^\/auth\/(google|discord)\/callback$/.exec(p))) return authCallback(env, m[1], url);
   if (p === '/auth/poll') return authPoll(env, url);
+  if (p === '/api/s/google' && M === 'POST') return googleToken(env, req);
   if (p === '/api/s/register' && M === 'POST') return register(env, req, origin);
   if (p === '/api/s/verify' && M === 'POST') return verifyEmail(env, req, origin, false);
   if (p === '/api/s/verify/resend' && M === 'POST') return verifyEmail(env, req, origin, true);
   if (p === '/api/s/mailon') return J({ on: mailOn(env) });
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
-  if (p === '/api/s/providers') return J({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
+  if (p === '/api/s/providers') return J({ googleApp: env.GOOGLE_CLIENT_ID || '', google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
   // 1.3.12 «storeMove»: the website version is locked and must move to the Microsoft Store. Older website copies are told the
   // Store is not live, so they take the last website update (1.3.12, which carries the lock) instead of the soft «move later» window.
@@ -1014,8 +1052,9 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/pro/ping' && M === 'GET') {
     if (!uid) return J({ rev: 0, active: false });
     const u = await env.DB.prepare('SELECT pro_until, pro_off, pro_rev FROM users WHERE id = ?').bind(uid).first();
-    return J({ rev: Number((u && u.pro_rev) || 0), active: !!(u && !u.pro_off && isPro(u.pro_until)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off) });
+    return J({ rev: Number((u && u.pro_rev) || 0), active: !!(u && !u.pro_off && isPro(u.pro_until)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off), pc: await pcPing(env, uid, url.searchParams.get('pc')).catch(() => undefined) });
   }
+  if (p === '/api/s/pc' || p.startsWith('/api/s/pc/')) { if (!uid) return need(); const x = await pcApi(req, env, url, uid, p, M); if (x) return x; return J({ error: 'not found' }, 404); }
   // 1.3.9 a Pro code from the owner: any signed-in account may use it once, while it has uses left and has not expired
   if (p === '/api/s/pro/redeem' && M === 'POST') {
     if (!uid) return need();
@@ -1234,7 +1273,7 @@ export async function social(req, env, url, ctx) {
     const b = await req.json().catch(() => ({})); const prov = b.provider;
     if (!PROVIDERS[prov] || !PROVIDERS[prov].id(env)) return J({ error: 'provider not set up' }, 400);
     if (await env.DB.prepare('SELECT 1 x FROM identities WHERE uid = ? AND provider = ?').bind(uid, prov).first()) return J({ error: 'already linked' }, 409);
-    const state = rnd(32);
+    const state = (b.app ? 'qapp' : '') + rnd(32);
     await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token, link_uid) VALUES (?, ?, NULL, ?)').bind(state, now(), uid).run();
     return J({ url: `${origin}/auth/${prov}/start?s=${state}`, state });
   }
@@ -1544,10 +1583,18 @@ export async function social(req, env, url, ctx) {
       q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} AND p.created < ? AND (p.uid IN (SELECT b FROM follows WHERE a = ?) OR p.uid = ? OR p.game IN (SELECT game FROM game_follows WHERE uid = ?)) ORDER BY p.created DESC LIMIT 20`).bind(before, uid, uid, uid);
     } else if (tab === 'top') {
       q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} AND p.created > ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 30`).bind(now() - 7 * 864e5);
-    } else if (game) q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} AND p.created < ? AND p.game = ? ORDER BY p.created DESC LIMIT 20`).bind(before, game);
+    } else if (game && url.searchParams.get('sort') === 'top') q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} AND p.created < ? AND p.game = ? ORDER BY (p.likes * 5 + p.views + p.comments * 3) DESC LIMIT 60`).bind(now() + 1, game); // 1.4.10: a game's most popular clips
+    else if (game) q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} AND p.created < ? AND p.game = ? ORDER BY p.created DESC LIMIT 20`).bind(before, game);
     else q = env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE ${OK_USER} AND ${visOk(uid)}${hideU(uid, 'p.uid')} AND p.created < ? ORDER BY p.created DESC LIMIT 20`).bind(before);
     const { results } = await q.all();
-    return J({ posts: await withRx(env, uid, (results || []).map((x) => postOut(x, origin))) });
+    const posts = await withRx(env, uid, (results || []).map((x) => postOut(x, origin)));
+    // 1.4.10: whom you follow among these players (the phone app shows a follow button on the others)
+    if (uid && posts.length) {
+      const ids = [...new Set(posts.map((x) => x.user && x.user.id).filter(Boolean))];
+      const fol = new Set(((await env.DB.prepare(`SELECT b FROM follows WHERE a = ? AND b IN (${ids.map(() => '?').join()})`).bind(uid, ...ids).all().catch(() => ({ results: [] }))).results || []).map((x) => x.b));
+      for (const x of posts) if (x.user) x.user.followed = fol.has(x.user.id);
+    }
+    return J({ posts });
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
@@ -1939,6 +1986,7 @@ export async function socialPage(req, env, url) {
 // ---------------- owner panel: every account and every clip ----------------
 function sameKey(a, b) { const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b)); if (x.length !== y.length) return false; let r = 0; for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i]; return r === 0; }
 async function deleteUser(env, id) {
+  await pcWipe(env, id).catch(() => {});
   const { results } = await env.DB.prepare('SELECT * FROM posts WHERE uid = ?').bind(id).all();
   for (const p of results || []) await deletePost(env, p);
   const { results: ms } = await env.DB.prepare('SELECT key FROM media WHERE uid = ?').bind(id).all();

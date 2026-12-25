@@ -140,7 +140,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               else ...[
                 SliverToBoxAdapter(
                     child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 8, 10),
                         child: Row(children: [
                           Expanded(
                               child: Seg<int>(
@@ -164,7 +164,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 else if (shown.isEmpty)
                   SliverToBoxAdapter(child: Empty(icon: _tab == 2 ? Icons.bookmark_border_rounded : Icons.movie_rounded, title: _tab == 1 ? L('لا توجد إعادات نشر', 'No reposts yet') : _tab == 2 ? L('لم تحفظ مقاطع بعد', 'No saved clips yet') : L('لا توجد مقاطع بعد', 'No clips yet')))
                 else
-                  PostGrid(shown, pinned: _tab == 0 ? u.pinned : '', showUser: _tab != 0, onGone: (_) => reload()),
+                  PostGrid(shown, small: true, pinned: _tab == 0 ? u.pinned : '', showUser: _tab != 0, onGone: (_) => reload()),
               ],
             ])));
   }
@@ -191,81 +191,74 @@ class ProfileScreenState extends State<ProfileScreen> {
     final got = jList(u.ach['list']).length + jList(u.ach['seasons']).length, tr = jList(u.trophies['list']).where((x) => x['got'] == true).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
-          height: 206,
+          height: 186,
           child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(
-                bottom: 46,
-                child: Pic(u.banner,
-                    fallback: DecoratedBox(
-                        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.alphaBlend(acc.withValues(alpha: .55), C.card), C.card])),
-                        child: Align(alignment: const Alignment(.9, .2), child: Opacity(opacity: .1, child: Logo(size: 130, color: Colors.white)))))),
-            const Positioned(top: 0, left: 0, right: 0, height: 100, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black54, Colors.transparent]))))),
+            Positioned.fill(bottom: 46, child: Pic(u.banner, cacheW: 1080, fallback: _Pattern(acc))),
+            const Positioned(top: 0, left: 0, right: 0, height: 90, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black54, Colors.transparent]))))),
             if (!widget.root) PositionedDirectional(top: 0, start: 6, child: SafeArea(child: BackButton(color: Colors.white, onPressed: () => Navigator.maybePop(context)))),
-            PositionedDirectional(
-                top: 0,
-                end: 8,
-                child: SafeArea(
-                    child: Row(children: [
-                  if (me) RoundBtn(Icons.ios_share_rounded, color: Colors.white, tip: L('مشاركة', 'Share'), onTap: () => shareText('$kBase/@${u.handle}')),
-                  if (me) RoundBtn(Icons.settings_rounded, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen())) else RoundBtn(Icons.more_horiz_rounded, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more),
-                ]))),
-            PositionedDirectional(bottom: 0, start: 16, child: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(u, size: 92))),
-            PositionedDirectional(
-                bottom: 0,
-                end: 16,
-                child: Row(children: [
-                  if (me)
-                    Btn(L('تعديل الملف', 'Edit profile'), small: true, kind: 1, icon: Icons.edit_rounded, onTap: () async {
-                      await push<void>(const EditProfileScreen());
-                      await reload();
-                    })
-                  else if (!u.blocked) ...[
-                    RoundBtn(Icons.chat_bubble_rounded, bg: C.card2, size: 40, tip: L('رسالة', 'Message'), onTap: () {
-                      if (needAccount()) push<void>(ChatScreen(user: u));
-                    }),
-                    const SizedBox(width: 8),
-                    FollowBtn(u, onChange: () => u.followed || u.private ? unawaited(reload()) : setState(() {})),
-                  ],
-                ])),
+            PositionedDirectional(top: 0, end: 6, child: SafeArea(child: me ? RoundBtn(Icons.settings_rounded, size: 46, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen())) : RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more))),
+            Positioned(bottom: 0, left: 0, right: 0, child: Center(child: GestureDetector(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
+              Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(u, size: 96)),
+              if (me) PositionedDirectional(bottom: 4, end: 2, child: Container(width: 28, height: 28, decoration: BoxDecoration(color: C.a, shape: BoxShape.circle, border: Border.all(color: C.bg, width: 3)), child: const Icon(Icons.edit_rounded, size: 13, color: C.onA))),
+            ])))),
           ])),
       Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Column(children: [
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: NameText(u, size: 21, weight: 700)),
               const SizedBox(width: 8),
               GestureDetector(onTap: () => levelSheet(u), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 28)),
               if (u.private) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_rounded, size: 16, color: C.mute)),
             ]),
             GestureDetector(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', textDirection: TextDirection.ltr, style: ts(13.5, c: C.mute))),
-            if (u.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 9), child: Rich(u.bio, style: ts(14, h: 1.6))),
+            const SizedBox(height: 10),
+            Row(children: [
+              _stat(nf(u.posts > 0 ? u.posts : _posts.length), L('مقاطع', 'Clips'), null),
+              _line(),
+              _stat(u.followersLabel.isNotEmpty ? u.followersLabel : u.followers == null ? '—' : nf(u.followers!), L('متابعون', 'Followers'), () => push<void>(PeopleScreen(handle: u.handle, followers: true, mine: me))),
+              _line(),
+              _stat(nf(u.following), L('يتابعهم', 'Following'), () => push<void>(PeopleScreen(handle: u.handle, followers: false))),
+              _line(),
+              _stat(nf(u.views), L('مشاهدات', 'Views'), null),
+            ]),
+            if (u.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Rich(u.bio, style: ts(14, h: 1.6))),
+            const SizedBox(height: 14),
+            if (me)
+              Row(children: [
+                Expanded(child: Btn(L('تعديل الملف', 'Edit profile'), wide: true, kind: 1, onTap: _edit)),
+                const SizedBox(width: 10),
+                Expanded(child: Btn(L('مشاركة الملف', 'Share profile'), wide: true, kind: 1, onTap: () => shareText('$kBase/@${u.handle}'))),
+              ])
+            else if (!u.blocked)
+              Row(children: [
+                Expanded(child: FollowBtn(u, small: false, wide: true, onChange: () => u.followed || u.private ? unawaited(reload()) : setState(() {}))),
+                const SizedBox(width: 10),
+                Expanded(child: Btn(L('رسالة', 'Message'), wide: true, kind: 1, icon: Icons.chat_bubble_rounded, onTap: () {
+                  if (needAccount()) push<void>(ChatScreen(user: u));
+                })),
+              ]),
             if (u.links.isNotEmpty || u.gids.isNotEmpty)
-              Padding(
-                  padding: const EdgeInsets.only(top: 11),
-                  child: Wrap(spacing: 8, runSpacing: 8, children: [
+              SizedBox(
+                  height: 58,
+                  child: Center(
+                      child: ListView(shrinkWrap: true, scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(top: 14), children: [
                     for (final e in u.links.entries)
                       if (linkNames[e.key] != null) _chip(linkIcons[e.key]!, linkNames[e.key]!, () => openUrl('${e.value}')),
                     for (final e in u.gids.entries)
                       if (gameIds[e.key] != null) _chip(Icons.sports_esports_rounded, '${gameIds[e.key]}: ${e.value}', () => copy('${e.value}', L('نُسخ ${e.value}', 'Copied ${e.value}'))),
-                  ])),
-            const SizedBox(height: 14),
-            Row(children: [
-              _stat(u.followersLabel.isNotEmpty ? u.followersLabel : u.followers == null ? '—' : nf(u.followers!), L('متابع', 'Followers'), () => push<void>(PeopleScreen(handle: u.handle, followers: true, mine: me))),
-              _stat(nf(u.following), L('يتابع', 'Following'), () => push<void>(PeopleScreen(handle: u.handle, followers: false))),
-              _stat(nf(u.likes), L('إعجاب', 'Likes'), null),
-              _stat(nf(u.views), L('مشاهدة', 'Views'), null),
-            ]),
+                  ]))),
             if (got > 0 || tr.isNotEmpty || me)
               Padding(
-                  padding: const EdgeInsets.only(top: 14),
+                  padding: const EdgeInsets.only(top: 12),
                   child: Material(
                       color: C.card,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                           onTap: () => push<void>(AchievementsScreen(user: u, mine: me)),
                           child: Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+                              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
                               child: Row(children: [
                                 for (final a in (sAch.isNotEmpty ? sAch : [for (final x in jList(u.ach['list']).take(3)) '${x['id']}'])) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: SvgPicture.asset(achAsset(a), width: 34, height: 34)),
                                 if (tr.isNotEmpty) TrophyIcon((tr.last['level'] as num).toInt(), size: 34),
@@ -278,12 +271,53 @@ class ProfileScreenState extends State<ProfileScreen> {
     ]);
   }
 
-  Widget _chip(IconData i, String t, VoidCallback f) => Material(
+  Future<void> _edit() async {
+    await push<void>(const EditProfileScreen());
+    await reload();
+  }
+
+  Widget _line() => Container(width: 1, height: 22, color: C.line2);
+
+  Widget _chip(IconData i, String t, VoidCallback f) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Material(
       color: C.card2,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 16, color: C.text2), const SizedBox(width: 6), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(12.5, w: 600)))]))));
+      child: InkWell(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 16, color: C.text2), const SizedBox(width: 6), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(12.5, w: 600)))])))));
 
   Widget _stat(String n, String t, VoidCallback? f) => Expanded(
-      child: InkWell(borderRadius: BorderRadius.circular(12), onTap: f, child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(n, style: ts(18, w: 700, h: 1.2)), Text(t, style: ts(12, c: C.mute))]))));
+      child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: f,
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [Text(n, maxLines: 1, style: ts(17, w: 700, h: 1.2)), Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))]))));
+}
+
+/// The default cover: the mark's two arrows, repeated, in the player's colour.
+class _Pattern extends StatelessWidget {
+  const _Pattern(this.c);
+  final Color c;
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(painter: _PatternPainter(c), child: const SizedBox.expand()));
+}
+
+class _PatternPainter extends CustomPainter {
+  _PatternPainter(this.c);
+  final Color c;
+  @override
+  void paint(Canvas k, Size s) {
+    k.clipRect(Offset.zero & s);
+    k.drawRect(Offset.zero & s, Paint()..color = Color.alphaBlend(c.withValues(alpha: .92), Colors.black));
+    final p = Paint()..color = Colors.black.withValues(alpha: .13);
+    for (var y = 0; y < s.height / 44 + 1; y++) {
+      for (var x = -1; x < s.width / 62 + 1; x++) {
+        final o = Offset(x * 62 + (y.isOdd ? 31 : 0), y * 44 + 6), t = Path();
+        for (final d in const [0.0, 17.0]) {
+          t.addPolygon([o + Offset(d, 14), o + Offset(d + 17, 3), o + Offset(d + 17, 25)], true);
+        }
+        k.drawPath(t, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PatternPainter o) => o.c != c;
 }

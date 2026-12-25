@@ -168,52 +168,132 @@ Future<void> blockUser(String id, {VoidCallback? onDone}) async {
   if (await attempt(() => Api.post('/api/s/users/$id/block'), ok: L('تم الحظر', 'Blocked'))) onDone?.call();
 }
 
-/// A clip in the home list.
+/// A clip in the home list: the picture goes from edge to edge, who and what above and below it.
 class PostCard extends StatelessWidget {
-  const PostCard(this.p, this.feed, {super.key, required this.onOpen, this.onGone});
+  const PostCard(this.p, this.feed, {super.key, required this.onOpen, required this.onTalk, this.onGone});
   final Post p;
   final FeedPlay feed;
   final void Function(Duration at) onOpen;
+  final VoidCallback onTalk;
   final VoidCallback? onGone;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-      listenable: p,
-      builder: (context, _) => Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 22),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 0, 9),
-                child: Row(children: [
-                  Avatar(p.user, size: 38, onTap: () => push<void>(ProfileScreen(handle: p.user.handle))),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: GestureDetector(
-                          onTap: () => push<void>(ProfileScreen(handle: p.user.handle)),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            NameText(p.user, size: 14.5),
-                            Row(children: [
-                              Text(ago(p.created), style: ts(12, c: C.mute)),
-                              if (p.vis != 'public') Padding(padding: const EdgeInsetsDirectional.only(start: 5), child: Icon(visIcon(p.vis), size: 13, color: C.mute)),
-                              if (p.replyHandle.isNotEmpty) Flexible(child: Text('  ·  ${L('ردًّا على', 'reply to')} @${p.replyHandle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))),
-                            ]),
-                          ]))),
-                  RoundBtn(Icons.more_horiz_rounded, size: 40, color: C.mute, tip: L('المزيد', 'More'), onTap: () => postMenu(p, onGone: onGone)),
-                ])),
-            ClipRRect(borderRadius: BorderRadius.circular(20), child: AspectRatio(aspectRatio: p.tall ? 4 / 5 : p.ratio.clamp(1.2, 2.0), child: InlineClip(p, feed, onOpen: onOpen))),
-            Padding(
-                padding: const EdgeInsets.fromLTRB(4, 11, 4, 0),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (p.title.isNotEmpty) Rich(p.title, style: ts(15.5, w: 600, h: 1.45), maxLines: 3),
-                  const SizedBox(height: 7),
-                  Row(children: [
-                    if (p.game.isNotEmpty) Flexible(child: GameChip(p.game)),
-                    if (p.game.isNotEmpty) const SizedBox(width: 10),
-                    Text(L('${nf(p.views)} مشاهدة', '${nf(p.views)} views'), style: ts(12.5, c: C.mute)),
-                  ]),
-                  const SizedBox(height: 6),
-                  PostActions(p, onComments: () => openComments(p)),
-                ])),
-          ])));
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 4, 9),
+            child: Row(children: [
+              Avatar(p.user, size: 40, onTap: () => push<void>(ProfileScreen(handle: p.user.handle))),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => push<void>(ProfileScreen(handle: p.user.handle)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        NameText(p.user, size: 14.5),
+                        ListenableBuilder(
+                            listenable: p,
+                            builder: (_, _) => Row(children: [
+                                  Text(ago(p.created), style: ts(12, c: C.mute)),
+                                  if (p.vis != 'public') Padding(padding: const EdgeInsetsDirectional.only(start: 5), child: Icon(visIcon(p.vis), size: 13, color: C.mute)),
+                                  if (p.replyHandle.isNotEmpty) Flexible(child: Text('  ·  ${L('ردًّا على', 'reply to')} @${p.replyHandle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))),
+                                ])),
+                      ]))),
+              if (!p.user.followed && !p.user.requested && p.user.id != app.me?.id) FollowText(p.user),
+              RoundBtn(Icons.more_horiz_rounded, size: 46, color: C.mute, tip: L('المزيد', 'More'), onTap: () => postMenu(p, onGone: onGone)),
+            ])),
+        AspectRatio(aspectRatio: p.tall ? 4 / 5 : p.ratio.clamp(1.2, 2.0), child: InlineClip(p, feed, onOpen: onOpen)),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            child: ListenableBuilder(
+                listenable: p,
+                builder: (_, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (p.title.isNotEmpty) Rich(p.title, style: ts(16.5, w: 700, h: 1.4), maxLines: 3),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        if (p.game.isNotEmpty) Flexible(child: GameChip(p.game)),
+                        if (p.game.isNotEmpty) const SizedBox(width: 10),
+                        Text(L('${nf(p.views)} مشاهدة', '${nf(p.views)} views'), style: ts(12.5, c: C.mute)),
+                      ]),
+                      const SizedBox(height: 4),
+                      PostActions(p, onComments: onTalk),
+                    ]))),
+      ]));
+}
+
+/// "Follow", as a word, on clips of players you don't follow yet.
+class FollowText extends StatefulWidget {
+  const FollowText(this.u, {super.key});
+  final User u;
+  @override
+  State<FollowText> createState() => _FollowTextState();
+}
+
+class _FollowTextState extends State<FollowText> {
+  @override
+  Widget build(BuildContext context) => TextButton(
+      style: TextButton.styleFrom(minimumSize: const Size(60, 44), padding: const EdgeInsets.symmetric(horizontal: 10)),
+      onPressed: widget.u.followed || widget.u.requested
+          ? null
+          : () => followToggle(widget.u, () {
+                if (mounted) setState(() {});
+              }),
+      child: Text(widget.u.followed ? L('تتابعه', 'Following') : widget.u.requested ? L('تم الطلب', 'Requested') : L('متابعة', 'Follow'), style: ts(13.5, w: 700, c: widget.u.followed || widget.u.requested ? C.mute : C.a)));
+}
+
+/// A tall picture of a clip with its words on it; with a number it is a place in a top list.
+class TallTile extends StatelessWidget {
+  const TallTile(this.p, {super.key, required this.onTap, this.rank = 0, this.big = false});
+  final Post p;
+  final VoidCallback onTap;
+  final int rank;
+  final bool big;
+  @override
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      label: p.title.isEmpty ? p.game : p.title,
+      child: GestureDetector(
+          onTap: onTap,
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(fit: StackFit.expand, children: [
+                Pic(p.thumb, cacheW: big ? 720 : 560, fallback: const ColoredBox(color: C.card2)),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Colors.transparent, Color(0xE6000000)]))),
+                if (rank > 0)
+                  PositionedDirectional(
+                      top: 0,
+                      start: 0,
+                      child: Container(
+                          constraints: const BoxConstraints(minWidth: 30),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(color: rank == 1 ? C.a : const Color(0xCC000000), borderRadius: const BorderRadiusDirectional.only(bottomEnd: Radius.circular(12))),
+                          child: Text('$rank', textAlign: TextAlign.center, style: ts(15, w: 800, c: rank == 1 ? C.onA : Colors.white, h: 1.2)))),
+                PositionedDirectional(
+                    start: 10,
+                    end: 10,
+                    bottom: 10,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.title.isEmpty ? iso(p.game) : p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(big ? 15 : 12.5, w: 700, c: Colors.white, h: 1.3)),
+                      const SizedBox(height: 5),
+                      Row(children: [Avatar(p.user, size: 18, frame: ''), const SizedBox(width: 6), Expanded(child: Text(iso(p.user.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: Colors.white70)))]),
+                    ])),
+              ]))));
+}
+
+/// The best clips of the week, one tall picture after another.
+class TopRow extends StatelessWidget {
+  const TopRow(this.posts, {super.key, this.ranks = true});
+  final List<Post> posts;
+  final bool ranks;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      height: 214,
+      child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          itemCount: posts.length.clamp(0, 10),
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => SizedBox(width: 148, child: TallTile(posts[i], rank: ranks ? i + 1 : 0, onTap: () => push<void>(ReelsScreen(posts: posts, start: i))))));
 }
 
 class GameChip extends StatelessWidget {
@@ -321,19 +401,52 @@ class PostThumb extends StatelessWidget {
           ])));
 }
 
-/// Two in a row (more on a tablet).
+/// Two in a row (more on a tablet), or three small squares from edge to edge (a profile).
 class PostGrid extends StatelessWidget {
-  const PostGrid(this.posts, {super.key, this.pinned = '', this.more, this.onGone, this.showUser = false});
+  const PostGrid(this.posts, {super.key, this.pinned = '', this.more, this.onGone, this.showUser = false, this.small = false});
   final List<Post> posts;
   final String pinned;
   final Future<List<Post>> Function(Post last)? more;
   final void Function(Post)? onGone;
-  final bool showUser;
+  final bool showUser, small;
+
+  void _open(int i) => push<void>(ReelsScreen(posts: posts, start: i, more: more));
+  void _menu(int i) => postMenu(posts[i], onGone: () => onGone?.call(posts[i]));
+
   @override
-  Widget build(BuildContext context) => SliverPadding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-      sliver: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: 14, crossAxisSpacing: 10, mainAxisExtent: 158),
-          itemCount: posts.length,
-          itemBuilder: (_, i) => PostThumb(posts[i], showUser: showUser, pinned: posts[i].id == pinned, onTap: () => push<void>(ReelsScreen(posts: posts, start: i, more: more)), onLong: () => postMenu(posts[i], onGone: () => onGone?.call(posts[i])))));
+  Widget build(BuildContext context) => small
+      ? SliverPadding(
+          padding: const EdgeInsets.only(bottom: 24),
+          sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 2, crossAxisSpacing: 2, childAspectRatio: .86),
+              itemCount: posts.length,
+              itemBuilder: (_, i) => _square(posts[i], i)))
+      : SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+          sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisSpacing: 14, crossAxisSpacing: 10, mainAxisExtent: 158),
+              itemCount: posts.length,
+              itemBuilder: (_, i) => PostThumb(posts[i], showUser: showUser, pinned: posts[i].id == pinned, onTap: () => _open(i), onLong: () => _menu(i))));
+
+  Widget _square(Post p, int i) => Semantics(
+      button: true,
+      label: p.title.isEmpty ? p.game : p.title,
+      child: GestureDetector(
+          onTap: () => _open(i),
+          onLongPress: () => _menu(i),
+          child: ListenableBuilder(
+              listenable: p,
+              builder: (_, _) => Stack(fit: StackFit.expand, children: [
+                    Pic(p.thumb, cacheW: 420, fallback: const ColoredBox(color: C.card2)),
+                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54]))),
+                    PositionedDirectional(bottom: 6, start: 6, child: Row(children: [const Icon(Icons.play_arrow_rounded, size: 15, color: Colors.white), Text(nf(p.views), style: ts(12, w: 600, c: Colors.white, h: 1.2))])),
+                    PositionedDirectional(
+                        top: 6,
+                        start: 6,
+                        child: Row(children: [
+                          if (p.id == pinned) const Icon(Icons.push_pin_rounded, size: 15, color: C.a),
+                          if (p.vis != 'public') Icon(visIcon(p.vis), size: 15, color: Colors.white, semanticLabel: visName(p.vis)),
+                          if (p.created > DateTime.now().millisecondsSinceEpoch) const Icon(Icons.schedule_rounded, size: 15, color: Colors.white),
+                        ])),
+                  ]))));
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
+import '../core/share.dart';
 import '../ui/kit.dart';
 import '../ui/post_bits.dart';
 import '../ui/theme.dart';
@@ -111,56 +112,84 @@ class RepliesScreen extends StatelessWidget {
       body: PagedGrid(pageSize: 999, load: (last) async => last != null ? [] : Post.list((await Api.get('/api/s/posts/${p.id}/replies'))['posts'])));
 }
 
-/// A game's own page: its art, numbers, the best clips and everything new.
-class GameScreen extends StatelessWidget {
+/// A game's own page: its cover and numbers, the week's best, and every clip (most popular or newest).
+class GameScreen extends StatefulWidget {
   const GameScreen({super.key, required this.name});
   final String name;
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  String _sort = 'new';
+  String get name => widget.name;
+
+  Widget _head(BuildContext context, J r) {
+    final g = Map<String, dynamic>.from(r['game'] as Map), s = Map<String, dynamic>.from(r['stats'] as Map), top = Post.list(r['top']), pic = '${g['cover']}'.isNotEmpty ? '${g['cover']}' : '${g['thumb']}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Stack(children: [
+        Positioned.fill(child: Pic(pic, cacheW: 64, fallback: const SizedBox.shrink())), // a very small picture stretched: soft by itself, no blur to compute
+        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Color(0xCC000000), Colors.black])))),
+        SafeArea(
+            bottom: false,
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 14, 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const BackButton(color: Colors.white),
+                  Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 10),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 104, height: 140, child: Pic(pic, cacheW: 340, fallback: const ColoredBox(color: C.card2, child: Icon(Icons.sports_esports_rounded, size: 40, color: C.mute))))),
+                        const SizedBox(width: 14),
+                        Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(iso('${g['name']}'), style: ts(23, w: 800, h: 1.2), maxLines: 3, overflow: TextOverflow.ellipsis),
+                          const SizedBox(height: 6),
+                          Text(L(arN(s['followers'] as num, 'متابع واحد', 'متابعان', 'متابعين', 'متابعًا'), '${nf(s['followers'] as num)} ${s['followers'] == 1 ? 'follower' : 'followers'}'), style: ts(14, w: 600, c: Colors.white)),
+                          const SizedBox(height: 2),
+                          Text(L('${clipsN(s['posts'] as num)} من ${arN(s['players'] as num, 'لاعب واحد', 'لاعبين', 'لاعبين', 'لاعبًا')}', '${clipsN(s['posts'] as num)} by ${nf(s['players'] as num)} ${s['players'] == 1 ? 'player' : 'players'}'), style: ts(13, c: C.text2)),
+                        ])),
+                      ])),
+                ]))),
+      ]),
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: StatefulBuilder(builder: (context, set) {
+            final on = r['following'] == true;
+            return Row(children: [
+              Expanded(
+                  child: Btn(on ? L('تتابعها', 'Following') : L('متابعة', 'Follow'), wide: true, kind: on ? 1 : 0, icon: on ? Icons.check_rounded : Icons.add_rounded, onTap: () async {
+                if (!needAccount()) return;
+                await attempt(() async {
+                  final q = {'name': name};
+                  final x = on ? await Api.del('/api/s/game/follow', query: q) : await Api.post('/api/s/game/follow', null, q);
+                  r['following'] = x['following'];
+                  s['followers'] = x['followers'];
+                  r['stats'] = s;
+                });
+                if (mounted) setState(() {});
+              })),
+              const SizedBox(width: 10),
+              Expanded(child: Btn(L('مشاركة', 'Share'), wide: true, kind: 1, icon: Icons.ios_share_rounded, onTap: () => shareText('${g['name']} · Qumrh\n$kBase/explore?game=${Uri.encodeComponent('${g['name']}')}'))),
+            ]);
+          })),
+      if (top.isNotEmpty) ...[
+        Section(r['allTime'] == true ? L('الأفضل على الإطلاق', 'Best of all time') : L('أفضل 10 هذا الأسبوع', 'This week’s top 10'), pad: 14),
+        TopRow(top),
+      ],
+      Section(L('مقاطع اللعبة', 'Clips from this game'), pad: 14),
+      Padding(padding: const EdgeInsets.only(bottom: 10), child: Seg<String>(scroll: true, value: _sort, onChanged: (v) => setState(() => _sort = v), items: [('new', L('الأحدث', 'Newest')), ('top', L('الأكثر رواجًا', 'Most popular'))])),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
       body: Loader<J>(
           load: () => Api.get('/api/s/game', query: {'name': name}),
-          builder: (context, r, reload) {
-            final g = Map<String, dynamic>.from(r['game'] as Map), s = Map<String, dynamic>.from(r['stats'] as Map), top = Post.list(r['top']);
-            return PagedGrid(
-                load: (last) async => Post.list((await Api.get('/api/s/feed', query: {'game': name, if (last != null) 'before': last.created}))['posts']),
-                head: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(
-                      height: 270,
-                      child: Stack(fit: StackFit.expand, children: [
-                        Pic('${g['cover']}'.isNotEmpty ? '${g['cover']}' : '${g['thumb']}', fallback: Container(color: C.card2, child: const Icon(Icons.sports_esports_rounded, size: 60, color: C.mute))),
-                        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .45, 1], colors: [Colors.black54, Colors.transparent, C.bg]))),
-                        PositionedDirectional(top: 0, start: 6, child: SafeArea(child: BackButton(color: Colors.white, onPressed: () => Navigator.pop(context)))),
-                        PositionedDirectional(bottom: 8, start: 16, end: 16, child: Text(iso('${g['name']}'), style: ts(26, w: 800, h: 1.2), maxLines: 2)),
-                      ])),
-                  Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: StatefulBuilder(builder: (context, set) {
-                        final on = r['following'] == true;
-                        return Row(children: [
-                          Expanded(
-                              child: Text(
-                                  L('${clipsN(s['posts'] as num)} · ${arN(s['players'] as num, 'لاعب واحد', 'لاعبان', 'لاعبين', 'لاعبًا')} · ${arN(s['followers'] as num, 'متابع واحد', 'متابعان', 'متابعين', 'متابعًا')}', '${clipsN(s['posts'] as num)} · ${nf(s['players'] as num)} players · ${nf(s['followers'] as num)} followers'),
-                                  style: ts(13, c: C.text2))),
-                          Btn(on ? L('تتابعها', 'Following') : L('متابعة', 'Follow'), small: true, kind: on ? 1 : 0, onTap: () async {
-                            if (!needAccount()) return;
-                            await attempt(() async {
-                              final q = {'name': name};
-                              final x = on ? await Api.del('/api/s/game/follow', query: q) : await Api.post('/api/s/game/follow', null, q);
-                              r['following'] = x['following'];
-                              s['followers'] = x['followers'];
-                              r['stats'] = s;
-                            });
-                            set(() {});
-                          }),
-                        ]);
-                      })),
-                  if (top.isNotEmpty) ...[
-                    Section(r['allTime'] == true ? L('الأفضل', 'The best') : L('أفضل هذا الأسبوع', 'Best this week')),
-                    HScroll(top),
-                  ],
-                  Section(L('الأحدث', 'Newest')),
-                ]));
-          }));
+          builder: (context, r, reload) => PagedGrid(
+              key: ValueKey(_sort),
+              load: (last) async => _sort == 'top' && last != null ? [] : Post.list((await Api.get('/api/s/feed', query: {'game': name, if (_sort == 'top') 'sort': 'top', if (last != null) 'before': last.created}))['posts']),
+              head: _head(context, r))));
 }
 
 /// A row of clips that scrolls sideways.

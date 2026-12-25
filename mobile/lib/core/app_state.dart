@@ -13,14 +13,20 @@ import 'models.dart';
 class AppState extends ChangeNotifier {
   late SharedPreferences prefs;
   String lang = 'ar';
-  Color accent = const Color(0xFFFF5B3A);
-  bool black = false; // pure black background (OLED screens)
-  bool autoplay = true, muted = true, dataSaver = false, haptics = true, notify = true, loop = true;
+  bool autoplay = true, dataSaver = false, haptics = true, notify = true, loop = true;
   bool onboarded = false;
   Me? me;
   int unreadNotes = 0, unreadDm = 0;
   Timer? _poll;
   bool paused = false;
+
+  /// Sound in the lists: its own switch, so pressing it redraws one button and not the whole app.
+  final mute = ValueNotifier<bool>(true);
+  bool get muted => mute.value;
+  void toggleMute() {
+    mute.value = !mute.value;
+    unawaited(prefs.setBool('muted', mute.value));
+  }
 
   /// Goes up when a clip was posted, so the lists show it.
   final posted = ValueNotifier<int>(0);
@@ -31,10 +37,8 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     prefs = await SharedPreferences.getInstance();
     lang = prefs.getString('lang') ?? (PlatformDispatcher.instance.locale.languageCode == 'ar' ? 'ar' : 'en');
-    accent = Color(prefs.getInt('accent') ?? 0xFFFF5B3A);
-    black = prefs.getBool('black') ?? false;
     autoplay = prefs.getBool('autoplay') ?? true;
-    muted = prefs.getBool('muted') ?? true;
+    mute.value = prefs.getBool('muted') ?? true;
     dataSaver = prefs.getBool('dataSaver') ?? false;
     haptics = prefs.getBool('haptics') ?? true;
     notify = prefs.getBool('notify') ?? true;
@@ -59,14 +63,8 @@ class AppState extends ChangeNotifier {
     switch (key) {
       case 'lang':
         lang = value as String;
-      case 'accent':
-        accent = Color(value as int);
-      case 'black':
-        black = value as bool;
       case 'autoplay':
         autoplay = value as bool;
-      case 'muted':
-        muted = value as bool;
       case 'dataSaver':
         dataSaver = value as bool;
       case 'haptics':

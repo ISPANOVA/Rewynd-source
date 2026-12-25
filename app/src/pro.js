@@ -103,9 +103,11 @@ async function storeUpdate(win) {
 }
 // 1.3.9 a gift, a code or a removal by the owner shows within seconds: a tiny check of the account's Pro version
 async function ping() {
-  if (!community || !community.signedIn || !community.signedIn()) return;
-  const r = await community.api('GET', '/api/s/pro/ping').catch(() => null);
+  const remote = require('./remote'); // 1.4.10: the same check tells whether the phone app wants something from this PC
+  if (!community || !community.signedIn || !community.signedIn()) return remote.heard(null);
+  const r = await community.api('GET', '/api/s/pro/ping' + remote.query()).catch(() => null);
   if (!r || typeof r.rev !== 'number') return;
+  remote.heard(r.pc);
   if (lastRev < 0) { lastRev = r.rev; if (!!r.active === state.active || state.local) return; }
   if (r.rev !== lastRev || (!!r.active !== state.active && !state.local)) { lastRev = r.rev; await refresh(true); }
 }

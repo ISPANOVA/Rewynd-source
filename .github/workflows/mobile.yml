@@ -12,7 +12,7 @@ permissions:
 
 env:
   FLUTTER: 3.47.5
-  TAG: phone-1.0.0
+  TAG: phone-1.0.1
 
 jobs:
   apk:
@@ -38,17 +38,17 @@ jobs:
           flutter build apk --release --split-per-abi 2>&1 | tee ../apk.log
           cd build/app/outputs/flutter-apk && ls -la
           mkdir -p "$RUNNER_TEMP/out"
-          cp app-arm64-v8a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.0.apk"
-          cp app-armeabi-v7a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.0-old-phones-32bit.apk"
+          cp app-arm64-v8a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.1.apk"
+          cp app-armeabi-v7a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.1-old-phones-32bit.apk"
           cp app-x86_64-release.apk "$RUNNER_TEMP/x64.apk"
       - name: Check the file
         run: |
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          { "$B/aapt2" dump badging "$RUNNER_TEMP/out/Qumrh-1.0.0.apk" | head -40; "$B/apksigner" verify --print-certs -v "$RUNNER_TEMP/out/Qumrh-1.0.0.apk"; "$B/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/out/Qumrh-1.0.0.apk" | tail -1; ls -la "$RUNNER_TEMP/out"; } 2>&1 | tee -a ../apk.log
+          { "$B/aapt2" dump badging "$RUNNER_TEMP/out/Qumrh-1.0.1.apk" | head -40; "$B/apksigner" verify --print-certs -v "$RUNNER_TEMP/out/Qumrh-1.0.1.apk"; "$B/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/out/Qumrh-1.0.1.apk" | tail -1; ls -la "$RUNNER_TEMP/out"; } 2>&1 | tee -a ../apk.log
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.0 (trial)" --notes "Trial files for Android and iPhone."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.1 (trial)" --notes "Trial files for Android and iPhone."
           gh release upload "$TAG" "$RUNNER_TEMP"/out/*.apk --clobber
       - name: Report
         if: always()
@@ -95,6 +95,49 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash tool/report.sh try "${{ job.status }}" ../try.log ../try
 
+  perf:
+    if: contains(github.event.head_commit.message, '[perf]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Room on the disk
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/powershell /usr/local/share/boost /usr/local/lib/android/sdk/ndk/26* /usr/local/lib/android/sdk/ndk/27* || true
+          sudo apt-get install -y ffmpeg >/dev/null 2>&1 || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.47.5', channel: stable, cache: true }
+      - name: Both versions, ready to measure
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          B=$(tail -1 tool/perf-before.txt)
+          git worktree add ../old "$B"; mkdir -p ../old/mobile/integration_test; cp integration_test/scroll_test.dart ../old/mobile/integration_test/
+          build() { (cd "$1"; sed -i 's|</manifest>|<application android:usesCleartextTraffic="true"/></manifest>|' android/app/src/profile/AndroidManifest.xml; flutter pub get; flutter build apk --profile --target-platform android-x64 --dart-define=QBASE=http://10.0.2.2:8799 integration_test/scroll_test.dart; cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/$2.apk"); }
+          (build ../old/mobile before; rm -rf ../old/mobile/build; build . now; ls -la "$RUNNER_TEMP"/*.apk; (cd android; ./gradlew --stop); pkill -9 java; free -g) 2>&1 | tee -a ../perf.log | tail -30
+      - name: Swipes, on a phone emulator
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 2560M
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          working-directory: mobile
+          script: bash tool/perf.sh
+      - name: Report
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash tool/report.sh perf "${{ job.status }}" ../perf.log ../perf
+
   ipa:
     if: contains(github.event.head_commit.message, '[ipa]')
     runs-on: macos-26
@@ -113,15 +156,15 @@ jobs:
           flutter build ios --release --no-codesign 2>&1 | tee -a ../ipa.log
           mkdir -p "$RUNNER_TEMP/p/Payload" "$RUNNER_TEMP/out"
           cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/p/Payload/"
-          cd "$RUNNER_TEMP/p" && zip -qry "$RUNNER_TEMP/out/Qumrh-1.0.0.ipa" Payload && ls -la "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/p" && zip -qry "$RUNNER_TEMP/out/Qumrh-1.0.1.ipa" Payload && ls -la "$RUNNER_TEMP/out"
           plutil -p Payload/Runner.app/Info.plist | tee -a "$GITHUB_WORKSPACE/ipa.log"
           ls -la Payload/Runner.app Payload/Runner.app/Frameworks | tee -a "$GITHUB_WORKSPACE/ipa.log"
           date | tee -a "$GITHUB_WORKSPACE/ipa.log"
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.0 (trial)" --notes "Trial files for Android and iPhone."
-          gh release upload "$TAG" "$RUNNER_TEMP/out/Qumrh-1.0.0.ipa" --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.1 (trial)" --notes "Trial files for Android and iPhone."
+          gh release upload "$TAG" "$RUNNER_TEMP/out/Qumrh-1.0.1.ipa" --clobber
       - name: Report
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

@@ -40,6 +40,7 @@ const community = require('./src/community');
 const voice = require('./src/voice');
 const updater = require('./src/updater');
 const phone = require('./src/phone');
+const remote = require('./src/remote');
 const move = require('./src/move'); // 1.3.9 the move to the Microsoft Store version
 // Microsoft Store build: the Store signs, installs and updates the app, so Qumrh's own updater stays off there
 const STORE = !!process.windowsStore;
@@ -793,6 +794,7 @@ async function applySettings(patch) {
   const failed = hkChanged ? registerHotkeys() : [];
   if ('clipsDir' in patch) watchClips();
   if ('phone' in patch) phone.start();
+  if ('phoneApp' in patch) { if (s.phoneApp === false) { remote.heard(null); community.signedIn() && community.api('DELETE', '/api/s/pc/' + remote.pcId()).catch(() => {}); } else { remote.fresh(); pro.ping().catch(() => {}); } }
   if ('cleanupDays' in patch || 'cleanupMinFreeGB' in patch) library.cleanup().then((n) => n && send('thumbs', true)).catch(() => {});
   if ('startWithWindows' in patch) { if (STORE) shell.openExternal('ms-settings:startupapps'); else app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] }); }
   if ('voice' in patch || 'audio' in patch) voice.start();
@@ -845,7 +847,7 @@ function ipc() {
   h('lib:discord', async (file) => { const p = await library.probe(file); const d = p.duration || 60; const height = d <= 40 ? 1080 : d <= 120 ? 720 : 480;
     const out = await library.compress(file, { targetMB: 9.5, height, encoder: recorder.ffEncoder(), out: file.replace(/\.mp4$/i, ' (Discord).mp4') }, (x) => send('progress', { kind: 'compress', p: x }));
     await library.register({ file: out, game: (library.list && (await library.list()).find((c) => c.file === file) || {}).game, source: 'compress' }); return out; });
-  h('lib:favorite', (name, v) => library.update(name, { favorite: !!v }));
+  h('lib:favorite', (name, v) => { const r = library.update(name, { favorite: !!v }); remote.changed(); return r; });
   h('lib:cols', () => library.cols());
   h('lib:colsSave', (l) => library.colsSave(l));
   h('lib:meta', (names, patch) => { library.meta(names, patch); phone.changed(); return true; });
@@ -882,6 +884,7 @@ function ipc() {
   h('lib:captions', (file, opts) => library.captions(file, opts, (p) => send('progress', { kind: 'captions', p })));
   h('lib:cleanupNow', () => library.cleanup());
   h('phone:info', () => phone.info());
+  h('remote:state', () => remote.state());
   h('phone:newLink', () => phone.newLink());
   h('lib:compress', async (file, opts) => { const out = await library.compress(file, { ...opts, encoder: recorder.ffEncoder() }, (p) => send('progress', { kind: 'compress', p })); await library.register({ file: out, game: opts.game, source: 'compress' }); return out; });
 
@@ -1283,7 +1286,7 @@ async function undoLastVoice() {
   const found = (await library.list().catch(() => [])).filter((c) => stems.some((x) => c.name.startsWith(x))).map((c) => c.file);
   for (const f of found.length ? found : u.files) { for (let i = 0; i < 6; i++) { try { await library.remove(f); n++; break; } catch { await new Promise((r) => setTimeout(r, 400)); } } }
   toast(n ? L('حُذفت اللقطة', 'Clip deleted') : L('تعذّر الحذف', 'Could not delete'), '', n ? 'ok' : 'err', false);
-  send('clips-changed');
+  send('clips-changed'); remote.changed();
 }
 voice.on('heard', (s) => send('voice-heard', s));
 voice.on('model', (s) => send('voice-model', s));
@@ -1306,6 +1309,7 @@ function watchClips() {
 }
 
 phone.init({
+  changed: () => remote.changed(),
   list: () => library.list(), status: () => recorder.status(),
   save: (sec) => saveClip(sec, 'phone'), shot: () => takeShot(), rec: () => toggleRecording(),
   replay: () => toggleBuffer(), screen: (i) => switchScreen(i),
@@ -1332,7 +1336,7 @@ app.on('second-instance', (_e, argv) => {
   if (!runCommand(argv)) createWindow();
 });
 app.on('window-all-closed', () => { /* stay in tray */ });
-app.on('will-quit', () => { require('./src/usage').stop(); phone.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
+app.on('will-quit', () => { require('./src/usage').stop(); phone.stop(); remote.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
 
 // ---- the update window: the same look as Qumrh's setup; the setup window opens in its place to finish ----
 function updateWindow(lang, u) {
@@ -1476,6 +1480,7 @@ app.whenReady().then(async () => {
     const tall = s.resolution === 'native' ? Math.max(0, ...screen.getAllDisplays().map((d) => Math.round(d.size.height * d.scaleFactor))) : Number(s.resolution) || 0;
     if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate || tall > pro.FREE.height || Number(s.fps) > pro.FREE.fps)) recorder.restart(500);
   } });
+  remote.init({ community, pro, onState: (x) => send('remote', x), log: (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} } });
   move.init(() => cloudCfg);
   // 1.4.7: someone recording above the free limits had the replay start with the free ones, then start all over ten seconds
   // later when their Pro was confirmed (and lose what it held). Their Pro is asked about first; the replay waits up to 4 s for it.

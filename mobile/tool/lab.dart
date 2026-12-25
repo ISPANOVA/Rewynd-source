@@ -57,12 +57,13 @@ Future<void> main() async {
           project: Project()
             ..parts = [Part(m(0), from: 800, to: 5200), Part(m(1), speed: 1.5), Part(m(2), from: 3000)]
             ..shape = r == 'editor2' ? 'fit' : 'orig'
-            ..labels = [Label('شوف اللي حصل 😱', y: .8), Label('ACE', y: .25, style: 2, color: 0xFFFF5B3A)]),
+            ..labels = [Label('شوف اللي حصل 😱', y: .8), Label('ACE', y: .25, style: 2, color: 0xFFFFC93C)]),
       'compose' => ComposeScreen(project: Project()..parts = [Part(m(0))], title: 'لقطة العمر #clutch'),
       _ => null
     };
     if (w != null) unawaited(push<void>(w));
-    if (r == 'comments') unawaited(openComments(feed.first));
+    if (r == 'comments') unawaited(push<void>(ReelsScreen(posts: feed, openComments: true)));
+    if (r == 'commentstall') unawaited(push<void>(ReelsScreen(posts: feed, start: feed.indexWhere((p) => p.tall), openComments: true)));
     if (r == 'create') unawaited(createStart());
     if (r == 'lang') app.set('lang', 'en');
   });
