@@ -101,12 +101,12 @@ async function signIn(provider) {
 }
 // an account with a username and a password (no Google or Discord needed)
 async function local(kind, body) {
-  const path = { register: 'register', login: 'login', verify: 'verify', resend: 'verify/resend' }[kind] || 'login';
+  const path = { register: 'register', login: 'login', verify: 'verify', resend: 'verify/resend', forgot: 'forgot', reset: 'reset' }[kind] || 'login';
   const j = await api('POST', '/api/s/' + path, body);
-  if (kind === 'resend') return j;
+  if (kind === 'resend' || kind === 'forgot') return j;
   if (j.verify) return { verify: true, handle: j.handle, email: j.email, mailError: !!j.mailError }; // the e-mail must be confirmed first
   if (!j.token) throw new Error('no token');
-  settings.save({ socialToken: j.token }); return j.me;
+  settings.save({ socialToken: j.token }); return { ...j.me, recovery: j.recovery || '' }; // the code that gets the account back if the password is lost (shown once)
 }
 function cancelSignIn() { if (signing) signing.cancelled = true; }
 async function signOut() { try { await api('POST', '/api/s/signout'); } catch {} settings.save({ socialToken: '' }); keptDrop(); return true; }

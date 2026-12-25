@@ -20,6 +20,9 @@ class Media {
   final bool sound;
   double get ratio => w / h;
 
+  /// The same video after its file moved.
+  Media at(String to) => to == path ? this : _known[to] = Media(to, ms, w, h, bytes, sound);
+
   static final Map<String, Media> _known = {};
   static Future<Media> of(String path) async {
     final k = _known[path];
@@ -49,7 +52,7 @@ class Media {
 /// A piece of a video on the timeline.
 class Part {
   Part(this.m, {this.from = 0, int? to, this.speed = 1, this.volume = 1}) : to = to ?? m.ms;
-  final Media m;
+  Media m;
   int from, to; // in the source, milliseconds
   double speed, volume;
   int get out => ((to - from) / speed).round(); // how long it plays
@@ -140,6 +143,42 @@ class Project {
   double musicVol = .6;
   int musicFrom = 0;
 
+  /// The post's words and game, kept with the edit while going back and forth.
+  String title = '', game = '';
+
+  J toJson(String Function(String) f) => {
+        'parts': [for (final p in parts) {'f': f(p.m.path), 'ms': p.m.ms, 'w': p.m.w, 'h': p.m.h, 'b': p.m.bytes, 's': p.m.sound, 'a': p.from, 'z': p.to, 'x': p.speed, 'v': p.volume}],
+        'labels': [for (final l in labels) {'t': l.text, 'x': l.x, 'y': l.y, 's': l.size, 'c': l.color, 'k': l.style, 'a': l.from, 'z': l.to}],
+        'shape': shape, 'pan': pan, 'look': look, 'lookPower': lookPower, 'join': join, 'musicVol': musicVol, 'musicFrom': musicFrom, 'musicName': musicName, 'title': title, 'game': game,
+        'music': music.isEmpty ? '' : f(music),
+      };
+
+  static Project fromJson(J j, String Function(String) f) {
+    double d(Object? v, double or) => v is num ? v.toDouble() : or;
+    int n(Object? v, int or) => v is num ? v.toInt() : or;
+    final p = Project()
+      ..shape = '${j['shape'] ?? 'orig'}'
+      ..pan = d(j['pan'], .5)
+      ..look = '${j['look'] ?? 'none'}'
+      ..lookPower = d(j['lookPower'], 1)
+      ..join = '${j['join'] ?? 'none'}'
+      ..musicVol = d(j['musicVol'], .6)
+      ..musicFrom = n(j['musicFrom'], 0)
+      ..musicName = '${j['musicName'] ?? ''}'
+      ..music = '${j['music'] ?? ''}'.isEmpty ? '' : f('${j['music']}')
+      ..title = '${j['title'] ?? ''}'
+      ..game = '${j['game'] ?? ''}';
+    for (final x in (j['parts'] as List? ?? []).cast<Map>()) {
+      final path = f('${x['f']}');
+      final m = Media._known[path] ??= Media(path, n(x['ms'], 1), d(x['w'], 16), d(x['h'], 9), n(x['b'], 0), x['s'] != false);
+      p.parts.add(Part(m, from: n(x['a'], 0), to: n(x['z'], m.ms), speed: d(x['x'], 1), volume: d(x['v'], 1)));
+    }
+    for (final x in (j['labels'] as List? ?? []).cast<Map>()) {
+      p.labels.add(Label('${x['t']}', x: d(x['x'], .5), y: d(x['y'], .5), size: d(x['s'], .075), color: n(x['c'], 0xFFFFFFFF), style: n(x['k'], 1), from: n(x['a'], 0), to: n(x['z'], -1)));
+    }
+    return p;
+  }
+
   int get ms => parts.fold(0, (a, p) => a + p.out);
   bool get many => {for (final p in parts) p.m.path}.length > 1;
   Size get base => Size(parts.first.m.w, parts.first.m.h);
@@ -156,7 +195,9 @@ class Project {
     ..music = music
     ..musicName = musicName
     ..musicVol = musicVol
-    ..musicFrom = musicFrom;
+    ..musicFrom = musicFrom
+    ..title = title
+    ..game = game;
 
   bool get plain => parts.length == 1 && parts.first.speed == 1 && parts.first.volume == 1 && labels.isEmpty && shape == 'orig' && look == 'none' && music.isEmpty && parts.first.from == 0 && parts.first.to == parts.first.m.ms;
 }

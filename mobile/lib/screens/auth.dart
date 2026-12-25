@@ -1,16 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
-
+import '../core/phone.dart';
 import '../ui/kit.dart';
 import '../ui/rich.dart' show openUrl;
 import '../ui/stage.dart';
@@ -65,6 +68,44 @@ Future<J?> googleInside() async {
   return Api.post('/api/s/google', {'idToken': note});
 }
 
+/// The iPhone's own Apple sheet. Null = closed by the player. With an account open, it links Apple to that account.
+Future<J?> appleInside() async {
+  final nonce = Api.randomState();
+  final AuthorizationCredentialAppleID c;
+  try {
+    c = await SignInWithApple.getAppleIDCredential(scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName], nonce: '${sha256.convert(utf8.encode(nonce))}');
+  } on SignInWithAppleAuthorizationException catch (e) {
+    if (e.code == AuthorizationErrorCode.canceled) return null;
+    throw ApiError('apple refused', 401);
+  }
+  return Api.post('/api/s/apple', {'idToken': c.identityToken, 'nonce': nonce, 'code': c.authorizationCode, 'name': [c.givenName, c.familyName].whereType<String>().join(' ')});
+}
+
+/// The code that gets an account back when the password is lost. It is shown once.
+Future<void> recoverySheet(String code) => sheet<void>((c) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.key_rounded, size: 44, color: C.a),
+      const SizedBox(height: 10),
+      Text(L('احتفظ بكود الاسترجاع', 'Keep your recovery code'), textAlign: TextAlign.center, style: ts(20, w: 700)),
+      const SizedBox(height: 6),
+      Text(L('إذا نسيت كلمة المرور فهذا الكود يعيد إليك حسابك. احفظه في مكان آمن، فلن يظهر مرة أخرى.', 'If you forget your password, this code gets your account back. Keep it somewhere safe; it won’t be shown again.'), textAlign: TextAlign.center, style: ts(14, c: C.text2, h: 1.6)),
+      const SizedBox(height: 16),
+      Tap(
+          onTap: () => copy(code),
+          child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 10),
+              decoration: BoxDecoration(color: C.a.withValues(alpha: .1), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.a.withValues(alpha: .4))),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(code, textDirection: TextDirection.ltr, style: ts(26, w: 800, c: C.a).copyWith(letterSpacing: 2))))),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: Btn(L('نسخ', 'Copy'), wide: true, kind: 1, icon: Icons.copy_rounded, onTap: () => copy(code))),
+        const SizedBox(width: 10),
+        Expanded(child: Btn(L('حفظته', 'I saved it'), wide: true, onTap: () => Navigator.pop(c))),
+      ]),
+    ])));
+
 /// The way in, the same as on the PC: the logo waits in the dark; pull its two arrows back and let go, time rewinds like a tape and
 /// the card plays into place. Pulling again changes between signing in and a new account. From inside the app the card is already there.
 class SignInScreen extends StatefulWidget {
@@ -80,6 +121,12 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   bool _new = false, _busy = false, _show = false, _mail = true, _goog = true, _discord = true, _agree = false;
   String _wait = '', _err = '';
   J? _verify;
+  bool _lost = false; // the card for a forgotten password
+  bool get _deep => _verify != null || _lost;
+  void _up() => _change(() {
+        _verify = null;
+        _lost = false;
+      });
   Timer? _tick;
   int _left = 0;
   final _h = TextEditingController(), _p = TextEditingController(), _e = TextEditingController(), _n = TextEditingController(), _c = TextEditingController();
@@ -202,7 +249,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   }
 
   /// Signed in: the card leaves, the logo comes back to the middle and says hello, and it opens into the app.
-  Future<void> _done(String token) async {
+  Future<void> _done(String token, {String recovery = ''}) async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (_sc.hasClients && _sc.offset > 0) unawaited(_sc.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
     await app.keepToken(token);
@@ -211,6 +258,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
     app.enter();
     navKey.currentState?.popUntil((r) => r.isFirst);
     if (app.calm) toast(L('أهلًا ${app.me?.name ?? ''}', 'Welcome ${app.me?.name ?? ''}'));
+    if (recovery.isNotEmpty) unawaited(Future<void>.delayed(Duration(milliseconds: app.calm ? 500 : 2600), () => recoverySheet(recovery)));
   }
 
   Future<void> _go(Future<J> Function() f) async {
@@ -226,7 +274,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         _countdown(55);
         if (r['mailError'] == true) _err = friendly(ApiError('mail', 502));
       } else if (r['token'] != null) {
-        await _done('${r['token']}');
+        await _done('${r['token']}', recovery: '${r['recovery'] ?? ''}');
         return;
       }
     } catch (e) {
@@ -255,6 +303,11 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
     String? t;
     try {
       var page = true;
+      if (k == 'apple') {
+        final r = await appleInside();
+        page = false;
+        if (r != null) t = '${r['token']}';
+      }
       if (k == 'google' && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         try {
           final r = await googleInside();
@@ -299,9 +352,9 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   Widget build(BuildContext context) {
     final box = MediaQuery.sizeOf(context), pad = MediaQuery.viewPaddingOf(context), topY = pad.top + 100;
     return PopScope(
-        canPop: _verify == null,
+        canPop: !_deep,
         onPopInvokedWithResult: (done, _) {
-          if (!done) _change(() => _verify = null);
+          if (!done) _up();
         },
         child: Scaffold(
             backgroundColor: C.bg,
@@ -325,7 +378,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
                         child: SingleChildScrollView(
                             controller: _sc,
                             padding: EdgeInsets.fromLTRB(20, topY + 74, 20, 24 + pad.bottom),
-                            child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: AutofillGroup(child: _verify == null ? _form() : _code())))))),
+                            child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: AutofillGroup(child: _verify != null ? _code() : _lost ? _reset() : _form())))))),
               // the logo
               AnimatedBuilder(
                   animation: _stage,
@@ -410,9 +463,9 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
               PositionedDirectional(
                   top: pad.top + 6,
                   start: 8,
-                  child: widget.root && _verify == null
+                  child: widget.root && !_deep
                       ? const SizedBox.shrink()
-                      : RoundBtn(_verify == null ? Icons.close_rounded : Icons.arrow_back_rounded, size: 46, tip: L('رجوع', 'Back'), onTap: () => _verify != null ? _change(() => _verify = null) : Navigator.pop(context))),
+                      : RoundBtn(!_deep ? Icons.close_rounded : Icons.arrow_back_rounded, size: 46, tip: L('رجوع', 'Back'), onTap: () => _deep ? _up() : Navigator.pop(context))),
               PositionedDirectional(top: pad.top + 10, end: 12, child: Btn(app.ar ? 'English' : 'العربية', small: true, kind: 1, onTap: () => app.set('lang', app.ar ? 'en' : 'ar'))),
               if (widget.root)
                 Positioned(
@@ -436,8 +489,9 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         Text(_new ? L('أنشئ حسابك في Qumrh', 'Create your Qumrh account') : L('سجّل الدخول إلى Qumrh', 'Sign in to Qumrh'), textAlign: TextAlign.center, style: ts(22, w: 700)),
         Padding(padding: const EdgeInsets.only(top: 6, bottom: 18), child: Text(L('الحساب نفسه الذي تستخدمه في برنامج الكمبيوتر.', 'The same account you use on your PC.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2))),
         if (_goog) _prov('google', 'Google', Colors.white, const Color(0xFF1F1F1F), Icons.g_mobiledata_rounded),
+        if (_apple) _prov('apple', 'Apple', Colors.white, Colors.black, Icons.apple),
         if (_discord) _prov('discord', 'Discord', const Color(0xFF5865F2), Colors.white, Icons.discord),
-        if (_goog || _discord)
+        if (_goog || _discord || _apple)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [const Expanded(child: Divider(color: C.line2)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(L('أو', 'or'), style: ts(13, c: C.mute))), const Expanded(child: Divider(color: C.line2))])),
@@ -474,7 +528,9 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err, textAlign: TextAlign.center, style: ts(13.5, w: 500, c: C.bad))),
         const SizedBox(height: 16),
         Btn(_new ? L('إنشاء الحساب', 'Create account') : L('دخول', 'Sign in'), wide: true, busy: _busy, onTap: _new && !_agree ? null : _submit),
+        if (!_new) TextButton(onPressed: () => _change(() => _lost = true), child: Text(L('نسيت كلمة المرور؟', 'Forgot your password?'), style: ts(13.5, w: 600, c: C.a))),
         const SizedBox(height: 6),
+        if (!_new) Text(L('بالمتابعة فأنت توافق على الشروط وسياسة الخصوصية.', 'By continuing you accept the Terms and the Privacy Policy.'), textAlign: TextAlign.center, style: ts(11.5, c: C.mute, h: 1.5)),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           TextButton(onPressed: () => openUrl(site('/terms')), child: Text(L('الشروط', 'Terms'), style: ts(12.5, c: C.mute))),
           TextButton(onPressed: () => openUrl(site('/privacy')), child: Text(L('الخصوصية', 'Privacy'), style: ts(12.5, c: C.mute))),
@@ -488,6 +544,40 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         ? Api.post('/api/s/register', {'handle': _h.text.trim().toLowerCase(), 'password': _p.text, 'name': _n.text.trim(), if (_mail) 'email': _e.text.trim()})
         : Api.post('/api/s/login', {'handle': _h.text.trim(), 'password': _p.text})));
   }
+
+  bool get _apple => phone.apple && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// A forgotten password: the username, the recovery code (or the one sent by e-mail) and a new password.
+  Widget _reset() => _card([
+        Text(L('كلمة مرور جديدة', 'A new password'), textAlign: TextAlign.center, style: ts(22, w: 700)),
+        Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 18),
+            child: Text(_mail ? L('اكتب كود الاسترجاع الذي ظهر لك عند إنشاء الحساب، أو اطلب كودًا على بريدك.', 'Type the recovery code you got when you made the account, or ask for a code by e-mail.') : L('اكتب كود الاسترجاع الذي ظهر لك عند إنشاء الحساب.', 'Type the recovery code you got when you made the account.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
+        TextField(controller: _h, autocorrect: false, enableSuggestions: false, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('اسم المستخدم', 'Username'))),
+        const SizedBox(height: 10),
+        TextField(controller: _c, autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters, maxLength: 20, buildCounter: _noCount, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('كود الاسترجاع', 'Recovery code'))),
+        const SizedBox(height: 10),
+        TextField(controller: _p, obscureText: !_show, textDirection: TextDirection.ltr, autofillHints: const [AutofillHints.newPassword], decoration: InputDecoration(hintText: L('كلمة المرور الجديدة (8 أحرف على الأقل)', 'New password (at least 8 characters)'), suffixIcon: IconButton(tooltip: L('إظهار', 'Show'), icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: C.mute, size: 21), onPressed: () => setState(() => _show = !_show)))),
+        if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err, textAlign: TextAlign.center, style: ts(13.5, w: 500, c: C.bad))),
+        const SizedBox(height: 16),
+        Btn(L('حفظ والدخول', 'Save and sign in'), wide: true, busy: _busy, onTap: () {
+          if (_busy) return;
+          if (_h.text.trim().isEmpty || _c.text.trim().isEmpty || _p.text.length < 8) return setState(() => _err = _p.text.length < 8 && _c.text.trim().isNotEmpty ? friendly(ApiError('password', 400)) : L('اكتب اسم المستخدم والكود وكلمة المرور الجديدة.', 'Type the username, the code and the new password.'));
+          unawaited(_go(() => Api.post('/api/s/reset', {'handle': _h.text.trim(), 'code': _c.text.trim(), 'password': _p.text})));
+        }),
+        if (_mail)
+          TextButton(
+              onPressed: _left > 0
+                  ? null
+                  : () async {
+                      if (_h.text.trim().isEmpty) return setState(() => _err = L('اكتب اسم المستخدم أولًا.', 'Type your username first.'));
+                      if (await attempt(() => Api.post('/api/s/forgot', {'handle': _h.text.trim()}), ok: L('إن كان للحساب بريد مسجّل فسيصل الكود خلال دقيقة', 'If the account has an e-mail, the code arrives within a minute'))) _countdown(55);
+                    },
+              child: Text(_left > 0 ? L('إرسال كود جديد بعد $_left ث', 'Send a new code in $_left s') : L('أرسل كودًا إلى بريدي', 'Send a code to my e-mail'), style: ts(14, w: 600, c: _left > 0 ? C.mute : C.a))),
+        Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 4),
+            child: Text(L('ليس معك الكود؟ ارجع وادخل بحساب Google أو Discord إن كان مربوطًا، ثم غيّر كلمة المرور من الإعدادات. وإلا فراسلنا على support@qumrh.com', 'No code? Go back and sign in with Google or Discord if they are linked, then change the password in the settings. Otherwise write to support@qumrh.com'), textAlign: TextAlign.center, style: ts(12.5, c: C.mute, h: 1.7))),
+      ]);
 
   Widget _code() => _card([
         const Icon(Icons.mark_email_read_rounded, size: 46, color: C.a),

@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- a post the player asked for goes on uploading after the app is closed (Android 14 and newer) -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
 
     <application
@@ -36,8 +38,8 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="qumrh"/>
             </intent-filter>
-            <!-- links to the website: the phone offers Qumrh -->
-            <intent-filter>
+            <!-- links to the website open here at once: qumrh.com/.well-known/assetlinks.json says this app is ours -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
@@ -46,6 +48,8 @@
                 <data android:pathPrefix="/p/"/>
                 <data android:pathPrefix="/u/"/>
                 <data android:pathPrefix="/@"/>
+                <data android:pathPrefix="/i/"/>
+                <data android:pathPrefix="/t/"/>
             </intent-filter>
             <!-- "Share" in another app: videos open in the editor -->
             <intent-filter android:label="Qumrh">
@@ -67,6 +71,10 @@
                 <data android:scheme="qumrh-auth"/>
             </intent-filter>
         </activity>
+        <!-- a notice that arrives while the app is closed is drawn by the phone itself -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_note"/>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="team"/>
+        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true"/>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

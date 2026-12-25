@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../screens/auth.dart' show needAccount;
 import '../screens/post_screen.dart';
 import '../screens/profile.dart';
 import '../screens/lists.dart';
+import '../screens/settings.dart' show useInvite;
 import 'kit.dart';
 import 'theme.dart';
 
@@ -27,6 +31,12 @@ bool openInside(Uri u) {
     }
     if (s[0] == 'u' && s.length > 1) {
       push<void>(ProfileScreen(handle: s[1]));
+      return true;
+    }
+    if (s[0] == 'i' && s.length > 1 && RegExp(r'^[A-Za-z0-9]{4,12}$').hasMatch(s[1])) {
+      // a friend's invite: kept until there is an account to use it with
+      unawaited(app.prefs.setString('invite', s[1].toUpperCase()));
+      if (needAccount()) unawaited(useInvite());
       return true;
     }
     if (s[0].startsWith('@')) {

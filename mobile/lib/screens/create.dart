@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/app_state.dart';
+import '../core/drafts.dart';
 import '../core/edit.dart';
 import '../core/models.dart';
 import '../ui/kit.dart';
@@ -32,6 +33,13 @@ class NewClipScreen extends StatelessWidget {
             Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: Center(child: Btn(L('فيديو من الهاتف', 'Phone video'), small: true, kind: 1, icon: Icons.photo_library_rounded, onTap: _video))),
           ]),
       body: SafeArea(top: false, child: MyClips(head: Text(L('اختر مقطعًا', 'Pick a clip'), style: ts(18, w: 700)), onPick: (c) => postClip(c, replyTo: replyTo))));
+}
+
+/// A draft picked up again where it was left.
+Future<void> openDraft(Draft d) async {
+  Project? p;
+  await attempt(() async => p = await drafts.open(d.id));
+  if (p != null) await push<void>(EditorScreen(project: p!, draft: d.id));
 }
 
 Future<void> openEditor(List<String> files, {Post? replyTo, String title = '', String game = ''}) async {

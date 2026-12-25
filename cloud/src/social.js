@@ -558,7 +558,9 @@ async function who(env, req) {
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
   if (!t || t.length > 200) return null;
   const th = await tokHash(t);
-  const s = await env.DB.prepare('SELECT s.uid, s.token FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token IN (?, ?) AND COALESCE(u.banned, 0) = 0').bind(th, t).first();
+  const s = await env.DB.prepare('SELECT s.uid, s.token, s.via, s.created FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token IN (?, ?) AND COALESCE(u.banned, 0) = 0').bind(th, t).first();
+  // a key for sending one clip while the app is closed (the phone keeps it on disk until then): good for that only, for two days
+  if (s && s.via === 'up' && (now() - Number(s.created) > 2 * 864e5 || !(req.method === 'POST' && /\/api\/s\/posts(\?|$)/.test(req.url)) && !(req.method === 'PUT' && /\/api\/s\/cloud\/[A-Za-z0-9]+\/part\/\d+$/.test(req.url)))) return null;
   if (s && s.token === t) await env.DB.prepare('UPDATE sessions SET token = ? WHERE token = ?').bind(th, t).run().catch(() => {});
   if (s) seen(env, s.uid);
   return s ? s.uid : null;
@@ -1393,6 +1395,12 @@ async function route(req, env, url, ctx) {
     return J({ ok: true, on: pushOn(env) });
   }
   if (p === '/api/s/push' && M === 'DELETE') { if (!uid) return need(); await env.DB.prepare('DELETE FROM push WHERE token = ? AND uid = ?').bind(String(url.searchParams.get('token') || ''), uid).run(); return J({ ok: true }); }
+  if (p === '/api/s/upkey' && M === 'POST') {
+    if (!uid) return need();
+    const t = rnd(40);
+    await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE uid = ? AND via = 'up' AND created < ?").bind(uid, now() - 2 * 864e5), env.DB.prepare("INSERT INTO sessions (token, uid, created, via) VALUES (?, ?, ?, 'up')").bind(await tokHash(t), uid, now())]);
+    return J({ key: t });
+  }
   // the cover goes up first, so a post sent while the app is closed already has it
   if (p === '/api/s/cover' && M === 'PUT') {
     if (!uid) return need(); if (!env.CLIPS) return J({ error: 'storage off' }, 503);

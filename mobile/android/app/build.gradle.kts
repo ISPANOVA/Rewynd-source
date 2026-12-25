@@ -23,8 +23,8 @@ android {
         versionName = flutter.versionName
     }
 
-    // The trial key: it only signs copies for testing (it is not the key for Google Play). With the real key in
-    // QUMRH_KEYSTORE / QUMRH_KEY_PASS the same build is signed for the store.
+    // The trial key: it only signs copies for testing (it is not the key for Google Play). With the real one,
+    // upload.p12 (QUMRH_STORE=1) the same build is signed for the store.
     signingConfigs {
         create("trial") {
             storeFile = file("trial.jks")
@@ -32,12 +32,15 @@ android {
             keyAlias = "trial"
             keyPassword = "qumrh-trial"
         }
-        System.getenv("QUMRH_KEYSTORE")?.let { path ->
+        // for Google Play: QUMRH_STORE=1 signs with the upload key beside this file
+        if (System.getenv("QUMRH_STORE") == "1") {
+            val pass = java.util.Properties().apply { file("upload.properties").inputStream().use { load(it) } }.getProperty("storePassword")
             create("store") {
-                storeFile = file(path)
-                storePassword = System.getenv("QUMRH_KEY_PASS")
-                keyAlias = System.getenv("QUMRH_KEY_ALIAS") ?: "upload"
-                keyPassword = System.getenv("QUMRH_KEY_PASS")
+                storeFile = file("upload.p12")
+                storeType = "PKCS12"
+                storePassword = pass
+                keyAlias = "upload"
+                keyPassword = pass
             }
         }
     }

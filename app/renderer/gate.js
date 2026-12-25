@@ -72,6 +72,7 @@ function showGate(redraw) {
 function gateCard(g) {
   const card = $('.gt-card', g); if (!card) return;
   if (GT.verify) return gateVerify(g, card);
+  if (GT.forgot) return gateForgot(g, card);
   const reg = GT.tab === 'up';
   if (GT.mailOn === undefined) { GT.mailOn = null; call('cm:api', 'GET', '/api/s/mailon').then((r) => { GT.mailOn = !!r.on; if (GT.tab === 'up' && GT.mailOn && !$('#gt-mail', g)) gateCard(g); }).catch(() => { GT.mailOn = false; }); }
   card.innerHTML = `
@@ -90,10 +91,12 @@ function gateCard(g) {
         ${reg ? `<em class="gt-hint">${t('g_pass_d')}</em>` : ''}
         <p class="gt-err" id="gt-err"></p>
         <button class="btn brass gt-go" id="gt-go" type="submit">${t(reg ? 'g_go_up' : 'g_go_in')}</button>
+        ${reg ? '' : `<button type="button" class="gt-link" id="gt-forgot">${t('g_pw_forgot')}</button>`}
       </form>
       <p class="cm-agree gt-agree">${t('cm_agree').replace('{t}', `<a data-url="/terms">${t('cm_terms')}</a>`).replace('{p}', `<a data-url="/privacy">${t('cm_privacy')}</a>`)}</p>`;
   [...card.children].forEach((el, i) => el.style.setProperty('--i', i)); // the pieces come in one after another, top to bottom
   cmSsoButtons($('#gt-sso', card), gateDone);
+  if ($('#gt-forgot', card)) $('#gt-forgot', card).onclick = () => { GT.forgot = { handle: $('#gt-user', card).value.trim() }; gateSwapTo(g, () => gateCard(g)); };
   $$('[data-tab]', card).forEach((b) => (b.onclick = () => { if (GT.tab !== b.dataset.tab) gateSwap(g, b.dataset.tab); }));
   $('#gt-eye', card).onclick = () => { const p = $('#gt-pass', card); p.type = p.type === 'password' ? 'text' : 'password'; };
   $$('[data-url]', card).forEach((x) => (x.onclick = async () => call('sys:open', (await call('cm:cloud')) + x.dataset.url + '?lang=' + S.settings.language)));
@@ -113,7 +116,7 @@ function gateCard(g) {
       const r = await call('cm:local', reg ? 'register' : 'login', reg ? { handle, password, email, name: $('#gt-name', card).value.trim() } : { handle, password });
       if (r && r.verify) { GT.verify = { handle: r.handle || handle, email: r.email, sentAt: Date.now(), mailError: r.mailError }; GT.busy = false; return gateSwapTo(g, () => gateCard(g)); }
       CM.me = r;
-      await gateDone(true);
+      await gateDone(true); recoveryShow(r && r.recovery);
     } catch (x) { err.textContent = gateErr(x); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
     finally { GT.busy = false; go.disabled = false; go.classList.remove('wait'); }
   };
@@ -156,11 +159,55 @@ function gateVerify(g, card) {
   $('#gt-vf', card).onsubmit = async (e) => {
     e.preventDefault(); if (GT.busy) return; const c = code(); if (c.length !== 6) { err.textContent = t('g_e_code'); return; }
     const go = $('#gt-go', card); GT.busy = true; go.disabled = true; go.classList.add('wait'); err.textContent = '';
-    try { CM.me = await call('cm:local', 'verify', { handle: v.handle, code: c }); GT.verify = null; await gateDone(true); }
+    try { CM.me = await call('cm:local', 'verify', { handle: v.handle, code: c }); GT.verify = null; const rc = CM.me && CM.me.recovery; await gateDone(true); recoveryShow(rc); }
     catch (x) { err.textContent = gateErr(x); boxes.forEach((b) => (b.value = '')); boxes[0].focus(); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
     finally { GT.busy = false; go.disabled = false; go.classList.remove('wait'); }
   };
 }
+/** A lost password: the username, the recovery code (or the one sent by e-mail) and a new password. */
+function gateForgot(g, card) {
+  card.innerHTML = `
+    <h1>${t('g_f_h')}</h1>
+    <p class="gt-sub">${t('g_f_sub')}${GT.mailOn ? ' ' + t('g_f_mail') : ''}</p>
+    <form class="gt-form" id="gt-ff" autocomplete="off">
+      <label><span>${t('g_user')}</span><input id="gf-u" maxlength="60" dir="ltr" spellcheck="false" value="${esc(GT.forgot.handle || '')}"></label>
+      <label><span>${t('g_f_code')}</span><input id="gf-c" maxlength="20" dir="ltr" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>
+      <label><span>${t('g_pw_new')}</span><input id="gf-p" type="password" maxlength="128" dir="ltr"></label>
+      <em class="gt-hint">${t('g_pass_d')}</em>
+      <p class="gt-err" id="gt-err"></p>
+      <button class="btn brass gt-go" id="gt-go" type="submit">${t('g_f_go')}</button>
+      <div class="gt-vrow">${GT.mailOn ? `<button type="button" class="gt-link" id="gf-send">${t('g_f_send')}</button>` : '<span></span>'}<button type="button" class="gt-link" id="gf-back">${t('g_back')}</button></div>
+      <em class="gt-hint">${t('g_f_help')}</em>
+    </form>`;
+  [...card.children].forEach((el, i) => el.style.setProperty('--i', i));
+  const err = $('#gt-err', card);
+  $('#gf-back', card).onclick = () => { GT.forgot = null; gateSwapTo(g, () => gateCard(g)); };
+  if ($('#gf-send', card)) $('#gf-send', card).onclick = async (e) => {
+    const handle = $('#gf-u', card).value.trim().replace(/^@/, ''); if (!handle) { err.textContent = t('g_e_fill'); return; }
+    e.target.disabled = true; err.textContent = '';
+    try { await call('cm:local', 'forgot', { handle }); flash(t('g_f_sent'), 5000); } catch (x) { err.textContent = gateErr(x); } finally { setTimeout(() => { e.target.disabled = false; }, 20000); }
+  };
+  $('#gt-ff', card).onsubmit = async (e) => {
+    e.preventDefault(); if (GT.busy) return;
+    const handle = $('#gf-u', card).value.trim().replace(/^@/, ''), code = $('#gf-c', card).value.trim(), password = $('#gf-p', card).value, go = $('#gt-go', card);
+    if (!handle || !code || !password) { err.textContent = t('g_e_fill'); return; }
+    if (password.length < 8) { err.textContent = t('g_e_pass'); return; }
+    GT.busy = true; go.disabled = true; go.classList.add('wait'); err.textContent = '';
+    try { CM.me = await call('cm:local', 'reset', { handle, code, password }); const rc = CM.me.recovery; GT.forgot = null; await gateDone(true); recoveryShow(rc); }
+    catch (x) { err.textContent = /^code/.test(x.message) ? t('g_f_bad') : gateErr(x); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    finally { GT.busy = false; go.disabled = false; go.classList.remove('wait'); }
+  };
+}
+/** The code that gets an account back, shown once: after making the account, a new password, or asking for a new one. */
+function recoveryShow(code) {
+  if (!code) return;
+  const m = modal(`<h3>${t('g_r_h')}</h3><p class="hint">${t('g_r_d')}</p><div class="rc-code num" dir="ltr">${esc(code)}</div>
+    <div class="row" style="margin-top:16px"><button class="btn ghost" id="rc-cp">${t('g_r_copy')}</button><span class="grow"></span><button class="btn brass" id="rc-ok">${t('g_r_ok')}</button></div>`, { small: true, locked: true });
+  Object.assign(m.el.parentElement.style, { zIndex: 260, webkitAppRegion: 'no-drag' }); // over the first setup of a new account
+  $('#rc-cp', m.el).onclick = () => { call('share:copyText', code); flash(t('copied')); };
+  $('#rc-ok', m.el).onclick = m.close;
+}
+
 /** The same tape glitch as switching tabs, around any change of the card's content. */
 function gateSwapTo(g, draw) {
   const card = $('.gt-card', g); if (!card) return draw();

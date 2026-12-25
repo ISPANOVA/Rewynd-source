@@ -1381,6 +1381,7 @@ async function renderSettings() {
     <div class="card ph2-card"><h2>${t('s_phone')}</h2>
       <h3 style="margin:4px 0 6px">${LL('تطبيق Qumrh للهاتف', 'The Qumrh phone app')}</h3>
       ${setting(LL('اعرض مكتبة هذا الكمبيوتر في التطبيق', 'Show this PC’s library in the app'), LL('بعد أن تربط الكمبيوتر من التطبيق، تظهر قائمة لقطاتك وصورها على هاتفك. لا يُرسل الفيديو نفسه إلا عندما تفتحه من الهاتف.', 'Once you connect the PC from the app, your clips and their pictures show on your phone. A video itself is sent only when you open it there.'), sw('ph-app', s.phoneApp !== false))}
+      ${setting(LL('التحكم من التطبيق', 'Control from the app'), LL('احفظ لقطة أو ابدأ التسجيل وأوقفه من هاتفك وأنت تلعب، من أي مكان.', 'Save a clip, or start and stop recording, from your phone while you play, wherever you are.'), sw('ph-app-ctl', s.phoneCtl !== false))}
       <div class="ph2-st" id="ph-app-st" style="margin:2px 0 8px"></div>
       <h3 style="margin:18px 0 6px">${LL('من متصفح الهاتف، على نفس الواي فاي', 'From the phone’s browser, on the same Wi-Fi')}</h3>
       <div class="ph2-hero ${s.phone && s.phone.enabled ? 'on' : ''}">${setting(t('s_phone_on'), t('ph_sub'), sw('ph-on', s.phone && s.phone.enabled))}</div>
@@ -1507,6 +1508,7 @@ async function renderSettings() {
     el.innerHTML = `<i></i>${!r || !r.enabled ? LL('متوقف على هذا الكمبيوتر', 'Off on this PC') : r.on ? LL('مربوط بهاتفك', 'Connected to your phone') : LL('لم يُربط بعد: افتح «مكتبتي» في تطبيق الهاتف واضغط «ربط الكمبيوتر»', 'Not connected yet: open Library in the phone app and tap “Connect my PC”')}`;
   };
   $('#ph-app').onchange = async (e) => { await saveSettings({ phoneApp: e.target.checked }); setTimeout(showApp, 1500); };
+  $('#ph-app-ctl').onchange = (e) => saveSettings({ phoneCtl: e.target.checked });
   S.showApp = showApp; showApp(); if (!S.remoteOn) { S.remoteOn = true; window.smrh.on('remote', () => S.showApp && S.showApp()); }
   $('#ph-on').onchange = async (e) => { await saveSettings({ phone: { ...S.settings.phone, enabled: e.target.checked } }); setTimeout(showPhone, 400); };
   $('#ph-ctl').onchange = (e) => saveSettings({ phone: { ...S.settings.phone, control: e.target.checked } });

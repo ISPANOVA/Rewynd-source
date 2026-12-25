@@ -11,6 +11,7 @@ const settings = require('./settings');
 const library = require('./library');
 const share = require('./share');
 
+let ctl = null, hot = false; // 1.4.11 the phone as a remote: what it may ask for, and whether its remote page is open right now
 let community = null, pro = null, log = () => {}, onState = () => {};
 let st = { on: false, live: false, sent: 0 }, dirty = true, syncing = false, working = false, fast = null, wantAt = 0, dead = false;
 
@@ -23,15 +24,19 @@ const keyOf = (name) => crypto.createHash('sha1').update(name).digest('hex').sli
 const enabled = () => settings.load().phoneApp !== false;
 const who = () => crypto.createHash('sha1').update(community.token() || '').digest('hex').slice(0, 12);
 
-function init(o) { community = o.community; pro = o.pro; log = o.log || log; onState = o.onState || onState; }
+function init(o) { community = o.community; pro = o.pro; log = o.log || log; onState = o.onState || onState; ctl = o.ctl || null; }
 /** Added to the regular check, so the server knows which PC is asking. */
-const query = () => (enabled() ? `?pc=${id()}` : '');
+const mayCtl = () => !!ctl && settings.load().phoneCtl !== false;
+const query = () => { if (!enabled()) return ''; let s = ''; if (hot && mayCtl()) try { s = '&st=' + encodeURIComponent(JSON.stringify(ctl.state())); } catch {} return `?pc=${id()}${s}`; };
 /** Something in the library changed: the list goes up again, a little later (several changes at once = one list). */
-function changed() { dirty = true; wantAt = Date.now() + 15e3; if (st.on) later(16e3); }
+function changed(now) { dirty = true; const w = now ? 1500 : 15e3; wantAt = Date.now() + w; if (st.on) later(w + 100); } // now = a clip was just saved: the phone is told at once
 let laterT = null; const later = (ms) => { clearTimeout(laterT); laterT = setTimeout(() => sync().catch(() => {}), ms); };
 
 /** The server's answer to the check. */
 function heard(pc) {
+  const wasHot = hot; hot = !!(pc && pc.on && pc.hot && enabled());
+  if (hot && pc.cmds && pc.cmds.length) for (const c of pc.cmds) order(c);
+  if (hot && !wasHot) setTimeout(() => pro.ping().catch(() => {}), 50); // the page was just opened: say at once how things are
   if (!pc || !enabled()) { if (st.on) { st = { ...st, on: false, live: false }; onState(st); } return pace(); }
   const m = load(), was = st.on;
   st = { ...st, on: !!pc.on, live: !!pc.on && !!pc.live };
@@ -45,10 +50,21 @@ function heard(pc) {
   if (was !== st.on) onState(st);
   pace();
 }
-// while the phone is looking at the library the check runs every 4 seconds, so a clip opens quickly; else only the usual one
+// while the phone is looking at the library the check runs every 4 seconds, so a clip opens quickly; while its remote is open, every
+// second and a half; connected but not looking, every 15; else only the usual one
+let every = 0, asking = false;
 function pace() {
-  if (st.live && !fast) fast = setInterval(() => pro.ping().catch(() => {}), 4000);
-  else if (!st.live && fast) { clearInterval(fast); fast = null; }
+  const want = hot ? 1500 : st.live ? 4000 : st.on ? 15e3 : 0;
+  if (want === every) return; every = want; clearInterval(fast); fast = null;
+  if (want) fast = setInterval(() => { if (asking) return; asking = true; pro.ping().catch(() => {}).finally(() => { asking = false; }); }, want);
+}
+/** One order from the phone. It is refused, not queued, when the player switched the remote off here. */
+async function order(c) {
+  const say = (b) => community.api('POST', `/api/s/pc/cmd/${c.id}`, b).catch(() => {});
+  if (!mayCtl()) return say({ ok: false, err: 'off' });
+  try { const r = await ctl.run(c.act, Number(c.sec) || 0, Math.max(0, Math.min(30e3, Number(c.ago) || 0))); await say(r === false ? { ok: false, err: 'none' } : { ok: true }); }
+  catch (e) { log('phone remote: ' + (e && e.message)); await say({ ok: false, err: 'error' }); }
+  pro.ping().catch(() => {});
 }
 
 const AUTO = /^(.*?) ?\d{4}-\d\d-\d\d[ _]\d\d-\d\d-\d\d( \(\d+m?\d*s?\))?( \(\d+\))?$/;

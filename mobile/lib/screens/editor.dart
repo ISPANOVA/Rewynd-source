@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/drafts.dart';
 import '../core/edit.dart';
 import '../core/mine.dart' show mine;
 import '../core/models.dart';
@@ -25,7 +26,10 @@ VideoPlayerController fileVideo(String path) =>
 
 /// Cut, speed, shape, words, colours and music — then post it, save it or send it.
 class EditorScreen extends StatefulWidget {
-  const EditorScreen({super.key, required this.project, this.replyTo, this.title = '', this.game = ''});
+  const EditorScreen({super.key, required this.project, this.replyTo, this.title = '', this.game = '', this.draft = ''});
+
+  /// The draft this edit was opened from, if it was.
+  final String draft;
   final Project project;
   final Post? replyTo;
   final String title, game;
@@ -33,8 +37,12 @@ class EditorScreen extends StatefulWidget {
   State<EditorScreen> createState() => _EditorScreenState();
 }
 
-class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderStateMixin {
+class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late Project p = widget.project;
+  late final String _id = widget.draft.isEmpty ? Drafts.newId() : widget.draft;
+  late final Project _was = widget.project.copy(); // how it was opened
+  bool _wrote = false, _leaving = false;
+  bool get _changed => _undo.isNotEmpty;
   final List<Project> _undo = [];
   final Map<String, VideoPlayerController> _v = {};
   final Map<String, List<Uint8List>> _strips = {};
@@ -50,12 +58,16 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (p.title.isEmpty) p.title = widget.title;
+    if (p.game.isEmpty) p.game = widget.game;
     unawaited(_open());
     _tick = Timer.periodic(const Duration(milliseconds: 40), (_) => _step());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     for (final v in _v.values) {
       unawaited(v.dispose());
@@ -63,6 +75,35 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     unawaited(_song?.dispose());
     _pos.dispose();
     super.dispose();
+  }
+
+  /// The phone may close the app while it is in the background: what was done so far is written down first.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.paused && _changed && !_leaving) {
+      _wrote = true;
+      unawaited(drafts.save(p, id: _id, kept: false, tell: false).then((_) {}, onError: (_) {}));
+    }
+  }
+
+  /// Out of the editor: keep it for later, or let it go.
+  Future<void> _leave(bool keep) async {
+    _leaving = true;
+    if (_playing) await _play(false);
+    if (keep) {
+      if (!await attempt(() => drafts.save(p, id: _id), ok: L('حُفظت المسودة في مكتبتك', 'The draft is in your library'))) {
+        _leaving = false;
+        return;
+      }
+    } else if (widget.draft.isEmpty) {
+      if (_wrote) unawaited(drafts.remove(_id));
+    } else if (_wrote) {
+      unawaited(drafts.save(_was, id: _id).then((_) {}, onError: (_) {}));
+    }
+    _undo.clear();
+    if (!mounted) return;
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) => navKey.currentState!.pop());
   }
 
   final Map<String, Future<void>> _init = {};
@@ -292,7 +333,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     await _play(false);
     if (!mounted) return;
     await menu([
-      Act(Icons.public_rounded, L('نشر في Qumrh', 'Post on Qumrh'), () => push<void>(ComposeScreen(project: p, replyTo: widget.replyTo, title: widget.title, game: widget.game)), sub: L('حتى 65 ثانية', 'Up to 65 seconds')),
+      Act(Icons.public_rounded, L('نشر في Qumrh', 'Post on Qumrh'), () => push<void>(ComposeScreen(project: p, replyTo: widget.replyTo, title: p.title, game: p.game, draft: _id)), sub: L('حتى 65 ثانية', 'Up to 65 seconds')),
       Act(Icons.download_rounded, L('حفظ في الهاتف', 'Save to the phone'), () => _export(save: true)),
       Act(Icons.ios_share_rounded, L('إرسال إلى تطبيق آخر', 'Send to another app'), () => _export(save: false)),
     ], title: L('الفيديو جاهز. ماذا الآن؟', 'Your video is ready. What now?'));
@@ -321,13 +362,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       canPop: _undo.isEmpty,
       onPopInvokedWithResult: (done, _) async {
         if (done) return;
-        if (await ask(L('الخروج من المحرر؟', 'Leave the editor?'), sub: L('ستفقد التعديلات على هذا الفيديو.', 'Your changes to this video will be lost.'), yes: L('خروج', 'Leave'), danger: true)) {
-          _undo.clear();
-          if (context.mounted) {
-            setState(() {});
-            WidgetsBinding.instance.addPostFrameCallback((_) => navKey.currentState!.pop());
-          }
-        }
+        await menu([
+          if (!kIsWeb) Act(Icons.save_rounded, widget.draft.isEmpty ? L('حفظ كمسودة', 'Save as a draft') : L('حفظ التعديلات', 'Save the changes'), () => _leave(true), sub: L('تكمله وقتما تريد من مكتبتك', 'Finish it any time from your library')),
+          Act(Icons.delete_outline_rounded, widget.draft.isEmpty ? L('الخروج دون حفظ', 'Leave without saving') : L('تجاهل التعديلات الجديدة', 'Drop the new changes'), () => _leave(false), danger: true),
+        ], title: L('الخروج من المحرر؟', 'Leave the editor?'));
       },
       child: Scaffold(
           backgroundColor: Colors.black,

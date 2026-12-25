@@ -13,7 +13,7 @@ import '../core/edit.dart';
 import '../core/mine.dart' show mine;
 import '../core/models.dart';
 import '../core/share.dart';
-import '../core/upload.dart';
+import '../core/outbox.dart';
 import '../ui/kit.dart';
 import '../ui/post_bits.dart';
 import '../ui/theme.dart';
@@ -23,7 +23,10 @@ import 'post_screen.dart';
 
 /// The last step before a clip goes up: its words, game, cover, who sees it and when.
 class ComposeScreen extends StatefulWidget {
-  const ComposeScreen({super.key, this.project, this.cloud, this.replyTo, this.title = '', this.game = '', this.ready = false});
+  const ComposeScreen({super.key, this.project, this.cloud, this.replyTo, this.title = '', this.game = '', this.ready = false, this.draft = ''});
+
+  /// The draft it comes from: gone once the post is on its way.
+  final String draft;
   final bool ready; // already small enough (a copy the PC made): it goes up as it is
   final Project? project;
   final J? cloud; // a full-quality clip already in the account's cloud
@@ -58,6 +61,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   @override
   void dispose() {
+    // back in the editor (and in its draft) the words are still there
+    widget.project
+      ?..title = _t.text.trim()
+      ..game = _game;
     _t.dispose();
     super.dispose();
   }
@@ -151,13 +158,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
         final m = await Media.of(file), x = XFile(file, mimeType: 'video/mp4'), len = await x.length();
         q.addAll({'w': m.w.round(), 'h': m.h.round(), 'dur': (m.ms / 1000).round().clamp(1, _max ~/ 1000)});
         if (_cover == null || p.labels.isNotEmpty || p.shape != 'orig' || p.look != 'none') _cover = await Media.cover(file, _coverMs.clamp(0, math.max(0, m.ms - 80))).catchError((_) => _cover);
-        done = await withProgress<J>(L('جاري النشر…', 'Posting…'), (on, c) async {
-          if (pro && len > most) {
-            final id = await cloudUpload(x, _t.text.trim(), on: on, cancel: c);
-            return Api.post('/api/s/posts', null, {...q, 'cloud': id});
-          }
-          return Api.sendFile('POST', '/api/s/posts', x, type: 'video/mp4', query: q, cancel: c, onProgress: (a, b) => on(a / b));
-        }, sub: L('اترك التطبيق مفتوحًا', 'Keep the app open'));
+        if (!kIsWeb) {
+          // from here on the phone does it by itself, even with the app closed
+          if (!p.plain) await mine.keepExport(file, _ms, _t.text.trim());
+          await outbox.add(file, q, cover: _cover, big: pro && len > most, draft: widget.draft);
+          app.bump();
+          if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+          return;
+        }
+        done = await withProgress<J>(L('جاري النشر…', 'Posting…'), (on, c) => postNow(x, q, on));
       }
     }
     if (done != null) {

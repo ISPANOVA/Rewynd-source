@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -7,9 +8,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
-import '../core/background.dart';
 import '../core/mine.dart' show mine;
 import '../core/models.dart';
+import '../core/phone.dart';
+import '../core/push.dart';
 import '../core/share.dart';
 import '../ui/kit.dart';
 import '../ui/rich.dart';
@@ -97,7 +99,8 @@ class SettingsScreen extends StatelessWidget {
                 _sw(Icons.motion_photos_off_rounded, L('تقليل الحركة', 'Less motion'), 'calm', app.calm, sub: L('يوقف حركات التطبيق والانتقالات', 'Turns off the app’s animations and transitions')),
               ]),
               Group(title: L('الإشعارات', 'Notifications'), [
-                _sw(Icons.notifications_active_rounded, L('نبّهني وأنا خارج التطبيق', 'Tell me when the app is closed'), 'notify', app.notify, sub: L('يفحص كل فترة، فقد يتأخر الإشعار قليلًا', 'Checks every now and then, so a notice may come a little late'), after: (v) => unawaited(v ? Background.on(ask: true) : Background.off())),
+                if (Push.on && app.notify) Tile(Icons.tune_rounded, L('ما يصلني', 'What I get'), sub: L('الرسائل والتفاعل والمتابعون ومقاطع الكمبيوتر', 'Messages, activity, followers and PC clips'), onTap: () => push<void>(const NoticeKinds())),
+                _sw(Icons.notifications_active_rounded, L('نبّهني وأنا خارج التطبيق', 'Tell me when the app is closed'), 'notify', app.notify, sub: Push.on ? L('تصل الإشعارات فور حدوثها', 'Notices come the moment something happens') : L('يفحص كل فترة، فقد يتأخر الإشعار قليلًا', 'Checks every now and then, so a notice may come a little late'), after: (v) => unawaited(v ? Push.sync(ask: true) : Push.stop())),
               ]),
               Group(title: L('المساعدة', 'Help'), [
                 Tile(Icons.support_agent_rounded, L('تواصل مع الفريق', 'Contact the team'), onTap: () {
@@ -106,6 +109,7 @@ class SettingsScreen extends StatelessWidget {
                 Tile(Icons.description_rounded, L('الشروط', 'Terms'), onTap: () => openUrl(site('/terms'))),
                 Tile(Icons.privacy_tip_rounded, L('سياسة الخصوصية', 'Privacy Policy'), onTap: () => openUrl(site('/privacy'))),
                 Tile(Icons.copyright_rounded, L('حقوق النشر (DMCA)', 'Copyright (DMCA)'), onTap: () => push<void>(const CopyrightScreen())),
+                _sw(Icons.bug_report_rounded, L('إرسال تقارير الأخطاء', 'Send error reports'), 'reports', app.reports, sub: L('تساعدنا على إصلاح الأعطال، دون مقاطعك أو رسائلك', 'They help us fix problems. Never your clips or messages')),
                 Tile(Icons.computer_rounded, L('حمّل Qumrh للكمبيوتر', 'Get Qumrh for PC'), onTap: () => openUrl(site('/'))),
                 Tile(Icons.cleaning_services_rounded, L('مسح الصور المؤقتة', 'Clear cached pictures'), onTap: () async {
                   await DefaultCacheManager().emptyCache();
@@ -165,6 +169,13 @@ class _PasswordScreenState extends State<PasswordScreen> {
   final _o = TextEditingController(), _n = TextEditingController();
   bool _busy = false;
   bool get _has => app.me?.identities.any((i) => i['provider'] == 'local') ?? false;
+
+  /// A new recovery code: the old one stops working.
+  Future<void> _newCode() async {
+    if (_o.text.isEmpty) return toast(L('اكتب كلمة المرور الحالية أولًا.', 'Type your current password first.'), bad: true);
+    J? r;
+    if (await attempt(() async => r = await Api.post('/api/s/recovery', {'password': _o.text}))) await recoverySheet('${r!['code']}');
+  }
   @override
   void dispose() {
     _o.dispose();
@@ -178,16 +189,25 @@ class _PasswordScreenState extends State<PasswordScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(_has ? L('اكتب كلمة المرور الحالية ثم الجديدة.', 'Type your current password, then the new one.') : L('أضف كلمة مرور لتدخل باسم المستخدم أيضًا.', 'Add a password to sign in with your username too.'), style: ts(14, c: C.text2, h: 1.6)),
         const SizedBox(height: 14),
-        if (_has) ...[TextField(controller: _o, obscureText: true, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('الحالية', 'Current'))), const SizedBox(height: 10)],
+        if (_has) ...[TextField(controller: _o, obscureText: true, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('الحالية', 'Current'))),
+          Padding(padding: const EdgeInsets.fromLTRB(4, 7, 4, 12), child: Text(L('نسيتها؟ سجّل الخروج، ثم ادخل بحساب Google أو Discord المربوط، واترك هذه الخانة فارغة.', 'Forgot it? Sign out, sign in with your linked Google or Discord account, and leave this empty.'), style: ts(12, c: C.mute, h: 1.6))),
+        ],
         TextField(controller: _n, obscureText: true, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: L('الجديدة (8 أحرف على الأقل)', 'New (at least 8 characters)'))),
         const SizedBox(height: 16),
         Btn(L('حفظ', 'Save'), wide: true, busy: _busy, onTap: () async {
           setState(() => _busy = true);
-          final ok = await attempt(() async => app.setMe(Map<String, dynamic>.from((await Api.post('/api/s/password', {'old': _o.text, 'password': _n.text}))['me'] as Map)), ok: L('تغيّرت كلمة المرور', 'Password changed'));
+          var code = '';
+          final ok = await attempt(() async {
+            final r = await Api.post('/api/s/password', {'old': _o.text, 'password': _n.text});
+            code = '${r['recovery'] ?? ''}';
+            app.setMe(Map<String, dynamic>.from(r['me'] as Map));
+          }, ok: L('تغيّرت كلمة المرور', 'Password changed'));
           if (!mounted) return;
           setState(() => _busy = false);
           if (ok && context.mounted) Navigator.pop(context);
+          if (code.isNotEmpty) await recoverySheet(code);
         }),
+        if (_has) Padding(padding: const EdgeInsets.only(top: 10), child: Btn(L('كود استرجاع جديد', 'New recovery code'), wide: true, kind: 1, icon: Icons.key_rounded, onTap: _newCode)),
       ]));
 }
 
@@ -206,7 +226,7 @@ class _LinksScreenState extends State<LinksScreen> {
           appBar: AppBar(title: Text(L('طرق الدخول', 'Ways to sign in'))),
           body: ListView(children: [
             Group([
-              for (final p in [('discord', 'Discord', Icons.discord), ('google', 'Google', Icons.g_mobiledata_rounded)])
+              for (final p in [('discord', 'Discord', Icons.discord), ('google', 'Google', Icons.g_mobiledata_rounded), if ((phone.apple && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) || (app.me?.identities.any((x) => x['provider'] == 'apple') ?? false)) ('apple', 'Apple', Icons.apple)])
                 () {
                   final i = app.me?.identities.where((x) => x['provider'] == p.$1).firstOrNull;
                   return Tile(p.$3, p.$2, sub: i == null ? null : '${i['email']}', trailing: Btn(i == null ? L('ربط', 'Link') : L('إلغاء', 'Remove'), small: true, kind: 1, busy: _busy == p.$1, onTap: () async {
@@ -217,6 +237,12 @@ class _LinksScreenState extends State<LinksScreen> {
                     }
                     setState(() => _busy = p.$1);
                     await attempt(() async {
+                      if (p.$1 == 'apple') {
+                        final r = await appleInside();
+                        if (r?['linked'] == true) toast(L('تم الربط', 'Linked'));
+                        await app.refreshMe();
+                        return;
+                      }
                       final r = await Api.post('/api/s/link', {'provider': p.$1, 'app': true});
                       final x = await sheetSignIn('${r['url']}', '${r['state']}');
                       if (x == 'linked') toast(L('تم الربط', 'Linked'));
@@ -244,6 +270,50 @@ class BlocksScreen extends StatelessWidget {
                       if (await attempt(() => Api.del('/api/s/users/${(x['user'] as Map)['id']}/${x['kind']}'))) await reload();
                     }))
                 ])));
+}
+
+/// Which notices reach this phone.
+class NoticeKinds extends StatefulWidget {
+  const NoticeKinds({super.key});
+  @override
+  State<NoticeKinds> createState() => _NoticeKindsState();
+}
+
+class _NoticeKindsState extends State<NoticeKinds> {
+  late final Set<String> _off = Push.off.toSet();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(L('ما يصلني', 'What I get'))),
+      body: ListView(padding: const EdgeInsets.only(top: 8), children: [
+        Group([
+          for (final g in [
+            ('dm', Icons.chat_bubble_rounded, L('الرسائل', 'Messages')),
+            ('act', Icons.favorite_rounded, L('الإعجابات والتعليقات', 'Likes and comments')),
+            ('fol', Icons.person_add_rounded, L('المتابعون', 'Followers')),
+            ('pc', Icons.computer_rounded, L('مقطع جديد من الكمبيوتر', 'A new clip from my PC')),
+            ('team', Icons.workspace_premium_rounded, L('الإنجازات ورد الفريق', 'Achievements and the team’s answers')),
+          ])
+            Tile(g.$2, g.$3, trailing: Switch(value: !_off.contains(g.$1), onChanged: (v) {
+              setState(() => v ? _off.remove(g.$1) : _off.add(g.$1));
+              unawaited(app.prefs.setStringList('pushOff', _off.toList()).then((_) => Push.sync()));
+            })),
+        ]),
+      ]));
+}
+
+/// An invite link was opened before: once there is an account young enough to use it, it asks and uses it.
+Future<void> useInvite() async {
+  final c = app.prefs.getString('invite') ?? '';
+  if (c.isEmpty || !app.signedIn) return;
+  await app.prefs.remove('invite');
+  try {
+    final r = await Api.get('/api/s/me/invite');
+    if (r['canEnter'] != true || r['code'] == c) return;
+    final u = await Api.get('/api/s/invite/$c');
+    await Future<void>.delayed(const Duration(milliseconds: 2800)); // after the welcome
+    if (!await ask(L('دعاك ${iso('${u['name']}')} إلى Qumrh', '${u['name']} invited you to Qumrh'), sub: L('استخدم كوده ليحصل كل منكما على أسبوع Pro.', 'Use the code and you both get a Pro week.'), yes: L('استخدام الكود', 'Use the code'))) return;
+    if (await attempt(() => Api.post('/api/s/me/invite', {'code': c}), ok: L('تفعّل الكود، ولكل منكما هدية!', 'Code used. You both got your gift!'))) await app.refreshMe();
+  } catch (_) {}
 }
 
 class InviteScreen extends StatelessWidget {

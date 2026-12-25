@@ -28,7 +28,9 @@ import 'package:qumrh/screens/post_screen.dart';
 import 'package:qumrh/screens/pro.dart';
 import 'package:qumrh/screens/profile.dart';
 import 'package:qumrh/screens/settings.dart';
+import 'package:qumrh/screens/remote.dart';
 import 'package:qumrh/screens/support.dart';
+import 'package:qumrh/screens/update.dart';
 import 'package:qumrh/ui/kit.dart';
 
 Future<void> main() async {
@@ -48,6 +50,11 @@ Future<void> main() async {
       'private' => const ProfileScreen(handle: 'maxpower'),
       'ach' => AchievementsScreen(user: User(Map<String, dynamic>.from((await Api.get('/api/s/u/samir'))['user'] as Map)), mine: true),
       'privacy' => const ProfilePrivacy(),
+      'remote' => const RemoteScreen(),
+      'password' => const PasswordScreen(),
+      'kinds' => const NoticeKinds(),
+      'update' => const UpdateScreen(),
+      'recovery' => () { unawaited(recoverySheet('K7QM-2XWP-9RTD')); return null; }(),
       'copy' => const CopyrightScreen(),
       'copyform' => const CopyrightForm(),
       'admin' => const AdminScreen(),

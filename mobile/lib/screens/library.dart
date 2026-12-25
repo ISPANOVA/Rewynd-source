@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/edit.dart';
+import '../core/drafts.dart';
 import '../core/mine.dart';
 import '../core/models.dart';
 import '../core/share.dart';
@@ -21,6 +22,7 @@ import 'compose.dart';
 import 'create.dart';
 import 'editor.dart' show EditorScreen, fileVideo;
 import 'pro.dart';
+import 'remote.dart';
 
 /// The library: everything recorded on the PC, the cloud, and what was made here.
 class LibraryScreen extends StatefulWidget {
@@ -84,6 +86,7 @@ class _MyClipsState extends State<MyClips> {
     final l = switch (_f) {
       'cloud' => mine.cloudClips,
       'phone' => mine.phoneClips,
+      'draft' => const <MyClip>[],
       'fav' => [for (final c in mine.pcClips) if (c.fav) c],
       final f when f.startsWith('g:') => [for (final c in mine.pcClips) if (c.game == f.substring(2)) c],
       _ => mine.all
@@ -120,15 +123,16 @@ class _MyClipsState extends State<MyClips> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-      listenable: Listenable.merge([app, mine]),
+      listenable: Listenable.merge([app, mine, drafts]),
       builder: (context, _) {
+        if (_f == 'draft' && drafts.list.isEmpty) _f = 'all';
         _build((MediaQuery.sizeOf(context).width / 260).ceil().clamp(2, 5));
         final games = <String, int>{};
         for (final c in mine.pcClips) {
           if (c.game.isNotEmpty) games[c.game] = (games[c.game] ?? 0) + 1;
         }
         final gs = games.entries.toList()..sort((a, b) => b.value - a.value);
-        final any = mine.pcClips.isNotEmpty || mine.cloudClips.isNotEmpty || mine.phoneClips.isNotEmpty;
+        final any = mine.pcClips.isNotEmpty || mine.cloudClips.isNotEmpty || mine.phoneClips.isNotEmpty || drafts.list.isNotEmpty;
         return Column(children: [
           if (widget.head != null)
             Padding(
@@ -158,6 +162,7 @@ class _MyClipsState extends State<MyClips> {
                   ('all', L('الكل', 'All')),
                   if (mine.pcClips.any((c) => c.fav)) ('fav', L('المفضلة', 'Favourites')),
                   if (mine.cloudClips.isNotEmpty || (app.me?.proOn ?? false)) ('cloud', L('السحابة', 'Cloud')),
+                  if (drafts.list.isNotEmpty) ('draft', L('المسودات ${drafts.list.length}', 'Drafts ${drafts.list.length}')),
                   if (mine.phoneClips.isNotEmpty) ('phone', L('على الهاتف', 'On this phone')),
                   for (final g in gs.take(12)) ('g:${g.key}', iso(g.key)),
                 ])),
@@ -166,7 +171,9 @@ class _MyClipsState extends State<MyClips> {
                   onRefresh: mine.load,
                   child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
                     if (_f == 'cloud' && app.signedIn) SliverToBoxAdapter(child: _cloudBar()),
-                    if (!app.signedIn)
+                    if (_f == 'draft')
+                      SliverToBoxAdapter(child: _drafts())
+                    else if (!app.signedIn)
                       SliverToBoxAdapter(child: Empty(icon: Icons.computer_rounded, title: L('مقاطع كمبيوترك هنا', 'Your PC clips, here'), sub: L('سجّل الدخول بالحساب نفسه الذي تستخدمه على الكمبيوتر.', 'Sign in with the same account you use on your PC.'), action: L('تسجيل الدخول', 'Sign in'), onAction: needAccount))
                     else if (!mine.known)
                       SliverToBoxAdapter(child: mine.error != null ? Failed(mine.error!, () => unawaited(mine.load())) : const Padding(padding: EdgeInsets.all(48), child: Rewinding()))
@@ -174,7 +181,7 @@ class _MyClipsState extends State<MyClips> {
                       const SliverToBoxAdapter(child: _Connect())
                     else if (mine.pcs.isEmpty)
                       const SliverToBoxAdapter(child: _Waiting()),
-                    if (_rows.isEmpty && mine.known && mine.linked && mine.pcs.isNotEmpty)
+                    if (_f != 'draft' && _rows.isEmpty && mine.known && mine.linked && mine.pcs.isNotEmpty)
                       SliverToBoxAdapter(
                           child: _q.isNotEmpty
                               ? Empty(icon: Icons.search_off_rounded, title: L('لا توجد نتائج', 'Nothing found'))
@@ -227,9 +234,40 @@ class _MyClipsState extends State<MyClips> {
                           Flexible(child: Text(mine.online ? L('متصل · ${clipsN(mine.pcClips.length)}', 'Online · ${clipsN(mine.pcClips.length)}') : L('غير متصل، آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'Offline, last seen ${ago((p['seen'] as num).toInt())}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))),
                         ]),
                       ])),
-                      Text(mine.pcs.length > 1 ? L('تغيير', 'Change') : L('خيارات', 'Options'), style: ts(12.5, w: 600, c: C.text2)),
-                      const Icon(Icons.expand_more_rounded, color: C.mute, size: 20),
+                      const Icon(Icons.expand_more_rounded, color: C.mute, size: 22),
+                      const SizedBox(width: 8),
+                      Btn(L('تحكم', 'Remote'), small: true, icon: Icons.settings_remote_rounded, onTap: () => push<void>(const RemoteScreen())),
                     ])))));
+  }
+
+  Widget _drafts() => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+      child: Wrap(spacing: 10, runSpacing: 14, children: [
+        for (final d in drafts.list)
+          SizedBox(
+              width: (MediaQuery.sizeOf(context).width - 24 - 10 * (_cols - 1)) / _cols - .5,
+              child: Tap(
+                  onTap: () => openDraft(d),
+                  onLongPress: () => _dropDraft(d),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    AspectRatio(
+                        aspectRatio: 16 / 9.4,
+                        child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Stack(fit: StackFit.expand, children: [
+                              // the picture changes under the same name, so it is keyed by the time it was saved
+                              Image.file(File(d.pic), key: ValueKey(d.at), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: C.card2, child: Icon(Icons.movie_rounded, color: C.mute))),
+                              PositionedDirectional(top: 2, end: 2, child: RoundBtn(Icons.delete_outline_rounded, size: 38, color: Colors.white, tip: L('حذف', 'Delete'), onTap: () => _dropDraft(d))),
+                              PositionedDirectional(bottom: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(6)), child: Text(clock(d.ms / 1000), style: ts(11.5, w: 600, c: Colors.white, h: 1.15)))),
+                            ]))),
+                    const SizedBox(height: 7),
+                    Text(d.title.isEmpty ? L('مسودة', 'Draft') : iso(d.title), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
+                    Text(iso(ago(d.at)), style: ts(11.5, c: C.mute)),
+                  ])))
+      ]));
+
+  Future<void> _dropDraft(Draft d) async {
+    if (await ask(L('حذف هذه المسودة؟', 'Delete this draft?'), yes: L('حذف', 'Delete'), danger: true)) await drafts.remove(d.id);
   }
 
   Widget _cloudBar() {

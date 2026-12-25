@@ -1262,7 +1262,7 @@ async function addClip(c) {
   if (c.source !== 'screenshot') { const mk = markersFor(c, e); if (mk.length) Object.assign(e, library.update(e.name, { markers: mk })); }
   if (c.began && settings.load().inputKeys && e.duration) { const k = inputs.clip(c.began, e.duration); if (k) { library.keysSave(e.name, k); e.keys = true; } } // the keys pressed in this clip
   checkDisk();
-  send('clip', withUrl({ ...e, file: e.file || c.file })); phone.changed();
+  send('clip', withUrl({ ...e, file: e.file || c.file })); phone.changed(); remote.changed(true);
   if (ovOpen && ovWin && !ovWin.isDestroyed()) ovWin.webContents.send('clip', true);
 }
 recorder.on('log', (m) => { send('log', m); try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} });
@@ -1480,7 +1480,18 @@ app.whenReady().then(async () => {
     const tall = s.resolution === 'native' ? Math.max(0, ...screen.getAllDisplays().map((d) => Math.round(d.size.height * d.scaleFactor))) : Number(s.resolution) || 0;
     if (recorder.running && !recorder.rec && (s.bufferSeconds > pro.FREE.bufferSeconds || s.bitrate > pro.FREE.bitrate || tall > pro.FREE.height || Number(s.fps) > pro.FREE.fps)) recorder.restart(500);
   } });
-  remote.init({ community, pro, onState: (x) => send('remote', x), log: (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} } });
+  // 1.4.11 the phone app as a remote: what this PC is doing, and the few things it may ask for
+  remote.init({ ctl: {
+    state: () => { const s = settings.load(), r = recorder.status(); return { on: r.running ? 1 : 0, rec: r.recording ? r.recording.since : 0, save: r.saving ? 1 : 0, buf: s.bufferSeconds || 600, len: [...new Set((s.hotkeys || []).map((h) => h.seconds).filter(Boolean))].sort((a, b) => a - b), game: play ? ((games.byExe(play.exe) || {}).name || play.exe) : '', v: app.getVersion() }; },
+    run: async (act, sec, ago) => {
+      if (act === 'save') { if (!recorder.running && !recorder.coming) return false; const f = await saveClip(Math.max(5, Math.min(3600, sec || 60)), 'phone', null, 'all', { endAt: Date.now() - ago }); return !!(f && f.length); } // the clip ends when the phone was pressed, not when the order got here
+      if (act === 'shot') { await takeShot(); return true; }
+      if (act === 'rec') { await toggleRecording('start'); return !!recorder.rec; }
+      if (act === 'stop') { await toggleRecording('stop'); return !recorder.rec; }
+      if (act === 'on' || act === 'off') { const r = recorder.status().running; if (r !== (act === 'on')) await toggleBuffer(); return recorder.status().running === (act === 'on'); }
+      return false;
+    },
+  }, community, pro, onState: (x) => send('remote', x), log: (m) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `[${new Date().toISOString()}] ${m}\n`); } catch {} } });
   move.init(() => cloudCfg);
   // 1.4.7: someone recording above the free limits had the replay start with the free ones, then start all over ten seconds
   // later when their Pro was confirmed (and lose what it held). Their Pro is asked about first; the replay waits up to 4 s for it.

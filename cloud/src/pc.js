@@ -134,7 +134,7 @@ export async function pcApi(req, env, url, uid, p, M) {
     const r = await env.DB.prepare('SELECT id, name, st, st_at, seen FROM pcs WHERE uid = ? AND (id = ? OR ? = \'\') ORDER BY seen DESC LIMIT 1').bind(uid, pc, pc).first(); if (!r) return J({ error: 'not found' }, 404);
     let st = null; try { st = JSON.parse(r.st || ''); } catch {}
     const c = url.searchParams.get('cmd') ? await env.DB.prepare('SELECT id, act, state, err, created FROM pc_cmds WHERE id = ? AND uid = ?').bind(url.searchParams.get('cmd'), uid).first() : null;
-    return J({ on: true, id: r.id, name: r.name, online: t - Number(r.st_at || 0) < 14e3, seen: r.seen, now: t, st, cmd: c ? { id: c.id, state: c.state === 'done' || c.state === 'fail' ? c.state : t - c.created > CMD_OLD ? 'late' : 'wait', err: c.err } : null });
+    return J({ on: true, id: r.id, name: r.name, online: t - Number(r.st_at || 0) < 14e3, seen: r.seen, now: t, st, cmd: c ? { id: c.id, state: c.state === 'done' || c.state === 'fail' ? c.state : c.state === 'sent' ? (t - c.created > 120e3 ? 'late' : 'work') : t - c.created > CMD_OLD ? 'late' : 'wait', err: c.err } : null });
   }
   if (p === '/api/s/pc/cmd' && M === 'POST') {
     const b = await req.json().catch(() => ({})), pc = String(b.pc || ''), act = ['save', 'shot', 'rec', 'stop', 'on', 'off'].includes(b.act) ? b.act : ''; if (!act) return J({ error: 'bad' }, 400);

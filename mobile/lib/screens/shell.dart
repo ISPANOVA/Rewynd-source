@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/models.dart';
 import '../ui/bar.dart';
+import '../ui/outbar.dart';
 import '../ui/kit.dart';
 import 'auth.dart';
 import 'create.dart';
@@ -12,7 +14,29 @@ import 'home.dart';
 import 'library.dart';
 import 'messages.dart';
 import 'notifications.dart';
+import 'post_screen.dart';
 import 'profile.dart';
+
+/// A notice that arrived through Firebase was touched: straight to what it is about.
+void openPush(Map<String, dynamic> d) {
+  if (!app.signedIn) return;
+  final g = '${d['group'] ?? ''}', k = '${d['kind'] ?? ''}', post = '${d['post'] ?? ''}', user = '${d['user'] ?? ''}';
+  if (g == 'dm') {
+    if (user.isEmpty) return openFromNotice('dm');
+    unawaited(push<void>(ChatScreen(user: User({'handle': user, 'name': user}))));
+  } else if (g == 'pc') {
+    toLibrary.value++;
+  } else if (k == 'follow' || k == 'faccept') {
+    unawaited(push<void>(ProfileScreen(handle: user)));
+  } else if (post.isNotEmpty && k != 'ticket') {
+    unawaited(push<void>(PostScreen(id: post, comments: const ['comment', 'reply', 'mention'].contains(k))));
+  } else {
+    openFromNotice('notes');
+  }
+}
+
+/// Goes up when the library should be shown (a clip arrived from the PC).
+final toLibrary = ValueNotifier<int>(0);
 
 void openFromNotice(String w) {
   if (!app.signedIn) return;
@@ -30,10 +54,26 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _i = 0;
   final _homeOn = ValueNotifier(true);
-  final _home = GlobalKey<HomeScreenState>(), _me = GlobalKey<ProfileScreenState>(), _lib = GlobalKey<LibraryScreenState>();
+  final _home = GlobalKey<HomeScreenState>(), _me = GlobalKey<ProfileScreenState>(), _library = GlobalKey<LibraryScreenState>();
+
+  void _lib() {
+    navKey.currentState?.popUntil((r) => r.isFirst);
+    if (_i != 3) {
+      _go(3);
+    } else {
+      unawaited(_library.currentState?.load());
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    toLibrary.addListener(_lib);
+  }
 
   @override
   void dispose() {
+    toLibrary.removeListener(_lib);
     _homeOn.dispose();
     super.dispose();
   }
@@ -51,7 +91,7 @@ class _ShellState extends State<Shell> {
     if (i == _i) {
       if (i == 0) _home.currentState?.top();
       if (i == 4) unawaited(_me.currentState?.reload());
-      if (i == 3) unawaited(_lib.currentState?.load());
+      if (i == 3) unawaited(_library.currentState?.load());
       return;
     }
     if (i == 4 && !needAccount()) return setState(() {});
@@ -62,7 +102,7 @@ class _ShellState extends State<Shell> {
   Widget _page(int i) => switch (i) {
         0 => HomeScreen(key: _home, shown: _homeOn),
         1 => const ExploreScreen(),
-        3 => LibraryScreen(key: _lib),
+        3 => LibraryScreen(key: _library),
         4 => app.me == null ? const Rewinding() : ProfileScreen(key: _me, handle: app.me!.handle, root: true),
         _ => const SizedBox.shrink()
       };
@@ -75,7 +115,7 @@ class _ShellState extends State<Shell> {
       },
       child: Scaffold(
           body: Places(index: _i, count: 5, page: _page),
-          bottomNavigationBar: ListenableBuilder(
+          bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [const OutBar(), ListenableBuilder(
               listenable: app,
               builder: (_, _) => QBar(index: _i, onTap: _go, items: [
                     BarItem(L('الرئيسية', 'Home'), icon: BarIcon.home),
@@ -90,5 +130,5 @@ class _ShellState extends State<Shell> {
                                 padding: const EdgeInsets.all(2),
                                 decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? Colors.white : Colors.transparent, width: 2)),
                                 child: Avatar(app.me, size: 28, frame: ''))),
-                  ]))));
+                  ]))])));
 }

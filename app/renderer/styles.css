@@ -4795,3 +4795,6 @@ canvas.cap-live { position: absolute; z-index: 6; pointer-events: none; display:
 .clip .pick.chk:hover { border-color: var(--gold); }
 .clips:not(.as-list) .clip .acts { padding-inline-start: 38px; pointer-events: none; }
 .clips:not(.as-list) .clip:hover .acts .btn { pointer-events: auto; }
+
+/* 1.4.11: the recovery code */
+.rc-code { margin: 14px 0 2px; padding: 16px; border-radius: 14px; background: rgba(255,201,60,.1); border: 1px dashed rgba(255,201,60,.45); color: var(--gold); font-size: 22px; font-weight: 800; letter-spacing: 2px; text-align: center; user-select: text; }

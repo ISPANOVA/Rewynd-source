@@ -8,11 +8,18 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/background.dart';
+import 'core/crash.dart';
+import 'core/drafts.dart';
 import 'core/edit.dart' show tidyTemp;
 import 'core/incoming.dart';
+import 'core/outbox.dart';
+import 'core/phone.dart';
+import 'core/push.dart';
 import 'screens/auth.dart';
 import 'screens/shell.dart';
 import 'screens/create.dart';
+import 'screens/settings.dart' show useInvite;
+import 'screens/update.dart';
 import 'ui/kit.dart';
 import 'ui/rich.dart';
 import 'ui/stage.dart';
@@ -22,6 +29,7 @@ Future<void> main() async {
   QumrhBinding.ensure();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20; // pictures in memory: 60 MB at most
   await app.load();
+  Crash.start();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
   runApp(const QumrhApp());
@@ -35,7 +43,7 @@ class QumrhApp extends StatefulWidget {
 
 class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
   StreamSubscription<Uri>? _links;
-  bool _asked = false;
+  DateTime _looked = DateTime.now();
 
   @override
   void initState() {
@@ -47,9 +55,15 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
 
   Future<void> _after() async {
     Background.onTap = (w) => openFromNotice(w);
+    Push.onTap = openPush;
+    app.leaving = Push.stop;
+    phone.addListener(_gate);
+    await phone.load();
     await Background.start();
     _notes();
     if (kIsWeb) return;
+    await outbox.start();
+    await drafts.load(); // before the temporary folder is tidied: an edit the phone cut short still has its videos there
     unawaited(tidyTemp());
     // links (qumrh://p/…) and videos sent here from another app
     _links = AppLinks().uriLinkStream.listen((u) {
@@ -62,24 +76,52 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
     Incoming.listen((files) => unawaited(openEditor(files)));
   }
 
-  /// Signed in and wants notices: ask the phone once, then keep checking.
+  String _for = ''; // the account (and language) this phone gets notices for
+
+  /// Signed in and wants notices: ask the phone once, then this phone is told (or, without Firebase, checks now and then).
   void _notes() {
-    if (_asked || !app.signedIn || !app.notify) return;
-    _asked = true;
-    unawaited(Background.on(ask: !(app.prefs.getBool('askedNotify') ?? false)));
+    if (!app.signedIn) {
+      _for = '';
+      return;
+    }
+    final k = '${app.me?.id ?? ''}${app.lang}';
+    if (!app.notify || app.me == null || k == _for) return;
+    if (_for.isNotEmpty) outbox.names();
+    _for = k;
+    unawaited(Push.sync(ask: !(app.prefs.getBool('askedNotify') ?? false)));
     unawaited(app.prefs.setBool('askedNotify', true));
+    unawaited(outbox.check());
+    unawaited(useInvite());
+  }
+
+  /// A newer version is out: said once for each one, never in the way.
+  void _gate() {
+    if (phone.stopped) return setState(() {});
+    if (!phone.newer || phone.store.isEmpty || app.prefs.getString('saidNew') == phone.latest) return;
+    unawaited(app.prefs.setString('saidNew', phone.latest));
+    Future<void>.delayed(const Duration(seconds: 4), () async {
+      if (mounted && await ask(L('يتوفر إصدار جديد من Qumrh', 'A new Qumrh is out'), sub: L('الإصدار ${phone.latest} جاهز للتحميل.', 'Version ${phone.latest} is ready to download.'), yes: L('تحديث', 'Update'))) await openUrl(phone.store);
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     app.paused = s != AppLifecycleState.resumed;
-    if (!app.paused) unawaited(app.counts());
+    if (!app.paused) {
+      unawaited(app.counts());
+      unawaited(outbox.check());
+      if (DateTime.now().difference(_looked).inHours >= 3) {
+        _looked = DateTime.now();
+        unawaited(phone.load());
+      }
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_notes);
+    phone.removeListener(_gate);
     unawaited(_links?.cancel());
     super.dispose();
   }
@@ -100,5 +142,5 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
           builder: (c, w) => MediaQuery(
               data: MediaQuery.of(c).copyWith(disableAnimations: app.calm),
               child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Launch(key: launchKey, atStart: app.signedIn, child: w!))),
-          home: app.signedIn || app.guest ? Shell(key: ValueKey('${app.lang}${app.me?.id ?? ''}')) : const SignInScreen(root: true)));
+          home: phone.stopped ? const UpdateScreen() : app.signedIn || app.guest ? Shell(key: ValueKey('${app.lang}${app.me?.id ?? ''}')) : const SignInScreen(root: true)));
 }

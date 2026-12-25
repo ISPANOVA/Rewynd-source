@@ -69,6 +69,7 @@ function defaults() {
     vibrate: true,               // controller buzz when something is saved         // where the in-game notice appears: tr | tl | br | bl
     facecam: { enabled: false, device: '', corner: 'br', size: 24 }, // camera in a corner of the clip (size = % of width)
     phone: { enabled: false, port: 7878, token: '', control: true, library: true }, // control from a phone on the same Wi-Fi
+    phoneCtl: true, // 1.4.11: the phone app may also save clips and start or stop recording here
     phoneApp: true, // 1.4.10: the phone app may show this PC's library (only after the player connects it from the phone)
     startWithWindows: true,
     startMinimized: true,

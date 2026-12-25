@@ -1341,7 +1341,7 @@ function cmLinksBox(me) {
     return `<div class="cm-id ${pv}">${ICO[pv]}<div><b>${pv === 'google' ? 'Google' : 'Discord'}</b><span>${x ? (x.email ? `<bdi dir="ltr">${esc(x.email)}</bdi>` : cmT('linked')) : cmT('not_linked')}</span></div>
       ${x ? (ids.length > 1 ? `<button class="btn sm ghost" data-unlink="${pv}">${cmT('unlink')}</button>` : `<span class="cm-id-ok">✓</span>`) : `<button class="btn sm" data-link="${pv}">${cmT('link')}</button>`}</div>`; }).join('')}
     ${(() => { const has = ids.some((i) => i.provider === 'local'); return `<div class="cm-id local"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><div><b>${t('g_pw_row')}</b><span>${has ? `<bdi dir="ltr">@${esc(me.handle)}</bdi>` : cmT('not_linked')}</span></div>
-      <button class="btn sm ${has ? 'ghost' : ''}" data-setpw="${has ? 1 : ''}">${t(has ? 'g_pw_change' : 'g_pw_set')}</button></div>`; })()}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
+      <button class="btn sm ${has ? 'ghost' : ''}" data-setpw="${has ? 1 : ''}">${t(has ? 'g_pw_change' : 'g_pw_set')}</button>${has ? `<button class="btn sm ghost" data-newrc>${t('g_r_new')}</button>` : ''}</div>`; })()}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
 }
 function cmBindLinks(el, reopen) {
   $$('[data-link]', el).forEach((b) => (b.onclick = async () => {
@@ -1352,15 +1352,21 @@ function cmBindLinks(el, reopen) {
   $$('[data-setpw]', el).forEach((b) => (b.onclick = () => {
     const has = !!b.dataset.setpw;
     const m = modal(`<h3>${t(has ? 'g_pw_change' : 'g_pw_set')}</h3><p class="hint">${t('g_pw_d').replace('{h}', esc(CM.me ? CM.me.handle : ''))}</p>
-      ${has ? `<label class="cm-fl"><span>${t('g_pw_old')}</span><input id="pw-o" type="password" dir="ltr"></label>` : ''}
+      ${has ? `<label class="cm-fl"><span>${t('g_pw_old')}</span><input id="pw-o" type="password" dir="ltr"></label><em class="cm-hint">${t('g_pw_skip')}</em>` : ''}
       <label class="cm-fl"><span>${t('g_pw_new')}</span><input id="pw-n" type="password" dir="ltr"></label><em class="cm-hint">${t('g_pass_d')}</em>
       <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-n>${t('cancel')}</button><button class="btn brass" id="pw-go">${t('save')}</button></div>`, { small: true });
     $('[data-n]', m.el).onclick = m.close;
     $('#pw-go', m.el).onclick = async () => {
       const n = $('#pw-n', m.el).value; if (n.length < 8) { flash(t('g_e_pass'), 3000, { kind: 'err' }); return; }
-      try { await call('cm:api', 'POST', '/api/s/password', { password: n, old: has ? $('#pw-o', m.el).value : undefined }); m.close(); await cmLoadMe(); flash(t('g_pw_ok'), 3500); reopen(); }
+      try { const r = await call('cm:api', 'POST', '/api/s/password', { password: n, old: has ? $('#pw-o', m.el).value : undefined }); m.close(); if (r.recovery) setTimeout(() => recoveryShow(r.recovery), 400); await cmLoadMe(); flash(t('g_pw_ok'), 3500); reopen(); }
       catch (e) { flash(/wrong/.test(e.message) ? t('g_pw_wrong') : friendly(e.message), 3500, { kind: 'err' }); }
     };
+  }));
+  $$('[data-newrc]', el).forEach((b) => (b.onclick = () => {
+    const m = modal(`<h3>${t('g_r_new')}</h3><p class="hint">${t('g_r_new_d')}</p><label class="cm-fl"><span>${t('g_pw_old')}</span><input id="rc-p" type="password" dir="ltr"></label>
+      <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-n>${t('cancel')}</button><button class="btn brass" id="rc-go">${t('g_r_new')}</button></div>`, { small: true });
+    $('[data-n]', m.el).onclick = m.close;
+    $('#rc-go', m.el).onclick = async () => { try { const r = await call('cm:api', 'POST', '/api/s/recovery', { password: $('#rc-p', m.el).value }); m.close(); setTimeout(() => recoveryShow(r.code), 300); } catch (e) { flash(/wrong/.test(e.message) ? t('g_pw_wrong') : friendly(e.message), 3500, { kind: 'err' }); } };
   }));
   $$('[data-unlink]', el).forEach((b) => (b.onclick = async () => {
     try { await call('cm:api', 'DELETE', `/api/s/link/${b.dataset.unlink}`); await cmLoadMe(); reopen(); } catch (e) { flash(friendly(e.message)); }

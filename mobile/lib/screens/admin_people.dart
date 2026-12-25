@@ -141,6 +141,12 @@ class _UserBox extends StatelessWidget {
           }),
         if (isOwner) Act(Icons.workspace_premium_rounded, 'Qumrh Pro', () => proSheet(u)),
         if (isOwner) Act(Icons.military_tech_rounded, L('المستوى والإنجازات', 'Level and achievements'), () => push<void>(BadgesScreen(u))),
+        if (isOwner && u.id != app.me?.id)
+          Act(Icons.key_rounded, L('كود استرجاع لمرة واحدة', 'One-time recovery code'), () async {
+            if (!await ask(L('إنشاء كود لهذا الحساب؟', 'Make a code for this account?'), sub: L('من معه الكود يستطيع تغيير كلمة المرور والدخول. أرسله لصاحب الحساب فقط بعد أن تتأكد منه. يعمل لمدة يوم.', 'Whoever has it can set a new password and get in. Send it only to the account’s owner, once you are sure who it is. It works for a day.'), yes: L('إنشاء الكود', 'Make the code'))) return;
+            J? r;
+            if (await attempt(() async => r = await adm('users/${u.id}/reset', 'POST'))) unawaited(copy('${r!['code']}', L('نُسخ الكود: ${iso('${r!['code']}')}', 'Copied: ${r!['code']}')));
+          }),
         if (!_locked && can('signout_users'))
           Act(Icons.logout_rounded, L('إخراجه من كل الأجهزة', 'Sign out everywhere'), () async {
             if (!await ask(L('إخراج @${iso(u.handle)} من كل الأجهزة؟', 'Sign @${u.handle} out everywhere?'), yes: L('إخراج', 'Sign out'))) return;

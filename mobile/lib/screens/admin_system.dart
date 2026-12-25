@@ -23,12 +23,14 @@ class AdminCommunity extends StatefulWidget {
 
 class _AdminCommunityState extends State<AdminCommunity> {
   final _t = TextEditingController(), _l = TextEditingController(), _n = TextEditingController();
+  final _ph = {for (final k in ['min', 'latest', 'android', 'ios']) k: TextEditingController()};
+  J _flags = {};
   String _k = 'info';
   bool _on = true, _live = false, _ready = false;
 
   @override
   void dispose() {
-    for (final x in [_t, _l, _n]) {
+    for (final x in [_t, _l, _n, ..._ph.values]) {
       x.dispose();
     }
     super.dispose();
@@ -46,6 +48,11 @@ class _AdminCommunityState extends State<AdminCommunity> {
         }
         _on = r['filter'] == true;
         _live = a != null;
+        _flags = r;
+        final ph = Map<String, dynamic>.from(r['phone'] as Map? ?? {});
+        for (final e in _ph.entries) {
+          if (e.value.text.isEmpty) e.value.text = '${ph[e.key] ?? ''}';
+        }
         return r;
       }, builder: (_, _, reload) => [
             Box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -70,6 +77,21 @@ class _AdminCommunityState extends State<AdminCommunity> {
                 if (await attempt(() => adm('settings', 'POST', {'announce': null}), ok: L('أُزيل الإعلان', 'Removed'))) await reload();
               })),
             ])),
+            if (app.me?.owner ?? false)
+              Box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(L('إصدار تطبيق الهاتف', 'Phone app version'), style: ts(15.5, w: 700)),
+                const SizedBox(height: 4),
+                Text(L('أقل من «أقدم إصدار يعمل» يتوقف ويطلب التحديث. و«أحدث إصدار» يُنبّه مرة واحدة فقط. اترك الخانة فارغة لإيقافها.', 'Anything below “oldest that works” stops and asks for an update. “Newest” is only a one-time notice. Leave a box empty to switch it off.'), style: ts(12.5, c: C.mute, h: 1.6)),
+                const SizedBox(height: 12),
+                for (final (k, h) in [('min', L('أقدم إصدار يعمل، مثل 1.1.0', 'Oldest that works, like 1.1.0')), ('latest', L('أحدث إصدار', 'Newest version')), ('android', L('رابط Android ‏https://', 'Android link https://')), ('ios', L('رابط iPhone ‏https://', 'iPhone link https://'))])
+                  Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: _ph[k], textDirection: TextDirection.ltr, autocorrect: false, decoration: InputDecoration(labelText: h, isDense: true))),
+                Btn(L('حفظ', 'Save'), wide: true, onTap: () async {
+                  final min = _ph['min']!.text.trim();
+                  if (min.isNotEmpty && !await ask(L('إيقاف كل إصدار أقدم من $min؟', 'Stop every version older than $min?'), sub: L('لن يعمل التطبيق عند أصحابه حتى يحدّثوه.', 'The app won’t work for them until they update.'), yes: L('حفظ', 'Save'), danger: true)) return;
+                  if (await attempt(() => adm('settings', 'POST', {'phone': {for (final e in _ph.entries) e.key: e.value.text.trim()}}), ok: L('تم الحفظ', 'Saved'))) await reload();
+                }),
+                Padding(padding: const EdgeInsets.only(top: 10), child: Text([for (final (k, n) in [('pushOn', L('الإشعارات الفورية', 'Push notices')), ('appleOn', L('الدخول بحساب Apple', 'Apple sign-in')), ('mailOn', L('الإرسال بالبريد', 'E-mail'))]) '${_flags[k] == true ? '✓' : '✕'} $n'].join('   '), style: ts(12.5, c: C.text2))),
+              ])),
             Box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(L('التعليقات', 'Comments'), style: ts(15.5, w: 700)),
               Row(children: [
@@ -216,7 +238,7 @@ class _AdminLogState extends State<AdminLog> {
 // ---------------- crashes ----------------
 class AdminCrashes extends StatelessWidget {
   const AdminCrashes({super.key});
-  static String _k(String k) => switch (k) { 'crash' => L('توقف البرنامج', 'App stopped'), 'engine' => L('محرك التسجيل', 'Recording engine'), 'save' => L('حفظ لقطة', 'Saving a clip'), 'export' => L('تصدير', 'Export'), 'renderer' => L('الشاشة', 'Window'), _ => L('أخرى', 'Other') };
+  static String _k(String k) => switch (k) { 'phone' => L('تطبيق الهاتف', 'Phone app'), 'crash' => L('توقف البرنامج', 'App stopped'), 'engine' => L('محرك التسجيل', 'Recording engine'), 'save' => L('حفظ لقطة', 'Saving a clip'), 'export' => L('تصدير', 'Export'), 'renderer' => L('الشاشة', 'Window'), _ => L('أخرى', 'Other') };
   @override
   Widget build(BuildContext context) => AdminPage(L('الأعطال', 'Crashes'),
       sub: L('تقارير وافق اللاعبون على إرسالها في آخر 30 يومًا، مجمّعة حسب المشكلة.', 'Reports players agreed to send in the last 30 days, grouped by problem.'),

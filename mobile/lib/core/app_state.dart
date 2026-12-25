@@ -15,6 +15,9 @@ class AppState extends ChangeNotifier {
   String lang = 'ar';
   bool autoplay = true, dataSaver = false, haptics = true, notify = true, loop = true;
 
+  /// Errors are reported to the team (see Crash).
+  bool reports = true;
+
   /// Less motion: the app's own switch (see QumrhBinding).
   bool calm = false;
 
@@ -49,6 +52,7 @@ class AppState extends ChangeNotifier {
     notify = prefs.getBool('notify') ?? true;
     loop = prefs.getBool('loop') ?? true;
     calm = prefs.getBool('calm') ?? false;
+    reports = prefs.getBool('reports') ?? true;
     Api.token = await Vault.read();
     Api.onSignedOut = () => unawaited(_dropSession());
     if (signedIn) {
@@ -80,6 +84,8 @@ class AppState extends ChangeNotifier {
         loop = value as bool;
       case 'calm':
         calm = value as bool;
+      case 'reports':
+        reports = value as bool;
     }
     if (value is String) unawaited(prefs.setString(key, value));
     if (value is bool) unawaited(prefs.setBool(key, value));
@@ -122,7 +128,11 @@ class AppState extends ChangeNotifier {
     } on ApiError catch (_) {}
   }
 
+  /// Runs before the session ends (this phone stops getting notices).
+  Future<void> Function()? leaving;
+
   Future<void> signOut() async {
+    await leaving?.call();
     try {
       await Api.post('/api/s/signout');
     } catch (_) {}

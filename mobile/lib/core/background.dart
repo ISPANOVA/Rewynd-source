@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'api.dart';
+import 'app_state.dart' show L;
 
 const _task = 'com.qumrh.app.check';
 
@@ -49,6 +50,16 @@ class Background {
       if (l?.didNotificationLaunchApp ?? false) onTap?.call(l!.notificationResponse?.payload ?? '');
     } catch (e) {
       debugPrint('background: $e');
+    }
+  }
+
+  /// The kinds of notices, as the phone lists them in its own settings.
+  static Future<void> channels() async {
+    if (!_phone || defaultTargetPlatform != TargetPlatform.android) return;
+    await _init();
+    final a = _n.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    for (final c in [('dm', 'الرسائل', 'Messages'), ('act', 'التفاعل مع مقاطعك', 'Activity on your clips'), ('fol', 'المتابعون', 'Followers'), ('pc', 'مقاطع الكمبيوتر', 'Clips from your PC'), ('team', 'أخبار حسابك', 'Your account')]) {
+      await a?.createNotificationChannel(AndroidNotificationChannel(c.$1, L(c.$2, c.$3), importance: c.$1 == 'fol' || c.$1 == 'team' ? Importance.defaultImportance : Importance.high));
     }
   }
 

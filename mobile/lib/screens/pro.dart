@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -8,6 +9,9 @@ import '../ui/kit.dart';
 import '../ui/pro_mark.dart';
 import '../ui/theme.dart';
 import 'auth.dart';
+
+/// The App Store does not allow a code that switches features on inside an app.
+bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 class ProScreen extends StatelessWidget {
   const ProScreen({super.key});
@@ -62,8 +66,8 @@ class ProScreen extends StatelessWidget {
                   ])),
               const SizedBox(height: 18),
               if (!on) ...[
-              Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(L('لا يمكن الاشتراك من داخل تطبيق الهاتف. إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'You can’t subscribe inside the phone app. If your account has Pro, it works here by itself.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
-              Btn(L('لدي كود', 'I have a code'), wide: true, icon: Icons.redeem_rounded, onTap: _code),
+              Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_ios ? L('إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'If your account has Pro, it works here by itself.') : L('لا يمكن الاشتراك من داخل تطبيق الهاتف. إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'You can’t subscribe inside the phone app. If your account has Pro, it works here by itself.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
+              if (!_ios) Btn(L('لدي كود', 'I have a code'), wide: true, icon: Icons.redeem_rounded, onTap: _code),
               ],
             ]));
       });

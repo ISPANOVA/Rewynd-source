@@ -183,7 +183,7 @@ function adMenu(anchor, u) {
   $('#ad-menu')?.remove();
   const m = document.createElement('div'); m.id = 'ad-menu'; m.className = 'ad-menu';
   const own = u.owner && !adOwner();
-  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح الملف الشخصي', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="pgem t-clip" style="margin-inline-end:8px">${PRO_GEM}</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adOwner() ? `<button data-a="lv">${ICA.levels}${A('المستوى والإنجازات', 'Level & achievements')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
+  m.innerHTML = `${adCan('manage_posts') ? `<button data-a="clips">${ICA.clips}${A('فيديوهاته', 'Their clips')}</button>` : ''}<button data-a="prof">${ICA.users}${A('فتح الملف الشخصي', 'Open profile')}</button>${adOwner() ? `<button data-a="pro"><span class="pgem t-clip" style="margin-inline-end:8px">${PRO_GEM}</span>${A('Qumrh Pro هدية', 'Gift Qumrh Pro')}</button>` : ''}${adOwner() ? `<button data-a="lv">${ICA.levels}${A('المستوى والإنجازات', 'Level & achievements')}</button>` : ''}${adOwner() && u.id !== CM.me.id ? `<button data-a="rcode">${ICA.links}${A('كود استرجاع لمرة واحدة', 'One-time recovery code')}</button>` : ''}${adCan('signout_users') && !own ? `<button data-a="out">${ICA.links}${A('إنهاء الجلسات', 'Sign out everywhere')}</button>` : ''}
     ${own ? '' : `<hr>${adCan('ban_users') ? (u.banned ? `<button data-a="unban">${ICA.bans}${A('إلغاء الحظر', 'Unban')}</button>` : `<button class="dg" data-a="ban">${ICA.bans}${A('حظر', 'Ban')}</button>`) : ''}${adCan('delete_users') ? `<button class="dg" data-a="del">${'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}${A('حذف الحساب', 'Delete account')}</button>` : ''}`}`;
   document.body.appendChild(m);
   const r = anchor.getBoundingClientRect(); m.style.top = Math.min(innerHeight - m.offsetHeight - 10, r.bottom + 6) + 'px'; m.style.left = Math.max(10, Math.min(innerWidth - m.offsetWidth - 10, r.right - m.offsetWidth)) + 'px';
@@ -196,6 +196,7 @@ function adMenu(anchor, u) {
     if (a === 'lv') return adBadges(u);
     if (a === 'prof') return cmProfile(u.handle);
     if (a === 'out') { if (await adConfirm(A(`إخراج @${u.handle} من كل الأجهزة؟`, `Sign @${u.handle} out everywhere?`))) { await sapi(`users/${u.id}/signout`, 'POST'); flash(A('تم', 'Done')); } return; }
+    if (a === 'rcode') { if (await adConfirm(A(`إنشاء كود استرجاع لحساب @${u.handle}؟ من معه الكود يستطيع تغيير كلمة المرور والدخول. أرسله لصاحب الحساب فقط بعد أن تتأكد منه. يعمل لمدة يوم.`, `Make a recovery code for @${u.handle}? Whoever has it can set a new password and get in. Send it only to the account’s owner, once you are sure who it is. It works for a day.`))) { const r = await sapi(`users/${u.id}/reset`, 'POST'); call('share:copyText', r.code); flash(A(`نُسخ الكود: ${r.code}`, `Copied: ${r.code}`), 9000); } return; }
     if (a === 'ban') return adBan(u, adUserList);
     if (a === 'unban') { await sapi(`users/${u.id}/ban`, 'DELETE'); flash(A('أُلغي الحظر', 'Unbanned')); return adUserList(); }
     if (a === 'del') { if (await adConfirm(A(`حذف حساب @${u.handle} نهائيًا مع كل فيديوهاته وتعليقاته؟`, `Delete @${u.handle} with all their clips and comments?`), A('حذف', 'Delete'))) { await sapi('users/' + u.id, 'DELETE'); flash(A('حُذف الحساب', 'Account deleted')); adUserList(); } }
@@ -473,7 +474,7 @@ const LOG_N = () => ({ 'verify.ask': A('طلب توثيق', 'Asked for verificat
   'account.delete': A('حذف حسابه', 'Deleted own account'), 'admin.post': A('إجراء من اللوحة', 'Panel action'), 'admin.patch': A('تعديل من اللوحة', 'Panel edit'), 'admin.put': A('تعديل من اللوحة', 'Panel change'), 'admin.delete': A('حذف من اللوحة', 'Panel removal') });
 // 1.3.7: crash reports players agreed to send — the same problem grouped, with how many people hit it
 async function adCrashes(el) {
-  const K = { crash: A('توقف البرنامج', 'App stopped'), engine: A('محرك التسجيل', 'Recording engine'), save: A('حفظ لقطة', 'Saving a clip'), export: A('تصدير', 'Export'), renderer: A('الشاشة', 'Window'), other: A('أخرى', 'Other') };
+  const K = { phone: A('تطبيق الهاتف', 'Phone app'), crash: A('توقف البرنامج', 'App stopped'), engine: A('محرك التسجيل', 'Recording engine'), save: A('حفظ لقطة', 'Saving a clip'), export: A('تصدير', 'Export'), renderer: A('الشاشة', 'Window'), other: A('أخرى', 'Other') };
   const r = await sapi('crashes');
   el.innerHTML = adHead(A('الأعطال', 'Crashes'), A('تقارير الأعطال التي وافق اللاعبون على إرسالها (آخر 30 يومًا)، مجمّعة حسب المشكلة. «تم الإصلاح» يخفي المشكلة من القائمة.', 'Crash reports players agreed to send (last 30 days), grouped by problem. “Fixed” hides that problem from the list.'))
     + `<div class="ad-card ad-table">${r.groups.length ? r.groups.map((g) => `<div class="ad-row cr-row"><span class="lg-sys">${ICA.crashes}</span>
