@@ -31,7 +31,7 @@ Preparing "Install CMake 3.22.1 v.3.22.1".
 Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 "Install CMake 3.22.1 v.3.22.1" complete.
 "Install CMake 3.22.1 v.3.22.1" finished.
-Running Gradle task 'bundleRelease'...                            742.5s
+Running Gradle task 'bundleRelease'...                           1026.1s
 ✓ Built build/app/outputs/bundle/release/app-release.aab (71.0MB)
 Signer #1:
 
@@ -72,7 +72,7 @@ KeyIdentifier [
 ]
 
 
-total 69316
-drwxr-xr-x 2 runner runner     4096 Dec 25 15:59 .
-drwxr-xr-x 6 runner runner     4096 Dec 25 15:59 ..
--rw-r--r-- 1 runner runner 70967968 Dec 25 15:59 Qumrh-1.1.0-play.aab
+total 69320
+drwxr-xr-x 2 runner runner     4096 Dec 25 16:22 .
+drwxr-xr-x 7 runner runner     4096 Dec 25 16:22 ..
+-rw-r--r-- 1 runner runner 70971406 Dec 25 16:22 Qumrh-1.1.0-play.aab
