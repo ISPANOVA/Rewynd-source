@@ -48,7 +48,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with SingleTickerProvider
                   const SizedBox(height: 30),
                   _in(.35, Text(L('لحظاتك،\nفي جيبك.', 'Your moments,\nin your pocket.'), style: ts(38, w: 800, h: 1.25))),
                   const SizedBox(height: 14),
-                  _in(.5, Text(L('شاهد مقاطع اللاعبين، وعدّل مقاطعك، وانشرها من أي مكان.', 'Watch players’ clips, edit your own and post from anywhere.'), style: ts(16, c: C.text2, h: 1.65))),
+                  _in(.5, Text(L('كل ما سجّلته على الكمبيوتر معك. شاهده وانشره من أي مكان.', 'Everything you recorded on your PC, with you. Watch it and post it from anywhere.'), style: ts(16, c: C.text2, h: 1.65))),
                   const Spacer(flex: 3),
                   _in(
                       .6,
