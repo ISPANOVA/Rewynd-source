@@ -1,0 +1,45 @@
+--------- beginning of main
+12-25 15:59:22.807  3054  3565 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-25 15:59:23.374  3054  3590 I flutter : The Dart VM service is listening on http://127.0.0.1:42355/Kq3Vd0CfB9c=/
+12-25 15:59:27.116  3054  3054 I flutter : 00:00 +0: (setUpAll)
+12-25 15:59:28.693  3054  3866 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-25 15:59:30.903  3054  3054 I flutter : 00:00 +0: (setUpAll)
+12-25 15:59:35.446  3054  3054 I flutter : 00:04 +1: a post goes up by itself
+12-25 15:59:43.816  3054  3054 I flutter : RESULT small post in 2348ms
+12-25 15:59:45.321  3054  3054 I flutter : 00:14 +2: a big one goes in pieces
+12-25 15:59:50.231  3054  3054 I flutter : RESULT big post in 530ms
+12-25 15:59:50.572  3054  3054 I flutter : 00:19 +3: refused, then sent again
+12-25 16:00:25.097  3054  3054 I flutter : RESULT refused in 33255ms
+12-25 16:00:25.242  3054  3054 I flutter : ══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+12-25 16:00:25.242  3054  3054 I flutter : The following TestFailure was thrown while running async test code:
+12-25 16:00:25.242  3054  3054 I flutter : Expected: 'daily limit'
+12-25 16:00:25.242  3054  3054 I flutter :   Actual: 'offline'
+12-25 16:00:25.242  3054  3054 I flutter :    Which: is different.
+12-25 16:00:25.242  3054  3054 I flutter :           Expected: daily limi ...
+12-25 16:00:25.242  3054  3054 I flutter :             Actual: offline
+12-25 16:00:25.242  3054  3054 I flutter :                     ^
+12-25 16:00:25.242  3054  3054 I flutter :            Differ at offset 0
+12-25 16:00:25.242  3054  3054 I flutter : 
+12-25 16:00:25.242  3054  3054 I flutter : When the exception was thrown, this was the stack:
+12-25 16:00:25.242  3054  3054 I flutter : #0      fail (package:matcher/src/expect/expect.dart:187:31)
+12-25 16:00:25.242  3054  3054 I flutter : #1      _expect (package:matcher/src/expect/expect.dart:182:3)
+12-25 16:00:25.242  3054  3054 I flutter : #2      expect (package:matcher/src/expect/expect.dart:65:3)
+12-25 16:00:25.242  3054  3054 I flutter : #3      expect (package:flutter_test/src/widget_tester.dart:473:18)
+12-25 16:00:25.242  3054  3054 I flutter : #4      main.<anonymous closure>.<anonymous closure> (file:///home/runner/work/Rewynd-source/Rewynd-source/mobile/integration_test/send_test.dart:136:9)
+12-25 16:00:25.242  3054  3054 I flutter : <asynchronous suspension>
+12-25 16:00:25.242  3054  3054 I flutter : #5      LiveTestWidgetsFlutterBinding.runAsync (package:flutter_test/src/binding.dart:3035:14)
+12-25 16:00:25.242  3054  3054 I flutter : <asynchronous suspension>
+12-25 16:00:25.242  3054  3054 I flutter : #6      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+12-25 16:00:25.242  3054  3054 I flutter : <asynchronous suspension>
+12-25 16:00:25.242  3054  3054 I flutter : #7      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1953:5)
+12-25 16:00:25.242  3054  3054 I flutter : <asynchronous suspension>
+12-25 16:00:25.242  3054  3054 I flutter : #8      TestWidgetsFlutterBinding._createTestCompletionHandler.<anonymous closure> (package:flutter_test/src/binding.dart:1707:12)
+12-25 16:00:25.242  3054  3054 I flutter : <asynchronous suspension>
+12-25 16:00:25.242  3054  3054 I flutter : ════════════════════════════════════════════════════════════════════════════════════════════════════
+12-25 16:00:25.249  3054  3054 I flutter : 00:54 +3: refused, then sent again [E]
+12-25 16:00:25.251  3054  3054 I flutter :   Test failed. See exception logs above.
+12-25 16:00:25.251  3054  3054 I flutter :   The test description was: refused, then sent again
+12-25 16:00:25.251  3054  3054 I flutter :   
+12-25 16:00:25.252  3054  3054 I flutter : 00:54 +3 -1: drafts
+12-25 16:00:29.186  3054  3054 I flutter : 00:58 +4 -1: (tearDownAll)
+12-25 16:00:29.260  3054  3054 I flutter : 00:58 +5 -1: Some tests failed.

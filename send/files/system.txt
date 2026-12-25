@@ -1,13 +1,28 @@
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: Cannot create worker: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: java.lang.NoSuchMethodException: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker.<init> [class android.content.Context, class androidx.work.WorkerParameters, interface com.google.common.util.concurrent.ListeningExecutorService]
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at java.lang.Class.getConstructor0(Class.java:3325)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at java.lang.Class.getDeclaredConstructor(Class.java:3063)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at com.android.devicelockcontroller.policy.TaskWorkerFactory.createWorker(TaskWorkerFactory.java:53)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at androidx.work.DelegatingWorkerFactory.createWorker(DelegatingWorkerFactory.java:71)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at androidx.work.WorkerFactory.createWorkerWithDefaultFallback(WorkerFactory.java:82)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.runWorker(WorkerWrapper.java:240)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.run(WorkerWrapper.java:142)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:96)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
-12-25 15:26:27.577  3238  4039 E TaskWorkerFactory: 	at java.lang.Thread.run(Thread.java:1012)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: Cannot create worker: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: java.lang.NoSuchMethodException: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker.<init> [class android.content.Context, class androidx.work.WorkerParameters, interface com.google.common.util.concurrent.ListeningExecutorService]
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at java.lang.Class.getConstructor0(Class.java:3325)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at java.lang.Class.getDeclaredConstructor(Class.java:3063)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at com.android.devicelockcontroller.policy.TaskWorkerFactory.createWorker(TaskWorkerFactory.java:53)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at androidx.work.DelegatingWorkerFactory.createWorker(DelegatingWorkerFactory.java:71)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at androidx.work.WorkerFactory.createWorkerWithDefaultFallback(WorkerFactory.java:82)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.runWorker(WorkerWrapper.java:240)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.run(WorkerWrapper.java:142)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:96)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-25 15:59:29.429  2758  3926 E TaskWorkerFactory: 	at java.lang.Thread.run(Thread.java:1012)
+12-25 15:59:40.204  3054  3311 V BackgroundDownloader: Returning 0 unfinished tasks in group null
+12-25 15:59:40.937  3054  3311 V BackgroundDownloader: Returning 0 unfinished tasks in group null
+12-25 15:59:41.299  3054  3311 I BackgroundDownloader: Scheduled UIDT job 100000 for taskId aXwOjx9UiGXWde4uoc6hZieT-1 gen 1
+12-25 15:59:46.649  3054  4559 I BackgroundDownloader: Scheduled UIDT job 100001 for taskId 40Hm3XM8zdni4oRKbrRvluGq-1 gen 1
+12-25 15:59:47.512  3054  3311 I BackgroundDownloader: Scheduled UIDT job 100002 for taskId 40Hm3XM8zdni4oRKbrRvluGq-2 gen 1
+12-25 15:59:49.483  3054  4559 I BackgroundDownloader: Scheduled UIDT job 100003 for taskId 40Hm3XM8zdni4oRKbrRvluGq-3 gen 1
+12-25 15:59:51.826  3054  3311 I BackgroundDownloader: Scheduled UIDT job 100004 for taskId wOeX6MIaFsksqTFBuvAKzcla-1 gen 1
+12-25 15:59:54.970  3054  4559 I BackgroundDownloader: Scheduled UIDT job 100005 for taskId wOeX6MIaFsksqTFBuvAKzcla-1 gen 3
+12-25 15:59:55.090  3054  3271 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=73823e87-f513-4c9e-ab8b-91c1a351f870, tags={ com.bbflight.background_downloader.DelayedWakeWorker,BackgroundDownloaderWake,wakeTaskId=wOeX6MIaFsksqTFBuvAKzcla-1,wakeGroup=posts,gen=wOeX6MIaFsksqTFBuvAKzcla-1:2 } ]
+12-25 15:59:59.563  3054  4559 I BackgroundDownloader: Scheduled UIDT job 100006 for taskId wOeX6MIaFsksqTFBuvAKzcla-1 gen 5
+12-25 15:59:59.642  3054  3271 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=459ff79c-2ac1-4715-82e4-a8b2a17b9878, tags={ com.bbflight.background_downloader.DelayedWakeWorker,BackgroundDownloaderWake,wakeTaskId=wOeX6MIaFsksqTFBuvAKzcla-1,wakeGroup=posts,gen=wOeX6MIaFsksqTFBuvAKzcla-1:4 } ]
+12-25 16:00:08.307  3054  4563 I BackgroundDownloader: Scheduled UIDT job 100007 for taskId wOeX6MIaFsksqTFBuvAKzcla-1 gen 7
+12-25 16:00:08.349  3054  3315 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=25118553-717d-455f-b4d2-577868b5d686, tags={ com.bbflight.background_downloader.DelayedWakeWorker,BackgroundDownloaderWake,wakeTaskId=wOeX6MIaFsksqTFBuvAKzcla-1,wakeGroup=posts,gen=wOeX6MIaFsksqTFBuvAKzcla-1:6 } ]
+12-25 16:00:24.681  3054  3303 I BackgroundDownloader: Scheduled UIDT job 100008 for taskId wOeX6MIaFsksqTFBuvAKzcla-1 gen 9
+12-25 16:00:24.690  3054  3315 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=305aa155-37d1-477f-8a05-869ddd687f81, tags={ com.bbflight.background_downloader.DelayedWakeWorker,BackgroundDownloaderWake,wakeTaskId=wOeX6MIaFsksqTFBuvAKzcla-1,wakeGroup=posts,gen=wOeX6MIaFsksqTFBuvAKzcla-1:8 } ]
