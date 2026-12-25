@@ -21,7 +21,15 @@ if (-not $f) {
 if (-not $f) { Write-Host '  !! No key file was found.'; exit 1 }
 Write-Host "  Found: $($f.Name)"
 Push-Location $cloud
-try { cmd /c "type ""$($f.FullName)"" | npx --yes wrangler@latest secret put FCM_KEY"; $ok = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+# Cloudflare sometimes answers "modified concurrently, try again" (11024): so it is tried again, up to 5 times
+$ok = $false
+try {
+  for ($i = 1; $i -le 5 -and -not $ok; $i++) {
+    if ($i -gt 1) { Write-Host "  Trying again ($i of 5)..."; Start-Sleep -Seconds 8 }
+    cmd /c "type ""$($f.FullName)"" | npx --yes wrangler@latest secret put FCM_KEY"
+    $ok = $LASTEXITCODE -eq 0
+  }
+} finally { Pop-Location }
 if (-not $ok) { Write-Host '  !! Not saved.'; exit 1 }
 Write-Host ''
 Write-Host '  OK  Key saved. Phone notices are on.'
