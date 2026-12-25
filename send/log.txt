@@ -47,13 +47,13 @@ Preparing "Install CMake 3.22.1 v.3.22.1".
 Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 "Install CMake 3.22.1 v.3.22.1" complete.
 "Install CMake 3.22.1 v.3.22.1" finished.
-Running Gradle task 'assembleDebug'...                            584.2s
+Running Gradle task 'assembleDebug'...                            333.1s
 ✓ Built build/app/outputs/flutter-apk/app-debug.apk
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/root        72G   52G   21G  72% /
-/dev/root        72G   52G   21G  72% /
+/dev/root       145G   52G   93G  36% /
+/dev/root       145G   52G   93G  36% /
                total        used        free      shared  buff/cache   available
-Mem:               7           5           0           0           2           1
+Mem:              15           7           0           0           8           8
 Swap:              2           0           2
 Resolving dependencies...
 Downloading packages...
@@ -74,14 +74,14 @@ Got dependencies!
 13 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 Running Gradle task 'assembleRelease'...                        
-Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 25444 bytes (98.5% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 25620 bytes (98.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Caught exception: Already watching path: /home/runner/work/Rewynd-source/Rewynd-source/mobile/android
-Running Gradle task 'assembleRelease'...                          425.9s
-✓ Built build/app/outputs/flutter-apk/app-release.apk (28.1MB)
--rw-r--r-- 1 runner runner  28116994 Dec 25 16:22 /home/runner/work/_temp/app.apk
--rw-r--r-- 1 runner runner 100789632 Dec 25 16:15 /home/runner/work/_temp/test.apk
+Running Gradle task 'assembleRelease'...                          230.5s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (28.2MB)
+-rw-r--r-- 1 runner runner  28182610 Dec 25 19:34 /home/runner/work/_temp/app.apk
+-rw-r--r-- 1 runner runner 100789636 Dec 25 19:30 /home/runner/work/_temp/test.apk
 
 Welcome to Gradle 9.3.1!
 
@@ -95,27 +95,27 @@ For more details see https://docs.gradle.org/9.3.1/release-notes.html
 Stopping Daemon(s)
 1 Daemon stopped
 Filesystem      Size  Used Avail Use% Mounted on
-/dev/root        72G   53G   19G  74% /
+/dev/root       145G   53G   92G  37% /
                total        used        free      shared  buff/cache   available
-Mem:               7           0           6           0           0           7
+Mem:              15           1           9           0           5          14
 Swap:              2           0           2
 Performing Streamed Install
 Success
 Starting: Intent { cmp=com.qumrh.app/.MainActivity }
-    NotificationRecord(0x06530111: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=2 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
-    NotificationRecord(0x09c964e4: pkg=android user=UserHandle{-1} id=55 tag=null importance=2 key=-1|android|55|null|1000: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+    NotificationRecord(0x039bdcb6: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=2 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x08bb1924: pkg=android user=UserHandle{-1} id=55 tag=null importance=2 key=-1|android|55|null|1000: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
                 android.title=String (Serial console enabled)
-    NotificationRecord(0x0e6fa002: pkg=android user=UserHandle{-1} id=19 tag=null importance=2 key=-1|android|19|null|1000: Notification(channel=PHYSICAL_KEYBOARD shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x810 color=0x00000000 vis=PRIVATE))
+    NotificationRecord(0x0f2adc8d: pkg=android user=UserHandle{-1} id=19 tag=null importance=2 key=-1|android|19|null|1000: Notification(channel=PHYSICAL_KEYBOARD shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x810 color=0x00000000 vis=PRIVATE))
                 android.title=String (Configure AT Translated Set 2 keyboard)
-    NotificationRecord(0x066bc149: pkg=com.qumrh.app user=UserHandle{0} id=190084213 tag=null importance=2 key=0|com.qumrh.app|190084213|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
+    NotificationRecord(0x0b22a390: pkg=com.qumrh.app user=UserHandle{0} id=-691075231 tag=null importance=2 key=0|com.qumrh.app|-691075231|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
                 android.title=String (Your clip is up)
-    NotificationRecord(0x03ca6c7c: pkg=com.qumrh.app user=UserHandle{0} id=-1199651254 tag=null importance=2 key=0|com.qumrh.app|-1199651254|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
+    NotificationRecord(0x03ef8caf: pkg=com.qumrh.app user=UserHandle{0} id=-1942702048 tag=null importance=2 key=0|com.qumrh.app|-1942702048|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
                 android.title=String (Your clip is up)
-12-25 16:25:40.508  2481  2481 I flutter : RESULT small post in 1176ms
-12-25 16:25:46.928  2481  2481 I flutter : RESULT big post in 403ms
-12-25 16:26:22.184  2481  2481 I flutter : RESULT refused in 33441ms
-12-25 16:26:23.155  2481  2481 I flutter : RESULT again in 412ms
-12-25 16:26:29.322  2481  2481 I flutter : 01:00 +6: All tests passed!
+12-25 19:36:20.120  3464  3464 I flutter : RESULT small post in 779ms
+12-25 19:36:22.245  3464  3464 I flutter : RESULT big post in 403ms
+12-25 19:36:54.811  3464  3464 I flutter : RESULT refused in 31796ms
+12-25 19:36:55.323  3464  3464 I flutter : RESULT again in 403ms
+12-25 19:36:57.839  3464  3464 I flutter : 00:43 +6: All tests passed!
 Success
 ---- the finished app
 Performing Streamed Install
@@ -124,8 +124,8 @@ Starting: Intent { cmp=com.qumrh.app/.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: com.qumrh.app/.MainActivity
-TotalTime: 7710
-WaitTime: 7748
+TotalTime: 2753
+WaitTime: 2767
 Complete
 Starting: Intent { act=android.intent.action.VIEW dat=https://qumrh.com/... pkg=com.qumrh.app }
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
@@ -133,12 +133,12 @@ Status: ok
 LaunchState: UNKNOWN (0)
 Activity: com.qumrh.app/.MainActivity
 TotalTime: 0
-WaitTime: 102
+WaitTime: 52
 Complete
   com.qumrh.app:
-    ID: 17fd5f81-6af8-4bcd-8842-564e922f159d
+    ID: 2c4c0b85-a7c7-45e1-b1da-6f066bc6ef5f
     Signatures: [43:57:5C:93:A7:2F:C3:8C:98:23:AC:E4:46:68:7E:60:73:F9:1E:BA:E5:A0:21:8A:8A:F3:8A:57:26:0D:13:2A]
     Domain verification state:
       qumrh.com: verified
-alive: 5677
-           TOTAL PSS:   103089            TOTAL RSS:   204536       TOTAL SWAP PSS:      217
+alive: 6020
+           TOTAL PSS:    96942            TOTAL RSS:   195148       TOTAL SWAP PSS:      293
