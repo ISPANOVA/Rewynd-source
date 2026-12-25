@@ -1,80 +1,80 @@
-12-25 11:30:35.123  2712  7577 D ProVideoEditor-Renderer: Video file exists, size: 44053 bytes
-12-25 11:30:35.123  2712  7577 D ProVideoEditor-Renderer: Applying trim to clip /data/user/0/com.qumrh.app/cache/b.mp4: start=0 ms, end=4023 ms, expectedDuration=4023 ms
-12-25 11:30:35.125  2712  7577 D ProVideoEditor-Renderer: Clip 1: 640x480 in the 1280x720 layer frame, laying image layers out at 0.6666666666666666x
-12-25 11:30:35.125  2712  7577 D ProVideoEditor-Renderer: Applying 1 time-based image layer(s) to 640x480 video (raster scale 1.0, raster budget 1228800 px)
-12-25 11:30:35.126  2712  7577 D ProVideoEditor-Renderer: Layer timing: from start, until end
-12-25 11:30:35.153  2712  7577 D ProVideoEditor-Renderer: Keeping audio for clip 1 (for mixing or normal playback)
-12-25 11:30:35.154  2712  7577 D ProVideoEditor-Renderer: Total EditedMediaItems created: 2
-12-25 11:30:35.157  2712  7577 D ProVideoEditor-Renderer: Created video EditedMediaItemSequence with 2 items
-12-25 11:30:35.160  2712  7577 D ProVideoEditor-Renderer: Composition created successfully with 1 sequences
-12-25 11:30:35.161  2712  2712 I TransformerInternal: Init 973e699 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
-12-25 11:31:07.821  2712  7581 I TransformerInternal: Release 973e699 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.transformer, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.effect]
-12-25 11:31:08.787  2712  3805 D ProVideoEditor-Thumbnail: ✅ [0] Generated (6139 bytes)
-12-25 11:31:08.856  2712  2712 D ProVideoEditor: Received videoClipsRaw: 2 clips
-12-25 11:31:08.857  2712  2712 D ProVideoEditor: Parsed 0 image layer(s)
-12-25 11:31:08.857  2712  2712 D ProVideoEditor: Parsed 0 color filter(s)
-12-25 11:31:08.857  2712  2712 D ProVideoEditor: Parsed 0 audio track(s)
-12-25 11:31:09.148  2712  8305 D ProVideoEditor-Renderer: Pre-transcoding HEVC 10-bit videos...
-12-25 11:31:09.189  2712  8305 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
-12-25 11:31:09.192  2712  8305 D ProVideoEditor-Renderer: Video transcoding check: path=/data/user/0/com.qumrh.app/cache/a.mp4, isHevc=false, bitDepth=8, isHdr=false, needsTranscoding=false
-12-25 11:31:09.193  2712  8305 D ProVideoEditor-Renderer: No transcoding needed for: /data/user/0/com.qumrh.app/cache/a.mp4
-12-25 11:31:09.198  2712  8305 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
-12-25 11:31:09.201  2712  8305 D ProVideoEditor-Renderer: Video transcoding check: path=/data/user/0/com.qumrh.app/cache/b.mp4, isHevc=false, bitDepth=8, isHdr=false, needsTranscoding=false
-12-25 11:31:09.201  2712  8305 D ProVideoEditor-Renderer: No transcoding needed for: /data/user/0/com.qumrh.app/cache/b.mp4
-12-25 11:31:09.202  2712  8305 D ProVideoEditor-Renderer: Pre-rendering overlap clip transitions
-12-25 11:31:09.206  2712  8305 I ProVideoEditor-Renderer: Transition pre-render: type=dissolve dir=left, out=5623..6023ms, in=0..400ms
-12-25 11:31:09.872  2712  8305 W ProVideoEditor-Renderer: Transition: display size mismatch (1280x720 vs 640x480); falling back to hard cut
-12-25 11:31:09.883  2712  8305 W ProVideoEditor-Renderer: Transition render failed for boundary 0, hard cut
-12-25 11:31:09.885  2712  2712 D ProVideoEditor-Renderer: Capping output frame rate at 60 fps
-12-25 11:31:09.891  2712  2712 I ProVideoEditor-Renderer: Bitrate cap 14000 kbps: source bitrate(s) 1048 kbps, 7 kbps within cap × 1.2 — transmux fast path allowed
-12-25 11:31:09.891  2712  2712 D ProVideoEditor-Renderer: Configuring bitrate: 14000 kbps
-12-25 11:31:09.891  2712  2712 W ProVideoEditor-Renderer: Bitrate 14000 kbps outside supported range 0-12000 kbps, clamping to 12000 kbps
-12-25 11:31:09.892  2712  2712 D ProVideoEditor-Renderer: Using VBR (Variable Bitrate) mode (CBR not supported)
-12-25 11:31:09.899  2712  8334 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
-12-25 11:31:09.902  2712  8334 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
-12-25 11:31:09.903  2712  8334 D ProVideoEditor-Renderer: Creating composition with 2 video clips
-12-25 11:31:09.904  2712  8334 D ProVideoEditor-Renderer: Audio enabled: true
-12-25 11:31:09.904  2712  8334 D ProVideoEditor-Renderer: Audio tracks: 0
-12-25 11:31:09.909  2712  8334 D ProVideoEditor-Renderer: File /data/user/0/com.qumrh.app/cache/a.mp4: 1 audio channels
-12-25 11:31:09.912  2712  8334 D ProVideoEditor-Renderer: File /data/user/0/com.qumrh.app/cache/b.mp4: 1 audio channels
-12-25 11:31:09.913  2712  8334 D ProVideoEditor-Renderer: Audio normalization NOT needed - all videos have same channel count: 1
-12-25 11:31:09.913  2712  8334 D ProVideoEditor-Renderer: Building video sequence with 2 clips
-12-25 11:31:09.914  2712  8334 D ProVideoEditor-Renderer: Audio enabled: true
-12-25 11:31:09.915  2712  8334 D ProVideoEditor-Renderer: After global trim: 2 clips (was 2)
-12-25 11:31:09.915  2712  8334 D ProVideoEditor-Renderer: After reverse expansion: 2 timeline clips
-12-25 11:31:09.916  2712  8334 D ProVideoEditor-Renderer: Processing clip 0: /data/user/0/com.qumrh.app/cache/a.mp4
-12-25 11:31:09.917  2712  8334 D ProVideoEditor-Renderer: Video file exists, size: 849484 bytes
-12-25 11:31:09.917  2712  8334 D ProVideoEditor-Renderer: Applying trim to clip /data/user/0/com.qumrh.app/cache/a.mp4: start=3000 ms, end=6023 ms, expectedDuration=3023 ms
-12-25 11:31:09.925  2712  8334 D ProVideoEditor-Renderer: Keeping audio for clip 0 (for mixing or normal playback)
-12-25 11:31:09.925  2712  8334 D ProVideoEditor-Renderer: Processing clip 1: /data/user/0/com.qumrh.app/cache/b.mp4
-12-25 11:31:09.926  2712  8334 D ProVideoEditor-Renderer: Video file exists, size: 44053 bytes
-12-25 11:31:09.927  2712  8334 D ProVideoEditor-Renderer: Applying trim to clip /data/user/0/com.qumrh.app/cache/b.mp4: start=0 ms, end=4023 ms, expectedDuration=4023 ms
-12-25 11:31:09.930  2712  8334 D ProVideoEditor-Renderer: Keeping audio for clip 1 (for mixing or normal playback)
-12-25 11:31:09.931  2712  8334 D ProVideoEditor-Renderer: Total EditedMediaItems created: 2
-12-25 11:31:09.932  2712  8334 D ProVideoEditor-Renderer: Created video EditedMediaItemSequence with 2 items
-12-25 11:31:09.932  2712  8334 D ProVideoEditor-Renderer: Composition created successfully with 1 sequences
-12-25 11:31:09.933  2712  2712 I TransformerInternal: Init 76dd15 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
-12-25 11:31:33.962  2712  8336 I TransformerInternal: Release 76dd15 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.transformer, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.effect]
-12-25 11:31:34.736  2712  5559 D ProVideoEditor-Thumbnail: ✅ [0] Generated (5651 bytes)
-12-25 11:31:35.125  2712  2712 D ProVideoEditor: Received videoClipsRaw: 0 clips
-12-25 11:31:35.125  2712  2712 D ProVideoEditor: Parsed 1 image layer(s)
-12-25 11:31:35.125  2712  2712 D ProVideoEditor: Parsed 0 color filter(s)
-12-25 11:31:35.125  2712  2712 D ProVideoEditor: Parsed 0 audio track(s)
-12-25 11:31:35.139  2712  8746 D ProVideoEditor-Renderer: Pre-transcoding HEVC 10-bit videos...
-12-25 11:31:35.169  2712  8746 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
-12-25 11:31:35.172  2712  8746 D ProVideoEditor-Renderer: Video transcoding check: path=/data/user/0/com.qumrh.app/cache/qumrh-1798198268850-a.mp4, isHevc=false, bitDepth=8, isHdr=false, needsTranscoding=false
-12-25 11:31:35.173  2712  8746 D ProVideoEditor-Renderer: No transcoding needed for: /data/user/0/com.qumrh.app/cache/qumrh-1798198268850-a.mp4
-12-25 11:31:35.173  2712  2712 D ProVideoEditor-Renderer: Capping output frame rate at 60 fps
-12-25 11:31:35.188  2712  2712 I ProVideoEditor-Renderer: Bitrate cap 4239 kbps: source bitrate(s) 5778 kbps exceed cap × 1.2 — forcing video re-encode
-12-25 11:31:35.188  2712  2712 D ProVideoEditor-Renderer: Configuring bitrate: 4239 kbps
-12-25 11:31:35.188  2712  2712 D ProVideoEditor-Renderer: Using VBR (Variable Bitrate) mode (CBR not supported)
-12-25 11:31:35.209  2712  8747 D ProVideoEditor-Renderer:   Layer 0: items=1 duration=6966ms opacity=1.0 masked=false shapeMasked=false blend=normal captured=false
-12-25 11:31:35.646  2712  8747 D ProVideoEditor-Renderer: AudioPreRenderer: rendered 614502 bytes, 44100Hz x 1ch, leadSilence=0ms, body=6966ms, loop=false, fadeIn=0ms, fadeOut=0ms, volumeCurve=0 points
-12-25 11:31:35.647  2712  8747 D ProVideoEditor-Renderer: Layered composition: 2 layers, 1 layer audio, 0 audio tracks, canvas 720x1280, duration=6966ms
-12-25 11:31:35.648  2712  8747 D ProVideoEditor-Renderer: Applying 1 time-based image layer(s) to 720x1280 video (raster scale 1.0, raster budget 3686400 px)
-12-25 11:31:35.650  2712  8747 D ProVideoEditor-Renderer: Layer timing: from start, until end
-12-25 11:31:35.681  2712  2712 I TransformerInternal: Init f9b7f8c [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
-12-25 11:31:35.933  2712  8783 W com.qumrh.app: Long monitor contention with owner ExoPlayer:Playback (8782) at androidx.media3.transformer.SampleConsumer androidx.media3.transformer.TransformerInternal$SequenceAssetLoaderListener.onOutputFormat(androidx.media3.common.Format)(TransformerInternal.java:709) waiters=1 in androidx.media3.transformer.SampleConsumer androidx.media3.transformer.TransformerInternal$SequenceAssetLoaderListener.onOutputFormat(androidx.media3.common.Format) for 168ms
-12-25 11:32:33.588  2712  8781 I TransformerInternal: Release f9b7f8c [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.transformer, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.effect]
-12-25 11:32:33.616  2712  2712 D ProVideoEditor-Renderer: Cleanup pre-rendered audio file: prerender_audio_1798198295639_373432853240.wav, deleted=true
-12-25 11:32:34.139  2712  5560 D ProVideoEditor-Thumbnail: ✅ [0] Generated (3411 bytes)
+12-25 13:13:40.802  2935  8825 D ProVideoEditor-Renderer: Processing clip 1: /data/user/0/com.qumrh.app/cache/b.mp4
+12-25 13:13:40.804  2935  8825 D ProVideoEditor-Renderer: Video file exists, size: 44053 bytes
+12-25 13:13:40.806  2935  8825 D ProVideoEditor-Renderer: Applying trim to clip /data/user/0/com.qumrh.app/cache/b.mp4: start=0 ms, end=4023 ms, expectedDuration=4023 ms
+12-25 13:13:40.809  2935  8825 D ProVideoEditor-Renderer: Clip 1: 640x480 in the 1280x720 layer frame, laying image layers out at 0.6666666666666666x
+12-25 13:13:40.812  2935  8825 D ProVideoEditor-Renderer: Applying 1 time-based image layer(s) to 640x480 video (raster scale 1.0, raster budget 1228800 px)
+12-25 13:13:40.814  2935  8825 D ProVideoEditor-Renderer: Layer timing: from start, until end
+12-25 13:13:40.856  2935  8825 D ProVideoEditor-Renderer: Keeping audio for clip 1 (for mixing or normal playback)
+12-25 13:13:40.863  2935  8825 D ProVideoEditor-Renderer: Total EditedMediaItems created: 2
+12-25 13:13:40.864  2935  8825 D ProVideoEditor-Renderer: Created video EditedMediaItemSequence with 2 items
+12-25 13:13:40.865  2935  8825 D ProVideoEditor-Renderer: Composition created successfully with 1 sequences
+12-25 13:13:40.868  2935  2935 I TransformerInternal: Init f2d4a94 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-25 13:14:32.672  2935  8841 I TransformerInternal: Release f2d4a94 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.transformer, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.effect]
+12-25 13:14:34.145  2935  6517 D ProVideoEditor-Thumbnail: ✅ [0] Generated (6139 bytes)
+12-25 13:14:34.227  2935  2935 D ProVideoEditor: Received videoClipsRaw: 2 clips
+12-25 13:14:34.227  2935  2935 D ProVideoEditor: Parsed 0 image layer(s)
+12-25 13:14:34.227  2935  2935 D ProVideoEditor: Parsed 0 color filter(s)
+12-25 13:14:34.227  2935  2935 D ProVideoEditor: Parsed 0 audio track(s)
+12-25 13:14:34.318  2935  9360 D ProVideoEditor-Renderer: Pre-transcoding HEVC 10-bit videos...
+12-25 13:14:34.488  2935  9360 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
+12-25 13:14:34.502  2935  9360 D ProVideoEditor-Renderer: Video transcoding check: path=/data/user/0/com.qumrh.app/cache/a.mp4, isHevc=false, bitDepth=8, isHdr=false, needsTranscoding=false
+12-25 13:14:34.507  2935  9360 D ProVideoEditor-Renderer: No transcoding needed for: /data/user/0/com.qumrh.app/cache/a.mp4
+12-25 13:14:34.548  2935  9360 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
+12-25 13:14:34.560  2935  9360 D ProVideoEditor-Renderer: Video transcoding check: path=/data/user/0/com.qumrh.app/cache/b.mp4, isHevc=false, bitDepth=8, isHdr=false, needsTranscoding=false
+12-25 13:14:34.563  2935  9360 D ProVideoEditor-Renderer: No transcoding needed for: /data/user/0/com.qumrh.app/cache/b.mp4
+12-25 13:14:34.569  2935  9360 D ProVideoEditor-Renderer: Pre-rendering overlap clip transitions
+12-25 13:14:34.581  2935  9360 I ProVideoEditor-Renderer: Transition pre-render: type=dissolve dir=left, out=5623..6023ms, in=0..400ms
+12-25 13:14:36.766  2935  9360 W ProVideoEditor-Renderer: Transition: display size mismatch (1280x720 vs 640x480); falling back to hard cut
+12-25 13:14:36.786  2935  9360 W ProVideoEditor-Renderer: Transition render failed for boundary 0, hard cut
+12-25 13:14:36.790  2935  2935 D ProVideoEditor-Renderer: Capping output frame rate at 60 fps
+12-25 13:14:36.805  2935  2935 I ProVideoEditor-Renderer: Bitrate cap 14000 kbps: source bitrate(s) 1048 kbps, 7 kbps within cap × 1.2 — transmux fast path allowed
+12-25 13:14:36.805  2935  2935 D ProVideoEditor-Renderer: Configuring bitrate: 14000 kbps
+12-25 13:14:36.805  2935  2935 W ProVideoEditor-Renderer: Bitrate 14000 kbps outside supported range 0-12000 kbps, clamping to 12000 kbps
+12-25 13:14:36.806  2935  2935 D ProVideoEditor-Renderer: Using VBR (Variable Bitrate) mode (CBR not supported)
+12-25 13:14:36.893  2935  9390 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
+12-25 13:14:36.939  2935  9390 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
+12-25 13:14:36.940  2935  9390 D ProVideoEditor-Renderer: Creating composition with 2 video clips
+12-25 13:14:36.942  2935  9390 D ProVideoEditor-Renderer: Audio enabled: true
+12-25 13:14:36.944  2935  9390 D ProVideoEditor-Renderer: Audio tracks: 0
+12-25 13:14:36.957  2935  9390 D ProVideoEditor-Renderer: File /data/user/0/com.qumrh.app/cache/a.mp4: 1 audio channels
+12-25 13:14:36.965  2935  9390 D ProVideoEditor-Renderer: File /data/user/0/com.qumrh.app/cache/b.mp4: 1 audio channels
+12-25 13:14:36.969  2935  9390 D ProVideoEditor-Renderer: Audio normalization NOT needed - all videos have same channel count: 1
+12-25 13:14:36.970  2935  9390 D ProVideoEditor-Renderer: Building video sequence with 2 clips
+12-25 13:14:36.971  2935  9390 D ProVideoEditor-Renderer: Audio enabled: true
+12-25 13:14:36.973  2935  9390 D ProVideoEditor-Renderer: After global trim: 2 clips (was 2)
+12-25 13:14:36.974  2935  9390 D ProVideoEditor-Renderer: After reverse expansion: 2 timeline clips
+12-25 13:14:36.976  2935  9390 D ProVideoEditor-Renderer: Processing clip 0: /data/user/0/com.qumrh.app/cache/a.mp4
+12-25 13:14:36.977  2935  9390 D ProVideoEditor-Renderer: Video file exists, size: 849484 bytes
+12-25 13:14:36.979  2935  9390 D ProVideoEditor-Renderer: Applying trim to clip /data/user/0/com.qumrh.app/cache/a.mp4: start=3000 ms, end=6023 ms, expectedDuration=3023 ms
+12-25 13:14:37.019  2935  9390 D ProVideoEditor-Renderer: Keeping audio for clip 0 (for mixing or normal playback)
+12-25 13:14:37.021  2935  9390 D ProVideoEditor-Renderer: Processing clip 1: /data/user/0/com.qumrh.app/cache/b.mp4
+12-25 13:14:37.022  2935  9390 D ProVideoEditor-Renderer: Video file exists, size: 44053 bytes
+12-25 13:14:37.023  2935  9390 D ProVideoEditor-Renderer: Applying trim to clip /data/user/0/com.qumrh.app/cache/b.mp4: start=0 ms, end=4023 ms, expectedDuration=4023 ms
+12-25 13:14:37.052  2935  9390 D ProVideoEditor-Renderer: Keeping audio for clip 1 (for mixing or normal playback)
+12-25 13:14:37.054  2935  9390 D ProVideoEditor-Renderer: Total EditedMediaItems created: 2
+12-25 13:14:37.056  2935  9390 D ProVideoEditor-Renderer: Created video EditedMediaItemSequence with 2 items
+12-25 13:14:37.057  2935  9390 D ProVideoEditor-Renderer: Composition created successfully with 1 sequences
+12-25 13:14:37.058  2935  2935 I TransformerInternal: Init 1604d3e [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-25 13:15:23.139  2935  9392 I TransformerInternal: Release 1604d3e [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.transformer, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.effect]
+12-25 13:15:24.408  2935  4270 D ProVideoEditor-Thumbnail: ✅ [0] Generated (5651 bytes)
+12-25 13:15:24.812  2935  2935 D ProVideoEditor: Received videoClipsRaw: 0 clips
+12-25 13:15:24.812  2935  2935 D ProVideoEditor: Parsed 1 image layer(s)
+12-25 13:15:24.813  2935  2935 D ProVideoEditor: Parsed 0 color filter(s)
+12-25 13:15:24.813  2935  2935 D ProVideoEditor: Parsed 0 audio track(s)
+12-25 13:15:24.825  2935  9789 D ProVideoEditor-Renderer: Pre-transcoding HEVC 10-bit videos...
+12-25 13:15:24.897  2935  9789 D ProVideoEditor-Renderer: Video format: mime=video/avc, isHevc=false, bitDepth=8, isHdr=false
+12-25 13:15:24.898  2935  9789 D ProVideoEditor-Renderer: Video transcoding check: path=/data/user/0/com.qumrh.app/cache/qumrh-1798204474224-a.mp4, isHevc=false, bitDepth=8, isHdr=false, needsTranscoding=false
+12-25 13:15:24.900  2935  9789 D ProVideoEditor-Renderer: No transcoding needed for: /data/user/0/com.qumrh.app/cache/qumrh-1798204474224-a.mp4
+12-25 13:15:24.900  2935  2935 D ProVideoEditor-Renderer: Capping output frame rate at 60 fps
+12-25 13:15:24.916  2935  2935 I ProVideoEditor-Renderer: Bitrate cap 4239 kbps: source bitrate(s) 5778 kbps exceed cap × 1.2 — forcing video re-encode
+12-25 13:15:24.917  2935  2935 D ProVideoEditor-Renderer: Configuring bitrate: 4239 kbps
+12-25 13:15:24.917  2935  2935 D ProVideoEditor-Renderer: Using VBR (Variable Bitrate) mode (CBR not supported)
+12-25 13:15:24.996  2935  9793 D ProVideoEditor-Renderer:   Layer 0: items=1 duration=6966ms opacity=1.0 masked=false shapeMasked=false blend=normal captured=false
+12-25 13:15:25.449  2935  9793 D ProVideoEditor-Renderer: AudioPreRenderer: rendered 614502 bytes, 44100Hz x 1ch, leadSilence=0ms, body=6966ms, loop=false, fadeIn=0ms, fadeOut=0ms, volumeCurve=0 points
+12-25 13:15:25.453  2935  9793 D ProVideoEditor-Renderer: Layered composition: 2 layers, 1 layer audio, 0 audio tracks, canvas 720x1280, duration=6966ms
+12-25 13:15:25.462  2935  9793 D ProVideoEditor-Renderer: Applying 1 time-based image layer(s) to 720x1280 video (raster scale 1.0, raster budget 3686400 px)
+12-25 13:15:25.465  2935  9793 D ProVideoEditor-Renderer: Layer timing: from start, until end
+12-25 13:15:25.504  2935  2935 I TransformerInternal: Init 378d7b9 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-25 13:16:52.760  2935  9798 I TransformerInternal: Release 378d7b9 [AndroidXMedia3/1.11.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.transformer, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor, media3.effect]
+12-25 13:16:52.842  2935  2935 D ProVideoEditor-Renderer: Cleanup pre-rendered audio file: prerender_audio_1798204525447_614544847851.wav, deleted=true
+12-25 13:16:53.928  2935 10371 D ProVideoEditor-Thumbnail: ✅ [0] Generated (3411 bytes)
