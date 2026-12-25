@@ -1,3 +1,21 @@
+/Applications/Xcode_26.0.1.app
+/Applications/Xcode_26.0.app
+/Applications/Xcode_26.1.1.app
+/Applications/Xcode_26.1.app
+/Applications/Xcode_26.2.0.app
+/Applications/Xcode_26.2.app
+/Applications/Xcode_26.3.0.app
+/Applications/Xcode_26.3.app
+/Applications/Xcode_26.4.1.app
+/Applications/Xcode_26.4.app
+/Applications/Xcode_26.5.0.app
+/Applications/Xcode_26.5.app
+/Applications/Xcode_26.6.0.app
+/Applications/Xcode_26.6.app
+/Applications/Xcode.app
+Fri Dec 25 07:16:13 UTC 2026
+Xcode 26.6
+Build version 17F113
 Resolving dependencies...
 Downloading packages...
   code_assets 1.2.1 (2.2.0 available)
@@ -19,15 +37,158 @@ Try `flutter pub outdated` for more information.
 Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
 Building com.qumrh.app for device (ios-release)...
 Running Xcode build...                                          
-Xcode build done.                                           13.2s
-Failed to build iOS app
-Swift Compiler Error (Xcode): Extra argument 'isolation' in call
-/Users/runner/.pub-cache/hosted/pub.dev/video_player_avfoundation-2.12.6/darwin/video_player_avfoundation/Sources/video_player_avfoundation/AVFactory.swift:119:55
+Xcode build done.                                           101.7s
+✓ Built build/ios/iphoneos/Runner.app (27.1MB)
+{
+  "BGTaskSchedulerPermittedIdentifiers" => [
+    0 => "com.qumrh.app.check"
+  ]
+  "BuildMachineOSBuild" => "25G342"
+  "CADisableMinimumFrameDurationOnPhone" => true
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDisplayName" => "Qumrh"
+  "CFBundleDocumentTypes" => [
+    0 => {
+      "CFBundleTypeName" => "Video"
+      "LSHandlerRank" => "Alternate"
+      "LSItemContentTypes" => [
+        0 => "public.movie"
+      ]
+    }
+  ]
+  "CFBundleExecutable" => "Runner"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+        1 => "AppIcon76x76"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIdentifier" => "com.qumrh.app"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleLocalizations" => [
+    0 => "ar"
+    1 => "en"
+  ]
+  "CFBundleName" => "Qumrh"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "1.0.0"
+  "CFBundleSignature" => "????"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneOS"
+  ]
+  "CFBundleURLTypes" => [
+    0 => {
+      "CFBundleTypeRole" => "Editor"
+      "CFBundleURLName" => "com.qumrh.app"
+      "CFBundleURLSchemes" => [
+        0 => "qumrh"
+      ]
+    }
+  ]
+  "CFBundleVersion" => "1"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23F81a"
+  "DTPlatformName" => "iphoneos"
+  "DTPlatformVersion" => "26.5"
+  "DTSDKBuild" => "23F81a"
+  "DTSDKName" => "iphoneos26.5"
+  "DTXcode" => "2660"
+  "DTXcodeBuild" => "17F113"
+  "FlutterDeepLinkingEnabled" => false
+  "ITSAppUsesNonExemptEncryption" => false
+  "LSApplicationQueriesSchemes" => [
+    0 => "https"
+  ]
+  "LSRequiresIPhoneOS" => true
+  "LSSupportsOpeningDocumentsInPlace" => false
+  "MinimumOSVersion" => "15.0"
+  "NSPhotoLibraryAddUsageDescription" => "لحفظ الفيديوهات التي تصنعها في ألبوم Qumrh. To save the videos you make in the Qumrh album."
+  "NSPhotoLibraryUsageDescription" => "لاختيار الفيديو الذي تريد تعديله أو نشره. To pick the video you want to edit or post."
+  "UIApplicationSceneManifest" => {
+    "UIApplicationSupportsMultipleScenes" => false
+    "UISceneConfigurations" => {
+      "UIWindowSceneSessionRoleApplication" => [
+        0 => {
+          "UISceneClassName" => "UIWindowScene"
+          "UISceneConfigurationName" => "flutter"
+          "UISceneDelegateClassName" => "Runner.SceneDelegate"
+          "UISceneStoryboardFile" => "Main"
+        }
+      ]
+    }
+  }
+  "UIApplicationSupportsIndirectInputEvents" => true
+  "UIBackgroundModes" => [
+    0 => "fetch"
+  ]
+  "UIDeviceFamily" => [
+    0 => 1
+    1 => 2
+  ]
+  "UILaunchStoryboardName" => "LaunchScreen"
+  "UIMainStoryboardFile" => "Main"
+  "UIRequiredDeviceCapabilities" => [
+    0 => "arm64"
+  ]
+  "UIStatusBarStyle" => "UIStatusBarStyleLightContent"
+  "UISupportedInterfaceOrientations" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationLandscapeLeft"
+    2 => "UIInterfaceOrientationLandscapeRight"
+  ]
+  "UISupportedInterfaceOrientations~ipad" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationPortraitUpsideDown"
+    2 => "UIInterfaceOrientationLandscapeLeft"
+    3 => "UIInterfaceOrientationLandscapeRight"
+  ]
+  "UIUserInterfaceStyle" => "Dark"
+  "UIViewControllerBasedStatusBarAppearance" => true
+}
+Payload/Runner.app:
+total 10960
+drwxr-xr-x  25 runner  staff      800 Dec 25 07:18 .
+drwxr-xr-x   3 runner  staff       96 Dec 25 07:18 ..
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 app_links_app_links.bundle
+-rw-r--r--   1 runner  staff      347 Dec 25 07:18 AppFrameworkInfo.plist
+-rw-r--r--   1 runner  staff     1857 Dec 25 07:18 AppIcon60x60@2x.png
+-rw-r--r--   1 runner  staff     2232 Dec 25 07:18 AppIcon76x76@2x~ipad.png
+-rw-r--r--   1 runner  staff    82216 Dec 25 07:18 Assets.car
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 Base.lproj
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 file_picker_darwin_file_picker_darwin.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 flutter_local_notifications_flutter_local_notifications.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 flutter_secure_storage_darwin_flutter_secure_storage_darwin.bundle
+drwxr-xr-x   5 runner  staff      160 Dec 25 07:18 Frameworks
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 gal_gal.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 image_picker_ios_image_picker_ios.bundle
+-rw-r--r--   1 runner  staff     2922 Dec 25 07:18 Info.plist
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 package_info_plus_package_info_plus.bundle
+-rw-r--r--   1 runner  staff        8 Dec 25 07:18 PkgInfo
+-rwxr-xr-x   1 runner  staff  5501576 Dec 25 07:18 Runner
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 share_plus_share_plus.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 shared_preferences_foundation_shared_preferences_foundation.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 sqflite_darwin_sqflite_darwin.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 url_launcher_ios_url_launcher_ios.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 video_player_avfoundation_video_player_avfoundation.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 wakelock_plus_wakelock_plus.bundle
+drwxr-xr-x   4 runner  staff      128 Dec 25 07:18 workmanager_apple_workmanager_apple.bundle
 
-Swift Compiler Error (Xcode): Extraneous argument label 'isolation:' in call
-/Users/runner/.pub-cache/hosted/pub.dev/video_player_avfoundation-2.12.6/darwin/video_player_avfoundation/Sources/video_player_avfoundation/VideoPlayer.swift:564:47
-
-Swift Compiler Error (Xcode): Generic parameter 'B' could not be inferred
-/Users/runner/.pub-cache/hosted/pub.dev/video_player_avfoundation-2.12.6/darwin/video_player_avfoundation/Sources/video_player_avfoundation/VideoPlayer.swift:564:43
-
-Encountered error while building for device.
+Payload/Runner.app/Frameworks:
+total 0
+drwxr-xr-x   5 runner  staff  160 Dec 25 07:18 .
+drwxr-xr-x  25 runner  staff  800 Dec 25 07:18 ..
+drwxr-xr-x   6 runner  staff  192 Dec 25 07:18 App.framework
+drwx------   9 runner  staff  288 Dec 25 07:18 Flutter.framework
+drwxr-xr-x   5 runner  staff  160 Dec 25 07:18 objective_c.framework
+Fri Dec 25 07:18:44 UTC 2026
