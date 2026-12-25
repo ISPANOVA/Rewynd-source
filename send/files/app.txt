@@ -1,3 +1,4 @@
-12-25 16:00:43.585  6053  6053 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
-12-25 16:00:43.593  6053  6053 I FirebaseInitProvider: FirebaseApp initialization successful
-12-25 16:00:44.005  6053  6108 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-25 16:26:47.821  5677  5677 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+12-25 16:26:47.848  5677  5677 I FirebaseInitProvider: FirebaseApp initialization successful
+12-25 16:26:48.274  5677  5729 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-25 16:26:54.400  5677  5846 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).

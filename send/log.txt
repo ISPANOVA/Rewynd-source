@@ -47,14 +47,14 @@ Preparing "Install CMake 3.22.1 v.3.22.1".
 Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 "Install CMake 3.22.1 v.3.22.1" complete.
 "Install CMake 3.22.1 v.3.22.1" finished.
-Running Gradle task 'assembleDebug'...                            602.0s
+Running Gradle task 'assembleDebug'...                            584.2s
 ✓ Built build/app/outputs/flutter-apk/app-debug.apk
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/root        72G   52G   21G  72% /
 /dev/root        72G   52G   21G  72% /
                total        used        free      shared  buff/cache   available
-Mem:               7           5           0           0           2           2
-Swap:              2           1           1
+Mem:               7           5           0           0           2           1
+Swap:              2           0           2
 Resolving dependencies...
 Downloading packages...
   code_assets 1.2.1 (2.2.0 available)
@@ -78,10 +78,10 @@ Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Caught exception: Already watching path: /home/runner/work/Rewynd-source/Rewynd-source/mobile/android
-Running Gradle task 'assembleRelease'...                          523.6s
+Running Gradle task 'assembleRelease'...                          425.9s
 ✓ Built build/app/outputs/flutter-apk/app-release.apk (28.1MB)
--rw-r--r-- 1 runner runner  28116994 Dec 25 15:56 /home/runner/work/_temp/app.apk
--rw-r--r-- 1 runner runner 100789468 Dec 25 15:47 /home/runner/work/_temp/test.apk
+-rw-r--r-- 1 runner runner  28116994 Dec 25 16:22 /home/runner/work/_temp/app.apk
+-rw-r--r-- 1 runner runner 100789632 Dec 25 16:15 /home/runner/work/_temp/test.apk
 
 Welcome to Gradle 9.3.1!
 
@@ -97,30 +97,25 @@ Stopping Daemon(s)
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/root        72G   53G   19G  74% /
                total        used        free      shared  buff/cache   available
-Mem:               7           0           6           0           0           6
+Mem:               7           0           6           0           0           7
 Swap:              2           0           2
 Performing Streamed Install
 Success
 Starting: Intent { cmp=com.qumrh.app/.MainActivity }
-    NotificationRecord(0x02fc370d: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=2 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
-    NotificationRecord(0x06a67cd3: pkg=android user=UserHandle{-1} id=55 tag=null importance=2 key=-1|android|55|null|1000: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+    NotificationRecord(0x06530111: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=2 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x09c964e4: pkg=android user=UserHandle{-1} id=55 tag=null importance=2 key=-1|android|55|null|1000: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
                 android.title=String (Serial console enabled)
-    NotificationRecord(0x0d1da010: pkg=android user=UserHandle{-1} id=19 tag=null importance=2 key=-1|android|19|null|1000: Notification(channel=PHYSICAL_KEYBOARD shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x810 color=0x00000000 vis=PRIVATE))
+    NotificationRecord(0x0e6fa002: pkg=android user=UserHandle{-1} id=19 tag=null importance=2 key=-1|android|19|null|1000: Notification(channel=PHYSICAL_KEYBOARD shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x810 color=0x00000000 vis=PRIVATE))
                 android.title=String (Configure AT Translated Set 2 keyboard)
-    NotificationRecord(0x0652132f: pkg=com.qumrh.app user=UserHandle{0} id=-2126724101 tag=null importance=2 key=0|com.qumrh.app|-2126724101|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
-                android.title=String (Your clip was not posted)
-    NotificationRecord(0x03153c1a: pkg=com.qumrh.app user=UserHandle{0} id=-232718816 tag=null importance=2 key=0|com.qumrh.app|-232718816|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
+    NotificationRecord(0x066bc149: pkg=com.qumrh.app user=UserHandle{0} id=190084213 tag=null importance=2 key=0|com.qumrh.app|190084213|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
                 android.title=String (Your clip is up)
-12-25 15:59:43.816  3054  3054 I flutter : RESULT small post in 2348ms
-12-25 15:59:50.231  3054  3054 I flutter : RESULT big post in 530ms
-12-25 16:00:25.097  3054  3054 I flutter : RESULT refused in 33255ms
-12-25 16:00:25.242  3054  3054 I flutter : ══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
-12-25 16:00:25.242  3054  3054 I flutter : Expected: 'daily limit'
-12-25 16:00:25.242  3054  3054 I flutter :   Actual: 'offline'
-12-25 16:00:25.242  3054  3054 I flutter :           Expected: daily limi ...
-12-25 16:00:25.242  3054  3054 I flutter :             Actual: offline
-12-25 16:00:25.251  3054  3054 I flutter :   Test failed. See exception logs above.
-12-25 16:00:29.260  3054  3054 I flutter : 00:58 +5 -1: Some tests failed.
+    NotificationRecord(0x03ca6c7c: pkg=com.qumrh.app user=UserHandle{0} id=-1199651254 tag=null importance=2 key=0|com.qumrh.app|-1199651254|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
+                android.title=String (Your clip is up)
+12-25 16:25:40.508  2481  2481 I flutter : RESULT small post in 1176ms
+12-25 16:25:46.928  2481  2481 I flutter : RESULT big post in 403ms
+12-25 16:26:22.184  2481  2481 I flutter : RESULT refused in 33441ms
+12-25 16:26:23.155  2481  2481 I flutter : RESULT again in 412ms
+12-25 16:26:29.322  2481  2481 I flutter : 01:00 +6: All tests passed!
 Success
 ---- the finished app
 Performing Streamed Install
@@ -129,8 +124,8 @@ Starting: Intent { cmp=com.qumrh.app/.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: com.qumrh.app/.MainActivity
-TotalTime: 6807
-WaitTime: 6819
+TotalTime: 7710
+WaitTime: 7748
 Complete
 Starting: Intent { act=android.intent.action.VIEW dat=https://qumrh.com/... pkg=com.qumrh.app }
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
@@ -138,12 +133,12 @@ Status: ok
 LaunchState: UNKNOWN (0)
 Activity: com.qumrh.app/.MainActivity
 TotalTime: 0
-WaitTime: 473
+WaitTime: 102
 Complete
   com.qumrh.app:
-    ID: 69e3d7f9-5460-4be5-b1a5-4834868d7cdc
+    ID: 17fd5f81-6af8-4bcd-8842-564e922f159d
     Signatures: [43:57:5C:93:A7:2F:C3:8C:98:23:AC:E4:46:68:7E:60:73:F9:1E:BA:E5:A0:21:8A:8A:F3:8A:57:26:0D:13:2A]
     Domain verification state:
       qumrh.com: verified
-alive: 6053
-           TOTAL PSS:    96903            TOTAL RSS:   196444       TOTAL SWAP PSS:      222
+alive: 5677
+           TOTAL PSS:   103089            TOTAL RSS:   204536       TOTAL SWAP PSS:      217
