@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,10 +13,9 @@ import 'clips.g.dart';
 /// The editor's real work on a real phone system: every shape and tool goes through the encoder and the file that comes out is measured.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  late String a, b, m, out;
+  late String a, b, m;
   setUpAll(() async {
-    final d = (await getApplicationSupportDirectory()).path, t = (await getTemporaryDirectory()).path;
-    out = d;
+    final t = (await getTemporaryDirectory()).path;
     a = '$t/a.mp4';
     b = '$t/b.mp4';
     m = '$t/m.m4a';
@@ -27,9 +27,12 @@ void main() {
   Future<void> go(String name, Project p, {required int ms, double? ratio, int side = 720, int slack = 350}) async {
     double last = 0;
     final w = Stopwatch()..start(), f = await render(p, side: side, maxBytes: 38 * 1024 * 1024, on: (x) => last = x), r = await Media.of(f);
-    debugPrint('RESULT $name ${r.w.round()}x${r.h.round()} ${r.ms}ms (asked $ms) ${r.bytes}B sound=${r.sound} in ${w.elapsedMilliseconds}ms progress=$last');
-    final c = await Media.cover(f, r.ms ~/ 2);
-    if (c != null) File('$out/try-$name.jpg').writeAsBytesSync(c);
+    print('RESULT $name ${r.w.round()}x${r.h.round()} ${r.ms}ms (asked $ms) ${r.bytes}B sound=${r.sound} in ${w.elapsedMilliseconds}ms progress=$last');
+    // a small picture of the middle goes into the log, so the result can be looked at
+    final c = await Media.strip(f, [r.ms ~/ 2], height: 260, ratio: r.ratio), t = c.isEmpty ? '' : base64Encode(c.first);
+    for (var i = 0; i < t.length; i += 700) {
+      print('PIC $name ${t.substring(i, i + 700 > t.length ? t.length : i + 700)}');
+    }
     expect((r.ms - ms).abs(), lessThan(slack), reason: name);
     if (ratio != null) expect(r.ratio, closeTo(ratio, .02), reason: name);
     expect(r.bytes, greaterThan(20000));
