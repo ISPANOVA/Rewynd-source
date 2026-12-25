@@ -130,7 +130,7 @@ class GameScreen extends StatelessWidget {
                         Pic('${g['cover']}'.isNotEmpty ? '${g['cover']}' : '${g['thumb']}', fallback: Container(color: C.card2, child: const Icon(Icons.sports_esports_rounded, size: 60, color: C.mute))),
                         DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .45, 1], colors: [Colors.black54, Colors.transparent, C.bg]))),
                         PositionedDirectional(top: 0, start: 6, child: SafeArea(child: BackButton(color: Colors.white, onPressed: () => Navigator.pop(context)))),
-                        PositionedDirectional(bottom: 8, start: 16, end: 16, child: Text('${g['name']}', style: ts(26, w: 800, h: 1.2), maxLines: 2)),
+                        PositionedDirectional(bottom: 8, start: 16, end: 16, child: Text(iso('${g['name']}'), style: ts(26, w: 800, h: 1.2), maxLines: 2)),
                       ])),
                   Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),

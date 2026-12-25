@@ -45,6 +45,10 @@ jobs:
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.0 (trial)" --notes "Trial files for Android and iPhone."
           gh release upload "$TAG" "$RUNNER_TEMP"/out/*.apk --clobber
+      - name: Emulator speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Open it on an emulator, with no internet
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -75,7 +79,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo apt-get install -y ffmpeg >/dev/null 2>&1; bash tool/clips.sh; flutter pub get
+          sudo apt-get install -y ffmpeg >/dev/null 2>&1; (bash tool/clips.sh && flutter pub get) 2>&1 | tee ../try.log; ls -la integration_test
       - name: The editor's work, on a phone emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

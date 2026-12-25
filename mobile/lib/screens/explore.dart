@@ -124,9 +124,9 @@ class GameTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 child: SizedBox.expand(
                     child: Pic(g.cover.isNotEmpty ? g.cover : '${g.raw['thumb'] ?? ''}',
-                        cacheW: 360, fallback: Container(color: C.card2, alignment: Alignment.center, padding: const EdgeInsets.all(8), child: Text(g.name, textAlign: TextAlign.center, maxLines: 3, style: ts(12.5, w: 700, c: C.text2))))))),
+                        cacheW: 360, fallback: Container(color: C.card2, alignment: Alignment.center, padding: const EdgeInsets.all(8), child: Text(iso(g.name), textAlign: TextAlign.center, maxLines: 3, style: ts(12.5, w: 700, c: C.text2))))))),
         const SizedBox(height: 6),
-        Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600)),
+        Text(iso(g.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600)),
         if (g.n > 0) Text(clipsN(g.n), style: ts(11.5, c: C.mute)),
       ]));
 }

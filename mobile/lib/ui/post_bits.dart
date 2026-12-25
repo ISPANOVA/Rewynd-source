@@ -229,7 +229,7 @@ class GameChip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.sports_esports_rounded, size: 15, color: dark ? Colors.white : C.text2),
             const SizedBox(width: 6),
-            Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600, c: dark ? Colors.white : C.text2, h: 1.2))),
+            Flexible(child: Text(iso(name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600, c: dark ? Colors.white : C.text2, h: 1.2))),
           ])));
 }
 

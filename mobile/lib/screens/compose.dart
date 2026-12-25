@@ -266,7 +266,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   child: Material(
                       type: MaterialType.transparency,
                       child: Column(children: [
-                        Tile(Icons.sports_esports_rounded, L('اللعبة', 'Game'), value: _game.isEmpty ? L('اختر', 'Pick') : _game, onTap: () async {
+                        Tile(Icons.sports_esports_rounded, L('اللعبة', 'Game'), value: _game.isEmpty ? L('اختر', 'Pick') : iso(_game), onTap: () async {
                           final g = await pickGame();
                           if (g != null) setState(() => _game = g);
                         }),
@@ -332,7 +332,7 @@ class _GamesState extends State<_Games> {
                                 child: Row(children: [
                                   ClipRRect(borderRadius: BorderRadius.circular(8), child: Pic('${g['cover']}', width: 36, height: 48, cacheW: 110, fallback: Container(width: 36, height: 48, color: C.card2, child: const Icon(Icons.sports_esports_rounded, size: 18, color: C.mute)))),
                                   const SizedBox(width: 12),
-                                  Expanded(child: Text('${g['name']}', style: ts(14.5, w: 500))),
+                                  Expanded(child: Text(iso('${g['name']}'), style: ts(14.5, w: 500))),
                                   if (last.contains('${g['name']}')) const Icon(Icons.history_rounded, size: 18, color: C.mute),
                                 ])));
                       });
