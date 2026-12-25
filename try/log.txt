@@ -16,7 +16,24 @@ Downloading packages...
 Got dependencies!
 13 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
-
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.2.0 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.4 available)
+  petitparser 7.0.2 (7.3.0 available)
+  record_use 0.6.0 (1.1.1 available)
+  shared_preferences_foundation 2.5.7 (2.6.2 available)
+  test_api 0.7.12 (0.7.16 available)
+  vector_math 2.4.0 (2.4.4 available)
+  xml 7.0.1 (7.2.0 available)
+Got dependencies!
+13 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
 Running Gradle task 'assembleDebug'...                          
 Loading package information...                                                  
 Loading local repository...                                                     
@@ -28,91 +45,90 @@ Preparing "Install CMake 3.22.1 v.3.22.1".
 Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 "Install CMake 3.22.1 v.3.22.1" complete.
 "Install CMake 3.22.1 v.3.22.1" finished.
+Running Gradle task 'assembleDebug'...                            546.9s
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        72G   52G   21G  72% /
+/dev/root        72G   52G   21G  72% /
+               total        used        free      shared  buff/cache   available
+Mem:               7           5           0           0           2           2
+Swap:              2           0           2
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.2.0 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.4 available)
+  petitparser 7.0.2 (7.3.0 available)
+  record_use 0.6.0 (1.1.1 available)
+  shared_preferences_foundation 2.5.7 (2.6.2 available)
+  test_api 0.7.12 (0.7.16 available)
+  vector_math 2.4.0 (2.4.4 available)
+  xml 7.0.1 (7.2.0 available)
+Got dependencies!
+13 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Running Gradle task 'assembleRelease'...                        
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 21628 bytes (98.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Caught exception: Already watching path: /home/runner/work/Rewynd-source/Rewynd-source/mobile/android
+Running Gradle task 'assembleRelease'...                          378.7s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (25.8MB)
+-rw-r--r-- 1 runner runner 25825326 Dec 25 08:31 /home/runner/work/_temp/app.apk
+-rw-r--r-- 1 runner runner 88286101 Dec 25 08:25 /home/runner/work/_temp/test.apk
 
-FAILURE: Build completed with 3 failures.
+Welcome to Gradle 9.3.1!
 
-1: Task failed with an exception.
------------
-* What went wrong:
-Execution failed for task ':app:mergeDebugNativeLibs'.
-> A failure occurred while executing com.android.build.gradle.internal.tasks.MergeNativeLibsTask$MergeNativeLibsTaskWorkAction
-   > No space left on device
+Here are the highlights of this release:
+ - Test reporting improvements
+ - Error and warning improvements
+ - Build authoring improvements
 
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-==============================================================================
+For more details see https://docs.gradle.org/9.3.1/release-notes.html
 
-2: Task failed with an exception.
------------
-* What went wrong:
-Execution failed for task ':app_links:checkDebugAarMetadata'.
-> Could not resolve all dependencies for configuration ':app_links:debugRuntimeClasspath'.
-   > Problems writing to Binary store in /home/runner/.gradle/.tmp/gradle4494594858153880421.bin (exist: true)
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-==============================================================================
-
-3: Task failed with an exception.
------------
-* What went wrong:
-java.io.IOException: No space left on device
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-==============================================================================
-
-BUILD FAILED in 19m 8s
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Failed to notify root build lifecycle listener.
-> Could not update /home/runner/.gradle/caches/9.3.1/file-changes/last-build.bin
-> Could not update /home/runner/work/Rewynd-source/Rewynd-source/mobile/android/.gradle/9.3.1/fileChanges/last-build.bin
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 19m 8s
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Could not receive a message from the daemon.
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-Running Gradle task 'assembleDebug'...                           1149.8s
-::group::❌ loading /home/runner/work/Rewynd-source/Rewynd-source/mobile/integration_test/edit_test.dart (failed)
-Failed to load "/home/runner/work/Rewynd-source/Rewynd-source/mobile/integration_test/edit_test.dart": Gradle task assembleDebug failed with exit code 1
-package:flutter_tools/src/base/common.dart 34:3                    throwToolExit
-package:flutter_tools/src/android/gradle.dart 653:7                AndroidGradleBuilder.buildGradleApp
-===== asynchronous gap ===========================
-package:flutter_tools/src/android/gradle.dart 246:5                AndroidGradleBuilder.buildApk
-===== asynchronous gap ===========================
-package:flutter_tools/src/android/android_device.dart 571:7        AndroidDevice.startApp
-===== asynchronous gap ===========================
-package:flutter_tools/src/test/integration_test_device.dart 59:39  IntegrationTestTestDevice.start
-===== asynchronous gap ===========================
-package:flutter_tools/src/test/flutter_platform.dart 679:51        FlutterPlatform._startTest.<fn>
-===== asynchronous gap ===========================
-package:flutter_tools/src/base/async_guard.dart 108:24             asyncGuard.<fn>
-::endgroup::
-
-::error::0 tests passed, 1 failed.
+Stopping Daemon(s)
+1 Daemon stopped
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        72G   52G   20G  73% /
+               total        used        free      shared  buff/cache   available
+Mem:               7           0           6           0           0           6
+Swap:              2           0           2
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.qumrh.app/.MainActivity }
+12-25 08:36:10.393  3415  3415 I flutter : RESULT plain 1280x720 6037ms (asked 6000) 2088101B sound=true in 67686ms progress=1.0
+12-25 08:36:29.220  3415  3415 I flutter : RESULT trim 1280x720 2485ms (asked 2500) 1794208B sound=true in 17849ms progress=1.0
+12-25 08:36:53.521  3415  3415 I flutter : RESULT speed 1280x720 2995ms (asked 3000) 1822726B sound=true in 23311ms progress=1.0
+12-25 08:37:15.523  3415  3415 I flutter : RESULT tall 720x1280 3019ms (asked 3000) 2047763B sound=true in 21067ms progress=1.0
+12-25 08:38:11.993  3415  3415 I flutter : RESULT fit 720x1280 1978ms (asked 2000) 1502055B sound=true in 55519ms progress=1.0
+12-25 08:38:40.360  3415  3415 I flutter : RESULT square 720x720 3994ms (asked 4000) 1672781B sound=true in 26808ms progress=1.0
+12-25 08:39:16.055  3415  3415 I flutter : RESULT montage 1280x720 7036ms (asked 7000) 2564203B sound=true in 34997ms progress=1.0
+12-25 08:40:39.579  3415  3415 I flutter : RESULT tallmontage 720x1280 6966ms (asked 7000) 3764605B sound=true in 82774ms progress=1.0
+12-25 08:40:40.126  3415  3415 I flutter : 05:47 +11: All tests passed!
+Success
+---- the finished app
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.qumrh.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.qumrh.app/.MainActivity
+TotalTime: 4678
+WaitTime: 4763
+Complete
+Starting: Intent { act=android.intent.action.VIEW dat=qumrh://u/... pkg=com.qumrh.app }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: com.qumrh.app/.MainActivity
+TotalTime: 0
+WaitTime: 11
+Complete
+alive: 9491
+           TOTAL PSS:    90719            TOTAL RSS:   186796       TOTAL SWAP PSS:      280
+tool/try.sh: line 23: ffmpeg: command not found
+tool/try.sh: line 23: ffmpeg: command not found
+tool/try.sh: line 23: ffmpeg: command not found
+tool/try.sh: line 23: ffmpeg: command not found
