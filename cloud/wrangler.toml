@@ -26,6 +26,9 @@ MS_STORE_PFN = "SMRH.Qumrh_gp2cr9wxan5k6"
 MS_PRO_MONTH = "9PC0WBP26LCJ"
 MS_PRO_YEAR = "9PGVZ10RK6JQ"
 MS_PRO_IDS = "9PC0WBP26LCJ,9PGVZ10RK6JQ"
+# 1.4.9 the Microsoft Entra app that asks the Store about subscriptions (these two are not secret; the secret is added with STORE-KEYS.bat)
+MS_TENANT_ID = "1fb25d01-67b2-440e-882f-eee12b202285"
+MS_CLIENT_ID = "94dae4db-135b-46d7-8d3b-8bf0dcaa07a8"
 
 [triggers]
 crons = ["17 */6 * * *"]
