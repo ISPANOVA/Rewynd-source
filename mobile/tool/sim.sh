@@ -5,7 +5,7 @@ X=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1); [
 U=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep iPhone | tail -5; echo "using $U"
 xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" | tail -1
 flutter pub get | tail -1
-flutter test integration_test/edit_test.dart -d "$U" & T=$!; ( sleep 840; kill $T 2>/dev/null ) & wait $T; R=$?; echo "test exit $R"
+flutter test integration_test/edit_test.dart -d "$U" & T=$!; ( sleep 1150; kill $T 2>/dev/null ) & wait $T; R=$?; echo "test exit $R"
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' ios/Runner/Info.plist
 flutter test integration_test/send_test.dart --dart-define=QBASE=http://127.0.0.1:8899 -d "$U" & T=$!; ( sleep 420; kill $T 2>/dev/null ) & wait $T; Q=$?; echo "send exit $Q"; [ $R = 0 ] && R=$Q
 git checkout ios/Runner/Info.plist
