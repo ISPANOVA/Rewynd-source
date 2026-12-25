@@ -404,8 +404,9 @@ class RoundBtn extends StatelessWidget {
   final String? tip;
   final int badge;
   @override
-  Widget build(BuildContext context) => Tooltip(
-      message: tip ?? '',
+  Widget build(BuildContext context) => Semantics(
+      label: tip,
+      button: true,
       child: Stack(clipBehavior: Clip.none, children: [
         Material(
             color: bg ?? Colors.transparent,

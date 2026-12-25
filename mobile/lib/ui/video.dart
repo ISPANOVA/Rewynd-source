@@ -23,12 +23,12 @@ class Bin {
     if (v == null) return;
     if (v.value.isInitialized) unawaited(v.pause());
     _l.add(v);
-    if (!moving || _l.length > 4) _soon();
+    _soon(moving && _l.length <= 4 ? 1500 : 260);
   }
 
-  static void _soon() {
+  static void _soon([int ms = 260]) {
     _t?.cancel();
-    _t = Timer(const Duration(milliseconds: 260), () {
+    _t = Timer(Duration(milliseconds: ms), () {
       if (_l.isEmpty) return;
       unawaited(_l.removeAt(0).dispose());
       if (_l.isNotEmpty) _soon();

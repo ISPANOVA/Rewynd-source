@@ -9,5 +9,6 @@ for round in 1 2; do for v in before now; do
   echo "==== $v ($round)"; grep -aE "RESULT|passed|failed|Exception|Expected" ../perf/$v$round.txt | cut -c1-600 | tail -8
   adb exec-out screencap -p > ../perf/$v.png
 done; done
+kill %1 2>/dev/null
 for f in ../perf/*.png; do ffmpeg -v error -y -i $f -vf scale=360:-1 $f.jpg && rm $f; done
 grep -q "RESULT full" ../perf/now1.txt

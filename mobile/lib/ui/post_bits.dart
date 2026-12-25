@@ -231,14 +231,19 @@ class FollowText extends StatefulWidget {
 
 class _FollowTextState extends State<FollowText> {
   @override
-  Widget build(BuildContext context) => TextButton(
-      style: TextButton.styleFrom(minimumSize: const Size(60, 44), padding: const EdgeInsets.symmetric(horizontal: 10)),
-      onPressed: widget.u.followed || widget.u.requested
-          ? null
-          : () => followToggle(widget.u, () {
-                if (mounted) setState(() {});
-              }),
-      child: Text(widget.u.followed ? L('تتابعه', 'Following') : widget.u.requested ? L('تم الطلب', 'Requested') : L('متابعة', 'Follow'), style: ts(13.5, w: 700, c: widget.u.followed || widget.u.requested ? C.mute : C.a)));
+  Widget build(BuildContext context) {
+    final u = widget.u, done = u.followed || u.requested;
+    return Semantics(
+        button: true,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: done
+                ? null
+                : () => followToggle(u, () {
+                      if (mounted) setState(() {});
+                    }),
+            child: SizedBox(height: 46, child: Center(widthFactor: 1, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(u.followed ? L('تتابعه', 'Following') : u.requested ? L('تم الطلب', 'Requested') : L('متابعة', 'Follow'), style: ts(13.5, w: 700, c: done ? C.mute : C.a)))))));
+  }
 }
 
 /// A tall picture of a clip with its words on it; with a number it is a place in a top list.
