@@ -35,7 +35,7 @@ class SupportScreen extends StatelessWidget {
                         if (id != null) await push<void>(TicketScreen(id: id));
                       })),
                 for (final t in l)
-                  InkWell(
+                  PressInk(
                       onTap: () async {
                         await push<void>(TicketScreen(id: '${t['id']}'));
                         await reload();
@@ -76,7 +76,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final k in [('bug', L('مشكلة', 'A problem')), ('account', L('حسابي', 'My account')), ('community', L('المجتمع', 'Community')), ('idea', L('فكرة', 'An idea')), ('other', L('شيء آخر', 'Something else'))])
-            GestureDetector(onTap: () => setState(() => _kind = k.$1), child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: _kind == k.$1 ? C.a : C.card2, borderRadius: BorderRadius.circular(11)), child: Text(k.$2, style: ts(13, w: 600, c: _kind == k.$1 ? C.onA : C.text))))
+            Tap(onTap: () => setState(() => _kind = k.$1), child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: _kind == k.$1 ? C.a : C.card2, borderRadius: BorderRadius.circular(11)), child: Text(k.$2, style: ts(13, w: 600, c: _kind == k.$1 ? C.onA : C.text))))
         ]),
         const SizedBox(height: 14),
         TextField(controller: _s, maxLength: 100, onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: L('العنوان', 'Subject'))),

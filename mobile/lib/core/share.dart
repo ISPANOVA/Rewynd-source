@@ -97,7 +97,7 @@ Future<void> shareSheet(Post p) async {
   final text = '${p.title.isEmpty ? 'Qumrh' : p.title}\n${p.link}';
   Widget b(BuildContext c, IconData i, String t, Color col, FutureOr<void> Function() f) => SizedBox(
       width: 82,
-      child: InkWell(
+      child: PressInk(
           borderRadius: BorderRadius.circular(16),
           onTap: () {
             Navigator.pop(c);

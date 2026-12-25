@@ -10,15 +10,16 @@ import 'core/app_state.dart';
 import 'core/background.dart';
 import 'core/edit.dart' show tidyTemp;
 import 'core/incoming.dart';
-import 'screens/create.dart';
+import 'screens/auth.dart';
 import 'screens/shell.dart';
-import 'screens/welcome.dart';
+import 'screens/create.dart';
 import 'ui/kit.dart';
 import 'ui/rich.dart';
+import 'ui/stage.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  QumrhBinding.ensure();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20; // pictures in memory: 60 MB at most
   await app.load();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -63,7 +64,7 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
 
   /// Signed in and wants notices: ask the phone once, then keep checking.
   void _notes() {
-    if (_asked || !app.signedIn || !app.notify || !app.onboarded) return;
+    if (_asked || !app.signedIn || !app.notify) return;
     _asked = true;
     unawaited(Background.on(ask: !(app.prefs.getBool('askedNotify') ?? false)));
     unawaited(app.prefs.setBool('askedNotify', true));
@@ -95,6 +96,9 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
           locale: Locale(app.lang),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-          builder: (c, w) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: w!),
-          home: app.onboarded ? Shell(key: ValueKey('${app.lang}${app.me?.id ?? ''}')) : const WelcomeScreen()));
+          // the app's own motion setting decides, not the phone's (see QumrhBinding)
+          builder: (c, w) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(disableAnimations: app.calm),
+              child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Launch(key: launchKey, atStart: app.signedIn, child: w!))),
+          home: app.signedIn || app.guest ? Shell(key: ValueKey('${app.lang}${app.me?.id ?? ''}')) : const SignInScreen(root: true)));
 }

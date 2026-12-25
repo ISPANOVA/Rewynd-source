@@ -9,7 +9,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
+import 'motion.dart';
 import 'theme.dart';
+
+export 'motion.dart';
 
 final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
 final GlobalKey<ScaffoldMessengerState> snackKey = GlobalKey<ScaffoldMessengerState>();
@@ -289,7 +292,7 @@ class Avatar extends StatelessWidget {
     return Semantics(
         label: name,
         button: onTap != null,
-        child: GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: a));
+        child: onTap == null ? a : Tap(onTap: onTap, scale: .9, child: a));
   }
 }
 
@@ -367,7 +370,9 @@ class Btn extends StatelessWidget {
     final bg = switch (kind) { 0 => color ?? C.a, 1 => C.card2, 3 => C.bad.withValues(alpha: .16), _ => Colors.transparent };
     final fg = switch (kind) { 0 => color == null ? C.onA : (color!.computeLuminance() > .42 ? Colors.black : Colors.white), 3 => C.bad, _ => C.text };
     final on = onTap != null && !busy;
-    final w = Material(
+    final w = Press(
+        on: on,
+        child: Material(
         color: on || busy ? bg : bg.withValues(alpha: kind == 0 ? .35 : .5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(small ? 11 : 14), side: kind == 2 ? const BorderSide(color: C.line2) : BorderSide.none),
         clipBehavior: Clip.antiAlias,
@@ -390,7 +395,7 @@ class Btn extends StatelessWidget {
                         if (icon != null && label.isNotEmpty) SizedBox(width: small ? 6 : 8),
                         if (label.isNotEmpty) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(small ? 13 : 15, w: 600, c: on ? fg : fg.withValues(alpha: .6)))),
                       ],
-                    ])))));
+                    ]))))));
     return wide ? SizedBox(width: double.infinity, child: w) : w;
   }
 }
@@ -407,7 +412,7 @@ class RoundBtn extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
       label: tip,
       button: true,
-      child: Stack(clipBehavior: Clip.none, children: [
+      child: Press(scale: .82, on: onTap != null, child: Stack(clipBehavior: Clip.none, children: [
         Material(
             color: bg ?? Colors.transparent,
             shape: const CircleBorder(),
@@ -423,7 +428,7 @@ class RoundBtn extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                       decoration: BoxDecoration(color: C.a, borderRadius: BorderRadius.circular(9), border: Border.all(color: C.bg, width: 1.6)),
                       child: Text(badge > 99 ? '99+' : '$badge', textAlign: TextAlign.center, style: ts(9.5, w: 700, c: C.onA, h: 1.15))))),
-      ]));
+      ])));
 }
 
 class Empty extends StatelessWidget {
@@ -480,7 +485,10 @@ class Tile extends StatelessWidget {
   final Widget? trailing;
   final Color? color;
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Press(
+      scale: .97,
+      on: onTap != null,
+      child: InkWell(
       onTap: onTap == null
           ? null
           : () {
@@ -499,7 +507,7 @@ class Tile extends StatelessWidget {
             ])),
             if (value != null) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: Text(value!, style: ts(13, c: C.mute))),
             if (trailing != null) trailing! else if (onTap != null && color == null) const Icon(Icons.chevron_right_rounded, size: 20, color: C.mute),
-          ])));
+          ]))));
 }
 
 class Group extends StatelessWidget {
@@ -531,7 +539,7 @@ class Seg<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = [
       for (final it in items)
-        GestureDetector(
+        Tap(
             onTap: () {
               app.tick();
               onChanged(it.$1);

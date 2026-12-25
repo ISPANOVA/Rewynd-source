@@ -12,6 +12,7 @@ import '../ui/post_bits.dart';
 import '../ui/rich.dart';
 import '../ui/theme.dart';
 import 'achievements.dart';
+import 'admin.dart';
 import 'auth.dart';
 import 'edit_profile.dart';
 import 'lists.dart';
@@ -149,7 +150,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                                     setState(() => _tab = v);
                                     unawaited(_side());
                                   },
-                                  items: [(0, L('المقاطع', 'Clips')), (1, L('إعادة النشر', 'Reposts')), if (me) (2, L('المحفوظات', 'Saved'))])),
+                                  items: [(0, L('المقاطع', 'Clips')), if (me || !u.hidesReposts) (1, L('إعادة النشر', 'Reposts')), if (me) (2, L('المحفوظات', 'Saved'))])),
                           if (_tab == 0 && _posts.length > 3)
                             RoundBtn(Icons.swap_vert_rounded,
                                 tip: L('الترتيب', 'Sort'),
@@ -166,6 +167,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 else
                   PostGrid(shown, small: true, pinned: _tab == 0 ? u.pinned : '', showUser: _tab != 0, onGone: (_) => reload()),
               ],
+              SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
             ])));
   }
 
@@ -196,8 +198,8 @@ class ProfileScreenState extends State<ProfileScreen> {
             Positioned.fill(bottom: 46, child: Pic(u.banner, cacheW: 1080, fallback: _Pattern(acc))),
             const Positioned(top: 0, left: 0, right: 0, height: 90, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black54, Colors.transparent]))))),
             if (!widget.root) PositionedDirectional(top: 0, start: 6, child: SafeArea(child: BackButton(color: Colors.white, onPressed: () => Navigator.maybePop(context)))),
-            PositionedDirectional(top: 0, end: 6, child: SafeArea(child: me ? RoundBtn(Icons.settings_rounded, size: 46, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen())) : RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more))),
-            Positioned(bottom: 0, left: 0, right: 0, child: Center(child: GestureDetector(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
+            PositionedDirectional(top: 0, end: 6, child: SafeArea(child: me ? Row(children: [if (app.me?.staff ?? false) RoundBtn(Icons.shield_rounded, size: 46, color: Colors.white, tip: L('لوحة التحكم', 'Control panel'), onTap: () => push<void>(const AdminScreen())), RoundBtn(Icons.settings_rounded, size: 46, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen()))]) : RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more))),
+            Positioned(bottom: 0, left: 0, right: 0, child: Center(child: Tap(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
               Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(u, size: 96)),
               if (me) PositionedDirectional(bottom: 4, end: 2, child: Container(width: 28, height: 28, decoration: BoxDecoration(color: C.a, shape: BoxShape.circle, border: Border.all(color: C.bg, width: 3)), child: const Icon(Icons.edit_rounded, size: 13, color: C.onA))),
             ])))),
@@ -208,18 +210,22 @@ class ProfileScreenState extends State<ProfileScreen> {
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: NameText(u, size: 21, weight: 700)),
               const SizedBox(width: 8),
-              GestureDetector(onTap: () => levelSheet(u), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 28)),
+              Tap(onTap: () => levelSheet(u), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 28)),
               if (u.private) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_rounded, size: 16, color: C.mute)),
             ]),
-            GestureDetector(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', textDirection: TextDirection.ltr, style: ts(13.5, c: C.mute))),
+            Tap(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', textDirection: TextDirection.ltr, style: ts(13.5, c: C.mute))),
             const SizedBox(height: 10),
             Row(children: [
               _stat(nf(u.posts > 0 ? u.posts : _posts.length), L('مقاطع', 'Clips'), null),
               _line(),
-              _stat(u.followersLabel.isNotEmpty ? u.followersLabel : u.followers == null ? '—' : nf(u.followers!), L('متابعون', 'Followers'), () => push<void>(PeopleScreen(handle: u.handle, followers: true, mine: me))),
-              _line(),
-              _stat(nf(u.following), L('يتابعهم', 'Following'), () => push<void>(PeopleScreen(handle: u.handle, followers: false))),
-              _line(),
+              if (me || u.followers != null || u.followersLabel.isNotEmpty) ...[
+                _stat(u.followersLabel.isNotEmpty && !me ? u.followersLabel : nf(u.followers ?? 0), L('متابعون', 'Followers'), u.followers == null ? null : () => push<void>(PeopleScreen(handle: u.handle, followers: true, mine: me)), hidden: me && (u.followersLabel.isNotEmpty || u.j['hideFollowers'] == true)),
+                _line(),
+              ],
+              if (!u.hidesFollowing) ...[
+                _stat(nf(u.following), L('يتابعهم', 'Following'), () => push<void>(PeopleScreen(handle: u.handle, followers: false)), hidden: me && u.j['hideFollowing'] == true),
+                _line(),
+              ],
               _stat(nf(u.views), L('مشاهدات', 'Views'), null),
             ]),
             if (u.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Rich(u.bio, style: ts(14, h: 1.6))),
@@ -255,7 +261,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       color: C.card,
                       borderRadius: BorderRadius.circular(14),
                       clipBehavior: Clip.antiAlias,
-                      child: InkWell(
+                      child: PressInk(
                           onTap: () => push<void>(AchievementsScreen(user: u, mine: me)),
                           child: Padding(
                               padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
@@ -282,13 +288,14 @@ class ProfileScreenState extends State<ProfileScreen> {
       color: C.card2,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 16, color: C.text2), const SizedBox(width: 6), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(12.5, w: 600)))])))));
+      child: PressInk(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 16, color: C.text2), const SizedBox(width: 6), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(12.5, w: 600)))])))));
 
-  Widget _stat(String n, String t, VoidCallback? f) => Expanded(
-      child: InkWell(
+  /// [hidden]: only I see this one.
+  Widget _stat(String n, String t, VoidCallback? f, {bool hidden = false}) => Expanded(
+      child: PressInk(
           borderRadius: BorderRadius.circular(12),
           onTap: f,
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [Text(n, maxLines: 1, style: ts(17, w: 700, h: 1.2)), Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))]))));
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [Text(n, maxLines: 1, style: ts(17, w: 700, h: 1.2)), Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (hidden) const Padding(padding: EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.visibility_off_rounded, size: 12, color: C.mute)), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute)))])]))));
 }
 
 /// The default cover: the mark's two arrows, repeated, in the player's colour.

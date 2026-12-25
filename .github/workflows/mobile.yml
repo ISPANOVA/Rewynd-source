@@ -12,7 +12,7 @@ permissions:
 
 env:
   FLUTTER: 3.47.5
-  TAG: phone-1.0.1
+  TAG: phone-1.0.2
 
 jobs:
   apk:
@@ -38,17 +38,17 @@ jobs:
           flutter build apk --release --split-per-abi 2>&1 | tee ../apk.log
           cd build/app/outputs/flutter-apk && ls -la
           mkdir -p "$RUNNER_TEMP/out"
-          cp app-arm64-v8a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.1.apk"
-          cp app-armeabi-v7a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.1-old-phones-32bit.apk"
+          cp app-arm64-v8a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.2.apk"
+          cp app-armeabi-v7a-release.apk "$RUNNER_TEMP/out/Qumrh-1.0.2-old-phones-32bit.apk"
           cp app-x86_64-release.apk "$RUNNER_TEMP/x64.apk"
       - name: Check the file
         run: |
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          { "$B/aapt2" dump badging "$RUNNER_TEMP/out/Qumrh-1.0.1.apk" | head -40; "$B/apksigner" verify --print-certs -v "$RUNNER_TEMP/out/Qumrh-1.0.1.apk"; "$B/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/out/Qumrh-1.0.1.apk" | tail -1; ls -la "$RUNNER_TEMP/out"; } 2>&1 | tee -a ../apk.log
+          { "$B/aapt2" dump badging "$RUNNER_TEMP/out/Qumrh-1.0.2.apk" | head -40; "$B/apksigner" verify --print-certs -v "$RUNNER_TEMP/out/Qumrh-1.0.2.apk"; "$B/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/out/Qumrh-1.0.2.apk" | tail -1; ls -la "$RUNNER_TEMP/out"; } 2>&1 | tee -a ../apk.log
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.1 (trial)" --notes "Trial files for Android and iPhone."
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.2 (trial)" --notes "Trial files for Android and iPhone."
           gh release upload "$TAG" "$RUNNER_TEMP"/out/*.apk --clobber
       - name: Report
         if: always()
@@ -156,15 +156,15 @@ jobs:
           flutter build ios --release --no-codesign 2>&1 | tee -a ../ipa.log
           mkdir -p "$RUNNER_TEMP/p/Payload" "$RUNNER_TEMP/out"
           cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/p/Payload/"
-          cd "$RUNNER_TEMP/p" && zip -qry "$RUNNER_TEMP/out/Qumrh-1.0.1.ipa" Payload && ls -la "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/p" && zip -qry "$RUNNER_TEMP/out/Qumrh-1.0.2.ipa" Payload && ls -la "$RUNNER_TEMP/out"
           plutil -p Payload/Runner.app/Info.plist | tee -a "$GITHUB_WORKSPACE/ipa.log"
           ls -la Payload/Runner.app Payload/Runner.app/Frameworks | tee -a "$GITHUB_WORKSPACE/ipa.log"
           date | tee -a "$GITHUB_WORKSPACE/ipa.log"
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.1 (trial)" --notes "Trial files for Android and iPhone."
-          gh release upload "$TAG" "$RUNNER_TEMP/out/Qumrh-1.0.1.ipa" --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Qumrh for phones 1.0.2 (trial)" --notes "Trial files for Android and iPhone."
+          gh release upload "$TAG" "$RUNNER_TEMP/out/Qumrh-1.0.2.ipa" --clobber
       - name: Report
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

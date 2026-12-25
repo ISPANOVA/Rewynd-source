@@ -182,7 +182,7 @@ class _MyClipsState extends State<MyClips> {
                                   ? Empty(icon: Icons.cloud_rounded, title: L('السحابة فارغة', 'Your cloud is empty'), sub: L('افتح أي مقطع واختر «حفظ في السحابة» ليبقى متاحًا حتى والكمبيوتر مغلق.', 'Open any clip and pick “Keep in my cloud” to have it even while the PC is off.'))
                                   : Empty(icon: Icons.movie_rounded, title: L('لا توجد مقاطع بعد', 'No clips yet'), sub: L('العب واضغط زر الحفظ على الكمبيوتر، فيظهر المقطع هنا خلال لحظات.', 'Play and press your save key on the PC; the clip shows up here in moments.'))),
                     SliverPadding(
-                        padding: const EdgeInsets.only(bottom: 28),
+                        padding: EdgeInsets.only(bottom: 28 + MediaQuery.paddingOf(context).bottom),
                         sliver: SliverList.builder(
                             itemCount: _rows.length,
                             itemBuilder: (_, i) {
@@ -211,7 +211,7 @@ class _MyClipsState extends State<MyClips> {
             color: C.card,
             borderRadius: BorderRadius.circular(14),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
+            child: PressInk(
                 onTap: pcMenu,
                 child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
@@ -333,7 +333,7 @@ class ClipTile extends StatelessWidget {
     const none = ColoredBox(color: C.card2, child: Center(child: Icon(Icons.movie_rounded, color: C.mute)));
     return Semantics(
         button: true,
-        child: GestureDetector(
+        child: Tap(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

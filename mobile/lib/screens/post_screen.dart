@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -50,7 +52,10 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
   late final List<Post> _list = [...widget.posts];
   late int _i = widget.start, _near = widget.start;
   late final _pc = PageController(initialPage: widget.start);
-  bool _loading = false, _end = false, _talk = false;
+  bool _loading = false, _end = false;
+
+  /// The comments are open. Its own switch: opening them redraws one clip, not the whole list.
+  final _talk = ValueNotifier(false);
 
   @override
   void initState() {
@@ -65,6 +70,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(WakelockPlus.disable());
     _pc.dispose();
+    _talk.dispose();
     super.dispose();
   }
 
@@ -106,13 +112,17 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => AnnotatedRegion(
       value: SystemUiOverlayStyle.light,
-      child: PopScope(
-          canPop: !_talk,
-          onPopInvokedWithResult: (done, _) {
-            if (!done) setState(() => _talk = false);
-          },
+      child: ValueListenableBuilder(
+          valueListenable: _talk,
+          builder: (_, talk, page) => PopScope(
+              canPop: !talk,
+              onPopInvokedWithResult: (done, _) {
+                if (!done) _talk.value = false;
+              },
+              child: page!),
           child: Scaffold(
               backgroundColor: Colors.black,
+              resizeToAvoidBottomInset: false, // the panel makes room for the keyboard itself, so the clip is never laid out again
               body: Stack(children: [
                 NotificationListener<ScrollNotification>(
                     onNotification: _rest,
@@ -120,7 +130,7 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
                         controller: _pc,
                         scrollDirection: Axis.vertical,
                         allowImplicitScrolling: true,
-                        physics: _talk ? const NeverScrollableScrollPhysics() : const _Snap(),
+                        physics: const _Snap(),
                         onPageChanged: (i) {
                           app.tick();
                           setState(() => _i = i);
@@ -132,13 +142,19 @@ class _ReelsScreenState extends State<ReelsScreen> with WidgetsBindingObserver {
                             active: i == _i && widget.active,
                             near: (i - _near).abs() <= 1 || i == _i,
                             at: i == widget.start ? widget.at : Duration.zero,
-                            talk: _talk && i == _i,
-                            onTalk: (v) => setState(() => _talk = v),
+                            talk: _talk,
                             openComments: widget.openComments && i == widget.start,
                             onGone: () => _gone(_list[i]),
                             embedded: widget.embedded))),
-                if (!widget.embedded && !_talk)
-                  PositionedDirectional(top: 0, start: 6, child: SafeArea(child: IconButton(tooltip: L('رجوع', 'Back'), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.maybePop(context)))),
+                if (!widget.embedded)
+                  PositionedDirectional(
+                      top: 0,
+                      start: 6,
+                      child: SafeArea(
+                          child: ValueListenableBuilder(
+                              valueListenable: _talk,
+                              builder: (_, talk, b) => AnimatedOpacity(opacity: talk ? 0 : 1, duration: const Duration(milliseconds: 180), child: IgnorePointer(ignoring: talk, child: b)),
+                              child: Press(scale: .82, child: IconButton(tooltip: L('رجوع', 'Back'), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white), onPressed: () => Navigator.maybePop(context)))))),
               ]))));
 }
 
@@ -154,12 +170,12 @@ class _Snap extends PageScrollPhysics {
 bool _viewerMuted = false;
 
 class ReelPage extends StatefulWidget {
-  const ReelPage({super.key, required this.p, required this.active, required this.near, this.at = Duration.zero, this.openComments = false, this.onGone, this.embedded = false, this.talk = false, required this.onTalk});
+  const ReelPage({super.key, required this.p, required this.active, required this.near, this.at = Duration.zero, this.openComments = false, this.onGone, this.embedded = false, required this.talk});
   final Post p;
-  final bool active, near, openComments, embedded, talk;
+  final bool active, near, openComments, embedded;
+  final ValueNotifier<bool> talk;
   final Duration at;
   final VoidCallback? onGone;
-  final ValueChanged<bool> onTalk;
   @override
   State<ReelPage> createState() => _ReelPageState();
 }
@@ -168,21 +184,58 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
   VideoPlayerController? _v;
   Timer? _seen;
   bool _open = false, _was = false;
-  late final _up = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), reverseDuration: const Duration(milliseconds: 200));
+
+  /// How far the comments are up: 0 = away, 1 = open. The finger moves it directly; let go, a spring finishes.
+  late final _up = AnimationController(vsync: this);
+  static const _spring = SpringDescription(mass: 1, stiffness: 300, damping: 34);
+  double _range = 400;
+  Widget? _panel; // made the first time the comments open, then kept: closing and opening again builds nothing
+
+  void _talked() {
+    if (!widget.active) return;
+    if (widget.talk.value && _panel == null) {
+      setState(() => _panel = RepaintBoundary(child: _Panel(video: () => _v, onDrag: _drag, onDrop: _drop, child: _Comments(widget.p, onTime: _jump, onClose: () => widget.talk.value = false))));
+    }
+    if (!widget.talk.value) FocusManager.instance.primaryFocus?.unfocus();
+    _to(widget.talk.value ? 1 : 0);
+  }
+
+  void _to(double x, [double v = 0]) => unawaited(_up.animateWith(SpringSimulation(_spring, _up.value, x, v)..tolerance = const Tolerance(distance: .001, velocity: .01)));
+
+  void _drag(double dy) {
+    _up.stop();
+    _up.value = (_up.value - dy / _range).clamp(0, 1);
+  }
+
+  void _drop(double v) {
+    final close = v > 550 || (v > -300 && _up.value < .8);
+    if (close && widget.talk.value) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _to(0, -v / _range);
+      widget.talk.value = false;
+    } else {
+      _to(1, -v / _range);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.talk.addListener(_talked);
     _sync();
-    if (widget.openComments) WidgetsBinding.instance.addPostFrameCallback((_) => widget.onTalk(true));
+    if (widget.openComments) {
+      // the page slides in first, then the comments come up
+      unawaited(Future<void>.delayed(const Duration(milliseconds: 420), () {
+        if (mounted && widget.active) widget.talk.value = true;
+      }));
+    }
   }
 
   @override
   void didUpdateWidget(ReelPage o) {
     super.didUpdateWidget(o);
     if (o.active != widget.active || o.near != widget.near) _sync();
-    if (o.talk != widget.talk) unawaited(widget.talk ? _up.forward() : _up.reverse());
   }
 
   @override
@@ -251,6 +304,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.talk.removeListener(_talked);
     _seen?.cancel();
     _up.dispose();
     Bin.drop(_v);
@@ -266,38 +320,51 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.p, pad = MediaQuery.paddingOf(context), bottom = widget.embedded ? 10.0 : pad.bottom + 10;
-    final screen = _v != null
-        ? Player(
-            controller: _v!,
-            poster: p.thumb,
-            cover: p.ratio < .66 && !widget.talk,
-            barBottom: widget.embedded || widget.talk ? 0 : pad.bottom,
-            onLike: () {
-              if (needAccount() && !p.liked) unawaited(attempt(() => p.like(true)));
-            })
-        : Pic(p.thumb, cacheW: fullW(context), fit: BoxFit.contain, fallback: const SizedBox.shrink());
+    final p = widget.p, pad = MediaQuery.viewPaddingOf(context), bottom = widget.embedded ? 10.0 : pad.bottom + 10;
+    final cover = p.ratio < .66;
+    final screen = RepaintBoundary(
+        child: _v != null
+            ? Player(
+                controller: _v!,
+                poster: p.thumb,
+                cover: cover,
+                barBottom: widget.embedded ? 0 : pad.bottom,
+                onLike: () {
+                  if (needAccount() && !p.liked) unawaited(attempt(() => p.like(true)));
+                })
+            : Pic(p.thumb, cacheW: fullW(context), fit: BoxFit.contain, fallback: const SizedBox.shrink()));
+    final words = RepaintBoundary(child: _words(p, bottom));
     // With the comments open the clip moves up and stays whole above them; they take the rest of the screen.
-    return LayoutBuilder(
-        builder: (context, box) => AnimatedBuilder(
-            animation: _up,
-            child: RepaintBoundary(child: screen),
-            builder: (context, child) {
-              final t = Curves.easeOutCubic.transform(_up.value), h = box.maxHeight, keys = MediaQuery.viewInsetsOf(context).bottom > 0 || h < 520;
-              final small = (box.maxWidth / p.ratio).clamp(h * .22, h * (keys ? .3 : .46)), top = pad.top * t, vh = h + (small - h) * t;
-              return Stack(children: [
-                const Positioned.fill(child: ColoredBox(color: Colors.black)),
-                Positioned(top: top, left: 0, right: 0, height: t == 0 ? h : vh, child: child!),
-                if (t < .5) Positioned.fill(child: RepaintBoundary(child: _words(p, bottom))),
-                if (t > 0)
-                  Positioned(
-                      top: top + vh,
-                      left: 0,
-                      right: 0,
-                      height: (h - top - small).clamp(0, double.infinity),
-                      child: _Panel(onClose: () => widget.onTalk(false), child: _Comments(p, onTime: _jump, onClose: () => widget.onTalk(false)))),
-              ]);
-            }));
+    // The clip itself is only moved and scaled (never laid out again), so the video keeps running smoothly under it.
+    return LayoutBuilder(builder: (context, box) {
+      final h = box.maxHeight, keys = (MediaQuery.viewInsetsOf(context).bottom / 260).clamp(0.0, 1.0);
+      final real = cover ? h : (box.maxWidth / p.ratio).clamp(0.0, h); // how tall the picture is on the full screen
+      final most = h * (.46 - .18 * keys), small = real.clamp(h * .2, most > h * .2 ? most : h * .2), k = (small / real).clamp(0.0, 1.0);
+      _range = h - pad.top - small;
+      return AnimatedBuilder(
+          animation: _up,
+          builder: (context, _) {
+            final t = _up.value.clamp(0.0, 1.0), top = pad.top + small;
+            return Stack(children: [
+              const Positioned.fill(child: ColoredBox(color: Colors.black)),
+              Positioned.fill(
+                  child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.translationValues(0, (pad.top + small / 2 - h / 2) * t, 0)..scaleByDouble(1 + (k - 1) * t, 1 + (k - 1) * t, 1, 1),
+                      child: screen)),
+              if (t > 0) // the finger on the clip pulls the comments down too
+                Positioned(top: 0, left: 0, right: 0, height: top, child: GestureDetector(behavior: HitTestBehavior.translucent, onVerticalDragUpdate: (d) => _drag(d.delta.dy), onVerticalDragEnd: (d) => _drop(d.primaryVelocity ?? 0))),
+              Positioned.fill(child: IgnorePointer(ignoring: t > 0, child: Opacity(opacity: (1 - t * 2.2).clamp(0, 1), child: words))),
+              if (_panel != null)
+                Positioned(
+                    top: top,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Offstage(offstage: t <= 0, child: Transform.translate(offset: Offset(0, (h - top) * (1 - t)), child: _panel))),
+            ]);
+          });
+    });
   }
 
   Widget _words(Post p, double bottom) => ListenableBuilder(
@@ -315,8 +382,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                       app.bump();
                       unawaited(attempt(p.like));
                     }, c: p.liked ? C.a : Colors.white, tip: L('إعجاب', 'Like')),
-                    _side(Icons.mode_comment_rounded, nf(p.comments), () => widget.onTalk(true), tip: L('التعليقات', 'Comments')),
-                    GestureDetector(
+                    _side(Icons.mode_comment_rounded, nf(p.comments), () => widget.talk.value = true, tip: L('التعليقات', 'Comments')),
+                    Tap(
                         onTap: () => reactPick(p),
                         child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -342,14 +409,14 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                       Avatar(p.user, size: 40, onTap: () => _go(ProfileScreen(handle: p.user.handle))),
                       const SizedBox(width: 10),
                       Flexible(
-                          child: GestureDetector(
+                          child: Tap(
                               onTap: () => _go(ProfileScreen(handle: p.user.handle)),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(p.user, size: 15, weight: 700, color: Colors.white), Text('${iso('@${p.user.handle}')} · ${iso(ago(p.created))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: Colors.white70))]))),
                     ]),
                     if (p.replyId.isNotEmpty)
                       Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: GestureDetector(onTap: () => _go(PostScreen(id: p.replyId)), child: Row(children: [const Icon(Icons.reply_rounded, size: 16, color: Colors.white70), const SizedBox(width: 5), Text(L('ردًّا على @${p.replyHandle}', 'Reply to @${p.replyHandle}'), style: ts(12.5, w: 600, c: Colors.white70))]))),
+                          child: Tap(onTap: () => _go(PostScreen(id: p.replyId)), child: Row(children: [const Icon(Icons.reply_rounded, size: 16, color: Colors.white70), const SizedBox(width: 5), Text(L('ردًّا على @${p.replyHandle}', 'Reply to @${p.replyHandle}'), style: ts(12.5, w: 600, c: Colors.white70))]))),
                     if (p.title.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 9), child: GestureDetector(onTap: () => setState(() => _open = !_open), child: Rich(p.title, maxLines: _open ? null : 2, style: ts(14.5, w: 500, c: Colors.white, h: 1.5)))),
                     const SizedBox(height: 9),
                     Row(children: [
@@ -360,7 +427,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                       Text(nf(p.views), style: ts(12.5, w: 600, c: Colors.white70)),
                       if (p.replies > 0) ...[
                         const SizedBox(width: 10),
-                        GestureDetector(
+                        Tap(
                             onTap: () => _go(RepliesScreen(p)), child: Row(children: [const Icon(Icons.movie_filter_rounded, size: 15, color: Colors.white70), const SizedBox(width: 4), Text(L(arN(p.replies, 'رد بمقطع', 'ردّان بمقطع', 'ردود بمقاطع', 'ردًّا بمقطع'), p.replies == 1 ? '1 clip reply' : '${p.replies} clip replies'), style: ts(12.5, w: 600, c: Colors.white70))]))
                       ],
                     ]),
@@ -381,47 +448,57 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
   Widget _side(IconData i, String t, VoidCallback f, {Color c = Colors.white, required String tip}) => Semantics(
       button: true,
       label: '$tip $t',
-      child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+      child: Tap(
+          scale: .8,
           onTap: f,
           child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
               child: Column(children: [
-                Icon(i, size: 30, color: c),
+                Pop(on: c != Colors.white, child: Icon(i, size: 30, color: c)),
                 if (t.isNotEmpty) Text(t, style: ts(12, w: 600, c: Colors.white)),
               ]))));
 }
 
 // ---------------- comments ----------------
-/// The lower part of the screen, under a clip that stays in view. Pulled down, it closes.
-class _Panel extends StatefulWidget {
-  const _Panel({required this.child, required this.onClose});
+/// The lower part of the screen, under a clip that stays in view. It follows the finger; pulled down, it closes.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, required this.video, required this.onDrag, required this.onDrop});
   final Widget child;
-  final VoidCallback onClose;
+  final VideoPlayerController? Function() video;
+  final void Function(double) onDrag, onDrop;
   @override
-  State<_Panel> createState() => _PanelState();
-}
-
-class _PanelState extends State<_Panel> {
-  double _y = 0;
-  @override
-  Widget build(BuildContext context) => Transform.translate(
-      offset: Offset(0, _y),
-      child: Material(
-          color: C.card,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          child: Column(children: [
-            GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragUpdate: (d) => setState(() => _y = (_y + d.delta.dy).clamp(0, 600)),
-                onVerticalDragEnd: (d) {
-                  if (_y > 70 || (d.primaryVelocity ?? 0) > 500) widget.onClose();
-                  setState(() => _y = 0);
-                },
-                child: SizedBox(height: 22, child: Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: C.line2, borderRadius: BorderRadius.circular(2)))))),
-            Expanded(child: SafeArea(top: false, child: widget.child)),
-          ])));
+  Widget build(BuildContext context) {
+    final v = video();
+    var pulling = false; // the list is at its top and the finger still goes down
+    return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (d) => onDrag(d.delta.dy),
+        onVerticalDragEnd: (d) => onDrop(d.primaryVelocity ?? 0),
+        child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n.metrics.axis != Axis.vertical) return false;
+              if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+                pulling = true;
+                onDrag(n.dragDetails!.delta.dy);
+              } else if (n is ScrollUpdateNotification && pulling && n.dragDetails != null) {
+                onDrag(n.dragDetails!.delta.dy);
+              } else if (n is ScrollEndNotification && pulling) {
+                pulling = false;
+                onDrop(n.dragDetails?.primaryVelocity ?? 0);
+              }
+              return true; // the list of clips behind must not hear the comments scroll
+            },
+            child: Material(
+                color: C.card,
+                clipBehavior: Clip.antiAlias,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                child: Column(children: [
+                  if (v != null) RepaintBoundary(child: ThinBar(v)),
+                  SizedBox(height: 20, child: Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: C.line2, borderRadius: BorderRadius.circular(2))))),
+                  Expanded(child: child),
+                  Builder(builder: (context) => SizedBox(height: math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom))),
+                ]))));
+  }
 }
 
 class _Comments extends StatefulWidget {
@@ -457,7 +534,8 @@ class _CommentsState extends State<_Comments> {
 
   Future<void> _load() async {
     try {
-      final r = await Api.get('/api/s/posts/${widget.p.id}');
+      // asked at once, drawn when the panel has come up: the two never fight for the same moment
+      final r = (await Future.wait([Api.get('/api/s/posts/${widget.p.id}'), if (_list == null) Future<J>.delayed(const Duration(milliseconds: 330), () => {})])).first;
       Post.of(r['post']).touch();
       if (!mounted) return;
       setState(() {
@@ -515,7 +593,7 @@ class _CommentsState extends State<_Comments> {
     ]);
   }
 
-  Widget _one(Comment c, {bool kid = false}) => InkWell(
+  Widget _one(Comment c, {bool kid = false}) => PressInk(
       onLongPress: () => _more(c),
       child: Padding(
           padding: EdgeInsetsDirectional.fromSTEB(kid ? 62 : 16, 8, 8, 8),
@@ -538,7 +616,7 @@ class _CommentsState extends State<_Comments> {
                       : (s) {
                           widget.onTime!(s);
                         }),
-              GestureDetector(
+              Tap(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
                     setState(() => _to = c);
@@ -575,16 +653,16 @@ class _CommentsState extends State<_Comments> {
                   ? const Rewinding()
                   : l.isEmpty
                       ? Empty(icon: Icons.mode_comment_outlined, title: L('لا توجد تعليقات بعد', 'No comments yet'), sub: L('كن أول من يعلّق.', 'Be the first.'))
-                      : ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-                          for (final c in top) ...[
-                            _one(c),
+                      : ListView(physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()), padding: const EdgeInsets.symmetric(vertical: 8), children: [
+                          for (final (n, c) in top.indexed) ...[
+                            Rise(key: ValueKey(c.id), i: n, child: _one(c)),
                             ...() {
                               final kids = [for (final k in l) if (k.replyTo == c.id) k];
                               if (kids.isEmpty) return const <Widget>[];
                               if (kids.length > 2 && !_openThreads.contains(c.id)) {
                                 return [
                                   _one(kids.first, kid: true),
-                                  InkWell(
+                                  PressInk(
                                       onTap: () => setState(() => _openThreads.add(c.id)),
                                       child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(62, 6, 16, 10), child: Text(L('عرض ${arN(kids.length - 1, 'رد آخر', 'ردين آخرين', 'ردود أخرى', 'ردًّا آخر')}', 'Show ${kids.length - 1} more replies'), style: ts(12.5, w: 600, c: C.a))))
                                 ];
@@ -605,7 +683,7 @@ class _CommentsState extends State<_Comments> {
                 height: 36,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
                   for (final e in ['🔥', '😂', '😮', '💀', '👏', '❤️', '🎯', '🐐', '😭', '🤝', 'GG'])
-                    InkWell(
+                    PressInk(
                         borderRadius: BorderRadius.circular(10),
                         onTap: () {
                           final s = _t.selection, x = _t.text, at = s.isValid ? s.start : x.length;

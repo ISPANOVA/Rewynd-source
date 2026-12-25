@@ -156,7 +156,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
               child: Semantics(
                   button: true,
                   selected: tab == t.$1,
-                  child: InkWell(
+                  child: PressInk(
                       onTap: () => _pick(t.$1),
                       child: Stack(alignment: Alignment.center, children: [
                         Text(t.$2, style: ts(14.5, w: tab == t.$1 ? 700 : 500, c: tab == t.$1 ? C.text : C.mute)),
@@ -204,7 +204,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
                       child: ListView.builder(
                           controller: _sc,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(top: 12, bottom: 20),
+                          padding: EdgeInsets.only(top: 12, bottom: 20 + MediaQuery.paddingOf(context).bottom),
                           addAutomaticKeepAlives: false,
                           scrollCacheExtent: const ScrollCacheExtent.pixels(700),
                           itemCount: l == null || l.isEmpty ? 2 : l.length + 2,

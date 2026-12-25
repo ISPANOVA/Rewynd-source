@@ -113,7 +113,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final own = _own(n);
     return Material(
         color: n.seen ? Colors.transparent : C.a.withValues(alpha: .07),
-        child: InkWell(
+        child: PressInk(
             onTap: () => _open(n),
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),

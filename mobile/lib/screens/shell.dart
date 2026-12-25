@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../ui/dock.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'auth.dart';
@@ -20,7 +21,7 @@ void openFromNotice(String w) {
   if (w == 'notes') unawaited(push<void>(const NotificationsScreen()));
 }
 
-/// The five places of the app.
+/// The five places of the app, with the floating bar over them.
 class Shell extends StatefulWidget {
   const Shell({super.key});
   @override
@@ -29,9 +30,10 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _i = 0;
+  bool _folded = false;
+  double _run = 0;
   final _homeOn = ValueNotifier(true);
   final _home = GlobalKey<HomeScreenState>(), _me = GlobalKey<ProfileScreenState>(), _lib = GlobalKey<LibraryScreenState>();
-  final Set<int> _built = {0};
 
   @override
   void dispose() {
@@ -39,18 +41,50 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
+  void _fold(bool v) {
+    if (v != _folded && mounted) setState(() => _folded = v);
+  }
+
+  /// Down a page: the bar folds once the finger has gone a little way in one run; up again, or back at the top, it opens.
+  bool _scrolled(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      if (n.metrics.pixels <= n.metrics.minScrollExtent + 8) {
+        _run = 0;
+        _fold(false);
+        return false;
+      }
+      if (d != 0 && d.sign != _run.sign) _run = 0;
+      _run += d;
+      if (_run > 34) _fold(true);
+      if (_run < -34) _fold(false);
+    }
+    return false;
+  }
+
+  Future<void> _new() async {
+    app.bump();
+    _homeOn.value = false;
+    await createStart();
+    if (mounted) _homeOn.value = _i == 0;
+  }
+
   void _go(int i) {
+    if (i == 2) return unawaited(_new());
     app.tick();
+    _run = 0;
     if (i == _i) {
+      _fold(false);
       if (i == 0) _home.currentState?.top();
       if (i == 4) unawaited(_me.currentState?.reload());
       if (i == 3) unawaited(_lib.currentState?.load());
       return;
     }
-    if (i == 4 && !needAccount()) return;
+    if (i == 4 && !needAccount()) return setState(() {});
     setState(() {
       _i = i;
-      _built.add(i);
+      _folded = false;
     });
     _homeOn.value = i == 0;
   }
@@ -70,57 +104,27 @@ class _ShellState extends State<Shell> {
         if (!done) _go(0);
       },
       child: Scaffold(
-          body: IndexedStack(index: _i, children: [for (var i = 0; i < 5; i++) TickerMode(enabled: i == _i, child: _built.contains(i) ? _page(i) : const SizedBox.shrink())]),
-          bottomNavigationBar: Container(
-              decoration: BoxDecoration(color: C.bg, border: const Border(top: BorderSide(color: C.line))),
-              child: SafeArea(
-                  top: false,
-                  child: SizedBox(
-                      height: 60,
-                      child: Row(children: [
-                        _tab(0, Icons.home_rounded, Icons.home_outlined, L('الرئيسية', 'Home')),
-                        _tab(1, Icons.explore_rounded, Icons.explore_outlined, L('استكشف', 'Explore')),
-                        Expanded(
-                            child: Semantics(
-                                button: true,
-                                label: L('منشور جديد', 'New post'),
-                                child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () async {
-                                      app.bump();
-                                      _homeOn.value = false;
-                                      await createStart();
-                                      if (mounted) _homeOn.value = _i == 0;
-                                    },
-                                    child: Center(
-                                        child: Container(
-                                            width: 48,
-                                            height: 44,
-                                            decoration: BoxDecoration(color: C.a, borderRadius: const BorderRadiusDirectional.only(topStart: Radius.circular(22), topEnd: Radius.circular(22), bottomStart: Radius.circular(22), bottomEnd: Radius.circular(5))),
-                                            child: Icon(Icons.add_rounded, size: 28, color: C.onA)))))),
-                        _tab(3, Icons.video_library_rounded, Icons.video_library_outlined, L('مكتبتي', 'Library')),
-                        Expanded(
-                            child: Semantics(
-                                button: true,
-                                label: L('ملفي', 'Me'),
-                                child: InkResponse(
-                                    onTap: () => _go(4),
-                                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      if (app.me == null) Icon(Icons.person_outline_rounded, size: 25, color: _i == 4 ? C.text : C.mute) else SizedBox.square(dimension: 25, child: DecoratedBox(position: DecorationPosition.foreground, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _i == 4 ? C.a : Colors.transparent, width: 2)), child: Avatar(app.me, size: 25, frame: ''))),
-                                      const SizedBox(height: 3),
-                                      Text(L('ملفي', 'Me'), textScaler: TextScaler.noScaling, style: ts(10.5, w: _i == 4 ? 700 : 500, c: _i == 4 ? C.text : C.mute)),
-                                    ])))),
-                      ]))))));
-
-  Widget _tab(int i, IconData on, IconData off, String t) => Expanded(
-      child: Semantics(
-          button: true,
-          selected: i == _i,
-          child: InkResponse(
-              onTap: () => _go(i),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(i == _i ? on : off, size: 25, color: i == _i ? C.text : C.mute),
-                const SizedBox(height: 3),
-                Text(t, textScaler: TextScaler.noScaling, style: ts(10.5, w: i == _i ? 700 : 500, c: i == _i ? C.text : C.mute)),
-              ]))));
+          extendBody: true,
+          body: NotificationListener<ScrollNotification>(onNotification: _scrolled, child: Places(index: _i, count: 5, page: _page)),
+          bottomNavigationBar: RepaintBoundary(
+              child: Dock(index: _i, folded: _folded, onTap: _go, onUnfold: () => _fold(false), items: [
+            DockItem(L('الرئيسية', 'Home'), on: Icons.home_rounded, off: Icons.home_outlined),
+            DockItem(L('استكشف', 'Explore'), on: Icons.explore_rounded, off: Icons.explore_outlined),
+            DockItem(L('منشور جديد', 'New post'),
+                face: (near) => Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                        color: near ? Colors.transparent : const Color(0xFF34301F),
+                        borderRadius: const BorderRadiusDirectional.only(topStart: Radius.circular(20), topEnd: Radius.circular(20), bottomStart: Radius.circular(20), bottomEnd: Radius.circular(5))),
+                    child: Icon(Icons.add_rounded, size: 26, color: near ? C.onA : C.a))),
+            DockItem(L('مكتبتي', 'Library'), on: Icons.video_library_rounded, off: Icons.video_library_outlined),
+            DockItem(L('ملفي', 'Me'),
+                face: (near) => app.me == null
+                    ? Icon(near ? Icons.person_rounded : Icons.person_outline_rounded, size: 25, color: near ? C.onA : C.text2)
+                    : DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: near ? C.onA : Colors.transparent, width: 2)),
+                        child: Avatar(app.me, size: 28, frame: ''))),
+          ]))));
 }

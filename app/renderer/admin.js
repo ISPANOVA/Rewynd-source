@@ -639,7 +639,7 @@ async function adCommunity(el) {
 
 
 // ---------- tickets: help requests and logs from players (owner and Qumrh Team) ----------
-const TK_KIND = () => ({ bug: A('مشكلة', 'Problem'), recording: A('التسجيل', 'Recording'), account: A('الحساب', 'Account'), community: A('المجتمع', 'Community'), idea: A('اقتراح', 'Idea'), logs: A('سجلات', 'Logs'), email: A('بريد', 'E-mail'), other: A('أخرى', 'Other') });
+const TK_KIND = () => ({ bug: A('مشكلة', 'Problem'), recording: A('التسجيل', 'Recording'), account: A('الحساب', 'Account'), community: A('المجتمع', 'Community'), idea: A('اقتراح', 'Idea'), logs: A('سجلات', 'Logs'), copyright: A('حقوق نشر', 'Copyright'), email: A('بريد', 'E-mail'), other: A('أخرى', 'Other') });
 const TK_ST = () => ({ open: A('مفتوحة', 'Open'), answered: A('تم الرد', 'Answered'), closed: A('مغلقة', 'Closed') });
 async function adTickets(el) {
   AD.tst = AD.tst || 'open';

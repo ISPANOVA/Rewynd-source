@@ -227,7 +227,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(children: [Icon(Icons.reply_rounded, color: C.a, size: 18), const SizedBox(width: 6), Expanded(child: Text(L('ردًّا على @${widget.replyTo!.user.handle}: ${widget.replyTo!.title}', 'Reply to @${widget.replyTo!.user.handle}: ${widget.replyTo!.title}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, c: C.text2)))])),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GestureDetector(
+            Tap(
                 onTap: _pickCover,
                 child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
@@ -248,7 +248,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 padding: const EdgeInsets.only(top: 10),
                 child: Wrap(spacing: 7, runSpacing: 7, children: [
                   for (final h in hints)
-                    GestureDetector(
+                    Tap(
                         onTap: () {
                           final x = cur != null ? _t.text.replaceFirst(RegExp(r'#[\p{L}\p{N}_]*$', unicode: true), '') : (_t.text.isEmpty || _t.text.endsWith(' ') ? _t.text : '${_t.text} ');
                           if (x.length + h.length > 118) return;
@@ -326,7 +326,7 @@ class _GamesState extends State<_Games> {
                               : Tile(Icons.add_rounded, L('استخدم «$_q»', 'Use “$_q”'), sub: L('نتحقق من الاسم عند النشر', 'We check the name when you post'), trailing: const SizedBox.shrink(), onTap: () => Navigator.pop(c, _q));
                         }
                         final g = m[i];
-                        return InkWell(
+                        return PressInk(
                             onTap: () => Navigator.pop(c, '${g['name']}'),
                             child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),

@@ -6,6 +6,7 @@ import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
 import '../core/share.dart';
+import '../screens/copyright.dart';
 import '../screens/auth.dart';
 import '../screens/lists.dart';
 import '../screens/post_screen.dart';
@@ -33,7 +34,7 @@ Future<void> reactPick(Post p) async {
           listenable: p,
           builder: (_, _) => Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                 for (final e in reactEmoji.entries)
-                  GestureDetector(
+                  Tap(
                       onTap: () {
                         app.bump();
                         unawaited(attempt(() => p.react(e.key)));
@@ -155,6 +156,7 @@ Future<void> report(String kind, String id) async {
   ];
   await menu([
     for (final r in reasons) Act(Icons.flag_outlined, r, () => attempt(() => Api.post('/api/s/report', {'kind': kind, 'id': id, 'reason': r}), ok: L('وصل بلاغك إلى الفريق. شكرًا.', 'The team got your report. Thank you.'))),
+    if (kind == 'post') Act(Icons.copyright_rounded, L('هذا المقطع ملكي ونُشر دون إذني', 'This is my work, posted without my permission'), () => push<void>(CopyrightForm(link: '$kBase/p/$id'))),
     Act(Icons.edit_note_rounded, L('سبب آخر…', 'Another reason…'), () async {
       final t = await askText(L('ما المشكلة؟', 'What is wrong?'), max: 300, lines: 3, yes: L('إرسال', 'Send'));
       if (t != null) await attempt(() => Api.post('/api/s/report', {'kind': kind, 'id': id, 'reason': t}), ok: L('وصل بلاغك إلى الفريق. شكرًا.', 'The team got your report. Thank you.'));
@@ -186,7 +188,7 @@ class PostCard extends StatelessWidget {
               Avatar(p.user, size: 40, onTap: () => push<void>(ProfileScreen(handle: p.user.handle))),
               const SizedBox(width: 10),
               Expanded(
-                  child: GestureDetector(
+                  child: Tap(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => push<void>(ProfileScreen(handle: p.user.handle)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -235,8 +237,7 @@ class _FollowTextState extends State<FollowText> {
     final u = widget.u, done = u.followed || u.requested;
     return Semantics(
         button: true,
-        child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+        child: Tap(
             onTap: done
                 ? null
                 : () => followToggle(u, () {
@@ -257,8 +258,9 @@ class TallTile extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
       button: true,
       label: p.title.isEmpty ? p.game : p.title,
-      child: GestureDetector(
+      child: Tap(
           onTap: onTap,
+          scale: .965,
           child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: Stack(fit: StackFit.expand, children: [
@@ -306,7 +308,7 @@ class GameChip extends StatelessWidget {
   final String name;
   final bool dark;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Tap(
       onTap: () => push<void>(GameScreen(name: name)),
       child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -322,15 +324,16 @@ class PostActions extends StatelessWidget {
   const PostActions(this.p, {super.key, required this.onComments});
   final Post p;
   final VoidCallback onComments;
-  Widget _b(IconData i, String t, VoidCallback f, {Color? c, required String tip}) => Semantics(
+  Widget _b(IconData i, String t, VoidCallback f, {Color? c, required String tip, bool on = false}) => Semantics(
       label: '$tip $t',
       button: true,
-      child: InkWell(
+      child: PressInk(
+          scale: .86,
           onTap: f,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-              child: Row(children: [Icon(i, size: 23, color: c ?? C.text2), if (t.isNotEmpty) ...[const SizedBox(width: 6), Text(t, style: ts(13, w: 600, c: c ?? C.text2))]]))));
+              child: Row(children: [Pop(on: on, child: Icon(i, size: 23, color: c ?? C.text2)), if (t.isNotEmpty) ...[const SizedBox(width: 6), Text(t, style: ts(13, w: 600, c: c ?? C.text2))]]))));
   @override
   Widget build(BuildContext context) {
     final rx = p.rx.values.fold(0, (a, b) => a + b);
@@ -341,9 +344,9 @@ class PostActions extends StatelessWidget {
             if (!needAccount()) return;
             app.bump();
             unawaited(attempt(p.like));
-          }, c: p.liked ? C.a : null, tip: L('إعجاب', 'Like')),
+          }, c: p.liked ? C.a : null, on: p.liked, tip: L('إعجاب', 'Like')),
           _b(Icons.mode_comment_outlined, p.comments > 0 ? nf(p.comments) : '', onComments, tip: L('التعليقات', 'Comments')),
-          InkWell(
+          PressInk(
               onTap: () => reactPick(p),
               borderRadius: BorderRadius.circular(12),
               child: Padding(
@@ -360,7 +363,7 @@ class PostActions extends StatelessWidget {
             if (!needAccount()) return;
             app.tick();
             unawaited(attempt(p.save));
-          }, c: p.saved ? C.gold : null, tip: L('حفظ', 'Save')),
+          }, c: p.saved ? C.gold : null, on: p.saved, tip: L('حفظ', 'Save')),
           _b(Icons.ios_share_rounded, '', () => shareSheet(p), tip: L('مشاركة', 'Share')),
         ]));
   }
@@ -376,7 +379,7 @@ class PostThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: p,
-      builder: (context, _) => GestureDetector(
+      builder: (context, _) => Tap(
           onTap: onTap,
           onLongPress: onLong,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -436,7 +439,7 @@ class PostGrid extends StatelessWidget {
   Widget _square(Post p, int i) => Semantics(
       button: true,
       label: p.title.isEmpty ? p.game : p.title,
-      child: GestureDetector(
+      child: Tap(
           onTap: () => _open(i),
           onLongPress: () => _menu(i),
           child: ListenableBuilder(

@@ -82,7 +82,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
               child: Semantics(
                   button: true,
-                  child: GestureDetector(
+                  child: Tap(
                       onTap: () => push<void>(const SearchScreen()),
                       child: Container(
                           height: 48,
@@ -94,7 +94,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                   ? (_e != null ? Failed(_e!, _load) : const Rewinding())
                   : Pull(
                       onRefresh: _load,
-                      child: ListView(padding: const EdgeInsets.only(bottom: 28), children: [
+                      child: ListView(padding: EdgeInsets.only(bottom: 28 + MediaQuery.paddingOf(context).bottom), children: [
                         Padding(
                             padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
                             child: Row(children: [
@@ -104,7 +104,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                                     color: C.card2,
                                     borderRadius: BorderRadius.circular(12),
                                     clipBehavior: Clip.antiAlias,
-                                    child: InkWell(
+                                    child: PressInk(
                                         onTap: () => menu([
                                               Act(_g.isEmpty ? Icons.check_circle_rounded : Icons.apps_rounded, L('كل الألعاب', 'All games'), () => _game('')),
                                               for (final g in _games.take(12)) Act(_g == g.name ? Icons.check_circle_rounded : Icons.sports_esports_rounded, iso(g.name), () => _game(g.name)),
@@ -143,7 +143,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                                       color: C.card2,
                                       borderRadius: BorderRadius.circular(12),
                                       clipBehavior: Clip.antiAlias,
-                                      child: InkWell(
+                                      child: PressInk(
                                           onTap: () => push<void>(TagScreen(tag: '${t['tag']}')),
                                           child: Padding(
                                               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
@@ -195,7 +195,7 @@ class GameTile extends StatelessWidget {
   final Game g;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Tap(
       onTap: onTap ?? () => push<void>(GameScreen(name: g.name)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(

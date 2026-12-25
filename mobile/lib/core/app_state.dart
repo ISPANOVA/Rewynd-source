@@ -14,7 +14,12 @@ class AppState extends ChangeNotifier {
   late SharedPreferences prefs;
   String lang = 'ar';
   bool autoplay = true, dataSaver = false, haptics = true, notify = true, loop = true;
-  bool onboarded = false;
+
+  /// Less motion: the app's own switch (see QumrhBinding).
+  bool calm = false;
+
+  /// Looking around without an account, until the app is closed.
+  bool guest = false;
   Me? me;
   int unreadNotes = 0, unreadDm = 0;
   Timer? _poll;
@@ -43,7 +48,7 @@ class AppState extends ChangeNotifier {
     haptics = prefs.getBool('haptics') ?? true;
     notify = prefs.getBool('notify') ?? true;
     loop = prefs.getBool('loop') ?? true;
-    onboarded = prefs.getBool('onboarded') ?? false;
+    calm = prefs.getBool('calm') ?? false;
     Api.token = await Vault.read();
     Api.onSignedOut = () => unawaited(_dropSession());
     if (signedIn) {
@@ -73,8 +78,8 @@ class AppState extends ChangeNotifier {
         notify = value as bool;
       case 'loop':
         loop = value as bool;
-      case 'onboarded':
-        onboarded = value as bool;
+      case 'calm':
+        calm = value as bool;
     }
     if (value is String) unawaited(prefs.setString(key, value));
     if (value is bool) unawaited(prefs.setBool(key, value));
@@ -82,10 +87,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn(String token) async {
+  void lookAround() {
+    guest = true;
+    notifyListeners();
+  }
+
+  /// A new sign-in, in two steps: the account is fetched while the sign-in screen is still there; [enter] then opens the app.
+  Future<void> keepToken(String token) async {
     Api.token = token;
     await Vault.write(token);
-    await refreshMe();
+    try {
+      final j = Map<String, dynamic>.from((await Api.get('/api/s/me'))['me'] as Map);
+      me = Me(j);
+      unawaited(prefs.setString('me', jsonEncode(j)));
+    } on ApiError catch (_) {}
+  }
+
+  void enter() {
+    if (me == null) unawaited(refreshMe());
     unawaited(counts());
     notifyListeners();
   }
@@ -114,6 +133,7 @@ class AppState extends ChangeNotifier {
     if (Api.token.isEmpty) return;
     Api.token = '';
     me = null;
+    guest = false;
     unreadDm = unreadNotes = 0;
     Post.clear();
     await prefs.remove('me');
@@ -176,3 +196,6 @@ final AppState app = AppState();
 
 /// Arabic / English text side by side.
 String L(String ar, String en) => app.lang == 'ar' ? ar : en;
+
+/// A page of the site, in the language of the app.
+String site(String path) => '$kBase$path?lang=${app.lang}';

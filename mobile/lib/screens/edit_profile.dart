@@ -111,11 +111,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               SizedBox(
                   height: 196,
                   child: Stack(children: [
-                    Positioned.fill(bottom: 46, child: GestureDetector(onTap: () => _picture('banner'), child: Stack(fit: StackFit.expand, children: [Pic(me.banner, fallback: Container(color: C.card2)), Container(color: Colors.black26, child: _up == 'banner' ? const Rewinding() : const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 28))]))),
+                    Positioned.fill(bottom: 46, child: Tap(onTap: () => _picture('banner'), child: Stack(fit: StackFit.expand, children: [Pic(me.banner, fallback: Container(color: C.card2)), Container(color: Colors.black26, child: _up == 'banner' ? const Rewinding() : const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 28))]))),
                     PositionedDirectional(
                         bottom: 0,
                         start: 16,
-                        child: GestureDetector(
+                        child: Tap(
                             onTap: () => _picture('avatar'),
                             child: Stack(alignment: Alignment.center, children: [Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(me, size: 92, frame: _frame)), Container(width: 38, height: 38, decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: _up == 'avatar' ? const Rewinding(size: 20) : const Icon(Icons.photo_camera_rounded, size: 20, color: Colors.white))]))),
                   ])),
@@ -136,7 +136,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           for (final f in ['', ...frameNames.keys.where((k) => me.framesOpen.contains(k) || !['staff', 'founder', 'og'].contains(k))])
                             () {
                               final open = f.isEmpty || me.framesOpen.contains(f);
-                              return GestureDetector(
+                              return Tap(
                                   onTap: () {
                                     if (!open) {
                                       toast(L('يفتح عند: ${frameNames[f]![2]}، أو مع Qumrh Pro', 'Opens at: ${frameNames[f]![3]}, or with Qumrh Pro'), bad: true);
@@ -163,7 +163,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       for (final e in fx.entries)
                         () {
                           final open = e.value == 0 || me.owner || me.proOn || ((me.level['level'] as num?) ?? 0) >= e.value;
-                          return GestureDetector(
+                          return Tap(
                               onTap: () => open ? setState(() => _nfx = e.key) : toast(L('يفتح عند المستوى ${e.value}، أو مع Qumrh Pro', 'Opens at level ${e.value}, or with Qumrh Pro'), bad: true),
                               child: Opacity(
                                   opacity: open ? 1 : .45,
@@ -174,7 +174,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     _lab(L('لون الملف', 'Profile colour')),
                     Wrap(spacing: 10, runSpacing: 10, children: [
                       for (final c in ['', '#ff5b3a', '#ffc93c', '#3fd18b', '#38bdf8', '#7c6cff', '#ff4fb8', '#e8e4da'])
-                        GestureDetector(
+                        Tap(
                             onTap: () => setState(() => _accent = c),
                             child: Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: c.isEmpty ? C.card3 : Color(0xFF000000 | int.parse(c.substring(1), radix: 16)), border: Border.all(color: _accent == c ? Colors.white : Colors.transparent, width: 2.5)), child: c.isEmpty ? const Icon(Icons.block_rounded, size: 18, color: C.mute) : null))
                     ]),
@@ -265,6 +265,6 @@ class _GifsState extends State<_Gifs> {
                             padding: const EdgeInsets.all(12),
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.3),
                             itemCount: _l.length,
-                            itemBuilder: (c, i) => GestureDetector(onTap: () => Navigator.pop(c, '${_l[i]['url']}'), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Pic('${_l[i]['preview']}')))))),
+                            itemBuilder: (c, i) => Tap(onTap: () => Navigator.pop(c, '${_l[i]['url']}'), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Pic('${_l[i]['preview']}')))))),
       ]);
 }

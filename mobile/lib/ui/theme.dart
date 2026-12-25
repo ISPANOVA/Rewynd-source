@@ -1,7 +1,7 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'motion.dart';
 
 /// Colours: Qumrh is yellow on black, the same two as on the PC.
 class C {
@@ -75,6 +75,7 @@ ThemeData buildTheme() {
       fillColor: C.card2,
       hintStyle: v(14, 400).copyWith(color: C.mute),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      floatingLabelStyle: v(12, 500).copyWith(color: C.mute),
       counterStyle: v(11, 400).copyWith(color: C.mute),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -90,10 +91,7 @@ ThemeData buildTheme() {
         backgroundColor: C.card3, contentTextStyle: v(14, 500), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     tabBarTheme: TabBarThemeData(
         dividerColor: C.line, indicatorColor: C.a, labelColor: C.text, unselectedLabelColor: C.mute, labelStyle: v(14, 600), unselectedLabelStyle: v(14, 500), indicatorSize: TabBarIndicatorSize.label),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: appPages,
   );
 }
 

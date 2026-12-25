@@ -9,11 +9,18 @@ const pvFollowOn = (u) => !!(u.followed || u.requested);
 
 function pvSetting(me) {
   return `<div class="setting"><div class="txt"><b>${PVL('حساب خاص', 'Private account')}</b><span>${PVL('لا يرى لقطاتك إلا من توافق على متابعته لك. متابعوك الحاليون يبقون كما هم، ويستطيع فريق Qumrh رؤية اللقطات للإشراف فقط.', 'Only people you approve as followers see your clips. The followers you have now stay, and the Qumrh team can still see clips, for moderation only.')}</span></div>${sw('ac-priv', me.private)}</div>
-    <div class="setting" id="ac-rq-row" ${me.private ? '' : 'hidden'}><div class="txt"><b>${PVL('طلبات المتابعة', 'Follow requests')}</b><span id="ac-rq-n">${pvCount(me.requests)}</span></div><button class="btn" id="ac-rq">${PVL('عرض الطلبات', 'See requests')}</button></div>`;
+    <div class="setting" id="ac-rq-row" ${me.private ? '' : 'hidden'}><div class="txt"><b>${PVL('طلبات المتابعة', 'Follow requests')}</b><span id="ac-rq-n">${pvCount(me.requests)}</span></div><button class="btn" id="ac-rq">${PVL('عرض الطلبات', 'See requests')}</button></div>
+    ${[['hideFollowing', PVL('إخفاء من أتابعهم', 'Hide who I follow'), PVL('لا يرى أحد غيرك قائمة من تتابعهم ولا عددهم.', 'Nobody but you sees the list or the number.')],
+      ['hideReposts', PVL('إخفاء إعادات النشر', 'Hide my reposts'), PVL('تختفي من ملفك عند الآخرين.', 'Other people don’t see them on your profile.')],
+      ['hideAch', PVL('إخفاء إنجازاتي', 'Hide my achievements'), PVL('تختفي الميداليات والتروفيهات من ملفك عند الآخرين.', 'Other people don’t see your medals and trophies.')]].map(([k, h, d]) => `<div class="setting"><div class="txt"><b>${h}</b><span>${d}</span></div>${sw('ac-' + k, me[k])}</div>`).join('')}`;
 }
 const pvCount = (n) => (!n ? PVL('لا توجد طلبات الآن', 'No requests right now') : n === 1 ? PVL('طلب واحد بانتظارك', '1 request is waiting') : n === 2 ? PVL('طلبان بانتظارك', '2 requests are waiting') : PVL(`${n} ${n <= 10 ? 'طلبات' : 'طلبًا'} بانتظارك`, `${n} requests are waiting`));
 function pvBind() {
   const c = $('#ac-priv'); if (!c) return;
+  for (const k of ['hideFollowing', 'hideReposts', 'hideAch']) { // 1.4.11: what other people may see on the profile
+    const h = $('#ac-' + k); if (!h) continue;
+    h.onchange = async () => { const on = h.checked; h.disabled = true; try { CM.me = (await call('cm:api', 'PATCH', '/api/s/me', { [k]: on })).me; } catch (e) { h.checked = !on; flash(friendly(e.message), 3500, { kind: 'err' }); } h.disabled = false; };
+  }
   c.onchange = async () => {
     const on = c.checked; c.disabled = true;
     try {

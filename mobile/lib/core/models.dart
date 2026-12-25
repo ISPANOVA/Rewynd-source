@@ -41,6 +41,9 @@ class User {
   int? get followers => j['followers'] == null ? null : _i(j['followers']);
   String get followersLabel => _s(j['followersLabel']);
   int get following => _i(j['following']);
+  bool get hidesFollowing => j.containsKey('following') && j['following'] == null;
+  bool get hidesReposts => _b(j['hideReposts']);
+  bool get hidesAch => _b(j['hideAch']);
   int get likes => _i(j['likes']);
   int get views => _i(j['views']);
   int get posts => _i(j['posts']);
@@ -69,6 +72,10 @@ class Me extends User {
   bool get longClips => (j['perms'] as List? ?? []).contains('long_clips');
   int get handleChanged => _i(j['handleChanged']);
   bool get owner => _b(j['owner']);
+
+  /// Has a page of the control panel to open; the server checks every request too.
+  bool get staff => owner || _s(j['staff']).isNotEmpty;
+  bool can(String k) => owner || (j['perms'] as List? ?? []).contains(k);
 }
 
 /// One clip. The same clip is one object everywhere, so a like in the reels shows in the list too.

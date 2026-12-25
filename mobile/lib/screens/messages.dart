@@ -98,7 +98,7 @@ class _MessagesScreenState extends State<MessagesScreen> with WidgetsBindingObse
     final u = User(Map<String, dynamic>.from(c['user'] as Map)), last = Map<String, dynamic>.from(c['last'] as Map), un = (c['unread'] as num?)?.toInt() ?? 0;
     var b = '${last['body']}';
     if (RegExp(r'^https?://\S+/p/\w+$').hasMatch(b)) b = L('🎬 مقطع', '🎬 A clip');
-    return InkWell(
+    return PressInk(
         onTap: () async {
           await push<void>(ChatScreen(user: u));
           await _load();
@@ -299,7 +299,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
         appBar: AppBar(
             titleSpacing: 0,
-            title: InkWell(onTap: () => push<void>(ProfileScreen(handle: _u.handle)), child: Row(children: [Avatar(_u, size: 38), const SizedBox(width: 10), Flexible(child: NameText(_u, size: 16, weight: 700))])),
+            title: PressInk(onTap: () => push<void>(ProfileScreen(handle: _u.handle)), child: Row(children: [Avatar(_u, size: 38), const SizedBox(width: 10), Flexible(child: NameText(_u, size: 16, weight: 700))])),
             actions: [
               RoundBtn(Icons.more_vert_rounded,
                   tip: L('المزيد', 'More'),
@@ -412,7 +412,7 @@ class _ClipCardState extends State<_ClipCard> {
     final p = _ClipCard.seen[widget.id], gone = _ClipCard.seen.containsKey(widget.id) && p == null;
     return SizedBox(
         width: 250,
-        child: InkWell(
+        child: PressInk(
             onTap: gone ? null : () => push<void>(PostScreen(id: widget.id)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AspectRatio(

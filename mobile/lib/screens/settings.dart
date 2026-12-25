@@ -14,11 +14,14 @@ import '../core/share.dart';
 import '../ui/kit.dart';
 import '../ui/rich.dart';
 import '../ui/theme.dart';
+import 'admin.dart';
 import 'auth.dart';
+import 'copyright.dart';
 import 'edit_profile.dart';
 import 'library.dart' show LibraryScreen, pcMenu;
 import 'lists.dart';
 import 'notifications.dart';
+import 'privacy.dart';
 import 'pro.dart';
 import 'support.dart';
 
@@ -54,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
                         color: C.card,
                         borderRadius: BorderRadius.circular(18),
                         clipBehavior: Clip.antiAlias,
-                        child: InkWell(
+                        child: PressInk(
                             onTap: () => push<void>(const EditProfileScreen()),
                             child: Padding(
                                 padding: const EdgeInsets.all(14),
@@ -64,6 +67,9 @@ class SettingsScreen extends StatelessWidget {
                                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(me, size: 16.5, weight: 700), Text(L('تعديل الملف', 'Edit profile'), style: ts(13, c: C.mute))])),
                                   const Icon(Icons.chevron_right_rounded, color: C.mute),
                                 ]))))),
+                if (me.staff)
+                  Group([Tile(Icons.shield_rounded, me.owner ? L('لوحة التحكم', 'Control panel') : L('لوحة الإدارة', 'Staff panel'), sub: L('التذاكر والبلاغات والحسابات', 'Tickets, reports and accounts'), onTap: () => push<void>(const AdminScreen()))]),
+                if (me.staff) const SizedBox(height: 12),
                 Group([
                   ListenableBuilder(listenable: mine, builder: (_, _) => Tile(Icons.computer_rounded, L('كمبيوترك', 'Your PC'), value: mine.current == null ? L('غير مربوط', 'Not connected') : iso('${mine.current!['name']}'), onTap: () => mine.pcs.isEmpty ? push<void>(Scaffold(appBar: AppBar(title: Text(L('كمبيوترك', 'Your PC'))), body: const LibraryScreen())) : pcMenu())),
                   Tile(Icons.workspace_premium_rounded, 'Qumrh Pro', value: me.proOn ? L('مفعّل', 'On') : null, onTap: () => push<void>(const ProScreen())),
@@ -73,6 +79,7 @@ class SettingsScreen extends StatelessWidget {
                 Group(title: L('الحساب والخصوصية', 'Account and privacy'), [
                   Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: Switch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
                   if (me.private) Tile(Icons.person_add_rounded, L('طلبات المتابعة', 'Follow requests'), value: me.requests > 0 ? '${me.requests}' : null, onTap: () => push<void>(const RequestsScreen())),
+                  Tile(Icons.visibility_off_rounded, L('ما يظهر في ملفي', 'What my profile shows'), sub: L('أخفِ من تتابعهم وإعادات النشر وإنجازاتك', 'Hide who you follow, your reposts and achievements'), onTap: () => push<void>(const ProfilePrivacy())),
                   Tile(Icons.key_rounded, L('كلمة المرور', 'Password'), onTap: () => push<void>(const PasswordScreen())),
                   Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join(L('، ', ', ')), onTap: () => push<void>(const LinksScreen())),
                   Tile(Icons.block_rounded, L('المحظورون والمكتومون', 'Blocked and muted'), onTap: () => push<void>(const BlocksScreen())),
@@ -87,6 +94,7 @@ class SettingsScreen extends StatelessWidget {
               Group(title: L('التطبيق', 'App'), [
                 Tile(Icons.translate_rounded, L('اللغة', 'Language'), value: app.ar ? 'العربية' : 'English', onTap: () => menu([for (final l in [('ar', 'العربية'), ('en', 'English')]) Act(app.lang == l.$1 ? Icons.check_circle_rounded : Icons.circle_outlined, l.$2, () => app.set('lang', l.$1))])),
                 _sw(Icons.vibration_rounded, L('اهتزاز خفيف عند اللمس', 'Light vibration on touch'), 'haptics', app.haptics),
+                _sw(Icons.motion_photos_off_rounded, L('تقليل الحركة', 'Less motion'), 'calm', app.calm, sub: L('يوقف حركات التطبيق والانتقالات', 'Turns off the app’s animations and transitions')),
               ]),
               Group(title: L('الإشعارات', 'Notifications'), [
                 _sw(Icons.notifications_active_rounded, L('نبّهني وأنا خارج التطبيق', 'Tell me when the app is closed'), 'notify', app.notify, sub: L('يفحص كل فترة، فقد يتأخر الإشعار قليلًا', 'Checks every now and then, so a notice may come a little late'), after: (v) => unawaited(v ? Background.on(ask: true) : Background.off())),
@@ -95,9 +103,10 @@ class SettingsScreen extends StatelessWidget {
                 Tile(Icons.support_agent_rounded, L('تواصل مع الفريق', 'Contact the team'), onTap: () {
                   if (needAccount()) push<void>(const SupportScreen());
                 }),
-                Tile(Icons.description_rounded, L('الشروط', 'Terms'), onTap: () => openUrl('$kBase/terms')),
-                Tile(Icons.privacy_tip_rounded, L('سياسة الخصوصية', 'Privacy Policy'), onTap: () => openUrl('$kBase/privacy')),
-                Tile(Icons.computer_rounded, L('حمّل Qumrh للكمبيوتر', 'Get Qumrh for PC'), onTap: () => openUrl('$kBase/')),
+                Tile(Icons.description_rounded, L('الشروط', 'Terms'), onTap: () => openUrl(site('/terms'))),
+                Tile(Icons.privacy_tip_rounded, L('سياسة الخصوصية', 'Privacy Policy'), onTap: () => openUrl(site('/privacy'))),
+                Tile(Icons.copyright_rounded, L('حقوق النشر (DMCA)', 'Copyright (DMCA)'), onTap: () => push<void>(const CopyrightScreen())),
+                Tile(Icons.computer_rounded, L('حمّل Qumrh للكمبيوتر', 'Get Qumrh for PC'), onTap: () => openUrl(site('/'))),
                 Tile(Icons.cleaning_services_rounded, L('مسح الصور المؤقتة', 'Clear cached pictures'), onTap: () async {
                   await DefaultCacheManager().emptyCache();
                   PaintingBinding.instance.imageCache.clear();
@@ -251,7 +260,7 @@ class InviteScreen extends StatelessWidget {
                     child: Column(children: [
                       Text(L('كودك', 'Your code'), style: ts(14, w: 600, c: C.onA)),
                       const SizedBox(height: 6),
-                      GestureDetector(onTap: () => copy('${r['code']}'), child: Text('${r['code']}', style: ts(38, w: 800, c: C.onA, h: 1.1).copyWith(letterSpacing: 6))),
+                      Tap(onTap: () => copy('${r['code']}'), child: Text('${r['code']}', style: ts(38, w: 800, c: C.onA, h: 1.1).copyWith(letterSpacing: 6))),
                       const SizedBox(height: 10),
                       Text(L('عندما يسجل صديقك بهذا الكود، يحصل كل منكما على أسبوع Pro و${r['xp']} نقطة.', 'When a friend joins with it, you both get a Pro week and ${r['xp']} points.'), textAlign: TextAlign.center, style: ts(14, w: 500, c: C.onA, h: 1.6)),
                     ])),

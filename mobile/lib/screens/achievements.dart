@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -103,76 +104,292 @@ Future<void> levelSheet(User u) async {
       ])));
 }
 
-/// Achievements (with how rare each one is), this week's challenges, the season and the trophies.
+const _tiers = {'bronze': (Color(0xFFD08A4E), 'برونزي', 'Bronze'), 'silver': (Color(0xFFC3CCD8), 'فضي', 'Silver'), 'gold': (Color(0xFFFFC93C), 'ذهبي', 'Gold'), 'legend': (Color(0xFFB06BFF), 'أسطوري', 'Legend')};
+
+/// The steps of the same road: after one is earned, the next one shows how far it still is.
+const _roads = [
+  ['first_post', 'posts_10', 'posts_50', 'posts_200'],
+  ['likes_100', 'likes_1000'],
+  ['views_1000', 'views_10000'],
+  ['fans_10', 'fans_100'],
+  ['streak_7', 'streak_30'],
+  ['invite_1', 'invite_10'],
+];
+
+/// What to do for it, in plain words.
+String _how(String id) {
+  if (_season(id)) return L('أكمل التحديات الأسبوعية الموجودة أعلى صفحة الإنجازات. كل تحدٍّ مكتمل يُحسب للموسم الحالي.', 'Finish the weekly challenges at the top of the achievements page. Each one you finish counts for this season.');
+  final k = id.split('_').first;
+  return switch (k) {
+    'first' || 'posts' => L('كل مقطع تنشره في مجتمع Qumrh يُحسب، من الهاتف أو من الكمبيوتر.', 'Every clip you post to the Qumrh community counts, from the phone or the PC.'),
+    'likes' => L('تُحسب الإعجابات على كل مقاطعك معًا. العناوين الواضحة والهاشتاجات تساعد الناس على إيجادها.', 'Likes on all your clips are added up. Clear titles and hashtags help people find them.'),
+    'views' => L('تُحسب المشاهدات على كل مقاطعك معًا، مشاهدة واحدة لكل شخص.', 'Views on all your clips are added up, one per person.'),
+    'games' => L('انشر مقاطع من ألعاب مختلفة، واختر اسم اللعبة عند النشر.', 'Post clips from different games, and pick the game’s name when you post.'),
+    'fans' => L('يُحسب كل لاعب يتابعك الآن.', 'Every player who follows you right now counts.'),
+    'talk' => L('يُحسب كل تعليق تكتبه على مقاطع الآخرين أو ترد به.', 'Every comment and reply you write counts.'),
+    'montage' => L('من برنامج الكمبيوتر: اختر عدة مقاطع في المكتبة ثم أنشئ مونتاجًا.', 'On the PC: pick a few clips in the library and make a montage.'),
+    'vertical' => L('من محرر الكمبيوتر: اختر الشكل الطولي ثم صدّر الفيديو.', 'In the PC editor: choose the vertical shape, then export.'),
+    'editor' => L('افتح مقطعًا في محرر الكمبيوتر وعدّله ثم احفظه.', 'Open a clip in the PC editor, change something and save it.'),
+    'streak' => L('العب وبرنامج Qumrh يعمل على الكمبيوتر كل يوم دون انقطاع. إذا فاتك يوم يبدأ العد من جديد.', 'Play with Qumrh running on your PC every day in a row. Miss a day and it starts over.'),
+    'invite' => L('أرسل كود الدعوة إلى صديق، ويُحسب عندما ينشئ حسابًا ويدخله.', 'Send a friend your invite code; it counts once they sign up and enter it.'),
+    'invited' => L('يُدخل كود صديقك خلال أول 7 أيام من إنشاء الحساب.', 'A friend’s code can be entered in the first 7 days of an account.'),
+    _ => ''
+  };
+}
+
+Widget _bar(num have, num need, Color c, {double h = 8}) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: need <= 0 ? 0 : (have / need).clamp(0, 1).toDouble()),
+    duration: const Duration(milliseconds: 750),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, _) => ClipRRect(borderRadius: BorderRadius.circular(h), child: LinearProgressIndicator(minHeight: h, value: v, color: c, backgroundColor: C.card3)));
+
+/// The medal comes in with a turn.
+class _Medal extends StatelessWidget {
+  const _Medal(this.child, this.glow);
+  final Widget child;
+  final Color? glow;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 620),
+      curve: Curves.easeOutBack,
+      child: glow == null ? child : DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [glow!.withValues(alpha: .35), glow!.withValues(alpha: 0)])), child: Padding(padding: const EdgeInsets.all(22), child: child)),
+      builder: (_, v, w) => Transform.scale(scale: .55 + .45 * v, child: Transform.rotate(angle: (v - 1) * 1.1, child: w)));
+}
+
+/// Everything about one achievement or trophy: what it is, how far you are, how to get there and what comes next.
+Future<void> _sheet({required Widget medal, required bool got, required String name, required String desc, (Color, String, String)? tier, num have = 0, num need = 0, String how = '', int at = 0, num? rare, Widget? next, Widget Function(BuildContext)? foot}) => sheet<void>((c) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Center(child: _Medal(got ? medal : Locked(medal), got ? tier?.$1 ?? C.a : null)),
+      const SizedBox(height: 8),
+      Text(name, textAlign: TextAlign.center, style: ts(21, w: 800)),
+      const SizedBox(height: 4),
+      Text(desc, textAlign: TextAlign.center, style: ts(14.5, c: C.text2, h: 1.5)),
+      const SizedBox(height: 12),
+      Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+        if (tier != null) _tag(L(tier.$2, tier.$3), tier.$1),
+        if (got) _tag(at > 1 ? L('حصلت عليه في ${day(at)}', 'Earned on ${day(at)}') : L('حصلت عليه', 'Earned'), C.ok),
+        if (rare != null) _tag(rare > 0 ? L('لدى $rare% من اللاعبين', '$rare% of players have it') : L('لم يحصل عليه أحد بعد', 'Nobody has it yet'), C.text2),
+      ]),
+      if (!got && need > 0) ...[
+        const SizedBox(height: 20),
+        Row(children: [
+          Expanded(child: Text(L('وصلت إلى', 'You are at'), style: ts(13.5, w: 600, c: C.text2))),
+          Text('${nf(have)} / ${nf(need)}', textDirection: TextDirection.ltr, style: ts(15, w: 800)),
+        ]),
+        const SizedBox(height: 8),
+        _bar(have, need, C.a, h: 10),
+        const SizedBox(height: 7),
+        Text(L('بقي ${nf(need - have)}', '${nf(need - have)} to go'), style: ts(13, w: 600, c: C.a)),
+      ],
+      if (!got && how.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(16)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(L('كيف تحصل عليه', 'How to get it'), style: ts(13.5, w: 700)), const SizedBox(height: 4), Text(how, style: ts(13.5, c: C.text2, h: 1.6))])),
+      ],
+      if (next != null) ...[const SizedBox(height: 16), next],
+      if (foot != null) ...[const SizedBox(height: 16), foot(c)],
+    ])));
+
+Widget _tag(String t, Color c) => Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5), decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(20)), child: Text(t, style: ts(12, w: 600, c: c, h: 1.25)));
+
+Widget _nextCard(Widget pic, String name, num have, num need, VoidCallback f) => PressInk(
+    borderRadius: BorderRadius.circular(16),
+    onTap: f,
+    child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          Locked(pic),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(L('التالي', 'Next'), style: ts(11.5, w: 600, c: C.mute)),
+            Text(name, style: ts(14.5, w: 700)),
+            const SizedBox(height: 7),
+            _bar(have, need, C.a, h: 6),
+          ])),
+          const SizedBox(width: 12),
+          Text('${nf(have)}/${nf(need)}', textDirection: TextDirection.ltr, style: ts(12.5, w: 700)),
+        ])));
+
+/// Achievements (with how rare each one is), this week's challenges, the season and the trophies. Everything opens.
 class AchievementsScreen extends StatelessWidget {
   const AchievementsScreen({super.key, required this.user, required this.mine});
   final User user;
   final bool mine;
+
+  Future<void> _trophy(int n, bool got, int at, num clips) async {
+    final all = jList(user.trophies['list']), next = all.where((t) => t['got'] != true && (t['level'] as num) > n).firstOrNull;
+    await _sheet(
+        medal: TrophyIcon(n, size: 112),
+        got: got,
+        name: trophyName(n),
+        desc: L(arN(n, 'تروفي أول مقطع تنشره', 'تروفي نشر مقطعين', 'مقاطع منشورة', 'مقطعًا منشورًا'), n == 1 ? 'For your first posted clip' : 'For $n posted clips'),
+        have: clips.clamp(0, n),
+        need: mine ? n : 0,
+        at: at,
+        how: mine ? L('كل مقطع تنشره يقربك منه، ويبقى التروفي معك حتى لو حذفت مقاطع لاحقًا.', 'Every clip you post counts, and you keep the trophy even if you delete clips later.') : '',
+        next: !mine || !got || next == null
+            ? null
+            : Builder(
+                builder: (c) => _nextCard(TrophyIcon((next['level'] as num).toInt(), size: 46), trophyName((next['level'] as num).toInt()), clips, next['level'] as num, () {
+                      Navigator.pop(c);
+                      unawaited(_trophy((next['level'] as num).toInt(), false, 0, clips));
+                    })));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text(L('الإنجازات', 'Achievements'))),
       body: Loader<J>(
           load: () async => mine ? await Api.get('/api/s/me/ach') : user.ach,
           builder: (context, r, reload) {
-            final list = jList(r['list']), seasons = jList(r['seasons']), week = r['week'] is Map ? Map<String, dynamic>.from(r['week'] as Map) : null, season = r['season'] is Map ? Map<String, dynamic>.from(r['season'] as Map) : null;
-            final sc = Map<String, dynamic>.from((r['showcase'] as Map?) ?? {}), picked = [for (final x in (sc['ach'] as List? ?? [])) '$x'];
-            list.sort((a, b) => (b['got'] == true || !mine ? 1 : 0) - (a['got'] == true || !mine ? 1 : 0));
+            final list = jList(r['list']), seasons = [for (final x in jList(r['seasons'])) {...x, 'got': true, 'tier': 'legend'}], week = r['week'] is Map ? Map<String, dynamic>.from(r['week'] as Map) : null, season = r['season'] is Map ? Map<String, dynamic>.from(r['season'] as Map) : null;
+            final sc = Map<String, dynamic>.from((r['showcase'] as Map?) ?? {}), picked = [for (final x in (sc['ach'] as List? ?? [])) '$x'], by = {for (final x in list) '${x['id']}': x};
+            final clips = (user.trophies['clips'] as num?) ?? user.posts, trs = jList(user.trophies['list']);
+            bool has(J x) => !mine || x['got'] == true;
+            double part(J x) => ((x['have'] as num?) ?? 0) / math.max(1, (x['need'] as num?) ?? 1);
+            list.sort((a, b) => has(a) == has(b) ? part(b).compareTo(part(a)) : (has(a) ? -1 : 1));
+            final near = mine ? [for (final x in list) if (!has(x) && part(x) > 0) x].take(3).toList() : <J>[];
+
             Future<void> show(String id, J x) async {
-              final got = !mine || x['got'] == true, rare = x['rare'] as num? ?? 0;
-              await sheet<void>((c) => Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    got ? SvgPicture.asset(achAsset(id), width: 104) : Locked(SvgPicture.asset(achAsset(id), width: 104)),
-                    const SizedBox(height: 12),
-                    Text(achName(id), style: ts(20, w: 700)),
-                    const SizedBox(height: 4),
-                    Text(achDesc(id, x['need'] as num? ?? 0), textAlign: TextAlign.center, style: ts(14, c: C.text2)),
-                    const SizedBox(height: 12),
-                    if (got && (x['at'] as num? ?? 0) > 0) Text(L('حصلت عليه في ${day((x['at'] as num).toInt())}', 'Earned on ${day((x['at'] as num).toInt())}'), style: ts(13, c: C.mute)),
-                    Text(L('لدى $rare% من اللاعبين', '$rare% of players have it'), style: ts(13, c: C.mute)),
-                    if (mine && got) ...[
-                      const SizedBox(height: 16),
-                      Btn(picked.contains(id) ? L('إزالة من أعلى ملفي', 'Remove from my profile') : L('عرض أعلى ملفي', 'Show on my profile'), wide: true, kind: picked.contains(id) ? 1 : 0, onTap: () async {
-                        final n = picked.contains(id) ? [for (final x in picked) if (x != id) x] : [...picked, id];
-                        if (n.length > 3) n.removeAt(0);
-                        Navigator.pop(c);
-                        await attempt(() => Api.put('/api/s/me/showcase', {'ach': n, 'post': sc['post'] ?? ''}));
-                        await reload();
-                      }),
-                    ],
-                  ])));
+              final got = has(x), road = _roads.where((l) => l.contains(id)).firstOrNull ?? const <String>[];
+              final nid = mine && got ? road.skip(road.indexOf(id) + 1).where((k) => by[k] != null && by[k]!['got'] != true).firstOrNull : null, n = nid == null ? null : by[nid];
+              await _sheet(
+                  medal: SvgPicture.asset(achAsset(id), width: 112),
+                  got: got,
+                  name: achName(id),
+                  desc: achDesc(id, (x['need'] as num?) ?? 0),
+                  tier: _tiers[_season(id) ? 'legend' : '${x['tier']}'],
+                  have: (x['have'] as num?) ?? 0,
+                  need: mine ? (x['need'] as num?) ?? 0 : 0,
+                  how: mine ? _how(id) : '',
+                  at: ((x['at'] as num?) ?? 0).toInt(),
+                  rare: x['rare'] as num?,
+                  next: n == null
+                      ? null
+                      : Builder(
+                          builder: (c) => _nextCard(SvgPicture.asset(achAsset(nid!), width: 46), achName(nid), (n['have'] as num?) ?? 0, (n['need'] as num?) ?? 0, () {
+                                Navigator.pop(c);
+                                unawaited(show(nid, n));
+                              })),
+                  foot: mine && got
+                      ? (c) => Btn(picked.contains(id) ? L('إزالة من أعلى ملفي', 'Remove from my profile') : L('عرض أعلى ملفي', 'Show on my profile'), wide: true, kind: picked.contains(id) ? 1 : 0, onTap: () async {
+                            final n = picked.contains(id) ? [for (final x in picked) if (x != id) x] : [...picked, id];
+                            if (n.length > 3) n.removeAt(0);
+                            Navigator.pop(c);
+                            await attempt(() => Api.put('/api/s/me/showcase', {'ach': n, 'post': sc['post'] ?? ''}), ok: L('تم', 'Done'));
+                            await reload();
+                          })
+                      : null);
             }
 
+            Future<void> challenge(J x) => _sheet(
+                medal: Icon(Icons.bolt_rounded, size: 96, color: x['done'] == true ? C.ok : C.a),
+                got: x['done'] == true,
+                name: L('تحدي الأسبوع', 'Weekly challenge'),
+                desc: chalMeta['${x['id']}'] == null ? '${x['id']}' : L(chalMeta['${x['id']}']![0], chalMeta['${x['id']}']![1]).replaceAll('{n}', '${x['need']}'),
+                have: x['have'] as num,
+                need: x['need'] as num,
+                how: L('المكافأة ${x['xp']} نقطة، ويُحسب لشارة الموسم. تتغير التحديات في ${day((week!['ends'] as num).toInt(), year: false)}.', 'Worth ${x['xp']} points, and it counts for the season badge. New challenges on ${day((week['ends'] as num).toInt(), year: false)}.'));
+
+            final got = [...list, ...seasons].where(has).length, gotT = trs.where((t) => t['got'] == true).length;
             return Pull(
                 onRefresh: reload,
                 child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+                  if (mine)
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                        child: Row(children: [
+                          for (final (i, x) in [(got, list.length + seasons.length, L('ميدالية', 'medals')), (gotT, trs.length, L('تروفي', 'trophies'))].indexed) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(
+                                child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [Text('${x.$1}', style: ts(24, w: 800, h: 1.1)), Text(' / ${x.$2}', style: ts(13, w: 600, c: C.mute)), const Spacer(), Text(x.$3, style: ts(12.5, c: C.text2))]),
+                                      const SizedBox(height: 9),
+                                      _bar(x.$1, x.$2, C.a, h: 6),
+                                    ])))
+                          ]
+                        ])),
+                  if (near.isNotEmpty) ...[
+                    Section(L('الأقرب إليك', 'Closest to you')),
+                    for (final x in near)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: PressInk(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => show('${x['id']}', x),
+                              child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                  child: Row(children: [
+                                    SvgPicture.asset(achAsset('${x['id']}'), width: 44),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(achName('${x['id']}'), style: ts(14, w: 700)), Text(achDesc('${x['id']}', x['need'] as num), style: ts(12.5, c: C.text2)), const SizedBox(height: 7), _bar(x['have'] as num, x['need'] as num, C.a, h: 6)])),
+                                    const SizedBox(width: 12),
+                                    Text('${nf(x['have'] as num)}/${nf(x['need'] as num)}', textDirection: TextDirection.ltr, style: ts(12.5, w: 700)),
+                                  ])))),
+                  ],
                   if (week != null) ...[
                     Section(L('تحديات الأسبوع', 'This week’s challenges')),
                     for (final x in jList(week['list']))
-                      Container(
-                          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
-                          child: Row(children: [
-                            Icon(x['done'] == true ? Icons.check_circle_rounded : Icons.bolt_rounded, color: x['done'] == true ? C.ok : C.gold, size: 26),
-                            const SizedBox(width: 12),
-                            Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(chalMeta['${x['id']}'] == null ? '${x['id']}' : L(chalMeta['${x['id']}']![0], chalMeta['${x['id']}']![1]).replaceAll('{n}', '${x['need']}'), style: ts(14, w: 600)),
-                              const SizedBox(height: 7),
-                              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 6, value: ((x['have'] as num) / (x['need'] as num)).clamp(0, 1).toDouble(), color: x['done'] == true ? C.ok : C.a, backgroundColor: C.card3)),
-                            ])),
-                            const SizedBox(width: 12),
-                            Column(children: [Text('${x['have']}/${x['need']}', textDirection: TextDirection.ltr, style: ts(13, w: 600)), Text('+${x['xp']}', textDirection: TextDirection.ltr, style: ts(12, w: 600, c: C.gold))]),
-                          ])),
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: PressInk(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => challenge(x),
+                              child: Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                  child: Row(children: [
+                                    Icon(x['done'] == true ? Icons.check_circle_rounded : Icons.bolt_rounded, color: x['done'] == true ? C.ok : C.gold, size: 26),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(chalMeta['${x['id']}'] == null ? '${x['id']}' : L(chalMeta['${x['id']}']![0], chalMeta['${x['id']}']![1]).replaceAll('{n}', '${x['need']}'), style: ts(14, w: 600)),
+                                      const SizedBox(height: 7),
+                                      _bar(x['have'] as num, x['need'] as num, x['done'] == true ? C.ok : C.a, h: 6),
+                                    ])),
+                                    const SizedBox(width: 12),
+                                    Column(children: [Text('${x['have']}/${x['need']}', textDirection: TextDirection.ltr, style: ts(13, w: 600)), Text('+${x['xp']}', textDirection: TextDirection.ltr, style: ts(12, w: 600, c: C.gold))]),
+                                  ])))),
                     if (season != null)
                       Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                          child: Row(children: [
-                            SvgPicture.asset('assets/svg/ach_season.svg', width: 34),
-                            const SizedBox(width: 10),
-                            Expanded(child: Text(L('الموسم ${season['n']}: ${season['done']} من ${season['need']} تحديات، وينتهي ${day((season['ends'] as num).toInt(), year: false)}', 'Season ${season['n']}: ${season['done']} of ${season['need']} challenges, ends ${day((season['ends'] as num).toInt(), year: false)}'), style: ts(13, c: C.text2))),
-                          ])),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                          child: PressInk(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _sheet(
+                                  medal: SvgPicture.asset('assets/svg/ach_season.svg', width: 112),
+                                  got: season['got'] == true,
+                                  tier: _tiers['legend'],
+                                  name: L('شارة الموسم ${season['n']}', 'Season ${season['n']} badge'),
+                                  desc: L('أكمل ${season['need']} تحديات أسبوعية قبل ${day((season['ends'] as num).toInt(), year: false)}', 'Finish ${season['need']} weekly challenges before ${day((season['ends'] as num).toInt(), year: false)}'),
+                                  have: math.min(season['done'] as num, season['need'] as num),
+                                  need: season['need'] as num,
+                                  how: _how('${season['id']}')),
+                              child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                  child: Row(children: [
+                                    SvgPicture.asset('assets/svg/ach_season.svg', width: 44),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(L('الموسم ${season['n']}', 'Season ${season['n']}'), style: ts(14, w: 700)),
+                                      Text(L('ينتهي ${day((season['ends'] as num).toInt(), year: false)}', 'Ends ${day((season['ends'] as num).toInt(), year: false)}'), style: ts(12.5, c: C.text2)),
+                                      const SizedBox(height: 7),
+                                      _bar(season['done'] as num, season['need'] as num, const Color(0xFFB06BFF), h: 6),
+                                    ])),
+                                    const SizedBox(width: 12),
+                                    Text('${math.min(season['done'] as num, season['need'] as num)}/${season['need']}', textDirection: TextDirection.ltr, style: ts(13, w: 700)),
+                                  ])))),
                   ],
                   Section(L('الميداليات', 'Medals')),
                   if (list.isEmpty && seasons.isEmpty) Padding(padding: const EdgeInsets.all(20), child: Text(L('لا توجد إنجازات بعد.', 'No achievements yet.'), style: ts(14, c: C.mute))),
@@ -181,30 +398,37 @@ class AchievementsScreen extends StatelessWidget {
                       child: GridView(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 130, mainAxisExtent: 128),
+                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 130, mainAxisExtent: 132),
                           children: [
                             for (final x in [...seasons, ...list])
-                              InkWell(
+                              PressInk(
+                                  scale: .92,
                                   borderRadius: BorderRadius.circular(16),
-                                  onTap: () => show('${x['id']}', {...x, if (_season('${x['id']}')) 'got': true}),
+                                  onTap: () => show('${x['id']}', x),
                                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    !mine || x['got'] == true || _season('${x['id']}') ? SvgPicture.asset(achAsset('${x['id']}'), width: 64) : Locked(SvgPicture.asset(achAsset('${x['id']}'), width: 64)),
+                                    has(x) ? SvgPicture.asset(achAsset('${x['id']}'), width: 64) : Locked(SvgPicture.asset(achAsset('${x['id']}'), width: 64)),
                                     const SizedBox(height: 6),
                                     Text(achName('${x['id']}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, w: 600)),
-                                    Text(mine && x['got'] != true && x['have'] != null ? '${nf(x['have'] as num)}/${nf(x['need'] as num)}' : '${x['rare']}%', textDirection: TextDirection.ltr, style: ts(11, c: C.mute)),
+                                    if (!has(x) && x['have'] != null) Padding(padding: const EdgeInsets.fromLTRB(22, 5, 22, 0), child: _bar(x['have'] as num, x['need'] as num, C.a, h: 4)) else Text('${x['rare']}%', textDirection: TextDirection.ltr, style: ts(11, c: C.mute)),
                                   ]))
                           ])),
-                  Section(L('التروفيات', 'Trophies')),
-                  Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: GridView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 110, mainAxisExtent: 116), children: [
-                        for (final t in jList(user.trophies['list']))
-                          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            TrophyIcon((t['level'] as num).toInt(), size: 60, locked: t['got'] != true),
-                            const SizedBox(height: 6),
-                            Text(trophyName((t['level'] as num).toInt()), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: 600, c: t['got'] == true ? C.text : C.mute)),
-                          ])
-                      ])),
+                  if (trs.isNotEmpty) ...[
+                    Section(L('التروفيات', 'Trophies')),
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: GridView(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 110, mainAxisExtent: 116), children: [
+                          for (final t in trs)
+                            PressInk(
+                                scale: .92,
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => _trophy((t['level'] as num).toInt(), t['got'] == true, ((t['at'] as num?) ?? 0).toInt(), clips),
+                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  TrophyIcon((t['level'] as num).toInt(), size: 60, locked: t['got'] != true),
+                                  const SizedBox(height: 6),
+                                  Text(trophyName((t['level'] as num).toInt()), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: 600, c: t['got'] == true ? C.text : C.mute)),
+                                ]))
+                        ])),
+                  ],
                 ]));
           }));
 }

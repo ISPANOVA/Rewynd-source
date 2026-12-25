@@ -241,7 +241,7 @@ class UserRow extends StatelessWidget {
   final VoidCallback? onRemove, onTap;
   final Widget? trailing;
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => PressInk(
       onTap: onTap ?? () => push<void>(ProfileScreen(handle: u.handle)),
       child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),

@@ -504,7 +504,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         height: 74,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
           for (final t in l)
-            InkWell(
+            PressInk(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () {
                   app.tick();

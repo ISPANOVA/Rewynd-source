@@ -43,6 +43,7 @@ class Api {
       final d = r.data;
       final o = d is String ? jsonDecode(d) : d;
       if (o is Map) j = Map<String, dynamic>.from(o);
+      if (o is List) j = {'list': o};
     } catch (_) {}
     final s = r.statusCode ?? 0;
     if (s == 401 && token.isNotEmpty && !path.startsWith('/api/s/login') && !path.startsWith('/api/s/password')) {
@@ -114,6 +115,17 @@ class Api {
           options: Options(receiveTimeout: const Duration(minutes: 30), responseType: ResponseType.stream),
           onReceiveProgress: (a, b) => onProgress?.call(b > 0 ? a / b : 0));
       if ((r.statusCode ?? 0) >= 300) throw ApiError('download', r.statusCode ?? 0);
+    } on DioException catch (e) {
+      throw _net(e);
+    }
+  }
+
+  /// A plain text answer (the logs of a ticket).
+  static Future<String> text(String path) async {
+    try {
+      final r = await _dio.get<String>(path, options: Options(headers: _auth, receiveTimeout: const Duration(minutes: 2)));
+      if ((r.statusCode ?? 0) >= 300) throw ApiError('download', r.statusCode ?? 0);
+      return r.data ?? '';
     } on DioException catch (e) {
       throw _net(e);
     }

@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter/semantics.dart';
 import 'package:qumrh/core/api.dart';
 import 'package:qumrh/core/app_state.dart';
@@ -9,6 +10,11 @@ import 'package:qumrh/core/edit.dart';
 import 'package:qumrh/core/models.dart';
 import 'package:qumrh/main.dart' as real;
 import 'package:qumrh/screens/achievements.dart';
+import 'package:qumrh/screens/admin.dart';
+import 'package:qumrh/screens/admin_people.dart';
+import 'package:qumrh/screens/admin_system.dart';
+import 'package:qumrh/screens/copyright.dart';
+import 'package:qumrh/screens/privacy.dart';
 import 'package:qumrh/screens/auth.dart';
 import 'package:qumrh/screens/compose.dart';
 import 'package:qumrh/screens/create.dart';
@@ -26,8 +32,9 @@ import 'package:qumrh/screens/support.dart';
 import 'package:qumrh/ui/kit.dart';
 
 Future<void> main() async {
-  final r = Uri.base.fragment;
-  WidgetsFlutterBinding.ensureInitialized();
+  final f = Uri.base.fragment.split('~'), r = f.first; // name~5 = five times slower, to look at the motion
+  if (f.length > 1) timeDilation = double.parse(f[1]);
+  QumrhBinding.ensure();
   SemanticsBinding.instance.ensureSemantics();
   await real.main();
   Timer(const Duration(seconds: 3), () async {
@@ -40,6 +47,29 @@ Future<void> main() async {
       'user' => const ProfileScreen(handle: 'omar_hawk'),
       'private' => const ProfileScreen(handle: 'maxpower'),
       'ach' => AchievementsScreen(user: User(Map<String, dynamic>.from((await Api.get('/api/s/u/samir'))['user'] as Map)), mine: true),
+      'privacy' => const ProfilePrivacy(),
+      'copy' => const CopyrightScreen(),
+      'copyform' => const CopyrightForm(),
+      'admin' => const AdminScreen(),
+      'adview' => const AdminOverview(),
+      'adtk' => const AdminTickets(),
+      'adrep' => const AdminReports(),
+      'adver' => const AdminVerify(),
+      'adclips' => const AdminClips(),
+      'adbans' => const AdminBans(),
+      'adusers' => const AdminUsers(),
+      'adperm' => const PermsScreen(),
+      'adpro' => const AdminPro(),
+      'adcodes' => const NewCodes(),
+      'adlv' => const AdminLevels(),
+      'adbadge' => BadgesScreen(feed.first.user),
+      'adedit' => EditUser(feed.first.user),
+      'adcom' => const AdminCommunity(),
+      'adlog' => const AdminLog(),
+      'adcrash' => const AdminCrashes(),
+      'adup' => const AdminUpdates(),
+      'adlinks' => const AdminLinks(),
+      'adcan' => const CannedScreen(),
       'edit' => const EditProfileScreen(),
       'dms' => const MessagesScreen(),
       'chat' => ChatScreen(user: feed.first.user),
