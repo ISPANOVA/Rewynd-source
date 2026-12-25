@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -34,7 +36,7 @@ android {
         }
         // for Google Play: QUMRH_STORE=1 signs with the upload key beside this file
         if (System.getenv("QUMRH_STORE") == "1") {
-            val pass = java.util.Properties().apply { file("upload.properties").inputStream().use { load(it) } }.getProperty("storePassword")
+            val pass = Properties().apply { file("upload.properties").inputStream().use { load(it) } }.getProperty("storePassword")
             create("store") {
                 storeFile = file("upload.p12")
                 storeType = "PKCS12"

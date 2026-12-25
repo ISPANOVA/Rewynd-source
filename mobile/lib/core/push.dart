@@ -13,7 +13,9 @@ import 'phone.dart';
 
 /// The app's own Firebase project. These are its public names (they are inside every copy of the app), not keys that open anything.
 class _Fire {
-  static const project = '', sender = '', apiAndroid = '', apiIos = '', android = '', ios = '';
+  static const project = 'qumrh-app', sender = '122689221292';
+  static const apiAndroid = 'AIzaSyAeUp5OtT2qU9Vvy7NzCwuKvCcV918RSx8', android = '1:122689221292:android:6be8d4359d627ee3232509';
+  static const apiIos = 'AIzaSyCXsnB0ePfEwp8MTfutdh5h9CWBut2cCVc', ios = '1:122689221292:ios:535f3e670c9a3a2b232509';
   static FirebaseOptions? get options {
     final i = defaultTargetPlatform == TargetPlatform.iOS, id = i ? ios : android, key = i ? apiIos : apiAndroid;
     return id.isEmpty || key.isEmpty ? null : FirebaseOptions(apiKey: key, appId: id, messagingSenderId: sender, projectId: project, iosBundleId: i ? 'com.qumrh.app' : null);

@@ -16,5 +16,6 @@ adb shell am start -W -a android.intent.action.VIEW -d "https://qumrh.com/@smrh"
 adb shell pm get-app-links $P | head -12
 echo "alive: $(adb shell pidof $P)"; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:"
 adb logcat -d | grep -E "flutter|AndroidRuntime|FATAL|Firebase" | tail -80 > ../send/app.txt
+sudo apt-get install -y ffmpeg >/dev/null 2>&1
 for f in ../send/*.png; do ffmpeg -v error -y -i $f -vf scale=360:-1 $f.jpg && rm $f; done
 grep -q "All tests passed" ../send/test.txt
