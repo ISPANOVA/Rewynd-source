@@ -319,6 +319,7 @@ class _Waiting extends StatelessWidget {
       icon: Icons.computer_rounded,
       title: L('افتح Qumrh على الكمبيوتر', 'Open Qumrh on your PC'),
       sub: L('استخدم الحساب نفسه (@${iso(app.me?.handle ?? '')})، والإصدار 1.4.10 أو أحدث. تظهر مقاطعك هنا خلال نصف دقيقة.', 'Use the same account (@${app.me?.handle ?? ''}) and version 1.4.10 or newer. Your clips show up here within half a minute.'),
+      quiet: true,
       action: L('إلغاء الربط', 'Disconnect'),
       onAction: () => attempt(mine.unlink));
 }

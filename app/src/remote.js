@@ -65,7 +65,7 @@ async function sync() {
     const all = (await library.list()).filter((c) => c.type !== 'image').slice(0, 3000);
     const rows = () => all.map((c) => {
       const base = path.basename(c.name, path.extname(c.name)), k = keyOf(c.name);
-      const o = { k, t: AUTO.test(base) ? '' : base, g: c.game || '', c: Math.round(c.created), d: Math.round(c.duration || 0), s: c.size };
+      const o = { k, t: AUTO.test(base) ? '' : base, g: /\.(mp4|png)$/i.test(c.game || '') ? '' : c.game || '', c: Math.round(c.created), d: Math.round(c.duration || 0), s: c.size };
       if (c.favorite) o.f = 1; if (m.thumbs[k]) o.p = 1;
       if (c.share && c.share.cloud && c.share.id) o.cl = c.share.id;
       return o;

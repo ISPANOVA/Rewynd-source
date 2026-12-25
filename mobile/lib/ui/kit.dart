@@ -426,7 +426,8 @@ class RoundBtn extends StatelessWidget {
 }
 
 class Empty extends StatelessWidget {
-  const Empty({super.key, required this.icon, required this.title, this.sub, this.action, this.onAction});
+  const Empty({super.key, required this.icon, required this.title, this.sub, this.action, this.onAction, this.quiet = false});
+  final bool quiet;
   final IconData icon;
   final String title;
   final String? sub, action;
@@ -440,7 +441,7 @@ class Empty extends StatelessWidget {
             const SizedBox(height: 18),
             Text(title, textAlign: TextAlign.center, style: ts(17, w: 700)),
             if (sub != null) ...[const SizedBox(height: 6), Text(sub!, textAlign: TextAlign.center, style: ts(14, c: C.text2, h: 1.55))],
-            if (action != null) ...[const SizedBox(height: 20), Btn(action!, onTap: onAction, small: true)],
+            if (action != null) ...[const SizedBox(height: 20), Btn(action!, onTap: onAction, small: true, kind: quiet ? 1 : 0)],
           ])));
 }
 

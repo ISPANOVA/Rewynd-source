@@ -1378,11 +1378,11 @@ async function renderSettings() {
         ${setting(t('s_cam_size'), '', `<select id="fc-size">${[16, 20, 24, 30, 36].map((x) => opt(x, (s.facecam || {}).size || 24, x + '%')).join('')}</select>`)}
       </div>
     </div>
-    <div class="card ph2-card"><h2>${LL('تطبيق Qumrh للهاتف', 'The Qumrh phone app')}</h2>
+    <div class="card ph2-card"><h2>${t('s_phone')}</h2>
+      <h3 style="margin:4px 0 6px">${LL('تطبيق Qumrh للهاتف', 'The Qumrh phone app')}</h3>
       ${setting(LL('اعرض مكتبة هذا الكمبيوتر في التطبيق', 'Show this PC’s library in the app'), LL('بعد أن تربط الكمبيوتر من التطبيق، تظهر قائمة لقطاتك وصورها على هاتفك. لا يُرسل الفيديو نفسه إلا عندما تفتحه من الهاتف.', 'Once you connect the PC from the app, your clips and their pictures show on your phone. A video itself is sent only when you open it there.'), sw('ph-app', s.phoneApp !== false))}
       <div class="ph2-st" id="ph-app-st" style="margin:2px 0 8px"></div>
-    </div>
-    <div class="card ph2-card"><h2>${t('s_phone')}</h2>
+      <h3 style="margin:18px 0 6px">${LL('من متصفح الهاتف، على نفس الواي فاي', 'From the phone’s browser, on the same Wi-Fi')}</h3>
       <div class="ph2-hero ${s.phone && s.phone.enabled ? 'on' : ''}">${setting(t('s_phone_on'), t('ph_sub'), sw('ph-on', s.phone && s.phone.enabled))}</div>
       <div id="ph-link"></div>
       <div class="ph2-opts ${s.phone && s.phone.enabled ? '' : 'hidden'}">
