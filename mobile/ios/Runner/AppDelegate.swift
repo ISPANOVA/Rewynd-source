@@ -14,7 +14,7 @@ import workmanager_apple
       GeneratedPluginRegistrant.register(with: registry)
     }
     WorkmanagerPlugin.registerPeriodicTask(withIdentifier: "com.qumrh.app.check", earliestBeginInSeconds: NSNumber(value: 15 * 60))
-    UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

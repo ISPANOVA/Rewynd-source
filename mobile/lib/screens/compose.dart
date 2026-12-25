@@ -160,6 +160,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       }
     }
     if (done != null) {
+      app.posted.value++;
       final id = '${done!['id']}';
       if (_cover != null) {
         try {

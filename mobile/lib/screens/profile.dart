@@ -46,6 +46,13 @@ class ProfileScreenState extends State<ProfileScreen> {
     final c = app.cached('u:$_handle');
     if (c != null) _read(c);
     unawaited(reload());
+    if (widget.root) app.posted.addListener(reload);
+  }
+
+  @override
+  void dispose() {
+    if (widget.root) app.posted.removeListener(reload);
+    super.dispose();
   }
 
   void _read(J r) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
@@ -8,6 +9,8 @@ import '../core/app_state.dart';
 
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+
+const _google = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.8 3.6-4.9 6.7-4.9z"/></svg>';
 
 /// True when there is an account; otherwise it opens the sign-in page.
 bool needAccount() {
@@ -48,7 +51,7 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  bool _new = false, _busy = false, _show = false, _mail = true, _google = true, _discord = true, _agree = false;
+  bool _new = false, _busy = false, _show = false, _mail = true, _goog = true, _discord = true, _agree = false;
   String _wait = '', _err = '';
   J? _verify;
   Timer? _tick;
@@ -61,7 +64,7 @@ class _SignInScreenState extends State<SignInScreen> {
     unawaited(Api.get('/api/s/providers').then((r) {
       if (mounted) {
         setState(() {
-          _google = r['google'] == true;
+          _goog = r['google'] == true;
           _discord = r['discord'] == true;
         });
       }
@@ -150,7 +153,7 @@ class _SignInScreenState extends State<SignInScreen> {
               child: SizedBox(
                   height: 50,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (_wait == k) SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: fg)) else Icon(i, color: fg, size: 22),
+                    if (_wait == k) SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: fg)) else if (k == 'google') SvgPicture.string(_google, width: 19) else Icon(i, color: fg, size: 22),
                     const SizedBox(width: 10),
                     Text(L('المتابعة باستخدام $name', 'Continue with $name'), style: ts(15, w: 600, c: fg)),
                   ])))));
@@ -171,7 +174,7 @@ class _SignInScreenState extends State<SignInScreen> {
         Text(L('الحساب نفسه الذي تستخدمه في برنامج الكمبيوتر.', 'The same account you use on your PC.'), textAlign: TextAlign.center, style: ts(14, c: C.text2)),
         const SizedBox(height: 26),
         if (_discord) _prov('discord', 'Discord', const Color(0xFF5865F2), Colors.white, Icons.discord),
-        if (_google) _prov('google', 'Google', Colors.white, const Color(0xFF1F1F1F), Icons.g_mobiledata_rounded),
+        if (_goog) _prov('google', 'Google', Colors.white, const Color(0xFF1F1F1F), Icons.g_mobiledata_rounded),
         if (_wait.isNotEmpty)
           Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -179,7 +182,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 Expanded(child: Text(L('أكمل الدخول في الصفحة التي فُتحت، ثم ارجع إلى هنا.', 'Finish signing in on the page that opened, then come back here.'), style: ts(13, c: C.text2))),
                 TextButton(onPressed: () => setState(() => _wait = ''), child: Text(L('إلغاء', 'Cancel'), style: ts(13, w: 600, c: C.a))),
               ])),
-        if (_google || _discord)
+        if (_goog || _discord)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [const Expanded(child: Divider(color: C.line2)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(L('أو', 'or'), style: ts(13, c: C.mute))), const Expanded(child: Divider(color: C.line2))])),

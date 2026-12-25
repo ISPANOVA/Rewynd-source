@@ -44,6 +44,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     final c = app.cached('feed:$tab');
     if (c != null) _l[tab] = Post.list(c['posts']);
     widget.shown.addListener(_vis);
+    app.posted.addListener(load);
     unawaited(load());
     unawaited(Api.get('/api/s/announce').then((r) {
       final a = r['announce'];
@@ -56,6 +57,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
   @override
   void dispose() {
     widget.shown.removeListener(_vis);
+    app.posted.removeListener(load);
     feed.dispose();
     _sc.dispose();
     super.dispose();

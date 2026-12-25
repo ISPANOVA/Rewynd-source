@@ -22,6 +22,9 @@ class AppState extends ChangeNotifier {
   Timer? _poll;
   bool paused = false;
 
+  /// Goes up when a clip was posted, so the lists show it.
+  final posted = ValueNotifier<int>(0);
+
   bool get ar => lang == 'ar';
   bool get signedIn => Api.token.isNotEmpty;
 
