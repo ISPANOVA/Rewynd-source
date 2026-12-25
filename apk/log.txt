@@ -31,7 +31,7 @@ Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Caught exception: Already watching path: /home/runner/work/Rewynd-source/Rewynd-source/mobile/android
-Running Gradle task 'assembleRelease'...                         1004.3s
+Running Gradle task 'assembleRelease'...                          710.2s
 ✓ Built build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk (24.2MB)
 ✓ Built build/app/outputs/flutter-apk/app-arm64-v8a-release.apk (26.3MB)
 ✓ Built build/app/outputs/flutter-apk/app-x86_64-release.apk (27.8MB)
@@ -95,7 +95,7 @@ V2 Signer: public key SHA-1 digest: d39348e0040ba532d42fd3be028308a8cf84ea53
 V2 Signer: public key MD5 digest: 2858b013eea10c2c64af6b9d8f646e4c
 Verification successful
 total 49356
-drwxr-xr-x 2 runner runner     4096 Dec 25 16:03 .
-drwxr-xr-x 6 runner runner     4096 Dec 25 16:03 ..
--rw-r--r-- 1 runner runner 24238216 Dec 25 16:03 Qumrh-1.1.0-old-phones-32bit.apk
--rw-r--r-- 1 runner runner 26288828 Dec 25 16:03 Qumrh-1.1.0.apk
+drwxr-xr-x 2 runner runner     4096 Dec 25 16:17 .
+drwxr-xr-x 7 runner runner     4096 Dec 25 16:17 ..
+-rw-r--r-- 1 runner runner 24238216 Dec 25 16:17 Qumrh-1.1.0-old-phones-32bit.apk
+-rw-r--r-- 1 runner runner 26288828 Dec 25 16:17 Qumrh-1.1.0.apk
