@@ -1397,6 +1397,12 @@ async function route(req, env, url, ctx) {
   if (p === '/api/s/push' && M === 'DELETE') { if (!uid) return need(); await env.DB.prepare('DELETE FROM push WHERE token = ? AND uid = ?').bind(String(url.searchParams.get('token') || ''), uid).run(); return J({ ok: true }); }
   if (p === '/api/s/upkey' && M === 'POST') {
     if (!uid) return need();
+    // over the day's posts: said now, before the whole video goes up for nothing
+    const b = await req.json().catch(() => ({})), k = String((b && b.once) || '').slice(0, 40), had = k ? await env.DB.prepare('SELECT post FROM once WHERE uid = ? AND k = ?').bind(uid, k).first() : null;
+    if (!(had && had.post)) {
+      const d = await env.DB.prepare('SELECT COUNT(*) n FROM posts WHERE uid = ? AND created > ?').bind(uid, now() - 864e5).first();
+      if (d.n >= 15 && !(await permsOf(env, uid)).has('no_daily_limit')) return J({ error: 'daily limit' }, 429);
+    }
     const t = rnd(40);
     await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE uid = ? AND via = 'up' AND created < ?").bind(uid, now() - 2 * 864e5), env.DB.prepare("INSERT INTO sessions (token, uid, created, via) VALUES (?, ?, ?, 'up')").bind(await tokHash(t), uid, now())]);
     return J({ key: t });

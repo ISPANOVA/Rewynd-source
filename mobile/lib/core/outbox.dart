@@ -107,7 +107,7 @@ class Outbox extends ChangeNotifier {
           if (e.offline) rethrow;
         }
       }
-      final key = '${(await Api.post('/api/s/upkey'))['key']}', head = {'authorization': 'Bearer $key'}, name = x.title.isEmpty ? 'Qumrh' : x.title;
+      final key = '${(await Api.post('/api/s/upkey', {'once': x.id}))['key']}', head = {'authorization': 'Bearer $key'}, name = x.title.isEmpty ? 'Qumrh' : x.title;
       final qs = Uri(queryParameters: {for (final e in q.entries) if (e.value != null) e.key: '${e.value}'}).query;
       bd.UploadTask task(String tid, String url, {String method = 'POST', String range = '', String group = _group}) => bd.UploadTask(
           taskId: tid,
@@ -179,9 +179,12 @@ class Outbox extends ChangeNotifier {
     }
     if (u is! bd.TaskStatusUpdate) return;
     J j = {};
-    try {
-      j = Map<String, dynamic>.from(jsonDecode(u.responseBody ?? '{}') as Map);
-    } catch (_) {}
+    // the server's answer: iPhone gives it as the answer, Android puts a refusal inside the error
+    for (final t in [u.responseBody, u.exception?.description]) {
+      try {
+        if (j.isEmpty && t != null) j = Map<String, dynamic>.from(jsonDecode(t) as Map);
+      } catch (_) {}
+    }
     if (u.status == bd.TaskStatus.complete) {
       x.got[n] = 1;
       final p = '${j['id'] ?? j['post'] ?? ''}';
