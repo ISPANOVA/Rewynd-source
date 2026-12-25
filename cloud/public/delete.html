@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Qumrh — حذف الحساب · Delete your account</title>
+<meta name="description" content="حذف حساب Qumrh وكل ما فيه. Delete your Qumrh account and everything in it.">
+<link rel="icon" href="/icon.png?v=6"><meta name="theme-color" content="#09090b">
+<style>
+@font-face { font-family: 'Rw'; src: url('/fonts/alexandria.woff') format('woff'); font-weight: 100 900; font-display: swap; }
+:root { --bg:#232428; --surface:#313338; --line:rgba(255,255,255,.08); --text:#eceef2; --text-2:#b3b9c5; --muted:#8d94a3; --accent:#ffc93c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.8 'Segoe UI', Tahoma, system-ui, sans-serif; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 32px 22px 80px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 600 18px 'Rw', sans-serif; }
+.brand svg { width: 28px; height: 28px; color: var(--accent); }
+h1 { font: 600 32px/1.3 'Rw', sans-serif; margin: 40px 0 6px; }
+h2 { font: 600 19px/1.4 'Rw', sans-serif; margin: 34px 0 8px; }
+p, li { color: var(--text-2); }
+ul { padding-inline-start: 20px; }
+.date { color: var(--muted); font-size: 14px; }
+section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line); }
+a { color: #ffd86b; }
+
+html[lang=en] [data-l=ar], html[lang=ar] [data-l=en] { display: none; }
+section + section { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.lang { border: 1px solid rgba(255,255,255,.12); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 14px; font: 600 14px 'Rw', sans-serif; cursor: pointer; }
+.lang:hover { border-color: rgba(255,201,60,.5); }
+.other { margin-top: 40px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+section { animation: fadein .5s cubic-bezier(.2,.8,.2,1); } @keyframes fadein { from { opacity: 0; transform: translateY(10px); } }
+
+/* 1.3.0: the same look as the home page (deep black, film grain, gold) */
+:root{--bg:#09090b;--surface:#15161a;--line:rgba(255,255,255,.07);--text:#e8e9eb;--text-2:#b4b6bc;--muted:#7d7f86;--accent:#ffc93c;--tc:ui-monospace,'Cascadia Mono',Consolas,monospace;--gold:linear-gradient(180deg,#ffd76a 0%,#e0a823 55%,#a8780f 100%)}
+body{font:16px/1.85 'Rw','Segoe UI',Tahoma,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:-50%;z-index:60;pointer-events:none;opacity:.06;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(4) infinite}
+@keyframes grain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 45% at 50% -8%,rgba(255,201,60,.09),transparent 70%)}
+.top{position:sticky;top:0;z-index:20;margin:-32px calc(50% - 50vw) 0;padding:0 max(22px,calc(50vw - 388px));height:70px;background:rgba(9,9,11,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.wrap{max-width:820px}
+.brand{font:800 20px 'Rw',sans-serif}.brand svg{width:30px;height:30px}
+.lang{border:0;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1);color:#a9abb1;height:40px;padding:0 16px}
+.lang:hover{color:var(--text);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28)}
+h1{font:800 clamp(36px,6vw,64px)/1.1 'Rw',sans-serif;letter-spacing:-.025em;margin:64px 0 16px}
+html[lang=ar] h1{line-height:1.3;letter-spacing:0}
+.date{display:inline-flex;font:600 12.5px var(--tc);color:var(--accent);padding:5px 11px;border-radius:7px;background:rgba(255,201,60,.1);border:1px solid rgba(255,201,60,.25);margin:0 0 26px}
+html[lang=ar] .date{font-family:'Rw',sans-serif}
+section{counter-reset:ch}
+h2{counter-increment:ch;display:flex;align-items:center;gap:12px;font:800 22px/1.35 'Rw',sans-serif;margin:46px 0 10px;padding-top:30px;border-top:1px solid var(--line)}
+h2::before{content:'00:' counter(ch,decimal-leading-zero);flex:none;font:600 12px var(--tc);color:var(--accent);padding:4px 8px;border-radius:6px;background:rgba(255,201,60,.1);border:1px solid rgba(255,201,60,.25);direction:ltr}
+p,li{color:var(--text-2)}
+li::marker{color:var(--accent)}
+a{color:#ffd86b;text-decoration-color:rgba(255,216,107,.4);text-underline-offset:3px}
+.other{margin-top:56px;padding:22px 24px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
+@media(max-width:600px){.top{height:62px}h2{font-size:19px}}
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+.box{margin:28px 0;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--surface);max-width:460px}
+.box label{display:block;font-size:14px;color:var(--text-2);margin:0 0 12px}.box input{display:block;width:100%;margin-top:6px;height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#0c0d10;color:var(--text);padding:0 14px;font:16px 'Rw',sans-serif}
+.box input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.box button{width:100%;height:48px;border-radius:12px;border:0;font:700 15px 'Rw',sans-serif;cursor:pointer;margin-top:8px;background:var(--accent);color:#141005}.box button.q{background:#25272d;color:var(--text)}.box button.d{background:#d93a42;color:#fff}.box button:disabled{opacity:.5;cursor:default}
+.err{color:#ff8086;min-height:1.6em;margin:10px 0 0;font-size:14px}.or{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 4px}[hidden]{display:none!important}
+</style>
+<script>(function(){var l=(location.search.match(/[?&]lang=(ar|en)/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';document.title=l==='ar'?'Qumrh — حذف الحساب':'Qumrh — Delete your account';})();</script>
+</head>
+<body><div class="wrap">
+<div class="top"><a class="brand" href="/"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>Qumrh</a><button class="lang" id="lang" type="button"></button></div>
+
+<section data-l="ar">
+<h1>حذف حسابك</h1>
+<p>يمكنك حذف حساب Qumrh من هنا دون الحاجة إلى تثبيت أي تطبيق. سجّل الدخول، ثم اكتب اسم المستخدم للتأكيد.</p>
+</section>
+<section data-l="en">
+<h1>Delete your account</h1>
+<p>You can delete your Qumrh account here without installing anything. Sign in, then type your username to confirm.</p>
+</section>
+<div class="box" id="box"></div>
+<section data-l="ar">
+<h2>ما الذي يُحذف</h2>
+<ul><li>ملفك الشخصي واسم المستخدم والصورة والغلاف.</li><li>مقاطعك المنشورة ومقاطعك في السحابة وتعليقاتك وإعجاباتك ومتابعاتك وإشعاراتك.</li><li>طرق الدخول وكلمة المرور، والربط بين الهاتف والكمبيوتر.</li><li>اللقطات المحفوظة على كمبيوترك أو هاتفك تبقى على جهازك، لأنها ليست عندنا.</li></ul>
+<h2>متى يحدث ذلك</h2>
+<p>الحذف فوري ولا يمكن التراجع عنه. قد تبقى سجلات الأمان ورسائل الدعم مدة محدودة لمنع إساءة الاستخدام.</p>
+<h2>من داخل التطبيق</h2>
+<ul><li><strong>الهاتف:</strong> ملفي ← الإعدادات ← حذف الحساب.</li><li><strong>الكمبيوتر:</strong> ملفك الشخصي ← تعديل الملف ← «حذف حسابي».</li></ul>
+<p>إن كان لديك اشتراك من متجر Microsoft فألغِه من حسابك في Microsoft، لأن حذف حساب Qumrh لا يوقف الدفع هناك. وإذا لم تستطع الدخول فراسلنا على <a href="mailto:support@qumrh.com">support@qumrh.com</a>.</p>
+</section>
+<section data-l="en">
+<h2>What is deleted</h2>
+<ul><li>Your profile, username, picture and cover.</li><li>Your posted clips, your cloud clips, comments, likes, follows and notifications.</li><li>Your ways to sign in, your password, and the link between your phone and PC.</li><li>Clips saved on your PC or phone stay on your device; we never had them.</li></ul>
+<h2>When it happens</h2>
+<p>At once, and it can’t be undone. Security records and support messages may stay for a limited time to prevent abuse.</p>
+<h2>From inside the app</h2>
+<ul><li><strong>Phone:</strong> Me → Settings → Delete account.</li><li><strong>PC:</strong> your profile → Edit profile → “Delete my account”.</li></ul>
+<p>If you subscribed in the Microsoft Store, cancel it in your Microsoft account: deleting your Qumrh account doesn’t stop the payments there. If you can’t sign in, write to <a href="mailto:support@qumrh.com">support@qumrh.com</a>.</p>
+</section>
+<script>(function(){var h=document.documentElement,b=document.getElementById('lang'),box=document.getElementById('box'),tok='',me=null,poll=0,msg='',busy=false;
+var T={ar:{u:'اسم المستخدم',p:'كلمة المرور',go:'تسجيل الدخول',or:'أو',wd:'المتابعة بحساب Discord',wg:'المتابعة بحساب Google',hi:'الحساب: ',ty:'اكتب اسم المستخدم للتأكيد',del:'حذف الحساب نهائيًا',back:'رجوع',done:'حُذف حسابك وكل ما فيه.',wrong:'اسم المستخدم أو كلمة المرور غير صحيحة.',many:'محاولات كثيرة. حاول بعد قليل.',net:'تعذّر الاتصال. حاول مرة أخرى.',same:'اسم المستخدم غير مطابق.',own:'لا يمكن حذف هذا الحساب من هنا.',wait:'أكمل الدخول في النافذة التي فُتحت.',pop:'اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.'},
+en:{u:'Username',p:'Password',go:'Sign in',or:'or',wd:'Continue with Discord',wg:'Continue with Google',hi:'Account: ',ty:'Type your username to confirm',del:'Delete the account for good',back:'Back',done:'Your account and everything in it was deleted.',wrong:'The username or password is wrong.',many:'Too many tries. Try again in a while.',net:'Couldn’t connect. Try again.',same:'The username doesn’t match.',own:'This account can’t be deleted here.',wait:'Finish signing in, in the window that opened.',pop:'Allow pop-ups, then try again.'}};
+function t(k){return T[h.lang==='ar'?'ar':'en'][k]}
+function api(m,p,d){return fetch(p,{method:m,headers:Object.assign({},tok?{authorization:'Bearer '+tok}:{},d?{'content-type':'application/json'}:{}),body:d?JSON.stringify(d):undefined}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'net');return j})})}
+function el(n,a,c){var e=document.createElement(n);for(var k in a||{})k==='text'?e.textContent=a[k]:k.slice(0,2)==='on'?e[k]=a[k]:e.setAttribute(k,a[k]);(c||[]).forEach(function(x){e.appendChild(x)});return e}
+function bad(x){busy=false;msg=t({wrong:'wrong','too many':'many',same:'same',forbidden:'own'}[x.message]||'net');draw()}
+function inn(j){clearInterval(poll);tok=j.token;me=j.me;msg='';busy=false;draw()}
+function oauth(p){var s='',a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',r=crypto.getRandomValues(new Uint8Array(32));for(var i=0;i<32;i++)s+=a[r[i]%62];var w=window.open('/auth/'+p+'/start?s='+s,'qsignin','width=520,height=720');if(!w){msg=t('pop');return draw()}msg=t('wait');draw();clearInterval(poll);var t0=Date.now();poll=setInterval(function(){if(Date.now()-t0>9e5)return clearInterval(poll);fetch('/auth/poll?s='+s).then(function(x){return x.json()}).then(function(r){if(r.token){try{w.close()}catch(e){}inn(r)}}).catch(function(){})},1500)}
+var pv={};
+function draw(){box.textContent='';
+if(me==='gone'){box.appendChild(el('p',{text:t('done')}));return}
+if(!me){var f=el('form',{onsubmit:function(e){e.preventDefault();if(busy)return;busy=true;msg='';api('POST','/api/s/login',{handle:f.h.value.trim(),password:f.p.value}).then(function(j){if(!j.token)throw new Error('net');inn(j)}).catch(bad)}},[el('label',{text:t('u')},[el('input',{name:'h',autocomplete:'username',required:'',dir:'ltr',maxlength:'60'})]),el('label',{text:t('p')},[el('input',{name:'p',type:'password',autocomplete:'current-password',required:'',dir:'ltr',maxlength:'200'})]),el('button',{type:'submit',text:t('go')})]);box.appendChild(f);
+if(pv.discord||pv.google)box.appendChild(el('div',{'class':'or',text:t('or')}));['google','discord'].forEach(function(p){if(pv[p])box.appendChild(el('button',{type:'button','class':'q',text:t(p==='google'?'wg':'wd'),onclick:function(){oauth(p)}}))})}
+else{var g=el('form',{onsubmit:function(e){e.preventDefault();if(busy)return;if(g.c.value.trim().replace(/^@/,'').toLowerCase()!==String(me.handle).toLowerCase())return bad(new Error('same'));busy=true;api('DELETE','/api/s/me').then(function(){me='gone';tok='';draw()}).catch(bad)}},[el('p',{dir:'auto',text:t('hi')+'@'+me.handle}),el('label',{text:t('ty')},[el('input',{name:'c',required:'',dir:'ltr',autocomplete:'off',maxlength:'60'})]),el('button',{type:'submit','class':'d',text:t('del')}),el('button',{type:'button','class':'q',text:t('back'),onclick:function(){var x=tok;api('POST','/api/s/signout').catch(function(){});tok='';me=null;msg='';draw()}})]);box.appendChild(g)}
+box.appendChild(el('p',{'class':'err',role:'status',text:msg}))}
+function paint(){b.textContent=h.lang==='ar'?'English':'العربية';document.title=h.lang==='ar'?'Qumrh — حذف الحساب':'Qumrh — Delete your account';draw()}
+b.onclick=function(){var l=h.lang==='ar'?'en':'ar';h.lang=l;h.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('lang',l)}catch(e){}history.replaceState(null,'','?lang='+l);paint()};
+paint();api('GET','/api/s/providers').then(function(x){pv=x;if(!me&&!msg)draw()}).catch(function(){})})();</script>
+</div></body></html>

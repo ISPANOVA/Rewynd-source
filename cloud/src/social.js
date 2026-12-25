@@ -8,6 +8,7 @@ import { parseMail, stripQuoted, buildMail } from './mime.js';
 import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey, CATALOG } from './games.js';
 export { warmGames };
 import { pcApi, pcPing, pcMedia, pcSchema, pcWipe } from './pc.js';
+import { phoneSchema, phoneWipe, pushOn, pushNotes, pushDm, appleOn, appleNote, appleKeep } from './phone.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
@@ -249,7 +250,7 @@ const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u0
 let ready = false;
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.4.10-b'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.4.11-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -391,6 +392,7 @@ async function schema(env) {
   // the owner's account is marked as the developer of Qumrh (can be changed from the admin panel)
   await env.DB.prepare("UPDATE users SET role = 'dev' WHERE id = 'X6t3gn9eXyfw' AND (role IS NULL OR role = '')").run().catch(() => {});
   await pcSchema(env); // 1.4.10: the PC library in the phone app
+  await phoneSchema(env); // phone app 1.1.0
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)").bind(SCHEMA_V).run();
   ready = true;
@@ -461,7 +463,7 @@ async function enter(env, prov, me, ban, idn) {
   } else if (me.email) await env.DB.prepare("UPDATE users SET email = ? WHERE id = ? AND (email IS NULL OR email = '')").bind(clean(me.email, 120), u.id).run();
   logIt(env, null, u.id, 'login', u.id, prov);
   const token = rnd(40);
-  await env.DB.prepare('INSERT INTO sessions (token, uid, created) VALUES (?, ?, ?)').bind(await tokHash(token), u.id, now()).run();
+  await env.DB.prepare('INSERT INTO sessions (token, uid, created, via) VALUES (?, ?, ?, ?)').bind(await tokHash(token), u.id, now(), prov).run();
   return { token, uid: u.id };
 }
 
@@ -488,6 +490,24 @@ async function googleToken(env, req) {
   const ban = await env.DB.prepare("SELECT reason FROM bans WHERE (provider = 'google' AND pid = ?) OR (email != '' AND email = ?)").bind(me.pid, clean(me.email, 120) || '-').first();
   const idn = await env.DB.prepare("SELECT uid FROM identities WHERE provider = 'google' AND pid = ?").bind(me.pid).first();
   const r = await enter(env, 'google', me, ban, idn); if (r.ban !== undefined) return J({ error: 'banned', reason: r.ban }, 403);
+  return J({ token: r.token, me: await meOf(env, r.uid) });
+}
+/** "Continue with Apple" on the iPhone. With a session it links Apple to that account instead. */
+async function appleToken(env, req, uid, origin) {
+  if (!appleOn(env)) return J({ error: 'provider not set up' }, 400);
+  const b = await req.json().catch(() => ({})), me = await appleNote(env, b.idToken, String(b.nonce || '')); if (!me) return J({ error: 'apple refused' }, 401);
+  me.name = clean(b.name, 40); me.hint = clean(b.name, 20) || (me.email && !/privaterelay/.test(me.email) ? me.email.split('@')[0] : '') || 'player'; me.avatar = '';
+  const ban = await env.DB.prepare("SELECT reason FROM bans WHERE (provider = 'apple' AND pid = ?) OR (email != '' AND email = ?)").bind(me.pid, clean(me.email, 120) || '-').first();
+  const idn = await env.DB.prepare("SELECT uid FROM identities WHERE provider = 'apple' AND pid = ?").bind(me.pid).first();
+  if (uid) {
+    if (ban) return J({ error: 'banned' }, 403);
+    if (idn && idn.uid !== uid) return J({ error: 'linked elsewhere' }, 409);
+    await env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('apple', me.pid, uid, clean(me.email, 120), now()).run();
+    await appleKeep(env, uid, b.code).catch(() => {});
+    return J({ linked: true, me: await meFull(env, uid, origin) });
+  }
+  const r = await enter(env, 'apple', me, ban, idn); if (r.ban !== undefined) return J({ error: 'banned', reason: r.ban }, 403);
+  await appleKeep(env, r.uid, b.code).catch(() => {});
   return J({ token: r.token, me: await meOf(env, r.uid) });
 }
 
@@ -738,21 +758,21 @@ const mailOn = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM);
 const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(e || '');
 const maskMail = (e) => { const [a, d] = String(e).split('@'); return (a.length <= 2 ? a[0] + '*' : a.slice(0, 2) + '*'.repeat(Math.min(6, a.length - 2))) + '@' + d; };
 async function codeHash(uid, code) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uid + ':' + code + ':qumrh')); return b64(new Uint8Array(d)); }
-async function sendCode(env, u) {
+async function sendCode(env, u, reset) {
   const row = await env.DB.prepare('SELECT sent FROM email_codes WHERE uid = ?').bind(u.id).first();
   if (row && now() - row.sent < 55e3) return { wait: Math.ceil((55e3 - (now() - row.sent)) / 1000) };
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent) VALUES (?, ?, ?, 0, ?)').bind(u.id, await codeHash(u.id, code), now() + 30 * 60e3, now()).run();
+  await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent) VALUES (?, ?, ?, 0, ?)').bind(u.id, await codeHash(u.id, (reset ? 'reset' : '') + code), now() + 30 * 60e3, now()).run();
   const name = u.name || u.handle;
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0c10;padding:32px;color:#eceef2"><div style="max-width:460px;margin:0 auto;background:#15161c;border:1px solid #2a2b33;border-radius:18px;padding:28px">
     <div style="font-weight:800;font-size:20px;color:#ffc93c;margin-bottom:18px">◀◀ Qumrh</div>
-    <div dir="rtl" style="text-align:right;font-size:15px;line-height:1.7">أهلًا ${esc(name)}، هذا كود تفعيل حسابك في Qumrh:</div>
-    <div style="font-size:15px;line-height:1.7;margin-top:6px">Hi ${esc(name)}, here is the code to confirm your Qumrh account:</div>
+    <div dir="rtl" style="text-align:right;font-size:15px;line-height:1.7">أهلًا ${esc(name)}، ${reset ? 'هذا كود تغيير كلمة المرور' : 'هذا كود تفعيل حسابك'} في Qumrh:</div>
+    <div style="font-size:15px;line-height:1.7;margin-top:6px">Hi ${esc(name)}, here is the code to ${reset ? 'set a new Qumrh password' : 'confirm your Qumrh account'}:</div>
     <div style="font:800 34px Consolas,monospace;letter-spacing:10px;text-align:center;margin:22px 0;padding:16px;border-radius:12px;background:#0b0c10;color:#fff">${code}</div>
     <div dir="rtl" style="text-align:right;color:#9aa0ab;font-size:13px;line-height:1.7">ينتهي الكود بعد 30 دقيقة. إذا لم تطلب هذا فتجاهل الرسالة.</div>
     <div style="color:#9aa0ab;font-size:13px;line-height:1.7">The code works for 30 minutes. If you didn’t ask for it, ignore this e-mail.</div></div></div>`;
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [u.email], subject: `${code} — كود تفعيل Qumrh · Qumrh code`, html, text: `Qumrh: ${code}\n\nكود تفعيل حسابك · Your account code (30 min).` }) }).catch(() => null);
+    body: JSON.stringify({ from: env.MAIL_FROM, to: [u.email], subject: `${code} — كود Qumrh · Qumrh code`, html, text: `Qumrh: ${code}\n\n${reset ? 'كود تغيير كلمة المرور · Your password code' : 'كود تفعيل حسابك · Your account code'} (30 min).` }) }).catch(() => null);
   if (!r || !r.ok) { await env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id).run(); return { error: 'mail' }; }
   return { ok: true };
 }
@@ -784,7 +804,7 @@ async function register(env, req, origin) {
   ]);
   // the account works only once its e-mail is confirmed with the code we send
   if (verify) { const s0 = await sendCode(env, { id, email: mail, name: name || handle, handle }); return J({ verify: true, handle, email: maskMail(mail), mailError: !!s0.error }); }
-  return J({ token: await newSession(env, id), me: await meFull(env, id, origin) });
+  return J({ token: await newSession(env, id), me: await meFull(env, id, origin), recovery: await backMake(env, id, 'own', 0) });
 }
 async function verifyEmail(env, req, origin, resend) {
   const b = await req.json().catch(() => ({}));
@@ -799,7 +819,59 @@ async function verifyEmail(env, req, origin, resend) {
   if ((await codeHash(u.id, String(b.code || '').replace(/\D/g, ''))) !== c.hash) { await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE uid = ?').bind(u.id).run(); return J({ error: 'code' }, 400); }
   await env.DB.batch([env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ?').bind(u.id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id)]);
   if (u.banned) return J({ error: 'banned' }, 403);
-  return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
+  return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin), recovery: await backMake(env, u.id, 'own', 0) });
+}
+// ---------------- a lost password ----------------
+// Four ways back in: a code by e-mail (when outgoing mail is set up), the player's own recovery code, a one-time code from Qumrh's
+// owner, or a sign-in with the Google / Discord / Apple account that is linked (see /api/s/password).
+const backCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const c = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => a[x % 32]).join(''); return c.match(/.{4}/g).join('-'); };
+const backNorm = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+async function backMake(env, uid, kind, ms) {
+  const code = backCode();
+  await env.DB.prepare('INSERT OR REPLACE INTO recovery (uid, kind, hash, exp, created) VALUES (?, ?, ?, ?, ?)').bind(uid, kind, await codeHash(uid, kind + backNorm(code)), ms ? now() + ms : 0, now()).run();
+  return code;
+}
+async function hit(env, k, max, win) { // true = too many tries
+  const f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
+  if (f && now() - f.t < win && f.n >= max) return true;
+  await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > ? THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > ? THEN ? ELSE t END').bind(k, now(), now(), win, now(), win, now()).run();
+  return false;
+}
+async function forgot(env, req) {
+  const b = await req.json().catch(() => ({})), who0 = String(b.handle || '').trim().replace(/^@/, '').toLowerCase(), ip = req.headers.get('cf-connecting-ip') || '';
+  if (!mailOn(env)) return J({ error: 'mail off' }, 503);
+  if (await hit(env, 'fg:' + ip, 8, 3600e3)) return J({ error: 'too many' }, 429);
+  const u = who0 && (await env.DB.prepare('SELECT id, handle, name, email, banned FROM users WHERE lower(handle) = ? OR lower(email) = ?').bind(who0, who0).first());
+  // the same answer whether the account exists or not
+  if (u && u.email && !u.banned) await sendCode(env, u, true);
+  return J({ ok: true });
+}
+async function resetPass(env, req, origin) {
+  const b = await req.json().catch(() => ({})), handle = String(b.handle || '').trim().replace(/^@/, '').toLowerCase(), ip = req.headers.get('cf-connecting-ip') || '';
+  if (!pwOk(b.password)) return J({ error: 'password' }, 400);
+  if ((await hit(env, 'rs:' + handle, 8, 3600e3)) || (await hit(env, 'rsi:' + ip, 20, 3600e3))) return J({ error: 'too many' }, 429);
+  const u = await env.DB.prepare('SELECT id, handle, banned, email_ok FROM users WHERE lower(handle) = ? OR (? LIKE \'%@%\' AND lower(email) = ?)').bind(handle, handle, handle).first();
+  const code = backNorm(b.code); let ok = '';
+  if (u && /^\d{6}$/.test(code)) {
+    const c = await env.DB.prepare('SELECT hash, exp, tries FROM email_codes WHERE uid = ?').bind(u.id).first();
+    if (c && c.exp > now() && c.tries < 6) { if ((await codeHash(u.id, 'reset' + code)) === c.hash) ok = 'mail'; else await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE uid = ?').bind(u.id).run(); }
+  } else if (u && code.length === 12) {
+    const { results } = await env.DB.prepare('SELECT kind, hash, exp FROM recovery WHERE uid = ? AND (exp = 0 OR exp > ?)').bind(u.id, now()).all();
+    for (const r of results || []) if ((await codeHash(u.id, r.kind + code)) === r.hash) ok = r.kind;
+  }
+  if (!ok) { logIt(env, req, '', 'reset.fail', u ? u.id : '', '@' + handle); return J({ error: 'code' }, 400); }
+  if (u.banned) return J({ error: 'banned' }, 403);
+  const salt = rnd(24);
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR REPLACE INTO passwords (uid, hash, salt, created) VALUES (?, ?, ?, ?)').bind(u.id, await pwHash(b.password, salt), salt, now()),
+    env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', u.id, u.id, '', now()),
+    env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(u.id), // whoever was signed in has to sign in again
+    env.DB.prepare('DELETE FROM recovery WHERE uid = ?').bind(u.id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id),
+    env.DB.prepare('DELETE FROM login_fail WHERE k IN (?, ?)').bind('in:' + u.handle.toLowerCase(), 'rs:' + handle),
+    ...(ok === 'mail' ? [env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ?').bind(u.id)] : []),
+  ]);
+  logIt(env, req, u.id, 'reset', u.id, ok);
+  return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin), recovery: await backMake(env, u.id, 'own', 0) });
 }
 async function login(env, req, origin) {
   const b = await req.json().catch(() => ({}));
@@ -836,7 +908,7 @@ async function crashIn(env, req) {
   const ip = req.headers.get('cf-connecting-ip') || '', t = now();
   const h = crashHits.get(ip) || []; const recent = h.filter((x) => t - x < 3600e3); if (recent.length >= 12) return J({ error: 'slow down' }, 429); recent.push(t); crashHits.set(ip, recent);
   const b = await req.json().catch(() => ({}));
-  const kind = ['crash', 'engine', 'save', 'export', 'renderer', 'other'].includes(b.kind) ? b.kind : 'other';
+  const kind = ['crash', 'engine', 'save', 'export', 'renderer', 'phone', 'other'].includes(b.kind) ? b.kind : 'other';
   const msg = clean(b.msg, 400), version = clean(b.version, 20), log = String(b.log || '').slice(-60000);
   const sig = clean(`${kind}:${String(b.msg || '').replace(/[0-9a-f]{6,}|\d+/gi, '#').slice(0, 120)}`, 160);
   const uid = await who(env, req).catch(() => '');
@@ -997,7 +1069,13 @@ export async function storeLive(env) {
   return live;
 }
 
+/** After anything that can leave a line in someone's notifications, the new lines go out to their phones. */
 export async function social(req, env, url, ctx) {
+  const r = await route(req, env, url, ctx);
+  if (r && req.method !== 'GET' && r.status < 400 && pushOn(env) && /^\/api\/(s|admin)\//.test(url.pathname)) { const w = pushNotes(env).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
+  return r;
+}
+async function route(req, env, url, ctx) {
   const p = url.pathname, origin = url.origin, M = req.method;
   { const t = /^\/api\/t\/([A-Za-z0-9]{4,16})$/.exec(p); if (t) return mailApi(req, env, url, t[1]); } // a support e-mail's own page
   if (!p.startsWith('/auth/') && !p.startsWith('/api/s/') && !p.startsWith('/m/') && !p.startsWith('/g/cover/')) return null;
@@ -1016,6 +1094,10 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/verify/resend' && M === 'POST') return verifyEmail(env, req, origin, true);
   if (p === '/api/s/mailon') return J({ on: mailOn(env) });
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
+  if (p === '/api/s/forgot' && M === 'POST') return forgot(env, req);
+  if (p === '/api/s/reset' && M === 'POST') return resetPass(env, req, origin);
+  // the phone app asks this when it opens: does this version still work, is there a newer one, what is switched on
+  if (p === '/api/s/phone') { const f = (await sget(env)).phone || {}; return J({ min: f.min || '', latest: f.latest || '', android: f.android || '', ios: f.ios || '', push: pushOn(env), apple: appleOn(env), mail: mailOn(env) }); }
   if (p === '/api/s/providers') return J({ googleApp: env.GOOGLE_CLIENT_ID || '', google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
   // 1.3.12 «storeMove»: the website version is locked and must move to the Microsoft Store. Older website copies are told the
@@ -1052,7 +1134,7 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/pro/ping' && M === 'GET') {
     if (!uid) return J({ rev: 0, active: false });
     const u = await env.DB.prepare('SELECT pro_until, pro_off, pro_rev FROM users WHERE id = ?').bind(uid).first();
-    return J({ rev: Number((u && u.pro_rev) || 0), active: !!(u && !u.pro_off && isPro(u.pro_until)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off), pc: await pcPing(env, uid, url.searchParams.get('pc')).catch(() => undefined) });
+    return J({ rev: Number((u && u.pro_rev) || 0), active: !!(u && !u.pro_off && isPro(u.pro_until)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off), pc: await pcPing(env, uid, url.searchParams.get('pc'), url.searchParams.get('st')).catch(() => undefined) });
   }
   if (p === '/api/s/pc' || p.startsWith('/api/s/pc/')) { if (!uid) return need(); const x = await pcApi(req, env, url, uid, p, M); if (x) return x; return J({ error: 'not found' }, 404); }
   // 1.3.9 a Pro code from the owner: any signed-in account may use it once, while it has uses left and has not expired
@@ -1121,15 +1203,35 @@ export async function social(req, env, url, ctx) {
     const mp = await env.CLIPS.createMultipartUpload(key, { httpMetadata: { contentType: 'video/mp4', cacheControl: 'public, max-age=86400' } });
     await env.DB.prepare('INSERT INTO clips (id, title, src, r2key, size, w, h, dur, created, expires, del_token, views, uid, keep, pend) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,1,?)')
       .bind(id, clean(b.title, 120), null, key, size, Number(b.w) || 0, Number(b.h) || 0, Number(b.dur) || 0, now(), now() + 100 * 365 * 864e5, del, uid, mp.uploadId).run();
+    // the phone may be closed before the last part is in: then the server finishes the file, and posts it, by itself
+    if (b.auto) await env.DB.prepare('UPDATE clips SET autopost = ? WHERE id = ?').bind(JSON.stringify({ n: Math.ceil(size / CLOUD_PART), post: typeof b.post === 'string' ? b.post.slice(0, 3000) : '' }), id).run();
     return J({ id, partSize: CLOUD_PART, deleteToken: del });
   }
   if ((m = /^\/api\/s\/cloud\/([A-Za-z0-9]+)\/part\/(\d{1,5})$/.exec(p)) && M === 'PUT') {
     if (!uid) return need();
-    const c = await env.DB.prepare('SELECT r2key, pend FROM clips WHERE id = ? AND uid = ?').bind(m[1], uid).first();
+    const c = await env.DB.prepare('SELECT r2key, pend, autopost FROM clips WHERE id = ? AND uid = ?').bind(m[1], uid).first();
+    if (c && !c.pend && c.autopost) return J({ ok: true }); // sent again after it was finished
     if (!c || !c.pend) return J({ error: 'not found' }, 404);
     const n = Number(m[2]), len = Number(req.headers.get('content-length') || 0);
     if (n < 1 || n > 10000 || !len || len > CLOUD_PART) return J({ error: 'bad part' }, 400);
     const part = await env.CLIPS.resumeMultipartUpload(c.r2key, c.pend).uploadPart(n, req.body);
+    if (c.autopost) {
+      await env.DB.prepare('INSERT OR REPLACE INTO up_parts (id, n, etag) VALUES (?, ?, ?)').bind(m[1], n, part.etag).run();
+      const au = JSON.parse(c.autopost), all = (await env.DB.prepare('SELECT n, etag FROM up_parts WHERE id = ? ORDER BY n').bind(m[1]).all()).results || [];
+      if (all.length >= au.n) {
+        const one = await env.DB.prepare("UPDATE clips SET autopost = ? WHERE id = ? AND autopost = ?").bind('done', m[1], c.autopost).run(); // two last parts at once: only one finishes
+        if (one.meta && one.meta.changes) {
+          const obj = await env.CLIPS.resumeMultipartUpload(c.r2key, c.pend).complete(all.map((x) => ({ partNumber: x.n, etag: x.etag })));
+          await env.DB.batch([env.DB.prepare("UPDATE clips SET pend = '', size = ? WHERE id = ?").bind(obj.size, m[1]), env.DB.prepare('DELETE FROM up_parts WHERE id = ?').bind(m[1])]);
+          if (au.post) {
+            const q = new URLSearchParams(au.post); q.set('cloud', m[1]);
+            const u2 = new URL(`${url.origin}/api/s/posts?${q}`), r = await social(new Request(u2, { method: 'POST', headers: { authorization: req.headers.get('authorization') } }), env, u2, ctx), j = await r.clone().json().catch(() => ({}));
+            if (!j.id && q.get('once')) await env.DB.prepare('INSERT OR REPLACE INTO once (uid, k, post, err, at) VALUES (?, ?, ?, ?, ?)').bind(uid, q.get('once'), '', String(j.error || 'error').slice(0, 60), now()).run();
+            return J({ n, etag: part.etag, post: j.id || '', error: j.id ? undefined : j.error });
+          }
+        }
+      }
+    }
     return J({ n, etag: part.etag });
   }
   if ((m = /^\/api\/s\/cloud\/([A-Za-z0-9]+)\/finish$/.exec(p)) && M === 'POST') {
@@ -1261,13 +1363,49 @@ export async function social(req, env, url, ctx) {
     const b = await req.json().catch(() => ({}));
     if (!pwOk(b.password)) return J({ error: 'password' }, 400);
     const cur = await env.DB.prepare('SELECT hash, salt FROM passwords WHERE uid = ?').bind(uid).first();
-    if (cur && (await pwHash(String(b.old || ''), cur.salt)) !== cur.hash) return J({ error: 'wrong' }, 401);
+    // forgot it, but just signed in with a linked Google, Discord or Apple account: that is proof enough
+    const h = (req.headers.get('authorization') || '').slice(7), ses = await env.DB.prepare('SELECT via, created FROM sessions WHERE token = ?').bind(await tokHash(h)).first();
+    const proof = ses && ses.via && now() - Number(ses.created) < 15 * 60e3;
+    if (cur && !proof && (await pwHash(String(b.old || ''), cur.salt)) !== cur.hash) return J({ error: 'wrong' }, 401);
     const salt = rnd(24);
     await env.DB.batch([
       env.DB.prepare('INSERT OR REPLACE INTO passwords (uid, hash, salt, created) VALUES (?, ?, ?, ?)').bind(uid, await pwHash(b.password, salt), salt, now()),
       env.DB.prepare('INSERT OR IGNORE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', uid, uid, '', now()),
     ]);
-    return J({ ok: true, me: await meFull(env, uid, origin) });
+    return J({ ok: true, me: await meFull(env, uid, origin), recovery: await backMake(env, uid, 'own', 0) });
+  }
+  // a new recovery code (the old one stops working): only with the password
+  if (p === '/api/s/recovery' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})), cur = await env.DB.prepare('SELECT hash, salt FROM passwords WHERE uid = ?').bind(uid).first();
+    if (!cur) return J({ error: 'no password' }, 400);
+    if (await hit(env, 'rc:' + uid, 8, 3600e3)) return J({ error: 'too many' }, 429);
+    if ((await pwHash(String(b.password || ''), cur.salt)) !== cur.hash) return J({ error: 'wrong' }, 401);
+    return J({ code: await backMake(env, uid, 'own', 0) });
+  }
+  if (p === '/api/s/apple' && M === 'POST') return appleToken(env, req, uid, origin);
+  // this phone's address for notices
+  if (p === '/api/s/push' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})), t = String(b.token || ''); if (!/^[A-Za-z0-9_:\-.]{20,400}$/.test(t)) return J({ error: 'token' }, 400);
+    const off = (Array.isArray(b.off) ? b.off : []).filter((x) => ['dm', 'act', 'fol', 'pc', 'team'].includes(x)).join(',');
+    await env.DB.prepare('INSERT OR REPLACE INTO push (token, uid, sess, plat, lang, off, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(t, uid, await tokHash((req.headers.get('authorization') || '').slice(7)), b.plat === 'ios' ? 'ios' : 'android', b.lang === 'en' ? 'en' : 'ar', off, now()).run();
+    return J({ ok: true, on: pushOn(env) });
+  }
+  if (p === '/api/s/push' && M === 'DELETE') { if (!uid) return need(); await env.DB.prepare('DELETE FROM push WHERE token = ? AND uid = ?').bind(String(url.searchParams.get('token') || ''), uid).run(); return J({ ok: true }); }
+  // the cover goes up first, so a post sent while the app is closed already has it
+  if (p === '/api/s/cover' && M === 'PUT') {
+    if (!uid) return need(); if (!env.CLIPS) return J({ error: 'storage off' }, 503);
+    const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > MAX_IMG || buf[0] !== 0xff || buf[1] !== 0xd8) return J({ error: 'too big' }, 413);
+    const n = await env.DB.prepare('SELECT COUNT(*) n FROM covers WHERE uid = ?').bind(uid).first(); if (n && n.n >= 40) return J({ error: 'slow down' }, 429);
+    const id = rnd(16); await env.CLIPS.put(`tmpc/${id}.jpg`, buf, { httpMetadata: { contentType: 'image/jpeg' } });
+    await env.DB.prepare('INSERT INTO covers (id, uid, at) VALUES (?, ?, ?)').bind(id, uid, now()).run(); return J({ cover: id });
+  }
+  // what became of a post that was sent while the app was closed
+  if ((m = /^\/api\/s\/once\/([A-Za-z0-9]{8,40})$/.exec(p)) && M === 'GET') {
+    if (!uid) return need();
+    const r = await env.DB.prepare('SELECT post, err FROM once WHERE uid = ? AND k = ?').bind(uid, m[1]).first();
+    return J({ id: (r && r.post) || '', err: (r && r.err) || '' });
   }
   // link another sign-in to this account: the app opens the returned address in the browser, then polls /auth/poll
   if (p === '/api/s/link' && M === 'POST') {
@@ -1279,7 +1417,7 @@ export async function social(req, env, url, ctx) {
     await env.DB.prepare('INSERT OR REPLACE INTO auth_states (state, created, token, link_uid) VALUES (?, ?, NULL, ?)').bind(state, now(), uid).run();
     return J({ url: `${origin}/auth/${prov}/start?s=${state}`, state });
   }
-  if ((m = /^\/api\/s\/link\/(google|discord)$/.exec(p)) && M === 'DELETE') {
+  if ((m = /^\/api\/s\/link\/(google|discord|apple)$/.exec(p)) && M === 'DELETE') {
     if (!uid) return need();
     const ids = (await env.DB.prepare('SELECT provider, pid FROM identities WHERE uid = ?').bind(uid).all()).results || [];
     if (ids.length < 2) return J({ error: 'last sign-in' }, 400);
@@ -1410,6 +1548,7 @@ export async function social(req, env, url, ctx) {
       if (recent.n >= 30) return J({ error: 'slow down' }, 429);
       const msg = { id: rnd(12), pair, sender: uid, recip: o.id, body, created: now() };
       await env.DB.prepare('INSERT INTO dms (id, pair, sender, recip, body, created, seen) VALUES (?, ?, ?, ?, ?, ?, 0)').bind(msg.id, pair, uid, o.id, body, msg.created).run();
+      if (pushOn(env)) { const w = pushDm(env, o.id, uid, body).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
       return J({ msg: { id: msg.id, body, created: msg.created, mine: true } });
     }
     if (M === 'DELETE') { await env.DB.prepare('INSERT OR REPLACE INTO dm_hidden (uid, pair, at) VALUES (?, ?, ?)').bind(uid, pair, now()).run(); return J({ ok: true }); }
@@ -1476,6 +1615,9 @@ export async function social(req, env, url, ctx) {
   if (p === '/api/s/posts' && M === 'POST') {
     if (!uid) return need();
     if (!env.CLIPS) return J({ error: 'storage off' }, 503);
+    // sent again by a phone that never heard the answer: the same post, not a second one
+    const once = /^[A-Za-z0-9]{8,40}$/.test(url.searchParams.get('once') || '') ? url.searchParams.get('once') : '';
+    if (once) { const o = await env.DB.prepare('SELECT post FROM once WHERE uid = ? AND k = ?').bind(uid, once).first(); if (o && o.post) return J({ id: o.post, again: true }); }
     // 1.3.11 Pro: a full-quality clip (up to 4K) already sent in parts to the owner's cloud becomes the post
     const fromCloud = /^[A-Za-z0-9]{4,20}$/.test(url.searchParams.get('cloud') || '') ? url.searchParams.get('cloud') : '';
     let cl = null;
@@ -1511,11 +1653,18 @@ export async function social(req, env, url, ctx) {
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis, hq, vis0, mkey) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis, cl ? 1 : 0, vis0, mkey).run();
     if (cl) await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(cl.id).run(); // the file now belongs to the post (deleted with it)
+    if (once) await env.DB.prepare('INSERT OR REPLACE INTO once (uid, k, post, at) VALUES (?, ?, ?, ?)').bind(uid, once, id, now()).run();
+    const cv = /^[A-Za-z0-9]{16}$/.test(url.searchParams.get('cover') || '') && (await env.DB.prepare('SELECT id FROM covers WHERE id = ? AND uid = ?').bind(url.searchParams.get('cover'), uid).first());
+    if (cv) {
+      const o = await env.CLIPS.get(`tmpc/${cv.id}.jpg`), tkey = `s/t/${id}-${rnd(4)}.jpg`;
+      if (o) { const im = await o.arrayBuffer(); await env.CLIPS.put(tkey, im, { httpMetadata: { contentType: 'image/jpeg' } }); await env.DB.prepare('UPDATE posts SET tkey = ?, size = size + ? WHERE id = ?').bind(tkey, im.byteLength, id).run(); }
+      await env.CLIPS.delete(`tmpc/${cv.id}.jpg`).catch(() => {}); await env.DB.prepare('DELETE FROM covers WHERE id = ?').bind(cv.id).run();
+    }
     if (replyTo) {
       await env.DB.prepare('UPDATE posts SET reply_to = ? WHERE id = ?').bind(replyTo, id).run();
       if (replyOwner && replyOwner !== uid) await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), replyOwner, uid, 'replyclip', id, '', now()).run().catch(() => {});
     }
-    if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid).then(() => achCheck(env, uid))); else { await trophyCheck(env, uid); await achCheck(env, uid); }
+    if (ctx && ctx.waitUntil) ctx.waitUntil(trophyCheck(env, uid).then(() => achCheck(env, uid)).then(() => pushNotes(env)).catch(() => {})); else { await trophyCheck(env, uid); await achCheck(env, uid); }
     await addXp(env, uid, XP.post);
     await setTags(env, id, url.searchParams.get('title') || '', when);
     logIt(env, req, uid, 'post', id, url.searchParams.get('title') || '');
@@ -1992,6 +2141,7 @@ export async function socialPage(req, env, url) {
 // ---------------- owner panel: every account and every clip ----------------
 function sameKey(a, b) { const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b)); if (x.length !== y.length) return false; let r = 0; for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i]; return r === 0; }
 async function deleteUser(env, id) {
+  await phoneWipe(env, id).catch(() => {});
   await pcWipe(env, id).catch(() => {});
   const { results } = await env.DB.prepare('SELECT * FROM posts WHERE uid = ?').bind(id).all();
   for (const p of results || []) await deletePost(env, p);
@@ -2530,14 +2680,23 @@ async function admin(req, env, url) {
     return J({ ok: true });
   }
   if (p === 'settings') {
-    if (M === 'GET') return J(await sget(env));
+    if (M === 'GET') return J({ ...(await sget(env)), pushOn: pushOn(env), mailOn: mailOn(env), appleOn: appleOn(env) });
     if (M === 'POST') {
       const b = await req.json().catch(() => ({})); const patch = {};
       if (b.filter !== undefined) patch.filter = !!b.filter;
       if (b.perMinute !== undefined) patch.perMinute = Math.max(1, Math.min(60, Math.round(Number(b.perMinute) || 5)));
       if (b.announce !== undefined) patch.announce = b.announce && clean(b.announce.text, 400) ? { id: rnd(8), text: clean(b.announce.text, 400), kind: ['info', 'update', 'event', 'warn'].includes(b.announce.kind) ? b.announce.kind : 'info', link: /^https:\/\//.test(b.announce.link || '') ? clean(b.announce.link, 300) : '', created: now() } : null;
+      // the phone app: the oldest version that still works, the newest one, and where to get it (the owner only)
+      if (b.phone !== undefined && isOwner) { const f = b.phone || {}, v = (x) => (/^\d{1,3}(\.\d{1,3}){1,3}$/.test(String(x || '').trim()) ? String(x).trim() : ''), l = (x) => (/^https:\/\/[^\s"<>]{4,300}$/.test(String(x || '').trim()) ? String(x).trim() : ''); patch.phone = { min: v(f.min), latest: v(f.latest), android: l(f.android), ios: l(f.ios) }; }
       return J(await sput(env, patch));
     }
+  }
+  // a player who lost everything: the owner makes a one-time code for them (a day), after making sure who is asking
+  if ((m = /^users\/([A-Za-z0-9]+)\/reset$/.exec(p)) && M === 'POST') {
+    if (!isOwner) return no();
+    const u = await env.DB.prepare('SELECT id, handle FROM users WHERE id = ?').bind(m[1]).first(); if (!u || u.id === OWNER_ID) return J({ error: 'not found' }, 404);
+    await logIt(env, req, OWNER_ID, 'reset.code', u.id, '@' + u.handle);
+    return J({ code: await backMake(env, u.id, 'team', 864e5) });
   }
   if (p === 'canned' && M === 'GET') return J({ replies: await canned(env) });
   if (p === 'canned' && M === 'PUT') {

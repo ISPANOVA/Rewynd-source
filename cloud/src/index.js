@@ -1,4 +1,5 @@
 import { pcCleanup } from './pc.js';
+import { wellKnown, phoneCleanup } from './phone.js';
 import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive, subRecheck } from './social.js';
 // Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
@@ -156,7 +157,7 @@ export default {
   async fetch(req, env, ctx) { return secure(await handle(req, env, ctx), new URL(req.url)); },
   // mail to support@qumrh.com (Email Routing sends it to this worker): it becomes a ticket in the control panel
   async email(message, env, ctx) { try { await inboundEmail(message, env); } catch (e) { console.log('mail in failed', e && e.message); } },
-  async scheduled(_ev, env, ctx) { ctx.waitUntil((async () => { await subRecheck(env).catch(() => {}); await cleanup(env); await pcCleanup(env).catch(() => {}); })()); ctx.waitUntil(warmGames(env, 40).catch(() => {})); },
+  async scheduled(_ev, env, ctx) { ctx.waitUntil((async () => { await subRecheck(env).catch(() => {}); await cleanup(env); await pcCleanup(env).catch(() => {}); await phoneCleanup(env).catch(() => {}); })()); ctx.waitUntil(warmGames(env, 40).catch(() => {})); },
 };
 
 // ---- 1.4.2 search engines: one address per language (/ar, /en), what each page is about, a sitemap ----
@@ -236,6 +237,7 @@ async function handle(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': '*' } });
 
     try {
+      { const w = wellKnown(env, p); if (w) return w; }
       const sres = await social(req, env, url, ctx); if (sres) return sres;
       const spage = await socialPage(req, env, url); if (spage) return spage;
       // ---- public app API ----

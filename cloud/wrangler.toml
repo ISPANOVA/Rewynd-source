@@ -22,6 +22,8 @@ OAUTH_GOOGLE = "https://qumrh.com"
 OAUTH_DISCORD = "https://qumrh.com"
 OAUTH_ORIGIN = "https://qumrh.com"
 MAX_MB = "95"
+# fingerprints of the keys that sign the Android app (public): qumrh.com links open inside it. First the trial key, then the real one
+ANDROID_CERTS = ""
 STORAGE_CAP_GB = "9"
 # 1.3.9 Microsoft Store: the app, its package family and the two Qumrh Pro subscriptions (Store IDs from Partner Center)
 MS_STORE_ID = "9PMR8SSR3MMV"

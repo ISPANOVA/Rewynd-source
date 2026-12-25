@@ -2,6 +2,7 @@
 // The phone app asks the account to connect ("link"). From then on each PC signed in to the same account sends the LIST of its
 // clips (name, game, date, length, size) and a small picture of each. A video itself leaves the PC only when the phone opens it:
 // the phone leaves an "ask", the PC makes a light copy (720p), sends it, and it is deleted from here a day later.
+import { push } from './phone.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((x) => a[x % a.length]).join(''); };
@@ -18,6 +19,9 @@ export async function pcSchema(env) {
     'CREATE TABLE IF NOT EXISTS pc_link (uid TEXT PRIMARY KEY, since INTEGER, live INTEGER DEFAULT 0, k TEXT)',
     'CREATE TABLE IF NOT EXISTS pcs (uid TEXT, id TEXT, name TEXT, seen INTEGER, rev INTEGER, n INTEGER DEFAULT 0, list TEXT, PRIMARY KEY (uid, id))',
     "CREATE TABLE IF NOT EXISTS pc_asks (id TEXT PRIMARY KEY, uid TEXT, pc TEXT, clip TEXT, kind TEXT, state TEXT DEFAULT 'wait', pct INTEGER DEFAULT 0, err TEXT DEFAULT '', cloud TEXT DEFAULT '', size INTEGER DEFAULT 0, created INTEGER, at INTEGER)",
+    // the phone as a remote: what it asked the PC to do, and what the PC last said about itself
+    "CREATE TABLE IF NOT EXISTS pc_cmds (id TEXT PRIMARY KEY, uid TEXT, pc TEXT, act TEXT, sec INTEGER DEFAULT 0, state TEXT DEFAULT 'wait', err TEXT DEFAULT '', created INTEGER)",
+    'CREATE INDEX IF NOT EXISTS pc_cmds_u ON pc_cmds (uid, pc, created)', 'ALTER TABLE pcs ADD COLUMN st TEXT', 'ALTER TABLE pcs ADD COLUMN st_at INTEGER DEFAULT 0', 'ALTER TABLE pc_link ADD COLUMN hot INTEGER DEFAULT 0',
     'CREATE INDEX IF NOT EXISTS pc_asks_u ON pc_asks (uid, pc, state)', 'CREATE INDEX IF NOT EXISTS pc_asks_t ON pc_asks (at)',
   ]) await env.DB.prepare(q).run().catch(() => {});
 }
@@ -37,6 +41,7 @@ export async function pcWipe(env, uid) {
   for (const x of a || []) await dropAsk(env, x);
   const { results: p } = await env.DB.prepare('SELECT id FROM pcs WHERE uid = ?').bind(uid).all();
   for (const x of p || []) await dropPc(env, uid, x.id);
+  await env.DB.prepare('DELETE FROM pc_cmds WHERE uid = ?').bind(uid).run();
   await env.DB.prepare('DELETE FROM pc_link WHERE uid = ?').bind(uid).run(); KEYS.delete(uid);
 }
 /** Every few hours: videos older than a day go, and PCs not seen for 90 days. */
@@ -45,6 +50,7 @@ export async function pcCleanup(env) {
   for (const a of results || []) await dropAsk(env, a);
   const { results: old } = await env.DB.prepare('SELECT uid, id FROM pcs WHERE seen < ? LIMIT 20').bind(now() - 90 * 864e5).all();
   for (const p of old || []) await dropPc(env, p.uid, p.id);
+  await env.DB.prepare('DELETE FROM pc_cmds WHERE created < ?').bind(now() - 3600e3).run().catch(() => {});
 }
 
 // ---------------- the small pictures and the sent videos ----------------
@@ -73,17 +79,30 @@ export async function pcMedia(env, req, key) {
 }
 
 // ---------------- what the PC hears with its regular check ----------------
-export async function pcPing(env, uid, pc) {
+const HOT = 15e3;   // the remote is open on the phone: the PC looks every second and a half
+const CMD_OLD = 25e3; // an order the PC did not hear in time is not carried out later by surprise
+/** What the PC says about itself (only the known fields, as short values). */
+function pcState(s) {
+  let o; try { o = JSON.parse(String(s || '').slice(0, 1200)); } catch { return ''; } if (!o || typeof o !== 'object') return '';
+  return JSON.stringify({ on: o.on ? 1 : 0, rec: num(o.rec), save: o.save ? 1 : 0, buf: num(o.buf, 36000), len: (Array.isArray(o.len) ? o.len : []).map((x) => num(x, 3600)).filter(Boolean).slice(0, 6), game: txt(o.game, 60), v: txt(o.v, 16) });
+}
+export async function pcPing(env, uid, pc, say) {
   if (!/^[A-Za-z0-9]{8,32}$/.test(pc || '')) return undefined;
-  const l = await env.DB.prepare('SELECT since, live FROM pc_link WHERE uid = ?').bind(uid).first().catch(() => null);
+  const l = await env.DB.prepare('SELECT since, live, hot FROM pc_link WHERE uid = ?').bind(uid).first().catch(() => null);
   if (!l) return { on: false };
-  const p = await env.DB.prepare('SELECT seen, rev FROM pcs WHERE uid = ? AND id = ?').bind(uid, pc).first();
+  const p = await env.DB.prepare('SELECT seen, rev, st, st_at FROM pcs WHERE uid = ? AND id = ?').bind(uid, pc).first();
+  const hot = now() - Number(l.hot || 0) < HOT;
+  if (p && say && hot) { const s = pcState(say); if (s && (s !== p.st || now() - Number(p.st_at || 0) > 8e3)) await env.DB.prepare('UPDATE pcs SET st = ?, st_at = ?, seen = ? WHERE uid = ? AND id = ?').bind(s, now(), now(), uid, pc).run(); }
   const live = now() - Number(l.live || 0) < LIVE;
   // "seen" is written every 5 minutes, or every ~20 s while the phone is looking
   if (p && now() - Number(p.seen || 0) > (live ? 20e3 : 300e3)) await env.DB.prepare('UPDATE pcs SET seen = ? WHERE uid = ? AND id = ?').bind(now(), uid, pc).run();
   let asks = [];
   if (live) asks = (await env.DB.prepare("SELECT id, clip, kind FROM pc_asks WHERE uid = ? AND pc = ? AND state = 'wait' ORDER BY created LIMIT 3").bind(uid, pc).all()).results || [];
-  return { on: true, since: l.since, live, rev: p ? p.rev : 0, asks };
+  let cmds = [];
+  if (hot) {
+    cmds = ((await env.DB.prepare("UPDATE pc_cmds SET state = 'sent' WHERE uid = ? AND pc = ? AND state = 'wait' AND created > ? RETURNING id, act, sec, created").bind(uid, pc, now() - CMD_OLD).all()).results || []).sort((a, b) => a.created - b.created).map((c) => ({ id: c.id, act: c.act, sec: c.sec, ago: Math.max(0, now() - c.created) }));
+  }
+  return { on: true, since: l.since, live: live || hot, hot, rev: p ? p.rev : 0, asks, cmds };
 }
 
 export async function pcApi(req, env, url, uid, p, M) {
@@ -107,6 +126,28 @@ export async function pcApi(req, env, url, uid, p, M) {
     return J({ on: true });
   }
   if (p === '/api/s/pc/link' && M === 'DELETE') { await pcWipe(env, uid); return J({ on: false }); }
+  // ---- the phone as a remote ----
+  if (p === '/api/s/pc/remote' && M === 'GET') {
+    const l = await env.DB.prepare('SELECT hot FROM pc_link WHERE uid = ?').bind(uid).first(); if (!l) return J({ on: false });
+    const t = now(), pc = String(url.searchParams.get('pc') || '');
+    if (t - Number(l.hot || 0) > 5e3) await env.DB.prepare('UPDATE pc_link SET hot = ?, live = ? WHERE uid = ?').bind(t, t, uid).run();
+    const r = await env.DB.prepare('SELECT id, name, st, st_at, seen FROM pcs WHERE uid = ? AND (id = ? OR ? = \'\') ORDER BY seen DESC LIMIT 1').bind(uid, pc, pc).first(); if (!r) return J({ error: 'not found' }, 404);
+    let st = null; try { st = JSON.parse(r.st || ''); } catch {}
+    const c = url.searchParams.get('cmd') ? await env.DB.prepare('SELECT id, act, state, err, created FROM pc_cmds WHERE id = ? AND uid = ?').bind(url.searchParams.get('cmd'), uid).first() : null;
+    return J({ on: true, id: r.id, name: r.name, online: t - Number(r.st_at || 0) < 14e3, seen: r.seen, now: t, st, cmd: c ? { id: c.id, state: c.state === 'done' || c.state === 'fail' ? c.state : t - c.created > CMD_OLD ? 'late' : 'wait', err: c.err } : null });
+  }
+  if (p === '/api/s/pc/cmd' && M === 'POST') {
+    const b = await req.json().catch(() => ({})), pc = String(b.pc || ''), act = ['save', 'shot', 'rec', 'stop', 'on', 'off'].includes(b.act) ? b.act : ''; if (!act) return J({ error: 'bad' }, 400);
+    if (!(await env.DB.prepare('SELECT 1 x FROM pcs WHERE uid = ? AND id = ?').bind(uid, pc).first())) return J({ error: 'not found' }, 404);
+    const n = await env.DB.prepare('SELECT COUNT(*) n FROM pc_cmds WHERE uid = ? AND created > ?').bind(uid, now() - 60e3).first(); if (n && n.n >= 20) return J({ error: 'slow down' }, 429);
+    const id = rnd(16);
+    await env.DB.batch([env.DB.prepare('INSERT INTO pc_cmds (id, uid, pc, act, sec, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, uid, pc, act, Math.max(0, Math.min(3600, num(b.sec, 3600))), now()), env.DB.prepare('UPDATE pc_link SET hot = ?, live = ? WHERE uid = ?').bind(now(), now(), uid)]);
+    return J({ id });
+  }
+  if ((m = /^\/api\/s\/pc\/cmd\/([A-Za-z0-9]{16})$/.exec(p)) && M === 'POST') { // the PC: done, or why not
+    const b = await req.json().catch(() => ({}));
+    await env.DB.prepare("UPDATE pc_cmds SET state = ?, err = ? WHERE id = ? AND uid = ? AND state = 'sent'").bind(b.ok ? 'done' : 'fail', txt(b.err, 40), m[1], uid).run(); return J({ ok: true });
+  }
   if (p === '/api/s/pc/ask' && M === 'POST') {
     const b = await req.json().catch(() => ({})), pc = String(b.pc || ''), clip = String(b.clip || ''), kind = b.kind === 'cloud' ? 'cloud' : 'view';
     const r = await env.DB.prepare('SELECT list, seen FROM pcs WHERE uid = ? AND id = ?').bind(uid, pc).first(); if (!r) return J({ error: 'not found' }, 404);
@@ -147,11 +188,21 @@ export async function pcApi(req, env, url, uid, p, M) {
     });
     const n = await env.DB.prepare('SELECT COUNT(*) n FROM pcs WHERE uid = ? AND id != ?').bind(uid, m[1]).first(); if (n && n.n >= 6) return J({ error: 'too many' }, 429);
     const rev = now();
+    const was = await env.DB.prepare('SELECT list, rev FROM pcs WHERE uid = ? AND id = ?').bind(uid, m[1]).first();
     await env.DB.prepare('INSERT INTO pcs (uid, id, name, seen, rev, n, list) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uid, id) DO UPDATE SET name = excluded.name, seen = excluded.seen, rev = excluded.rev, n = excluded.n, list = excluded.list')
       .bind(uid, m[1], txt(b.name, 40) || 'PC', rev, rev, clips.length, JSON.stringify(clips)).run();
     // pictures of clips that are gone from the PC
     const gone = (Array.isArray(b.gone) ? b.gone : []).filter((k) => /^[a-f0-9]{16}$/.test(k) && !seen.has(k)).slice(0, 500).map((k) => `pc/${uid}/t/${m[1]}/${k}.jpg`);
     if (gone.length && env.CLIPS) await env.CLIPS.delete(gone).catch(() => {});
+    // a clip saved just now: the phone hears it at once
+    if (was) {
+      let had = new Set(); try { had = new Set(JSON.parse(was.list).map((c) => c.k)); } catch {}
+      const nw = clips.filter((c) => !had.has(c.k) && !c.i && rev - Number(c.c || 0) < 10 * 60e3).sort((a, b) => b.c - a.c);
+      if (nw.length && had.size + nw.length <= clips.length + 50) {
+        const c = nw[0], g = c.g || c.t, more = nw.length > 1;
+        await push(env, uid, 'pc', { ar: ['وصل مقطعك 🎬', more ? `${nw.length} مقاطع جديدة من الكمبيوتر` : g ? `مقطع جديد من ${g}` : 'مقطع جديد من الكمبيوتر'], en: ['Your clip is here 🎬', more ? `${nw.length} new clips from your PC` : g ? `A new clip from ${g}` : 'A new clip from your PC'], tag: 'pc', data: { kind: 'clip', pc: m[1], clip: c.k } }).catch(() => {});
+      }
+    }
     return J({ ok: true, rev });
   }
   if ((m = /^\/api\/s\/pc\/([A-Za-z0-9]{8,32})$/.exec(p)) && M === 'DELETE') { await dropPc(env, uid, m[1]); return J({ ok: true }); }
