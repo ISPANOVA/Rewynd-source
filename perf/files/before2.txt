@@ -1,0 +1,10 @@
+--------- beginning of main
+12-25 10:52:21.222  7264  7299 I flutter : The Dart VM service is listening on http://127.0.0.1:36043/kfPfgVcjXQs=/
+12-25 10:52:21.264  7264  7293 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-25 10:52:21.647  7264  7264 I flutter : 00:00 +0: scrolling
+12-25 10:52:22.108  7264  7309 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-25 10:52:22.258  7264  7264 I flutter : 00:00 +0: scrolling
+12-25 10:53:02.319  7264  7264 I flutter : RESULT home list: 83 frames | work: middle 6.9 ms, 90% 59.4, 99% 177.9, worst 177.9, over 16 ms 21, over 32 ms 15 | drawing: middle 286.6 ms, 90% 512.8, 99% 1893.1, worst 1893.1, over 16 ms 83, over 32 ms 83
+12-25 10:54:10.198  7264  7264 I flutter : RESULT full screen clips: 46 frames | work: middle 38.0 ms, 90% 265.3, 99% 837.1, worst 837.1, over 16 ms 28, over 32 ms 25 | drawing: middle 1081.9 ms, 90% 2377.9, 99% 3315.3, worst 3315.3, over 16 ms 46, over 32 ms 46
+12-25 10:54:10.534  7264  7264 I flutter : 01:48 +1: (tearDownAll)
+12-25 10:54:11.710  7264  7264 I flutter : 01:49 +2: All tests passed!
