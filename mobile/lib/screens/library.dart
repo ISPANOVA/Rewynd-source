@@ -39,13 +39,16 @@ class LibraryScreenState extends State<LibraryScreen> with AutomaticKeepAliveCli
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return SafeArea(bottom: false, child: MyClips(head: Text(L('مكتبتي', 'My library'), style: ts(22, w: 800)), onPick: (c) => openClip(c)));
+    return SafeArea(bottom: false, child: MyClips(many: true, head: Text(L('مكتبتي', 'My library'), style: ts(22, w: 800)), onPick: (c) => openClip(c)));
   }
 }
 
 /// The grid of my own clips, by day, with the PC it comes from on top. Used by the library and by "New clip".
 class MyClips extends StatefulWidget {
-  const MyClips({super.key, required this.onPick, this.head, this.top});
+  const MyClips({super.key, required this.onPick, this.head, this.top, this.many = false});
+
+  /// Whether several clips can be picked here, to save or delete them together.
+  final bool many;
   final void Function(MyClip) onPick;
   final Widget? head;
   final Widget? top;
@@ -94,11 +97,6 @@ class _MyClipsState extends State<MyClips> {
     return _q.isEmpty ? l : [for (final c in l) if (c.title.toLowerCase().contains(_q) || c.game.toLowerCase().contains(_q)) c];
   }
 
-  String _day(int t) {
-    final d = DateTime.fromMillisecondsSinceEpoch(t), n = DateTime.now(), a = DateTime(n.year, n.month, n.day).difference(DateTime(d.year, d.month, d.day)).inDays;
-    return a <= 0 ? L('اليوم', 'Today') : a == 1 ? L('أمس', 'Yesterday') : day(t, year: d.year != n.year);
-  }
-
   /// Rows of the list (a day, or a line of clips) are worked out once per change, not on every frame.
   void _build(int cols) {
     final key = Object.hash(_f, _q, cols, mine.pcClips, mine.cloudClips, mine.phoneClips, app.lang);
@@ -109,7 +107,7 @@ class _MyClipsState extends State<MyClips> {
     var last = '';
     List<MyClip>? line;
     for (final c in l) {
-      final d = _day(c.at);
+      final d = dayWord(c.at);
       if (d != last) {
         last = d;
         rows.add(d);
@@ -133,8 +131,11 @@ class _MyClipsState extends State<MyClips> {
         }
         final gs = games.entries.toList()..sort((a, b) => b.value - a.value);
         final any = mine.pcClips.isNotEmpty || mine.cloudClips.isNotEmpty || mine.phoneClips.isNotEmpty || drafts.list.isNotEmpty;
+        final pick = widget.many ? mine.picked : null;
         return Column(children: [
-          if (widget.head != null)
+          if (pick != null)
+            _pickHead(pick)
+          else if (widget.head != null)
             Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 6, 4),
                 child: SizedBox(
@@ -152,9 +153,10 @@ class _MyClipsState extends State<MyClips> {
                               _find = !_find;
                               _q = '';
                             })),
+                      if (widget.many && _f != 'draft' && _rows.isNotEmpty) RoundBtn(Icons.checklist_rounded, size: 46, tip: L('تحديد مقاطع', 'Select clips'), onTap: () => mine.pickMode(true)),
                     ]))),
           ?widget.top,
-          if (app.signedIn && mine.linked) _device(),
+          if (app.signedIn && mine.linked && pick == null) _device(),
           if (any)
             Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 2),
@@ -162,7 +164,7 @@ class _MyClipsState extends State<MyClips> {
                   ('all', L('الكل', 'All')),
                   if (mine.pcClips.any((c) => c.fav)) ('fav', L('المفضلة', 'Favourites')),
                   if (mine.cloudClips.isNotEmpty || (app.me?.proOn ?? false)) ('cloud', L('السحابة', 'Cloud')),
-                  if (drafts.list.isNotEmpty) ('draft', L('المسودات ${drafts.list.length}', 'Drafts ${drafts.list.length}')),
+                  if (drafts.list.isNotEmpty && pick == null) ('draft', L('المسودات ${drafts.list.length}', 'Drafts ${drafts.list.length}')),
                   if (mine.phoneClips.isNotEmpty) ('phone', L('على الهاتف', 'On this phone')),
                   for (final g in gs.take(12)) ('g:${g.key}', iso(g.key)),
                 ])),
@@ -201,13 +203,62 @@ class _MyClipsState extends State<MyClips> {
                                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     for (var k = 0; k < _cols; k++) ...[
                                       if (k > 0) const SizedBox(width: 10),
-                                      Expanded(child: k < l.length ? ClipTile(l[k], onTap: () => widget.onPick(l[k])) : const SizedBox.shrink()),
+                                      Expanded(
+                                          child: k < l.length
+                                              ? ClipTile(l[k],
+                                                  picked: pick?.contains(l[k].key),
+                                                  onTap: () => pick != null ? mine.pickClip(l[k]) : widget.onPick(l[k]),
+                                                  onHold: !widget.many
+                                                      ? null
+                                                      : () {
+                                                          app.bump();
+                                                          pick != null ? mine.pickClip(l[k]) : mine.pickMode(true, l[k]);
+                                                        })
+                                              : const SizedBox.shrink()),
                                     ]
                                   ]));
                             })),
                   ]))),
+          if (pick != null) _pickBar([for (final c in mine.all) if (pick.contains(c.key)) c]),
         ]);
       });
+
+  Widget _pickHead(Set<String> p) {
+    final shown = {for (final r in _rows) if (r is List<MyClip>) for (final c in r) c.key}, all = shown.isNotEmpty && p.containsAll(shown);
+    return Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(6, 8, 10, 4),
+        child: SizedBox(
+            height: 48,
+            child: Row(children: [
+              RoundBtn(Icons.close_rounded, size: 46, tip: L('إلغاء التحديد', 'Stop selecting'), onTap: () => mine.pickMode(false)),
+              const SizedBox(width: 4),
+              Expanded(child: Text(p.isEmpty ? L('اختر المقاطع', 'Pick clips') : clipsN(p.length), style: ts(18, w: 700))),
+              Btn(all ? L('إلغاء الكل', 'Clear all') : L('تحديد الكل', 'Select all'), small: true, kind: 1, onTap: () {
+                all ? p.removeAll(shown) : p.addAll(shown);
+                setState(() {});
+              }),
+            ])));
+  }
+
+  Widget _pickBar(List<MyClip> l) {
+    final one = l.length == 1 && l.first.from != From.cloud;
+    Widget b(IconData i, String t, VoidCallback? f, {Color c = C.text}) => Expanded(
+        child: Semantics(
+            button: true,
+            enabled: f != null,
+            child: Tap(
+                onTap: f,
+                child: Opacity(
+                    opacity: f == null ? .35 : 1,
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 24, color: c), const SizedBox(height: 4), Text(t, maxLines: 1, style: ts(12, w: 600, c: c))]))))));
+    return Container(
+        decoration: const BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
+        child: Row(children: [
+          b(Icons.download_rounded, L('حفظ في الهاتف', 'Save'), l.any((c) => c.from != From.phone || !kIsWeb) ? () => saveMany(l) : null),
+          b(Icons.edit_rounded, L('تغيير الاسم', 'Rename'), one ? () => renameClip(l.first) : null),
+          b(Icons.delete_outline_rounded, L('حذف', 'Delete'), l.isEmpty ? null : () => deleteClips(l), c: C.bad),
+        ]));
+  }
 
   Widget _device() {
     final p = mine.current;
@@ -236,7 +287,7 @@ class _MyClipsState extends State<MyClips> {
                       ])),
                       const Icon(Icons.expand_more_rounded, color: C.mute, size: 22),
                       const SizedBox(width: 8),
-                      Btn(L('تحكم', 'Remote'), small: true, icon: Icons.settings_remote_rounded, onTap: () => push<void>(const RemoteScreen())),
+                      if (widget.many) Btn(L('تحكم', 'Remote'), small: true, icon: Icons.settings_remote_rounded, onTap: () => push<void>(const RemoteScreen())),
                     ])))));
   }
 
@@ -363,17 +414,23 @@ class _Waiting extends StatelessWidget {
 }
 
 class ClipTile extends StatelessWidget {
-  const ClipTile(this.c, {super.key, required this.onTap});
+  const ClipTile(this.c, {super.key, required this.onTap, this.onHold, this.picked});
   final MyClip c;
   final VoidCallback onTap;
+  final VoidCallback? onHold;
+
+  /// null: not picking; otherwise whether this one is picked.
+  final bool? picked;
   @override
   Widget build(BuildContext context) {
     const none = ColoredBox(color: C.card2, child: Center(child: Icon(Icons.movie_rounded, color: C.mute)));
     return Semantics(
         button: true,
+        selected: picked,
         child: Tap(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
+            onLongPress: onHold,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AspectRatio(
                   aspectRatio: 16 / 9.4,
@@ -390,14 +447,138 @@ class ClipTile extends StatelessWidget {
                               if (c.fav) _mark(Icons.star_rounded, L('مفضل', 'Favourite'), C.a),
                             ])),
                         if (c.dur > 0) PositionedDirectional(bottom: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(6)), child: Text(clock(c.dur), style: ts(11.5, w: 600, c: Colors.white, h: 1.15)))),
+                        if (picked != null) ...[
+                          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: picked! ? const Color(0x40000000) : null, borderRadius: BorderRadius.circular(12), border: picked! ? Border.all(color: C.a, width: 3) : null))),
+                          PositionedDirectional(
+                              top: 7,
+                              end: 7,
+                              child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: picked! ? C.a : const Color(0x99000000), border: Border.all(color: picked! ? C.a : Colors.white, width: 2)),
+                                  child: picked! ? const Icon(Icons.check_rounded, size: 18, color: C.onA) : null)),
+                        ],
                       ]))),
               const SizedBox(height: 7),
-              Text(c.name.isEmpty ? L('مقطع', 'Clip') : iso(c.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
+              Text(c.name.isEmpty ? L('مقطع', 'Clip') : iso(tidy(c.name)), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
               Text(c.title.isNotEmpty && c.game.isNotEmpty ? '${iso(c.game)} · ${hm(c.at)}' : hm(c.at), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: C.mute)),
             ])));
   }
 
   Widget _mark(IconData i, String t, [Color col = Colors.white]) => Container(margin: const EdgeInsetsDirectional.only(end: 4), padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .66), borderRadius: BorderRadius.circular(6)), child: Icon(i, size: 13, color: col, semanticLabel: t));
+}
+
+// ---------------- several clips at once, and their names ----------------
+Future<bool> _pcHere() async {
+  if (mine.online) return true;
+  await mine.load(cloudToo: false);
+  if (mine.online) return true;
+  toast(L('كمبيوترك غير متصل. شغّله وافتح Qumrh عليه أولًا.', 'Your PC is offline. Turn it on and open Qumrh there first.'), bad: true);
+  return false;
+}
+
+/// Answers the new name, or null when nothing was changed.
+Future<String?> renameClip(MyClip c) async {
+  if (c.from == From.pc && !await _pcHere()) return null;
+  final n = await askText(L('اسم المقطع', 'Clip name'), initial: c.title, hint: c.game, max: 100, sub: c.from == From.pc ? L('يتغير اسم الملف على الكمبيوتر أيضًا.', 'The file on your PC gets this name too.') : null);
+  if (n == null || n == c.title) return null;
+  final ok = c.from == From.phone
+      ? await attempt(() => mine.renameHere(c, n), ok: L('تغيّر الاسم', 'Renamed'))
+      : await withProgress<bool>(L('جاري تغيير الاسم…', 'Renaming…'), (_, _) async {
+            await mine.pcOrder('ren', [c], name: n);
+            return true;
+          }) ??
+          false;
+  if (!ok) return null;
+  if (c.from == From.pc) toast(L('تغيّر الاسم', 'Renamed'));
+  mine.pickMode(false);
+  return n;
+}
+
+Future<bool> deleteClips(List<MyClip> l) async {
+  final pc = [for (final c in l) if (c.from == From.pc) c], cl = [for (final c in l) if (c.from == From.cloud) c], ph = [for (final c in l) if (c.from == From.phone) c];
+  final kept = pc.any((c) => c.cloud.isNotEmpty);
+  final sub = [
+    if (pc.isNotEmpty) L('مقاطع الكمبيوتر تنتقل إلى سلة المحذوفات على «${iso(mine.current?['name'] ?? '')}»، وتستطيع استعادتها من هناك.', 'PC clips move to the Recycle Bin on “${mine.current?['name'] ?? ''}”; you can bring them back from there.'),
+    if (kept) L('ما حفظته منها في السحابة يبقى فيها.', 'Copies you kept in your cloud stay there.'),
+    if (cl.isNotEmpty) L('مقاطع السحابة تُحذف نهائيًا ويتوقف رابطها.', 'Cloud clips are deleted for good and their links stop working.'),
+    if (ph.isNotEmpty) L('مقاطع الهاتف تُحذف من التطبيق نهائيًا.', 'Clips on this phone are deleted from the app for good.'),
+  ].join('\n');
+  if (!await ask(l.length == 1 ? L('حذف هذا المقطع؟', 'Delete this clip?') : L('حذف ${arN(l.length, 'مقطع', 'مقطعين', 'مقاطع', 'مقطعًا')}؟', 'Delete ${clipsN(l.length)}?'), sub: sub, yes: L('حذف', 'Delete'), danger: true)) return false;
+  if (pc.isNotEmpty && !await _pcHere()) return false;
+  final done = await withProgress<bool>(L('جاري الحذف…', 'Deleting…'), (on, stop) async {
+    var n = 0;
+    void step(int k) => on((n += k) / l.length);
+    for (final c in ph) {
+      await mine.removeHere(c);
+      step(1);
+    }
+    for (final c in cl) {
+      if (stop.isCancelled) break;
+      await Api.del('/api/s/cloud/${c.id}');
+      step(1);
+    }
+    for (var i = 0; i < pc.length && !stop.isCancelled; i += 100) {
+      final part = pc.sublist(i, (i + 100).clamp(0, pc.length));
+      await mine.pcOrder('del', part);
+      step(part.length);
+    }
+    return true;
+  });
+  await mine.load();
+  if (done != true) return false;
+  mine.pickMode(false);
+  toast(l.length == 1 ? L('حُذف المقطع', 'Clip deleted') : L('حُذفت المقاطع', 'Clips deleted'));
+  return true;
+}
+
+/// Each clip in turn: from the PC (a light copy), the cloud, or this phone, into the Qumrh album.
+Future<void> saveMany(List<MyClip> l) async {
+  if (l.isEmpty || !await galleryOk()) return;
+  J? inCloud(MyClip c) => c.from == From.cloud ? c.raw : _inCloud(c);
+  if (l.any((c) => c.from == From.pc && inCloud(c) == null) && !await _pcHere()) return;
+  final say = ValueNotifier(''), bad = <MyClip>[];
+  Object? why;
+  final n = await withProgress<int>(L('جاري الحفظ في الهاتف…', 'Saving to the phone…'), say: say, (on, stop) async {
+    var ok = 0;
+    for (final (i, c) in l.indexed) {
+      if (stop.isCancelled) break;
+      if (l.length > 1) say.value = L('المقطع ${i + 1} من ${l.length}', 'Clip ${i + 1} of ${l.length}');
+      void part(double v) => on((i + v) / l.length);
+      part(.02);
+      String? tmp;
+      try {
+        var f = '';
+        if (c.from == From.phone) {
+          f = mine.fileOf(c);
+        } else {
+          final x = inCloud(c), url = x != null ? '${x['file']}' : await _askPc(c, 'view', (v) => part(v * .6), stop);
+          f = tmp = await tmpFile('qumrh-many-$i.mp4');
+          await Api.download(url, f, onProgress: (v) => part(x != null ? v : .6 + v * .4), cancel: stop);
+        }
+        if (await putInGallery(f)) {
+          ok++;
+        } else {
+          break; // no room or no permission: the rest would end the same way
+        }
+      } catch (e) {
+        if (stop.isCancelled) break;
+        bad.add(c);
+        why = e;
+      } finally {
+        if (tmp != null) unawaited(File(tmp).delete().then((_) {}, onError: (_) {}));
+      }
+    }
+    return ok;
+  });
+  if ((n ?? 0) > 0) toast(n == l.length ? L('حُفظ في ألبوم Qumrh', 'Saved to the Qumrh album') : L('حُفظ ${clipsN(n!)} من ${l.length}', 'Saved $n of ${l.length}'));
+  if (bad.isEmpty) {
+    if (n == l.length) mine.pickMode(false);
+  } else {
+    // what did not arrive stays picked, so it can be tried again
+    mine.pickOnly(bad);
+    if ((n ?? 0) == 0) toast(friendly(why!), bad: true);
+  }
 }
 
 // ---------------- what happens when a clip is picked ----------------
@@ -410,29 +591,32 @@ Future<String?> fromPc(MyClip c, {String kind = 'view'}) async {
       return null;
     }
   }
-  return withProgress<String>(kind == 'cloud' ? L('الكمبيوتر يرفع المقطع إلى سحابتك…', 'Your PC is sending the clip to your cloud…') : L('جاري إحضار المقطع من الكمبيوتر…', 'Getting the clip from your PC…'), (on, CancelToken stop) async {
-    var a = await Api.post('/api/s/pc/ask', {'pc': mine.pc, 'clip': c.id, 'kind': kind});
-    final id = '${a['id']}', end = DateTime.now().add(Duration(minutes: kind == 'cloud' ? 60 : 12));
-    var quiet = DateTime.now();
-    var last = '';
-    while (true) {
-      if ('${a['state']}' == 'done') return kind == 'cloud' ? '${a['cloud']}' : '${a['url']}';
-      if ('${a['state']}' == 'fail') throw ApiError('pc ${a['err']}', 400);
-      if (stop.isCancelled) {
-        unawaited(Api.del('/api/s/pc/ask/$id').then((_) {}, onError: (_) {}));
-        throw ApiError('cancelled', -1);
-      }
-      final now = '${a['state']}${a['pct']}';
-      if (now != last) {
-        last = now;
-        quiet = DateTime.now();
-      }
-      if (DateTime.now().difference(quiet).inSeconds > (a['state'] == 'wait' ? 50 : 150) || DateTime.now().isAfter(end)) throw ApiError('pc quiet', 408);
-      on(((a['pct'] as num?) ?? 0) / 100);
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      a = await Api.get('/api/s/pc/ask/$id');
+  return withProgress<String>(kind == 'cloud' ? L('الكمبيوتر يرفع المقطع إلى سحابتك…', 'Your PC is sending the clip to your cloud…') : L('جاري إحضار المقطع من الكمبيوتر…', 'Getting the clip from your PC…'), (on, stop) => _askPc(c, kind, on, stop), sub: L('يصل خلال لحظات', 'It takes a moment'));
+}
+
+/// The asking itself, without a window.
+Future<String> _askPc(MyClip c, String kind, void Function(double) on, CancelToken stop) async {
+  var a = await Api.post('/api/s/pc/ask', {'pc': mine.pc, 'clip': c.id, 'kind': kind});
+  final id = '${a['id']}', end = DateTime.now().add(Duration(minutes: kind == 'cloud' ? 60 : 12));
+  var quiet = DateTime.now();
+  var last = '';
+  while (true) {
+    if ('${a['state']}' == 'done') return kind == 'cloud' ? '${a['cloud']}' : '${a['url']}';
+    if ('${a['state']}' == 'fail') throw ApiError('pc ${a['err']}', 400);
+    if (stop.isCancelled) {
+      unawaited(Api.del('/api/s/pc/ask/$id').then((_) {}, onError: (_) {}));
+      throw ApiError('cancelled', -1);
     }
-  }, sub: L('يصل خلال لحظات', 'It takes a moment'));
+    final now = '${a['state']}${a['pct']}';
+    if (now != last) {
+      last = now;
+      quiet = DateTime.now();
+    }
+    if (DateTime.now().difference(quiet).inSeconds > (a['state'] == 'wait' ? 50 : 150) || DateTime.now().isAfter(end)) throw ApiError('pc quiet', 408);
+    on(((a['pct'] as num?) ?? 0) / 100);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    a = await Api.get('/api/s/pc/ask/$id');
+  }
 }
 
 J? _inCloud(MyClip c) => c.cloud.isEmpty ? null : mine.cloudClips.where((x) => x.id == c.cloud).firstOrNull?.raw;
@@ -449,11 +633,7 @@ Future<void> openClip(MyClip c) async {
         if (await putInGallery(f)) toast(L('حُفظ في ألبوم Qumrh', 'Saved to the Qumrh album'));
       }),
       Act(Icons.ios_share_rounded, L('إرسال إلى تطبيق آخر', 'Send to another app'), () => shareFile(f)),
-      Act(Icons.delete_outline_rounded, L('حذف', 'Delete'), () async {
-        if (!await ask(L('حذف هذا الفيديو من التطبيق؟', 'Delete this video from the app?'), yes: L('حذف', 'Delete'), danger: true)) return;
-        await mine.removeHere(c);
-        navKey.currentState!.pop();
-      }, danger: true),
+      ..._own(c),
     ]));
     return;
   }
@@ -497,8 +677,19 @@ Future<void> openClip(MyClip c) async {
         await mine.load();
       }
     }, sub: L('يبقى متاحًا حتى والكمبيوتر مغلق', 'Stays available while the PC is off')),
+    ..._own(c),
   ]));
 }
+
+/// Renaming and deleting, on the page of one clip.
+List<Act> _own(MyClip c) => [
+      Act(Icons.edit_rounded, L('تغيير الاسم', 'Rename'), () async {
+        if (await renameClip(c) != null) navKey.currentState!.pop();
+      }),
+      Act(Icons.delete_outline_rounded, L('حذف', 'Delete'), () async {
+        if (await deleteClips([c])) navKey.currentState!.pop();
+      }, danger: true, sub: c.from == From.pc ? L('ينتقل إلى سلة المحذوفات على الكمبيوتر', 'Moves to the Recycle Bin on the PC') : null),
+    ];
 
 /// Straight to "post": the clip arrives if it has to, then only its words are left. Longer ones are trimmed first.
 Future<void> postClip(MyClip c, {String url = '', Post? replyTo}) async {

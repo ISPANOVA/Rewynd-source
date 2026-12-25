@@ -88,7 +88,8 @@ class FeedPlay extends ChangeNotifier {
       if (!e.value.mounted) continue;
       final r = e.value.findRenderObject();
       if (r is! RenderBox || !r.attached || !r.hasSize) continue;
-      final h = MediaQuery.sizeOf(e.value).height, y = r.localToGlobal(Offset.zero).dy, mid = y + r.size.height / 2;
+      final win = MediaQuery.sizeOf(e.value), at = r.localToGlobal(Offset.zero), h = win.height, y = at.dy, mid = y + r.size.height / 2;
+      if ((at.dx + r.size.width / 2 - win.width / 2).abs() > win.width / 2) continue; // on the tab beside this one
       if (y < -r.size.height * .35 || y + r.size.height * .6 > h) continue;
       final d = (mid - h * .42).abs();
       if (d < dist) {

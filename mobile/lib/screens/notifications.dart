@@ -106,13 +106,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     await reload();
                   }),
                 if (l.isEmpty) Empty(icon: Icons.notifications_none_rounded, title: L('لا توجد إشعارات بعد', 'No notifications yet')),
-                for (final n in l) _row(n),
+                for (final (i, n) in l.indexed) ...[
+                  // the new ones first, under their own word; nothing is painted over
+                  if (i == 0 && !n.seen) Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), child: Text(L('جديدة', 'New'), style: ts(15, w: 700))),
+                  if (i > 0 && n.seen && !l[i - 1].seen) Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 4), child: Text(L('سابقة', 'Earlier'), style: ts(15, w: 700))),
+                  _row(n),
+                ],
               ]))));
 
   Widget _row(Note n) {
     final own = _own(n);
     return Material(
-        color: n.seen ? Colors.transparent : C.a.withValues(alpha: .07),
+        type: MaterialType.transparency,
         child: PressInk(
             onTap: () => _open(n),
             child: Padding(
@@ -136,6 +141,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     if (n.waiting || _answered[n.id] != null) Padding(padding: const EdgeInsets.only(top: 8), child: _answered[n.id] != null ? Text(_answered[n.id]!, style: ts(13, w: 600, c: C.text2)) : RequestButtons(n.user.id, (yes) => setState(() => _answered[n.id] = yes ? L('أصبح يتابعك', 'Now follows you') : L('رُفض الطلب', 'Request declined')))),
                   ])),
                   if (n.thumb.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: ClipRRect(borderRadius: BorderRadius.circular(9), child: Pic(n.thumb, width: 66, height: 42, cacheW: 200))),
+                  if (!n.seen) Container(width: 8, height: 8, margin: const EdgeInsetsDirectional.only(start: 10, top: 8), decoration: const BoxDecoration(color: C.a, shape: BoxShape.circle)),
                 ]))));
   }
 }

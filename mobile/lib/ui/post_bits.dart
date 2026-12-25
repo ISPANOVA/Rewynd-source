@@ -280,7 +280,7 @@ class TallTile extends StatelessWidget {
                     end: 10,
                     bottom: 10,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(p.title.isEmpty ? iso(p.game) : p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(big ? 15 : 12.5, w: 700, c: Colors.white, h: 1.3)),
+                      Text(p.title.isEmpty ? iso(p.game) : tidy(p.title), maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(big ? 15 : 12.5, w: 700, c: Colors.white, h: 1.3)),
                       const SizedBox(height: 5),
                       Row(children: [Avatar(p.user, size: 18, frame: ''), const SizedBox(width: 6), Expanded(child: Text(iso(p.user.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: Colors.white70)))]),
                     ])),
@@ -404,12 +404,12 @@ class PostThumb extends StatelessWidget {
                         PositionedDirectional(top: 7, end: 7, child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4), decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)), child: Row(children: [const Icon(Icons.schedule_rounded, size: 12, color: Colors.white), const SizedBox(width: 4), Text(ago(p.created), style: ts(10.5, w: 600, c: Colors.white))]))),
                     ]))),
             const SizedBox(height: 6),
-            Text(p.title.isEmpty ? p.game : p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
+            Text(p.title.isEmpty ? p.game : tidy(p.title), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600)),
             Text(showUser ? p.user.name : (p.game.isEmpty ? ago(p.created) : '${iso(p.game)} · ${iso(ago(p.created))}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: C.mute)),
           ])));
 }
 
-/// Two in a row (more on a tablet), or three small squares from edge to edge (a profile).
+/// Two in a row (more on a tablet), or three small ones (a profile).
 class PostGrid extends StatelessWidget {
   const PostGrid(this.posts, {super.key, this.pinned = '', this.more, this.onGone, this.showUser = false, this.small = false});
   final List<Post> posts;
@@ -424,9 +424,9 @@ class PostGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => small
       ? SliverPadding(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 2, crossAxisSpacing: 2, childAspectRatio: .86),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 6, crossAxisSpacing: 6, childAspectRatio: .86),
               itemCount: posts.length,
               itemBuilder: (_, i) => _square(posts[i], i)))
       : SliverPadding(
@@ -444,7 +444,7 @@ class PostGrid extends StatelessWidget {
           onLongPress: () => _menu(i),
           child: ListenableBuilder(
               listenable: p,
-              builder: (_, _) => Stack(fit: StackFit.expand, children: [
+              builder: (_, _) => ClipRRect(borderRadius: BorderRadius.circular(12), child: Stack(fit: StackFit.expand, children: [
                     Pic(p.thumb, cacheW: 420, fallback: const ColoredBox(color: C.card2)),
                     const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54]))),
                     PositionedDirectional(bottom: 6, start: 6, child: Row(children: [const Icon(Icons.play_arrow_rounded, size: 15, color: Colors.white), Text(nf(p.views), style: ts(12, w: 600, c: Colors.white, h: 1.2))])),
@@ -456,5 +456,5 @@ class PostGrid extends StatelessWidget {
                           if (p.vis != 'public') Icon(visIcon(p.vis), size: 15, color: Colors.white, semanticLabel: visName(p.vis)),
                           if (p.created > DateTime.now().millisecondsSinceEpoch) const Icon(Icons.schedule_rounded, size: 15, color: Colors.white),
                         ])),
-                  ]))));
+                  ])))));
 }

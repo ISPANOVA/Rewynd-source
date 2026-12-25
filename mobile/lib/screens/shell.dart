@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/mine.dart';
 import '../core/models.dart';
 import '../ui/bar.dart';
 import '../ui/outbar.dart';
@@ -88,6 +89,7 @@ class _ShellState extends State<Shell> {
   void _go(int i) {
     if (i == 2) return unawaited(_new());
     app.tick();
+    if (mine.picked != null) mine.pickMode(false);
     if (i == _i) {
       if (i == 0) _home.currentState?.top();
       if (i == 4) unawaited(_me.currentState?.reload());
@@ -111,7 +113,12 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) => PopScope(
       canPop: _i == 0,
       onPopInvokedWithResult: (done, _) {
-        if (!done) _go(0);
+        if (done) return;
+        if (mine.picked != null) {
+          mine.pickMode(false);
+        } else {
+          _go(0);
+        }
       },
       child: Scaffold(
           body: Places(index: _i, count: 5, page: _page),

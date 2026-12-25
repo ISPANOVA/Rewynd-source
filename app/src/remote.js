@@ -62,8 +62,8 @@ function pace() {
 async function order(c) {
   const say = (b) => community.api('POST', `/api/s/pc/cmd/${c.id}`, b).catch(() => {});
   if (!mayCtl()) return say({ ok: false, err: 'off' });
-  try { const r = await ctl.run(c.act, Number(c.sec) || 0, Math.max(0, Math.min(30e3, Number(c.ago) || 0))); await say(r === false ? { ok: false, err: 'none' } : { ok: true }); }
-  catch (e) { log('phone remote: ' + (e && e.message)); await say({ ok: false, err: 'error' }); }
+  try { const r = await ctl.run(c.act, Number(c.sec) || 0, Math.max(0, Math.min(30e3, Number(c.ago) || 0)), { clips: Array.isArray(c.clips) ? c.clips.filter((k) => /^[a-f0-9]{16}$/.test(k)).slice(0, 100) : [], name: String(c.name || '') }); await say(r === false ? { ok: false, err: 'none' } : { ok: true }); }
+  catch (e) { log('phone remote: ' + (e && e.message)); await say({ ok: false, err: ['gone', 'busy', 'exists', 'name'].includes(e && e.message) ? e.message : 'error' }); }
   pro.ping().catch(() => {});
 }
 
@@ -87,10 +87,10 @@ async function sync() {
       return o;
     });
     const send = async () => {
-      const list = rows(), body = Buffer.from(JSON.stringify({ name: os.hostname(), clips: list })), hash = crypto.createHash('sha1').update(body).digest('hex');
+      const list = rows(), body = Buffer.from(JSON.stringify({ name: os.hostname(), v: app.getVersion(), clips: list })), hash = crypto.createHash('sha1').update(body).digest('hex');
       if (hash === m.hash) return;
       const have = new Set(list.map((x) => x.k)), gone = Object.keys(m.thumbs).filter((k) => !have.has(k));
-      const full = gone.length ? Buffer.from(JSON.stringify({ name: os.hostname(), clips: list, gone: gone.slice(0, 500) })) : body;
+      const full = gone.length ? Buffer.from(JSON.stringify({ name: os.hostname(), v: app.getVersion(), clips: list, gone: gone.slice(0, 500) })) : body;
       await put(`/api/s/pc/${id()}/list`, 'application/json', full);
       gone.slice(0, 500).forEach((k) => delete m.thumbs[k]);
       m.hash = hash; save(); st.sent = list.length; onState(st);
@@ -146,7 +146,9 @@ async function one(a) {
   } catch (e) { log('phone app clip: ' + e.message); await say({ state: 'fail', err: 'error' }); }
   finally { if (tmp) try { fs.unlinkSync(tmp); } catch {} }
 }
+/** The list goes up right now (the phone changed something and is waiting to see it). */
+async function now() { for (let i = 0; i < 20 && syncing; i++) await new Promise((r) => setTimeout(r, 250)); dirty = true; wantAt = 0; await sync(); }
 /** Switched on again: everything is sent anew. */
 function fresh() { const m = load(); m.hash = ''; m.thumbs = {}; save(); dirty = true; wantAt = 0; }
 function stop() { dead = true; clearInterval(fast); clearTimeout(laterT); }
-module.exports = { init, fresh, pcId: id, query, heard, changed, stop, state: () => ({ ...st, enabled: enabled() }), keyOf, AUTO };
+module.exports = { init, now, fresh, pcId: id, query, heard, changed, stop, state: () => ({ ...st, enabled: enabled() }), keyOf, AUTO };

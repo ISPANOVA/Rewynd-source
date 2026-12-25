@@ -141,7 +141,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               else ...[
                 SliverToBoxAdapter(
                     child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 8, 10),
+                        padding: EdgeInsetsDirectional.fromSTEB(16, 16, _tab == 0 && _posts.length > 3 ? 8 : 16, 10),
                         child: Row(children: [
                           Expanded(
                               child: Seg<int>(

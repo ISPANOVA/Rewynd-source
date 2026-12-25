@@ -243,6 +243,15 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Game> _g = [];
   bool _busy = false, _done = false;
   Timer? _w;
+  List<User> _people = [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(Api.get('/api/s/suggest').then((r) {
+      if (mounted) setState(() => _people = [for (final x in jList(r['users'])) User(x)]);
+    }, onError: (_) {}));
+  }
 
   List<String> get _recent => app.prefs.getStringList('recent') ?? [];
   void _remember(String s) {
@@ -320,6 +329,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 _t.text = r;
                 _type(r);
               }),
+            if (_people.isNotEmpty) Section(L('لاعبون قد يعجبونك', 'Players you may like')),
+            for (final u in _people.take(8)) UserRow(u),
           ] else ...[
             if (tag != null)
               Tile(Icons.tag_rounded, '#${tag[1]}', onTap: () {

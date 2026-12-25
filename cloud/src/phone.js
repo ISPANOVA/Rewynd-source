@@ -106,9 +106,10 @@ export async function pushNotes(env) {
     await push(env, n.uid, w[0], { ar: [name, w[1].trim()], en: [name, w[2].trim()], tag: ['like', 'react', 'views', 'repost'].includes(n.kind) ? `${n.kind}:${n.post}` : `n:${n.id}`, data: { kind: n.kind, post: n.post || '', user: u ? u.handle : '' } }).catch(() => {});
   }
 }
-export async function pushDm(env, to, from, body) {
+export async function pushDm(env, to, from, body, react = '') {
   const u = await env.DB.prepare('SELECT name, handle FROM users WHERE id = ?').bind(from).first(); if (!u) return;
   const link = /^https?:\/\/\S+\/p\/\w+$/.test(body);
+  if (react) return void await push(env, to, 'dm', { ar: [u.name || u.handle, `${react} تفاعل مع ${link ? 'المقطع الذي أرسلته' : `رسالتك: ${String(body).slice(0, 80)}`}`], en: [u.name || u.handle, `${react} reacted to ${link ? 'the clip you sent' : `“${String(body).slice(0, 80)}”`}`], tag: 'dm:' + from, data: { user: u.handle } });
   await push(env, to, 'dm', { ar: [u.name || u.handle, link ? '🎬 أرسل مقطعًا' : body], en: [u.name || u.handle, link ? '🎬 Sent a clip' : body], tag: 'dm:' + from, data: { user: u.handle } });
 }
 
@@ -153,7 +154,7 @@ export async function phoneWipe(env, uid) {
 export async function phoneCleanup(env) {
   const { results } = await env.DB.prepare('SELECT id FROM covers WHERE at < ? LIMIT 200').bind(now() - 3 * 864e5).all().catch(() => ({ results: [] }));
   for (const c of results || []) { if (env.CLIPS) await env.CLIPS.delete(`tmpc/${c.id}.jpg`).catch(() => {}); await env.DB.prepare('DELETE FROM covers WHERE id = ?').bind(c.id).run(); }
-  await env.DB.batch([env.DB.prepare('DELETE FROM once WHERE at < ?').bind(now() - 7 * 864e5), env.DB.prepare('DELETE FROM push WHERE at < ?').bind(now() - 120 * 864e5), env.DB.prepare('DELETE FROM recovery WHERE exp > 0 AND exp < ?').bind(now())]).catch(() => {});
+  await env.DB.batch([env.DB.prepare('DELETE FROM once WHERE at < ?').bind(now() - 7 * 864e5), env.DB.prepare('DELETE FROM dms WHERE gone = 1 AND chg < ?').bind(now() - 7 * 864e5), env.DB.prepare('DELETE FROM push WHERE at < ?').bind(now() - 120 * 864e5), env.DB.prepare('DELETE FROM recovery WHERE exp > 0 AND exp < ?').bind(now())]).catch(() => {});
   await pushNotes(env).catch(() => {});
 }
 

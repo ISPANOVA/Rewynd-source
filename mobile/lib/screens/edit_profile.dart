@@ -117,7 +117,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         start: 16,
                         child: Tap(
                             onTap: () => _picture('avatar'),
-                            child: Stack(alignment: Alignment.center, children: [Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(me, size: 92, frame: _frame)), Container(width: 38, height: 38, decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: _up == 'avatar' ? const Rewinding(size: 20) : const Icon(Icons.photo_camera_rounded, size: 20, color: Colors.white))]))),
+                            child: Stack(alignment: Alignment.center, children: [Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(me, size: 92, frame: _frame)), Container(width: 84, height: 84, decoration: const BoxDecoration(color: Color(0x8C000000), shape: BoxShape.circle), child: _up == 'avatar' ? const Rewinding(size: 24) : const Icon(Icons.photo_camera_rounded, size: 26, color: Colors.white))]))),
                   ])),
               Padding(
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),

@@ -704,7 +704,7 @@ class AdminClips extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${x['title']}'.isEmpty ? iso('${x['game']}') : '${x['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(13.5, w: 600, h: 1.4)),
+                    Text('${x['title']}'.isEmpty ? iso('${x['game']}') : tidy('${x['title']}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(13.5, w: 600, h: 1.4)),
                     Text('${iso('@${userOf(x['user']).handle}')} · ${ago(n(x['created']))}', style: ts(12, c: C.mute)),
                     Text(L('${nf(n(x['views']))} مشاهدة · ${iso(size(n(x['size'])))}', '${nf(n(x['views']))} views · ${size(n(x['size']))}'), style: ts(12, c: C.mute)),
                   ])),

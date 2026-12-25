@@ -83,7 +83,7 @@ class _AdminCommunityState extends State<AdminCommunity> {
                 const SizedBox(height: 4),
                 Text(L('أقل من «أقدم إصدار يعمل» يتوقف ويطلب التحديث. و«أحدث إصدار» يُنبّه مرة واحدة فقط. اترك الخانة فارغة لإيقافها.', 'Anything below “oldest that works” stops and asks for an update. “Newest” is only a one-time notice. Leave a box empty to switch it off.'), style: ts(12.5, c: C.mute, h: 1.6)),
                 const SizedBox(height: 12),
-                for (final (k, h) in [('min', L('أقدم إصدار يعمل، مثل 1.1.0', 'Oldest that works, like 1.1.0')), ('latest', L('أحدث إصدار', 'Newest version')), ('android', L('رابط التحميل لأندرويد', 'Android download link')), ('ios', L('رابط التحميل للآيفون', 'iPhone download link'))])
+                for (final (k, h) in [('min', L('أقدم إصدار يعمل، مثل 1.0.0', 'Oldest that works, like 1.0.0')), ('latest', L('أحدث إصدار', 'Newest version')), ('android', L('رابط التحميل لأندرويد', 'Android download link')), ('ios', L('رابط التحميل للآيفون', 'iPhone download link'))])
                   Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: _ph[k], textDirection: TextDirection.ltr, autocorrect: false, decoration: InputDecoration(labelText: h, isDense: true))),
                 Btn(L('حفظ', 'Save'), wide: true, onTap: () async {
                   final min = _ph['min']!.text.trim();

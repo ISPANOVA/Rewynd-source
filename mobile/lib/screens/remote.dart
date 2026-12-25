@@ -247,7 +247,7 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
                                 Container(
                                     decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
                                     clipBehavior: Clip.antiAlias,
-                                    child: Material(type: MaterialType.transparency, child: Tile(Icons.history_rounded, L('الحفظ الفوري', 'Instant replay'), sub: L('يحتفظ بآخر لحظات اللعب ليحفظها الزر', 'Keeps the last moments ready for the button'), trailing: Switch(value: _replay, onChanged: can ? (v) => _do(v ? 'on' : 'off') : null)))),
+                                    child: Material(type: MaterialType.transparency, child: Tile(Icons.history_rounded, L('الحفظ الفوري', 'Instant replay'), sub: L('يحتفظ بآخر لحظات لعبك', 'Keeps your last moments ready'), trailing: Switch(value: _replay, onChanged: can ? (v) => _do(v ? 'on' : 'off') : null)))),
                               ]),
                             ])))))));
   }

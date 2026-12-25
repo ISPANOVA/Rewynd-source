@@ -296,7 +296,13 @@ async function cleanup() {
   return n;
 }
 
-async function remove(file) {
+/** [bin]: only into the Recycle Bin (asked for from the phone); a file that can't go there stays where it is. */
+async function remove(file, bin = false) {
+  if (bin) {
+    if (!isOwnFile(file)) throw new Error('NOT_ALLOWED');
+    await Promise.race([shell.trashItem(file).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
+    if (fs.existsSync(file)) throw new Error('FILE_BUSY');
+  }
   // Recycle Bin first (never waits more than 3 s for Windows); if that can't be done, delete the file directly.
   const trash = () => Promise.race([shell.trashItem(file).then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 3000))]);
   for (let i = 0; i < 5 && fs.existsSync(file); i++) {
@@ -317,7 +323,7 @@ function rename(file, newBase) {
   const clean = newBase.replace(/[\\/:*?"<>|]/g, '').trim();
   if (!clean) return file;
   const out = path.join(path.dirname(file), clean + path.extname(file));
-  if (fs.existsSync(out)) return file;
+  if (fs.existsSync(out) && out.toLowerCase() !== file.toLowerCase()) return file; // only capitals changed: the same file on Windows
   fs.renameSync(file, out);
   const d = loadDb(); const o = path.basename(file);
   if (d[o]) { d[path.basename(out)] = d[o]; delete d[o]; saveDb(); }

@@ -22,6 +22,7 @@ class MyClip {
   final bool fav;
   final J raw;
   String get name => title.isNotEmpty ? title : game;
+  String get key => '${from.name}:$id';
 }
 
 /// Everything I recorded: the list of the chosen PC (with other PCs to pick from), the cloud, and videos made here.
@@ -35,6 +36,41 @@ class Mine extends ChangeNotifier {
   int _rev = 0, _watch = 0;
   String _dir = '', _base = '', _k = '', _uid = '';
   Timer? _t;
+
+  /// While several clips are being picked in the library (null = not picking).
+  Set<String>? picked;
+  void pickMode(bool on, [MyClip? first]) {
+    picked = on ? {if (first != null) first.key} : null;
+    notifyListeners();
+  }
+
+  void pickOnly(List<MyClip> l) {
+    picked = {for (final c in l) c.key};
+    notifyListeners();
+  }
+
+  void pickClip(MyClip c) {
+    final p = picked;
+    if (p == null) return;
+    if (!p.remove(c.key)) p.add(c.key);
+    notifyListeners();
+  }
+
+  /// Asks the PC to do something with its own clips and waits until it has: 'del' (to its Recycle Bin) or 'ren'.
+  Future<void> pcOrder(String act, List<MyClip> l, {String name = ''}) async {
+    final to = pc, r = await Api.post('/api/s/pc/cmd', {'pc': to, 'act': act, 'clips': [for (final c in l) c.id], 'name': name});
+    final end = DateTime.now().add(Duration(seconds: act == 'del' ? 240 : 60));
+    while (DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      final c = (await Api.get('/api/s/pc/remote', query: {'pc': to, 'cmd': r['id']}))['cmd'];
+      if (c is! Map) continue;
+      if (c['state'] == 'done' || c['state'] == 'fail') await load(cloudToo: false);
+      if (c['state'] == 'done') return;
+      if (c['state'] == 'fail') throw ApiError('pc ${c['err'] == 'none' ? 'old' : c['err']}', 400);
+      if (c['state'] == 'late') break;
+    }
+    throw ApiError('pc quiet', 408);
+  }
 
   J? get current => pcs.where((x) => x['id'] == pc).firstOrNull;
   bool get online => current?['online'] == true;
@@ -145,6 +181,7 @@ class Mine extends ChangeNotifier {
 
   Future<void> pick(String id) async {
     pc = id;
+    picked = null;
     unawaited(app.prefs.setString('pc', id));
     _rev = 0;
     pcClips = [];
@@ -210,6 +247,12 @@ class Mine extends ChangeNotifier {
       await _phone();
       notifyListeners();
     } catch (_) {}
+  }
+
+  Future<void> renameHere(MyClip c, String name) async {
+    await app.prefs.setString('made', jsonEncode([for (final y in _made()) y['n'] == c.id ? {...y, 'title': name} : y]));
+    await _phone();
+    notifyListeners();
   }
 
   Future<void> removeHere(MyClip c) async {

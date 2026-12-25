@@ -1483,9 +1483,25 @@ app.whenReady().then(async () => {
   // 1.4.11 the phone app as a remote: what this PC is doing, and the few things it may ask for
   remote.init({ ctl: {
     state: () => { const s = settings.load(), r = recorder.status(); return { on: r.running ? 1 : 0, rec: r.recording ? r.recording.since : 0, save: r.saving ? 1 : 0, buf: s.bufferSeconds || 600, len: [...new Set((s.hotkeys || []).map((h) => h.seconds).filter(Boolean))].sort((a, b) => a - b), game: play ? ((games.byExe(play.exe) || {}).name || play.exe) : '', v: app.getVersion() }; },
-    run: async (act, sec, ago) => {
+    run: async (act, sec, ago, o = {}) => {
       if (act === 'save') { if (!recorder.running && !recorder.coming) return false; const f = await saveClip(Math.max(5, Math.min(3600, sec || 60)), 'phone', null, 'all', { endAt: Date.now() - ago }); return !!(f && f.length); } // the clip ends when the phone was pressed, not when the order got here
       if (act === 'shot') { await takeShot(); return true; }
+      // 1.4.12 the library from the phone: clips go to the Recycle Bin (never deleted for good from there), or get another name
+      if (act === 'del' || act === 'ren') {
+        const all = await library.list(), l = (o.clips || []).map((k) => all.find((c) => remote.keyOf(c.name) === k)).filter((c) => c && library.isOwnFile(c.file)); if (!l.length) throw new Error('gone');
+        let bad = 0;
+        if (act === 'del') { for (const c of l) try { await library.remove(c.file, true); } catch { bad++; } }
+        else {
+          const c = l[0], name = String(o.name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 100); if (!name || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(name)) throw new Error('name');
+          const to = path.join(path.dirname(c.file), name + path.extname(c.file));
+          if (path.basename(to) !== c.name) {
+            if (fs.existsSync(to) && to.toLowerCase() !== c.file.toLowerCase()) throw new Error('exists');
+            try { library.rename(c.file, name); } catch { throw new Error('busy'); }
+            if (!fs.existsSync(to)) throw new Error('busy');
+          }
+        }
+        send('clips-changed'); await remote.now(); if (bad) throw new Error('busy'); return true;
+      }
       if (act === 'rec') { await toggleRecording('start'); return !!recorder.rec; }
       if (act === 'stop') { await toggleRecording('stop'); return !recorder.rec; }
       if (act === 'on' || act === 'off') { const r = recorder.status().running; if (r !== (act === 'on')) await toggleBuffer(); return recorder.status().running === (act === 'on'); }

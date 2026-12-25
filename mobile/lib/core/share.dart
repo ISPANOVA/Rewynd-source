@@ -28,7 +28,7 @@ Future<void> shareText(String t) => SharePlus.instance.share(ShareParams(text: t
 Future<void> shareFile(String path, {String? text}) => SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: 'video/mp4')], text: text, sharePositionOrigin: _origin()));
 
 /// A window with a progress ring that can be cancelled.
-Future<T?> withProgress<T>(String title, Future<T> Function(void Function(double) onP, CancelToken cancel) job, {String? sub}) async {
+Future<T?> withProgress<T>(String title, Future<T> Function(void Function(double) onP, CancelToken cancel) job, {String? sub, ValueNotifier<String>? say}) async {
   final p = ValueNotifier<double>(0), cancel = CancelToken();
   var open = true;
   unawaited(showDialog<void>(
@@ -50,6 +50,7 @@ Future<T?> withProgress<T>(String title, Future<T> Function(void Function(double
                             ]))),
                     const SizedBox(height: 18),
                     Text(title, textAlign: TextAlign.center, style: ts(16, w: 600)),
+                    if (say != null) ValueListenableBuilder(valueListenable: say, builder: (_, t, _) => t.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 4), child: Text(t, textAlign: TextAlign.center, style: ts(13, c: C.mute)))),
                     if (sub != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(sub, textAlign: TextAlign.center, style: ts(13, c: C.mute))),
                     const SizedBox(height: 10),
                     TextButton(onPressed: () => cancel.cancel(), child: Text(L('إلغاء', 'Cancel'), style: ts(14, w: 600, c: C.text2))),

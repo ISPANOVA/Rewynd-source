@@ -46,7 +46,10 @@ class Crash {
       final l = (app.prefs.getStringList('crashes') ?? []).where((x) => x.startsWith(day)).toList();
       if (l.length >= 6 || l.contains('$day $key') || !_said.add(key)) return;
       await app.prefs.setStringList('crashes', [...l, '$day $key']);
-      if (version.isEmpty) version = (await PackageInfo.fromPlatform()).version;
+      if (version.isEmpty) {
+        final i = await PackageInfo.fromPlatform();
+        version = '${i.version} (${i.buildNumber})';
+      }
       Map<Object?, Object?> d = {};
       try {
         d = await _ch.invokeMapMethod<Object?, Object?>('device') ?? {};

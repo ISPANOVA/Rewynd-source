@@ -93,6 +93,12 @@ String friendly(Object e) {
     'pc long': L('هذا المقطع طويل جدًا للإرسال. قصّه على الكمبيوتر أولًا.', 'This clip is too long to send. Trim it on the PC first.'),
     'pc error': L('لم يستطع الكمبيوتر إرسال المقطع. حاول مرة أخرى.', 'The PC could not send the clip. Try again.'),
     'pc quiet': L('لم يرد الكمبيوتر. تأكد أن Qumrh مفتوح عليه.', 'Your PC did not answer. Make sure Qumrh is open there.'),
+    'pc old': L('حدّث Qumrh على الكمبيوتر إلى الإصدار 1.4.12 أو أحدث أولًا.', 'Update Qumrh on your PC to 1.4.12 or newer first.'),
+    'pc off': L('التحكم من الهاتف متوقف في إعدادات البرنامج على الكمبيوتر.', 'Control from the phone is off in the PC app’s settings.'),
+    'pc busy': L('الملف مفتوح على الكمبيوتر الآن. أغلقه ثم حاول مرة أخرى.', 'The file is open on the PC right now. Close it and try again.'),
+    'pc exists': L('يوجد مقطع آخر بهذا الاسم.', 'Another clip already has this name.'),
+    'bad name': L('لا يصلح هذا الاسم لملف. جرّب اسمًا آخر.', 'This name can’t be used for a file. Try another.'),
+    'pc name': L('لا يصلح هذا الاسم لملف. جرّب اسمًا آخر.', 'This name can’t be used for a file. Try another.'),
     'google refused': L('لم يكتمل الدخول بحساب Google. حاول مرة أخرى.', 'Google sign-in did not finish. Try again.'),
     'store subscription active': L('لديك اشتراك فعّال بالفعل.', 'You already have a running subscription.'),
   };
@@ -102,6 +108,9 @@ String friendly(Object e) {
 
 /// Keeps a name or a number whole inside a line of the other direction.
 String iso(Object s) => '\u2068$s\u2069';
+
+/// Words with #tags and @names inside: the sign stays with its own word, whichever way the line reads.
+String tidy(String s) => s.replaceAllMapped(RegExp(r'[#@][\p{L}\p{N}_.]+', unicode: true), (m) => iso(m[0]!));
 
 /// Arabic counts: one, two, 3–10, and the rest.
 String arN(num n, String one, String two, String few, String many) => n == 1 ? one : n == 2 ? two : (n % 100 >= 3 && n % 100 <= 10) ? '${nf(n)} $few' : '${nf(n)} $many';
@@ -121,6 +130,12 @@ const _mEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 String day(int t, {bool year = true}) {
   final d = DateTime.fromMillisecondsSinceEpoch(t);
   return '${d.day} ${app.ar ? _mAr[d.month - 1] : _mEn[d.month - 1]}${year ? ' ${d.year}' : ''}';
+}
+
+/// Today, yesterday, or the date.
+String dayWord(int t) {
+  final d = DateTime.fromMillisecondsSinceEpoch(t), n = DateTime.now(), a = DateTime(n.year, n.month, n.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+  return a <= 0 ? L('اليوم', 'Today') : a == 1 ? L('أمس', 'Yesterday') : day(t, year: d.year != n.year);
 }
 
 String ago(int t) {
@@ -608,7 +623,7 @@ Future<bool> ask(String title, {String? sub, required String yes, bool danger = 
     false;
 
 Future<String?> askText(String title, {String? sub, String? hint, String initial = '', int max = 200, int lines = 1, String? yes, bool allowEmpty = false, bool ltr = false, TextInputType? type}) {
-  final t = TextEditingController(text: initial);
+  final t = TextEditingController(text: initial)..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
   return sheet<String>((c) => StatefulBuilder(
       builder: (c, set) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

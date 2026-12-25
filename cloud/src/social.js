@@ -248,9 +248,22 @@ async function trophiesOf(env, uid) {
 // handles: players pick a-z 0-9 . _ (3-20); the owner can set anything (Arabic, one letter, a number...)
 const ownerHandle = (h) => String(h || '').normalize('NFC').replace(/[\u0000-\u001f\u007f\/\\?#%&+@\s<>"'`]/g, '').slice(0, 30);
 let ready = false;
+const DM_RX = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
+/** Messages as one side sees them: the words, the message they answer (a short piece of it), and the reactions. */
+async function dmOut(env, uid, pair, rows) {
+  const ids = [...new Set(rows.map((x) => x.re).filter(Boolean))], q = {};
+  if (ids.length) for (const x of ((await env.DB.prepare(`SELECT id, sender, body, gone FROM dms WHERE pair = ? AND id IN (${ids.map(() => '?').join(',')})`).bind(pair, ...ids).all()).results || [])) q[x.id] = x;
+  return rows.map((x) => {
+    if (x.gone) return { id: x.id, gone: true };
+    const o = { id: x.id, body: x.body, created: x.created, mine: x.sender === uid, seen: !!x.seen };
+    if (x.re) { const a = q[x.re]; o.re = a && !a.gone ? { id: a.id, body: String(a.body).slice(0, 140), mine: a.sender === uid } : { id: x.re, gone: true }; }
+    const my = x.sender === uid ? x.rs : x.rr, his = x.sender === uid ? x.rr : x.rs; if (my) o.my = my; if (his) o.his = his;
+    return o;
+  });
+}
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.4.11-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.4.12-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -324,6 +337,9 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS dm_hidden (uid TEXT, pair TEXT, at INTEGER, PRIMARY KEY (uid, pair))'])
     await env.DB.prepare(q).run().catch(() => {});
   await env.DB.prepare("ALTER TABLE users ADD COLUMN dm_mode TEXT DEFAULT 'all'").run().catch(() => {});
+  // 1.4.12: answering one message (re), a reaction from each side (rs = who wrote it, rr = who got it), and taking a message back
+  // (gone: its words are removed at once, the empty line stays a week so both sides see that it left). chg = when any of these happened
+  for (const c of ["re TEXT DEFAULT ''", "rs TEXT DEFAULT ''", "rr TEXT DEFAULT ''", 'gone INTEGER DEFAULT 0', 'chg INTEGER DEFAULT 0']) await env.DB.prepare('ALTER TABLE dms ADD COLUMN ' + c).run().catch(() => {});
   // 1.4.4: a clip can answer another clip (reply_to = that post); invites now give both a week of Pro (counted per inviter)
   await env.DB.prepare("ALTER TABLE posts ADD COLUMN reply_to TEXT DEFAULT ''").run().catch(() => {});
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS posts_reply ON posts (reply_to)').run().catch(() => {});
@@ -1524,8 +1540,8 @@ async function route(req, env, url, ctx) {
     const asked = uid ? new Set(((await env.DB.prepare('SELECT b FROM follow_req WHERE a = ?').bind(uid).all()).results || []).map((x) => x.b)) : new Set();
     return J({ users: (results || []).map((x) => ({ ...userOut(x, origin), followed: mine.has(x.id), requested: asked.has(x.id), isMe: x.id === uid })) });
   }
-  // ---------- direct messages (1.4.4) ----------
-  if (p === '/api/s/dm/count') { if (!uid) return J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM dms d WHERE d.recip = ? AND d.seen = 0 AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.a = ? AND k.b = d.sender)').bind(uid, uid).first(); return J({ unread: un.n }); }
+  // ---------- direct messages (1.4.4, answers and reactions 1.4.12) ----------
+  if (p === '/api/s/dm/count') { if (!uid) return J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM dms d WHERE d.recip = ? AND d.seen = 0 AND d.gone = 0 AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.a = ? AND k.b = d.sender)').bind(uid, uid).first(); return J({ unread: un.n }); }
   if (p === '/api/s/dm/settings') {
     if (!uid) return need();
     if (M === 'POST') { const b = await req.json().catch(() => ({})); const mode = ['all', 'followers', 'none'].includes(b.mode) ? b.mode : 'all'; await env.DB.prepare('UPDATE users SET dm_mode = ? WHERE id = ?').bind(mode, uid).run(); return J({ mode }); }
@@ -1533,17 +1549,18 @@ async function route(req, env, url, ctx) {
   }
   if (p === '/api/s/dm') {
     if (!uid) return need();
-    const { results } = await env.DB.prepare(`SELECT d.pair, d.sender, d.recip, d.body, d.created, d.seen FROM dms d JOIN (SELECT pair, MAX(created) mc FROM dms WHERE sender = ? OR recip = ? GROUP BY pair) t ON t.pair = d.pair AND t.mc = d.created
-      LEFT JOIN dm_hidden h ON h.uid = ? AND h.pair = d.pair WHERE h.at IS NULL OR d.created > h.at ORDER BY d.created DESC LIMIT 100`).bind(uid, uid, uid).all();
+    const { results } = await env.DB.prepare(`SELECT d.pair, d.sender, d.recip, d.body, d.created, d.seen FROM dms d JOIN (SELECT pair, MAX(created) mc FROM dms WHERE (sender = ? OR recip = ?) AND gone = 0 GROUP BY pair) t ON t.pair = d.pair AND t.mc = d.created
+      LEFT JOIN dm_hidden h ON h.uid = ? AND h.pair = d.pair WHERE d.gone = 0 AND (h.at IS NULL OR d.created > h.at) ORDER BY d.created DESC LIMIT 100`).bind(uid, uid, uid).all();
     const others = [...new Set((results || []).map((x) => (x.sender === uid ? x.recip : x.sender)))];
     const users = {}; for (const id of others) { const u = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role FROM users u WHERE u.id = ? AND ${OK_USER}`).bind(id).first(); if (u) users[id] = userOut(u, origin); }
-    const unread = {}; for (const x of ((await env.DB.prepare('SELECT sender, COUNT(*) n FROM dms WHERE recip = ? AND seen = 0 GROUP BY sender').bind(uid).all()).results || [])) unread[x.sender] = x.n;
+    const unread = {}; for (const x of ((await env.DB.prepare('SELECT sender, COUNT(*) n FROM dms WHERE recip = ? AND seen = 0 AND gone = 0 GROUP BY sender').bind(uid).all()).results || [])) unread[x.sender] = x.n;
     const seen = new Set(), list = [];
     for (const x of results || []) { const o = x.sender === uid ? x.recip : x.sender; if (seen.has(o) || !users[o]) continue; seen.add(o); list.push({ user: users[o], last: { body: x.body, created: x.created, mine: x.sender === uid }, unread: unread[o] || 0 }); }
     return J({ chats: list });
   }
-  if ((m = /^\/api\/s\/dm\/([^/]{1,120})$/.exec(p))) {
+  if ((m = /^\/api\/s\/dm\/([^/]{1,120})(?:\/([A-Za-z0-9]{12}))?$/.exec(p))) {
     if (!uid) return need();
+    const mid = m[2] || '';
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
     const o = await env.DB.prepare(`SELECT u.id, u.handle, u.name, u.avatar, u.bio, u.banner, u.accent, u.created, u.verified, u.role, u.dm_mode FROM users u WHERE u.handle = ? AND ${OK_USER}`).bind(hd).first();
     if (!o) return J({ error: 'not found' }, 404);
@@ -1555,23 +1572,47 @@ async function route(req, env, url, ctx) {
     const mode = o.dm_mode || 'all';
     // why you cannot write (none = you can): blocked / they closed their messages / they only take messages from people they follow
     const why = blocked ? 'blocked' : mode === 'none' ? 'closed' : mode === 'followers' && !followsMe && !replied ? 'followers' : '';
+    // one message: a reaction on it, or taking back my own
+    if (mid) {
+      const x = await env.DB.prepare('SELECT * FROM dms WHERE id = ? AND pair = ? AND gone = 0').bind(mid, pair).first(); if (!x) return J({ error: 'not found' }, 404);
+      const t = now();
+      if (M === 'DELETE') {
+        if (x.sender !== uid) return J({ error: 'forbidden' }, 403);
+        await env.DB.prepare("UPDATE dms SET body = '', re = '', rs = '', rr = '', gone = 1, seen = 1, chg = ? WHERE id = ?").bind(t, mid).run(); return J({ ok: true });
+      }
+      if (M === 'POST') {
+        if (blocked) return J({ error: 'blocked' }, 403);
+        const b = await req.json().catch(() => ({})), e = DM_RX.includes(b.react) ? b.react : ''; if (b.react && !e) return J({ error: 'bad' }, 400);
+        const mine = x.sender === uid ? 'rs' : 'rr', had = x[mine] || '';
+        await env.DB.prepare(`UPDATE dms SET ${mine} = ?, chg = ? WHERE id = ?`).bind(e, t, mid).run();
+        // told once per message, however often it is changed
+        if (e && !had && x.sender !== uid && t - Number(x.chg || 0) > 60e3 && pushOn(env)) { const w = pushDm(env, x.sender, uid, x.body, e).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
+        return J({ msg: (await dmOut(env, uid, pair, [{ ...x, [mine]: e }]))[0] });
+      }
+      return J({ error: 'not found' }, 404);
+    }
     if (M === 'POST') {
       if (why) return J({ error: why }, 403);
       const b = await req.json().catch(() => ({})); const body = clean(b.body, 1000); if (!body) return J({ error: 'empty' }, 400);
       const recent = await env.DB.prepare('SELECT COUNT(*) n FROM dms WHERE sender = ? AND created > ?').bind(uid, now() - 60e3).first();
       if (recent.n >= 30) return J({ error: 'slow down' }, 429);
-      const msg = { id: rnd(12), pair, sender: uid, recip: o.id, body, created: now() };
-      await env.DB.prepare('INSERT INTO dms (id, pair, sender, recip, body, created, seen) VALUES (?, ?, ?, ?, ?, ?, 0)').bind(msg.id, pair, uid, o.id, body, msg.created).run();
+      const re = /^[A-Za-z0-9]{12}$/.test(b.re || '') && (await env.DB.prepare('SELECT 1 x FROM dms WHERE id = ? AND pair = ? AND gone = 0').bind(b.re, pair).first()) ? b.re : '';
+      const msg = { id: rnd(12), pair, sender: uid, recip: o.id, body, created: now(), re };
+      await env.DB.prepare('INSERT INTO dms (id, pair, sender, recip, body, created, seen, re) VALUES (?, ?, ?, ?, ?, ?, 0, ?)').bind(msg.id, pair, uid, o.id, body, msg.created, re).run();
       if (pushOn(env)) { const w = pushDm(env, o.id, uid, body).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
-      return J({ msg: { id: msg.id, body, created: msg.created, mine: true } });
+      return J({ msg: (await dmOut(env, uid, pair, [msg]))[0] });
     }
     if (M === 'DELETE') { await env.DB.prepare('INSERT OR REPLACE INTO dm_hidden (uid, pair, at) VALUES (?, ?, ?)').bind(uid, pair, now()).run(); return J({ ok: true }); }
     const hid = await env.DB.prepare('SELECT at FROM dm_hidden WHERE uid = ? AND pair = ?').bind(uid, pair).first();
     const after = Math.max(hid ? hid.at : 0, Number(url.searchParams.get('after')) || 0), before = Number(url.searchParams.get('before')) || 9e15;
-    const { results } = await env.DB.prepare('SELECT id, sender, body, created, seen FROM dms WHERE pair = ? AND created > ? AND created < ? ORDER BY created DESC LIMIT 60').bind(pair, after, before).all();
+    const { results } = await env.DB.prepare('SELECT id, sender, body, created, seen, re, rs, rr FROM dms WHERE pair = ? AND created > ? AND created < ? AND gone = 0 ORDER BY created DESC LIMIT 60').bind(pair, after, before).all();
     await env.DB.prepare('UPDATE dms SET seen = 1 WHERE pair = ? AND recip = ? AND seen = 0').bind(pair, uid).run();
-    const out = (results || []).reverse().map((x) => ({ id: x.id, body: x.body, created: x.created, mine: x.sender === uid, seen: !!x.seen }));
-    return J({ user: userOut(o, origin), msgs: out, can: !why, why });
+    const out = await dmOut(env, uid, pair, (results || []).reverse());
+    // what changed on messages the phone already has: seen, reactions, taken back
+    const since = Number(url.searchParams.get('since')) || 0; let chg;
+    if (since) chg = await dmOut(env, uid, pair, (await env.DB.prepare('SELECT id, sender, body, created, seen, re, rs, rr, gone FROM dms WHERE pair = ? AND chg >= ? AND created > ? ORDER BY chg DESC LIMIT 60').bind(pair, since, hid ? hid.at : 0).all()).results || []);
+    const sn = await env.DB.prepare('SELECT MAX(created) t FROM dms WHERE pair = ? AND sender = ? AND seen = 1 AND gone = 0').bind(pair, uid).first();
+    return J({ user: userOut(o, origin), msgs: out, can: !why, why, chg, now: now(), seenTo: (sn && sn.t) || 0 });
   }
   // notifications
   if (p === '/api/s/notes') {

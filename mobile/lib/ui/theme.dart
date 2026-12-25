@@ -40,8 +40,10 @@ ThemeData buildTheme() {
   return base.copyWith(
     scaffoldBackgroundColor: C.bg,
     canvasColor: C.bg,
-    splashColor: Colors.white10,
-    highlightColor: Colors.white.withValues(alpha: .04),
+    // no ripple: what is pressed gives way under the finger, and a row lights up a little
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.white.withValues(alpha: .05),
     dividerColor: C.line,
     textTheme: TextTheme(
       bodyMedium: v(14, 400, 1.5),
