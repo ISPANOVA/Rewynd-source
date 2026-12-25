@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.qumrh.app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // the notices plugin asks for it
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

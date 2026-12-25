@@ -173,7 +173,18 @@ const _joins = {
 };
 
 /// Turns the edit into one MP4 (H.264, plays everywhere). [side] = the longest short side: 720 or 1080; [maxBytes] keeps it small enough to post.
-Future<String> render(Project p, {int side = 1080, int? maxBytes, bool fast60 = true, void Function(double)? on, CancelToken? cancel}) async {
+Future<String> render(Project p, {int side = 1080, int? maxBytes, void Function(double)? on, CancelToken? cancel}) async {
+  try {
+    return await _render(p, side: side, maxBytes: maxBytes, on: on, cancel: cancel, hdr: true);
+  } catch (e) {
+    if (e is ApiError || (cancel?.isCancelled ?? false)) rethrow;
+    debugPrint('render: $e');
+    // some phones can't turn an HDR recording into a normal one, or can't encode this size: once more the simple way
+    return _render(p, side: math.min(side, 720), maxBytes: maxBytes, on: on, cancel: cancel, hdr: false);
+  }
+}
+
+Future<String> _render(Project p, {required int side, int? maxBytes, required bool hdr, bool fast60 = true, void Function(double)? on, CancelToken? cancel}) async {
   final e = pv.ProVideoEditor.instance, dir = await getTemporaryDirectory(), stamp = DateTime.now().millisecondsSinceEpoch;
   final secs = math.max(.5, p.ms / 1000);
   final tall = p.shape == 'tall' || p.shape == 'fit';
@@ -248,9 +259,9 @@ Future<String> render(Project p, {int side = 1080, int? maxBytes, bool fast60 = 
               audioTracks: songs,
               imageLayers: await _layers(p, p.many ? b : frame),
               bitrate: rate,
-              maxFrameRate: 60,
+              maxFrameRate: hdr ? 60 : 30,
               shouldOptimizeForNetworkUse: true,
-              toneMapHdrToSdr: true),
+              toneMapHdrToSdr: hdr),
           out,
           0,
           1);
@@ -261,7 +272,7 @@ Future<String> render(Project p, {int side = 1080, int? maxBytes, bool fast60 = 
     tmp.add(mid);
     final k = math.min(1.0, side / math.min(b.width, b.height)), mw = _even(b.width * k), mh = _even(b.height * k);
     await run(
-        pv.VideoRenderData(videoSegments: segs, qualityConfig: pv.VideoQualityConfig(bitrate: 14000000, resolution: Size(mw.toDouble(), mh.toDouble()), preset: pv.VideoQualityPreset.custom), colorFilters: colors, bitrate: 14000000, maxFrameRate: 60, toneMapHdrToSdr: true),
+        pv.VideoRenderData(videoSegments: segs, qualityConfig: pv.VideoQualityConfig(bitrate: 14000000, resolution: Size(mw.toDouble(), mh.toDouble()), preset: pv.VideoQualityPreset.custom), colorFilters: colors, bitrate: 14000000, maxFrameRate: hdr ? 60 : 30, toneMapHdrToSdr: hdr),
         mid,
         0,
         .5);
@@ -276,7 +287,7 @@ Future<String> render(Project p, {int side = 1080, int? maxBytes, bool fast60 = 
               imageLayers: [pv.ImageLayer(image: pv.EditorLayerImage.memory(back)), ...await _layers(p, canvas)],
               audioTracks: songs,
               bitrate: rate,
-              maxFrameRate: 60,
+              maxFrameRate: hdr ? 60 : 30,
               shouldOptimizeForNetworkUse: true),
           out,
           .5,
@@ -290,7 +301,7 @@ Future<String> render(Project p, {int side = 1080, int? maxBytes, bool fast60 = 
               imageLayers: await _layers(p, Size(cw.toDouble(), ch.toDouble())),
               audioTracks: songs,
               bitrate: rate,
-              maxFrameRate: 60,
+              maxFrameRate: hdr ? 60 : 30,
               shouldOptimizeForNetworkUse: true),
           out,
           .5,

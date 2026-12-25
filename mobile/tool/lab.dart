@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:qumrh/core/api.dart';
 import 'package:qumrh/core/app_state.dart';
 import 'package:qumrh/core/edit.dart';
@@ -26,6 +27,8 @@ import 'package:qumrh/ui/kit.dart';
 
 Future<void> main() async {
   final r = Uri.base.fragment;
+  WidgetsFlutterBinding.ensureInitialized();
+  SemanticsBinding.instance.ensureSemantics();
   await real.main();
   Timer(const Duration(seconds: 3), () async {
     final feed = r.isEmpty ? <Post>[] : Post.list((await Api.get('/api/s/feed'))['posts']);
