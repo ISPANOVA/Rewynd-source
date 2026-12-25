@@ -109,7 +109,7 @@ jobs:
 
   ipa:
     if: contains(github.event.head_commit.message, '[ipa]')
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -119,9 +119,10 @@ jobs:
       - name: Build (not signed; Sideloadly or AltStore signs it with your Apple ID)
         run: |
           set -o pipefail
-          date; xcodebuild -version
+          ls -d /Applications/Xcode*.app | tee ../ipa.log; X=$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"
+          (date; xcodebuild -version) | tee -a ../ipa.log
           flutter pub get
-          flutter build ios --release --no-codesign 2>&1 | tee ../ipa.log
+          flutter build ios --release --no-codesign 2>&1 | tee -a ../ipa.log
           mkdir -p "$RUNNER_TEMP/p/Payload" "$RUNNER_TEMP/out"
           cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/p/Payload/"
           cd "$RUNNER_TEMP/p" && zip -qry "$RUNNER_TEMP/out/Qumrh-1.0.0.ipa" Payload && ls -la "$RUNNER_TEMP/out"
