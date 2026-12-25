@@ -578,7 +578,7 @@ Future<void> menu(List<Act> acts, {String? title}) async {
   await a?.run();
 }
 
-Future<bool> ask(String title, {String? sub, required String yes, bool danger = false}) async =>
+Future<bool> ask(String title, {String? sub, required String yes, bool danger = false, bool only = false}) async =>
     await sheet<bool>((c) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -586,8 +586,7 @@ Future<bool> ask(String title, {String? sub, required String yes, bool danger = 
           if (sub != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(sub, style: ts(14, c: C.text2, h: 1.55))),
           const SizedBox(height: 18),
           Btn(yes, kind: danger ? 3 : 0, wide: true, onTap: () => Navigator.pop(c, true)),
-          const SizedBox(height: 8),
-          Btn(L('إلغاء', 'Cancel'), kind: 1, wide: true, onTap: () => Navigator.pop(c, false)),
+          if (!only) ...[const SizedBox(height: 8), Btn(L('إلغاء', 'Cancel'), kind: 1, wide: true, onTap: () => Navigator.pop(c, false))],
         ]))) ??
     false;
 

@@ -257,7 +257,7 @@ Future<void> pcMenu() => menu([
       for (final p in mine.pcs)
         Act(p['id'] == mine.pc ? Icons.check_circle_rounded : Icons.computer_rounded, '${p['name']}', () => mine.pick('${p['id']}'),
             sub: '${clipsN((p['n'] as num?) ?? 0)} · ${p['online'] == true ? L('متصل', 'online') : L('آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'last seen ${ago((p['seen'] as num).toInt())}')}'),
-      Act(Icons.add_rounded, L('إضافة كمبيوتر آخر', 'Add another PC'), () => ask(L('أضف كمبيوترًا آخر', 'Add another PC'), sub: L('افتح Qumrh على الكمبيوتر الآخر وسجّل الدخول بالحساب نفسه، فيظهر هنا وحده.', 'Open Qumrh on the other PC and sign in with the same account; it shows up here by itself.'), yes: L('حسنًا', 'OK'))),
+      Act(Icons.add_rounded, L('إضافة كمبيوتر آخر', 'Add another PC'), () => ask(L('أضف كمبيوترًا آخر', 'Add another PC'), sub: L('افتح Qumrh على الكمبيوتر الآخر وسجّل الدخول بالحساب نفسه، فيظهر هنا وحده.', 'Open Qumrh on the other PC and sign in with the same account; it shows up here by itself.'), yes: L('حسنًا', 'OK'), only: true)),
       Act(Icons.link_off_rounded, L('إلغاء الربط', 'Disconnect'), () async {
         if (!await ask(L('إلغاء ربط الكمبيوتر؟', 'Disconnect your PC?'), sub: L('تختفي قائمة مقاطع الكمبيوتر من الهاتف وتُحذف من حسابك. المقاطع نفسها تبقى على الكمبيوتر.', 'The list of PC clips leaves this phone and your account. The clips themselves stay on the PC.'), yes: L('إلغاء الربط', 'Disconnect'), danger: true)) return;
         await attempt(mine.unlink, ok: L('أُلغي الربط', 'Disconnected'));
@@ -368,7 +368,7 @@ Future<String?> fromPc(MyClip c, {String kind = 'view'}) async {
   if (!mine.online) {
     await mine.load(cloudToo: false);
     if (!mine.online) {
-      await ask(L('كمبيوترك غير متصل', 'Your PC is offline'), sub: L('الفيديو نفسه محفوظ على «${mine.current?['name'] ?? ''}». شغّله وافتح Qumrh عليه، ثم حاول مرة أخرى. لتشاهد مقطعًا والكمبيوتر مغلق، احفظه في السحابة أولًا.', 'The video itself is on “${mine.current?['name'] ?? ''}”. Turn it on, open Qumrh there and try again. To watch a clip while the PC is off, keep it in your cloud first.'), yes: L('حسنًا', 'OK'));
+      await ask(L('كمبيوترك غير متصل', 'Your PC is offline'), sub: L('الفيديو نفسه محفوظ على «${mine.current?['name'] ?? ''}». شغّله وافتح Qumrh عليه، ثم حاول مرة أخرى. لتشاهد مقطعًا والكمبيوتر مغلق، احفظه في السحابة أولًا.', 'The video itself is on “${mine.current?['name'] ?? ''}”. Turn it on, open Qumrh there and try again. To watch a clip while the PC is off, keep it in your cloud first.'), yes: L('حسنًا', 'OK'), only: true);
       return null;
     }
   }
