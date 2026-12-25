@@ -1,5 +1,7 @@
 #!/bin/bash
 # The finished app on an emulator with no internet: does it open, move between pages, and stay up?
+exec > >(tee -a smoke.log) 2>&1
+ADB=$(which adb); adb() { timeout 90 "$ADB" "$@"; }
 set -x; mkdir -p smoke; P=com.qumrh.app
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 adb install -r "$1"; adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 9
