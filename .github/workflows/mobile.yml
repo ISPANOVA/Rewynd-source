@@ -1,6 +1,6 @@
 name: phone app
 
-# Builds only when the commit message asks: [apk] = Android, [ipa] = iPhone (Mac minutes are few), [aab] = the file for Google Play, [try] = the editor on a
+# Builds only when the commit message asks for it: [apk] = Android, [ipa] = iPhone (Mac minutes are few), [aab] = the file for Google Play, [try] = the editor on a
 # phone emulator, [send] = posts and drafts on one. The files go to a release, and each job writes its log to the branch "phone-out".
 on:
   push:
