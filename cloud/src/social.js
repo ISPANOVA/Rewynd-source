@@ -16,8 +16,8 @@ const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRST
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f​‌‎‏‪-‮]/g, ' ') /* the joiner (U+200D) stays: emoji like ❤️‍🔥 need it */.replace(/\s+/g, ' ').trim().slice(0, n);
 
-const CAP = 5.5 * 1024 ** 3;   // social videos + pictures, total (the share links have their own small cap)
-const FLOOR = 5.0 * 1024 ** 3; // when over CAP, remove until under this
+const CAP = 100 * 1024 ** 3;   // social videos + pictures, total (the share links have their own small cap)
+const FLOOR = 99.5 * 1024 ** 3; // when over CAP, remove until under this
 const MAX_VIDEO = 40 * 1024 ** 2, MAX_IMG = 3 * 1024 ** 2, MAX_SEC = 65;
 
 // the owner of Qumrh: the only account that sees the control panel inside the app
@@ -1430,7 +1430,7 @@ async function route(req, env, url, ctx) {
   }
   if (p === '/api/s/me') {
     if (!uid) return need();
-    if (M === 'GET') { if (ctx && ctx.waitUntil) ctx.waitUntil(subRecheck(env, uid).catch(() => {})); return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: 5.5 }); }
+    if (M === 'GET') { if (ctx && ctx.waitUntil) ctx.waitUntil(subRecheck(env, uid).catch(() => {})); return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: CAP / 1024 ** 3 }); }
     if (M === 'PATCH') {
       const b = await req.json().catch(() => ({}));
       const sets = [], args = [];
