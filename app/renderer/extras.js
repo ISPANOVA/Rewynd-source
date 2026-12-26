@@ -289,7 +289,7 @@ async function livePreview(kind, key, label, given) {
     const id = await call('sys:sourceId', kind, key).catch(() => '');
     if (!id) { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.max(1920, liveMax().w), maxHeight: Math.max(1080, liveMax().h), maxFrameRate: Math.max(30, Math.min(60, Number(S.settings.fps) || 60)) } } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: Math.max(1920, liveMax(kind).w), maxHeight: Math.max(1080, liveMax(kind).h), maxFrameRate: Math.max(30, Math.min(60, Number(S.settings.fps) || 60)) } } });
     } catch { flash(t('lp_none'), 3000, { kind: 'err' }); return; }
   }
   // a capture card's stream is shared with the small preview: raise it to 1080p at 60 while full screen, then back to 720p at 30
