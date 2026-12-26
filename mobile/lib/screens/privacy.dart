@@ -59,7 +59,7 @@ class _ProfilePrivacyState extends State<ProfilePrivacy> {
                   ])
                     Tile(how == o.$1 ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, o.$2,
                         sub: o.$3,
-                        trailing: o.$1 == 'label' ? const Icon(Icons.edit_rounded, size: 18, color: C.mute) : const SizedBox.shrink(),
+                        trailing: o.$1 == 'label' ? Icon(Icons.edit_rounded, size: 18, color: C.mute) : const SizedBox.shrink(),
                         onTap: () => o.$1 == 'label' ? _label() : saveMe({'hideFollowers': o.$1 == 'hide', if (o.$1 == 'real') 'followersLabel': ''}, ok: L('تم الحفظ', 'Saved'))),
                 ]),
             ]));

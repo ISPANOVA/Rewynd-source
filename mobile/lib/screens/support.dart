@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/live.dart';
 import '../core/models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
@@ -104,6 +105,58 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
       ]));
 }
 
+bool ticketSame(J a, J b) => a['staff'] == b['staff'] && '${(a['user'] as Map?)?['handle'] ?? ''}' == '${(b['user'] as Map?)?['handle'] ?? ''}' && ((a['created'] as num) - (b['created'] as num)).abs() < 10 * 60000;
+
+/// One message of a ticket: beside it, at the bottom, the picture of who wrote it, and under it their name and when.
+class TicketMsg extends StatelessWidget {
+  const TicketMsg(this.x, {super.key, required this.mine, this.first = true, this.last = true});
+  final J x;
+
+  /// On my side of the talk.
+  final bool mine;
+
+  /// The first / last of several in a row by the same person.
+  final bool first, last;
+
+  @override
+  Widget build(BuildContext context) {
+    final staff = x['staff'] == true, u = User(Map<String, dynamic>.from(x['user'] as Map? ?? {})), team = staff && u.handle.isEmpty;
+    final name = team || u.name.isEmpty ? (staff ? L('فريق Qumrh', 'Qumrh Team') : L('أنت', 'You')) : iso(u.name), img = '${x['img'] ?? ''}';
+    final face = SizedBox(
+        width: 34,
+        child: !last
+            ? null
+            : team
+                ? Container(width: 34, height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: C.card3, shape: BoxShape.circle), child: const Logo(size: 18))
+                : Avatar(u, size: 34));
+    const r = Radius.circular(18), t = Radius.circular(5);
+    return Padding(
+        padding: EdgeInsets.only(bottom: last ? 14 : 4),
+        child: Row(mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (!mine) ...[Padding(padding: EdgeInsets.only(bottom: last ? 20 : 0), child: face), const SizedBox(width: 8)],
+          Flexible(
+              child: Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+            Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .74),
+                padding: img.isNotEmpty ? const EdgeInsets.all(5) : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                    color: mine ? Color.alphaBlend(C.a.withValues(alpha: .26), C.card) : C.card2,
+                    borderRadius: BorderRadiusDirectional.only(topStart: r, topEnd: r, bottomStart: !mine && last ? t : r, bottomEnd: mine && last ? t : r)),
+                child: img.isNotEmpty ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Pic(img, width: 230)) : SelectableText('${x['body']}', style: ts(14, h: 1.6))),
+            if (last)
+              SizedBox(
+                  height: 20,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: 700, c: staff ? C.a : C.text2))),
+                    if (staff && !team) Padding(padding: const EdgeInsetsDirectional.only(start: 4), child: Icon(Icons.shield_rounded, size: 11, color: C.ink, semanticLabel: L('فريق Qumrh', 'Qumrh team'))),
+                    Text('  ·  ${ago((x['created'] as num).toInt())}', style: ts(11, c: C.mute)),
+                  ])),
+          ])),
+          if (mine) ...[const SizedBox(width: 8), Padding(padding: EdgeInsets.only(bottom: last ? 20 : 0), child: face)],
+        ]));
+  }
+}
+
 class TicketScreen extends StatefulWidget {
   const TicketScreen({super.key, required this.id});
   final String id;
@@ -116,6 +169,7 @@ class _TicketScreenState extends State<TicketScreen> {
   Object? _e;
   bool _busy = false;
   Timer? _w;
+  StreamSubscription<J>? _h;
   final _t = TextEditingController();
 
   @override
@@ -125,11 +179,15 @@ class _TicketScreenState extends State<TicketScreen> {
     _w = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!app.paused) unawaited(_load());
     });
+    _h = live.heard.stream.listen((m) {
+      if (m['t'] == 'tk' && m['id'] == widget.id) unawaited(_load());
+    });
   }
 
   @override
   void dispose() {
     _w?.cancel();
+    unawaited(_h?.cancel());
     _t.dispose();
     super.dispose();
   }
@@ -187,19 +245,8 @@ class _TicketScreenState extends State<TicketScreen> {
                             padding: const EdgeInsets.all(12),
                             itemCount: m.length,
                             itemBuilder: (_, i) {
-                              final x = m[i], staff = x['staff'] == true;
-                              return Align(
-                                  alignment: staff ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-                                  child: Container(
-                                      margin: const EdgeInsets.only(bottom: 10),
-                                      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .8),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                      decoration: BoxDecoration(color: staff ? C.card2 : Color.alphaBlend(C.a.withValues(alpha: .28), C.card), borderRadius: BorderRadius.circular(18)),
-                                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                        if (staff) Padding(padding: const EdgeInsets.only(bottom: 3), child: Row(mainAxisSize: MainAxisSize.min, children: [const Logo(size: 14), const SizedBox(width: 5), Text(L('فريق Qumrh', 'Qumrh Team'), style: ts(12, w: 700, c: C.a))])),
-                                        if ('${x['img']}'.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(12), child: Pic('${x['img']}', width: 220)) else SelectableText('${x['body']}', style: ts(14, h: 1.6)),
-                                        Text(ago((x['created'] as num).toInt()), style: ts(11, c: C.mute)),
-                                      ])));
+                              final x = m[i];
+                              return TicketMsg(x, mine: x['staff'] != true, last: i == 0 || !ticketSame(m[i - 1], x), first: i == m.length - 1 || !ticketSame(m[i + 1], x));
                             })),
                     if (closed)
                       Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(20, 14, 20, 24), color: C.card, child: Text(L('أُغلقت هذه التذكرة.', 'This ticket is closed.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2)))

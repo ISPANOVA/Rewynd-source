@@ -66,6 +66,19 @@ export async function push(env, uid, group, m) {
   return sent;
 }
 
+/** Something about the account changed (Pro, a ban, its role): the app looks at once instead of at its next check. No notice is shown.
+ *  The phones are read now and told when the answer is called: a ban ends the sign-ins in between. */
+export async function quietFor(env, uid) {
+  if (!pushOn(env) || !uid) return async () => 0;
+  const { results } = await env.DB.prepare('SELECT p.token FROM push p JOIN sessions s ON s.token = p.sess AND s.uid = p.uid WHERE p.uid = ? ORDER BY p.at DESC LIMIT 6').bind(uid).all();
+  return async () => {
+    if (!(results || []).length) return 0; const t = await access(env), id = key(env).project_id;
+    await Promise.all(results.map((d) => fetch(`${env.FCM_URL || 'https://fcm.googleapis.com'}/v1/projects/${id}/messages:send`, { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' },
+      body: JSON.stringify({ message: { token: d.token, data: { kind: 'me' }, android: { priority: 'HIGH', collapse_key: 'me' }, apns: { headers: { 'apns-push-type': 'background', 'apns-priority': '5' }, payload: { aps: { 'content-available': 1 } } } } }) }).catch(() => null)));
+    return results.length;
+  };
+}
+
 const RX = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
 function words(n, title) {
   const k = Number(n.body) || 0, c = title ? `«${cut(title, 40)}»` : '', e = title ? `“${cut(title, 40)}”` : '';

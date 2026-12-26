@@ -334,14 +334,14 @@ class NameText extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: center ? TextAlign.center : null, style: ts(size, w: weight, c: color));
     List<Color>? g;
-    if (u.role == 'dev') g = const [Color(0xFFFFC93C), Color(0xFFFFB340), Color(0xFFFF7A59)];
+    if (u.nfx == 'dev') g = const [Color(0xFFFFC93C), Color(0xFFFFB340), Color(0xFFFF7A59)];
     if (u.nfx == 'gradient') g = const [Color(0xFFFFD86B), Color(0xFFFF7A3A), Color(0xFFFF4D8D)];
     if (u.nfx == 'rainbow') g = const [Color(0xFFFF4D5E), Color(0xFFFFC93C), Color(0xFF3FD18B), Color(0xFF38BDF8), Color(0xFFB98AFF)];
     if (g != null) {
       final w = size * .62 * u.name.length.clamp(3, 26);
       t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: center ? TextAlign.center : null, style: ts(size, w: weight).copyWith(color: null, foreground: Paint()..shader = LinearGradient(colors: g, tileMode: TileMode.mirror).createShader(Rect.fromLTWH(0, 0, w, size))));
     } else if (u.nfx == 'glow') {
-      t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(size, w: weight, c: Colors.white).copyWith(shadows: const [Shadow(color: Color(0xD9FFC93C), blurRadius: 10), Shadow(color: Color(0x73FFC93C), blurRadius: 22)]));
+      t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(size, w: weight, c: C.light ? C.text : Colors.white).copyWith(shadows: const [Shadow(color: Color(0xD9FFC93C), blurRadius: 10), Shadow(color: Color(0x73FFC93C), blurRadius: 22)]));
     }
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: t),
@@ -352,7 +352,7 @@ class NameText extends StatelessWidget {
             onTap: () => proSheet(u),
             child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(5, 3, 3, 3), child: Semantics(button: true, label: 'Qumrh Pro', child: ProGem(u.proTier, size: size + 4))))
       else if (marks && u.role == 'team')
-        Padding(padding: const EdgeInsetsDirectional.only(start: 5), child: Icon(Icons.shield_rounded, size: size, color: C.gold, semanticLabel: L('فريق Qumrh', 'Qumrh team'))),
+        Padding(padding: const EdgeInsetsDirectional.only(start: 5), child: Icon(Icons.shield_rounded, size: size, color: C.ink, semanticLabel: L('فريق Qumrh', 'Qumrh team'))),
     ]);
   }
 }
@@ -372,8 +372,8 @@ class LevelBadge extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: Color.alphaBlend(c.withValues(alpha: .14), const Color(0xFF141418)), border: Border.all(color: c, width: size * .07)),
-        child: Text('$lv', textScaler: TextScaler.noScaling, style: ts(size * (lv > 99 ? .32 : .42), w: 800, c: Colors.white, h: 1)));
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Color.alphaBlend(c.withValues(alpha: .14), C.light ? C.card : const Color(0xFF141418)), border: Border.all(color: c, width: size * .07)),
+        child: Text('$lv', textScaler: TextScaler.noScaling, style: ts(size * (lv > 99 ? .32 : .42), w: 800, c: C.light ? C.text : Colors.white, h: 1)));
   }
 }
 
@@ -397,7 +397,7 @@ class Btn extends StatelessWidget {
         on: on,
         child: Material(
         color: on || busy ? bg : bg.withValues(alpha: kind == 0 ? .35 : .5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(small ? 11 : 14), side: kind == 2 ? const BorderSide(color: C.line2) : BorderSide.none),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(small ? 11 : 14), side: kind == 2 ? BorderSide(color: C.line2) : BorderSide.none),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
             onTap: on
@@ -466,7 +466,7 @@ class Empty extends StatelessWidget {
       child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 48),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 72, height: 72, decoration: BoxDecoration(color: C.card2, borderRadius: const BorderRadius.only(topLeft: Radius.circular(36), topRight: Radius.circular(36), bottomLeft: Radius.circular(36), bottomRight: Radius.circular(6))), child: Icon(icon, size: 32, color: C.a)),
+            Container(width: 72, height: 72, decoration: BoxDecoration(color: C.card2, borderRadius: const BorderRadius.only(topLeft: Radius.circular(36), topRight: Radius.circular(36), bottomLeft: Radius.circular(36), bottomRight: Radius.circular(6))), child: Icon(icon, size: 32, color: C.ink)),
             const SizedBox(height: 18),
             Text(title, textAlign: TextAlign.center, style: ts(17, w: 700)),
             if (sub != null) ...[const SizedBox(height: 6), Text(sub!, textAlign: TextAlign.center, style: ts(14, c: C.text2, h: 1.55))],
@@ -529,7 +529,7 @@ class Tile extends StatelessWidget {
               if (sub != null) Text(sub!, style: ts(12.5, c: C.mute, h: 1.45)),
             ])),
             if (value != null) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: Text(value!, style: ts(13, c: C.mute))),
-            if (trailing != null) trailing! else if (onTap != null && color == null) const Icon(Icons.chevron_right_rounded, size: 20, color: C.mute),
+            if (trailing != null) trailing! else if (onTap != null && color == null) Icon(Icons.chevron_right_rounded, size: 20, color: C.mute),
           ]))));
 }
 
@@ -547,7 +547,7 @@ class Group extends StatelessWidget {
             child: Material(
                 type: MaterialType.transparency,
                 child: Column(children: [
-                  for (var i = 0; i < children.length; i++) ...[if (i > 0) const Divider(height: 1, thickness: 1, indent: 52, color: C.line), children[i]]
+                  for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(height: 1, thickness: 1, indent: 52, color: C.line), children[i]]
                 ]))),
       ]);
 }

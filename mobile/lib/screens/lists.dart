@@ -139,15 +139,15 @@ class _GameScreenState extends State<GameScreen> {
                   Padding(
                       padding: const EdgeInsetsDirectional.only(start: 10),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 104, height: 140, child: Pic(pic, cacheW: 340, fallback: const ColoredBox(color: C.card2, child: Icon(Icons.sports_esports_rounded, size: 40, color: C.mute))))),
+                        ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 104, height: 140, child: Pic(pic, cacheW: 340, fallback: ColoredBox(color: C.card2, child: Icon(Icons.sports_esports_rounded, size: 40, color: C.mute))))),
                         const SizedBox(width: 14),
                         Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(iso('${g['name']}'), style: ts(23, w: 800, h: 1.2), maxLines: 3, overflow: TextOverflow.ellipsis),
+                          Text(iso('${g['name']}'), style: ts(23, w: 800, h: 1.2, c: Colors.white), maxLines: 3, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 6),
                           Text(L(arN(s['followers'] as num, 'متابع واحد', 'متابعان', 'متابعين', 'متابعًا'), '${nf(s['followers'] as num)} ${s['followers'] == 1 ? 'follower' : 'followers'}'), style: ts(14, w: 600, c: Colors.white)),
                           const SizedBox(height: 2),
-                          Text(L('${clipsN(s['posts'] as num)} من ${arN(s['players'] as num, 'لاعب واحد', 'لاعبين', 'لاعبين', 'لاعبًا')}', '${clipsN(s['posts'] as num)} by ${nf(s['players'] as num)} ${s['players'] == 1 ? 'player' : 'players'}'), style: ts(13, c: C.text2)),
+                          Text(L('${clipsN(s['posts'] as num)} من ${arN(s['players'] as num, 'لاعب واحد', 'لاعبين', 'لاعبين', 'لاعبًا')}', '${clipsN(s['posts'] as num)} by ${nf(s['players'] as num)} ${s['players'] == 1 ? 'player' : 'players'}'), style: ts(13, c: Colors.white70)),
                         ])),
                       ])),
                 ]))),

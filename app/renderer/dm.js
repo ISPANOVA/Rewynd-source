@@ -34,6 +34,11 @@ function dmBadge(n) { DM.unread = n || 0; const i = $('#tb-dm i'); if (!i) retur
 function dmCount() { if (typeof CM === 'undefined' || !CM.me || document.hidden) return; dmApi('GET', '/api/s/dm/count').then((r) => { if (r.unread > DM.unread && S.view !== 'messages' && typeof sfxNote === 'function') sfxNote(); dmBadge(r.unread); }).catch(() => {}); }
 setInterval(() => { dmButton(); dmCount(); }, 45000);
 window.addEventListener('focus', () => { dmButton(); dmCount(); });
+// 1.5.0: said by the server the moment it happens
+window.smrh.on('live', (m) => {
+  if (m.t === 'dm') { dmCount(); if (S.view === 'messages' && !document.hidden) { dmLoadList(); if (DM.open) dmPull(); } }
+  if (m.t === 'n' && typeof cmNotesNow === 'function') cmNotesNow();
+});
 setTimeout(() => { dmButton(); dmCount(); }, 4000);
 
 // ---- the page ----

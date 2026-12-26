@@ -104,7 +104,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context, _) {
         final me = app.me;
         if (me == null) return const Scaffold(body: Rewinding());
-        final fx = {'': 0, 'glow': 10, 'gradient': 20, 'rainbow': 35};
+        final fx = {'': 0, 'glow': 10, 'gradient': 20, 'rainbow': 35, if (me.role == 'dev') 'dev': 0};
         return Scaffold(
             appBar: AppBar(title: Text(L('تعديل الملف', 'Edit profile')), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: Btn(L('حفظ', 'Save'), small: true, busy: _busy, onTap: _save))]),
             body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
@@ -153,7 +153,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       child: Column(children: [
                                         Opacity(opacity: open ? 1 : .4, child: Avatar(me, size: 54, frame: f)),
                                         const SizedBox(height: 5),
-                                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (!open) const Icon(Icons.lock_rounded, size: 11, color: C.mute), Flexible(child: Text(f.isEmpty ? L('بلا', 'None') : L(frameNames[f]![0], frameNames[f]![1]), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: 500)))]),
+                                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (!open) Icon(Icons.lock_rounded, size: 11, color: C.mute), Flexible(child: Text(f.isEmpty ? L('بلا', 'None') : L(frameNames[f]![0], frameNames[f]![1]), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: 500)))]),
                                       ])));
                             }()
                         ])),
@@ -176,14 +176,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       for (final c in ['', '#ff5b3a', '#ffc93c', '#3fd18b', '#38bdf8', '#7c6cff', '#ff4fb8', '#e8e4da'])
                         Tap(
                             onTap: () => setState(() => _accent = c),
-                            child: Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: c.isEmpty ? C.card3 : Color(0xFF000000 | int.parse(c.substring(1), radix: 16)), border: Border.all(color: _accent == c ? Colors.white : Colors.transparent, width: 2.5)), child: c.isEmpty ? const Icon(Icons.block_rounded, size: 18, color: C.mute) : null))
+                            child: Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: c.isEmpty ? C.card3 : Color(0xFF000000 | int.parse(c.substring(1), radix: 16)), border: Border.all(color: _accent == c ? C.text : Colors.transparent, width: 2.5)), child: c.isEmpty ? Icon(Icons.block_rounded, size: 18, color: C.mute) : null))
                     ]),
                     const SizedBox(height: 18),
                     _lab(L('روابطك', 'Your links')),
                     for (final e in _links.entries) Padding(padding: const EdgeInsets.only(bottom: 9), child: TextField(controller: e.value, textDirection: TextDirection.ltr, keyboardType: TextInputType.url, autocorrect: false, decoration: InputDecoration(prefixIcon: Icon(linkIcons[e.key], size: 20, color: C.mute), hintText: linkNames[e.key]))),
                     const SizedBox(height: 10),
                     _lab(L('حساباتك في الألعاب', 'Your game accounts')),
-                    for (final e in _gids.entries) Padding(padding: const EdgeInsets.only(bottom: 9), child: TextField(controller: e.value, textDirection: TextDirection.ltr, autocorrect: false, maxLength: 40, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: InputDecoration(prefixIcon: const Icon(Icons.sports_esports_rounded, size: 20, color: C.mute), hintText: gameIds[e.key]))),
+                    for (final e in _gids.entries) Padding(padding: const EdgeInsets.only(bottom: 9), child: TextField(controller: e.value, textDirection: TextDirection.ltr, autocorrect: false, maxLength: 40, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: InputDecoration(prefixIcon: Icon(Icons.sports_esports_rounded, size: 20, color: C.mute), hintText: gameIds[e.key]))),
                   ])),
             ]));
       });
@@ -245,7 +245,7 @@ class _GifsState extends State<_Gifs> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: TextField(
                 autofocus: true,
-                decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن GIF…', 'Search GIFs…')),
+                decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن GIF…', 'Search GIFs…')),
                 onChanged: (v) {
                   _q = v.trim();
                   _t?.cancel();

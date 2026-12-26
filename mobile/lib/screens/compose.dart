@@ -234,7 +234,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           if (widget.replyTo != null)
             Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Row(children: [Icon(Icons.reply_rounded, color: C.a, size: 18), const SizedBox(width: 6), Expanded(child: Text(L('ردًّا على @${widget.replyTo!.user.handle}: ${widget.replyTo!.title}', 'Reply to @${widget.replyTo!.user.handle}: ${widget.replyTo!.title}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, c: C.text2)))])),
+                child: Row(children: [Icon(Icons.reply_rounded, color: C.ink, size: 18), const SizedBox(width: 6), Expanded(child: Text(L('ردًّا على @${widget.replyTo!.user.handle}: ${widget.replyTo!.title}', 'Reply to @${widget.replyTo!.user.handle}: ${widget.replyTo!.title}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, c: C.text2)))])),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Tap(
                 onTap: _pickCover,
@@ -245,8 +245,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         height: 150,
                         child: Stack(fit: StackFit.expand, children: [
                           if (_cover != null) Image.memory(_cover!, fit: BoxFit.cover, gaplessPlayback: true) else if (widget.cloud != null) Pic('${widget.cloud!['thumb']}') else ColoredBox(color: C.card2),
-                          if (widget.project != null) Align(alignment: Alignment.bottomCenter, child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 5), color: Colors.black54, child: Text(L('الغلاف', 'Cover'), textAlign: TextAlign.center, style: ts(12, w: 600)))),
-                          PositionedDirectional(top: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: _ms > _max ? C.bad : Colors.black54, borderRadius: BorderRadius.circular(6)), child: Text(clock(_ms / 1000), style: ts(11, w: 600)))),
+                          if (widget.project != null) Align(alignment: Alignment.bottomCenter, child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 5), color: Colors.black54, child: Text(L('الغلاف', 'Cover'), textAlign: TextAlign.center, style: ts(12, w: 600, c: Colors.white)))),
+                          PositionedDirectional(top: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: _ms > _max ? C.bad : Colors.black54, borderRadius: BorderRadius.circular(6)), child: Text(clock(_ms / 1000), style: ts(11, w: 600, c: Colors.white)))),
                         ])))),
             const SizedBox(width: 12),
             Expanded(child: TextField(controller: _t, minLines: 5, maxLines: 5, maxLength: 120, onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: L('ماذا حدث في هذا المقطع؟ أضف #هاشتاج', 'What happens in this clip? Add a #hashtag')))),
@@ -307,7 +307,7 @@ class _GamesState extends State<_Games> {
   String _q = '';
   @override
   Widget build(BuildContext context) => Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: TextField(decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن لعبة…', 'Find a game…')), onChanged: (v) => setState(() => _q = v.trim()))),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن لعبة…', 'Find a game…')), onChanged: (v) => setState(() => _q = v.trim()))),
         Expanded(
             child: Loader<List<J>>(
                 initial: app.cached('allgames') == null ? null : jList(app.cached('allgames')!['games']),
@@ -340,10 +340,10 @@ class _GamesState extends State<_Games> {
                             child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                                 child: Row(children: [
-                                  ClipRRect(borderRadius: BorderRadius.circular(8), child: Pic('${g['cover']}', width: 36, height: 48, cacheW: 110, fallback: Container(width: 36, height: 48, color: C.card2, child: const Icon(Icons.sports_esports_rounded, size: 18, color: C.mute)))),
+                                  ClipRRect(borderRadius: BorderRadius.circular(8), child: Pic('${g['cover']}', width: 36, height: 48, cacheW: 110, fallback: Container(width: 36, height: 48, color: C.card2, child: Icon(Icons.sports_esports_rounded, size: 18, color: C.mute)))),
                                   const SizedBox(width: 12),
                                   Expanded(child: Text(iso('${g['name']}'), style: ts(14.5, w: 500))),
-                                  if (last.contains('${g['name']}')) const Icon(Icons.history_rounded, size: 18, color: C.mute),
+                                  if (last.contains('${g['name']}')) Icon(Icons.history_rounded, size: 18, color: C.mute),
                                 ])));
                       });
                 })),

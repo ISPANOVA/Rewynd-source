@@ -13,6 +13,7 @@ import 'admin_people.dart';
 import 'admin_system.dart';
 import 'post_screen.dart';
 import 'profile.dart';
+import 'support.dart';
 
 /// The control panel: everything for the owner, and for the team only the pages the owner opened for them.
 /// The buttons follow the account's permissions, and the server checks every request again.
@@ -75,11 +76,11 @@ class Box extends StatelessWidget {
 }
 
 class Chip2 extends StatelessWidget {
-  const Chip2(this.t, {super.key, this.c = C.text2});
+  const Chip2(this.t, {super.key, this.c});
   final String t;
-  final Color c;
+  final Color? c;
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: Text(t, style: ts(11.5, w: 600, c: c, h: 1.3)));
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: (c ?? C.text2).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: Text(t, style: ts(11.5, w: 600, c: (c ?? C.text2), h: 1.3)));
 }
 
 Widget nothing(IconData i, String t) => Empty(icon: i, title: t);
@@ -98,6 +99,18 @@ class _AdminScreenState extends State<AdminScreen> {
     super.initState();
     unawaited(app.refreshMe()); // the permissions may have changed since the app opened
     unawaited(_count());
+    app.addListener(_out);
+  }
+
+  /// No longer in the team: the panel closes.
+  void _out() {
+    if (app.me != null && !app.me!.staff) navKey.currentState?.popUntil((r) => r.isFirst);
+  }
+
+  @override
+  void dispose() {
+    app.removeListener(_out);
+    super.dispose();
   }
 
   Future<void> _count() async {
@@ -120,7 +133,7 @@ class _AdminScreenState extends State<AdminScreen> {
       sub: sub,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (badge > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: C.a, borderRadius: BorderRadius.circular(10)), child: Text('$badge', style: ts(12, w: 700, c: C.onA))),
-        const Icon(Icons.chevron_right_rounded, size: 20, color: C.mute),
+        Icon(Icons.chevron_right_rounded, size: 20, color: C.mute),
       ]),
       onTap: () async {
         await push<void>(page);
@@ -199,7 +212,7 @@ class _Numbers extends StatelessWidget {
                               padding: const EdgeInsets.all(12),
                               child: Row(children: [
                                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(L('لاعبون نشطون يوميًا (14 يومًا)', 'Daily active players (14 days)'), style: ts(12, c: C.mute)), const SizedBox(height: 8), Bars([for (final x in (s['dailyActive'] as List? ?? [])) n(x)], n(s['dailyStart']), h: 46)])),
-                                const Icon(Icons.chevron_right_rounded, color: C.mute),
+                                Icon(Icons.chevron_right_rounded, color: C.mute),
                               ]))))),
             ]));
       });
@@ -233,7 +246,7 @@ class _BarsState extends State<Bars> {
                     height: widget.h,
                     child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       for (final (i, x) in widget.v.indexed)
-                        Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 1.5), height: math.max(3, widget.h * x / mx), decoration: BoxDecoration(color: _on == i ? Colors.white : x == 0 ? C.card3 : C.a, borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))))
+                        Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 1.5), height: math.max(3, widget.h * x / mx), decoration: BoxDecoration(color: _on == i ? C.text : x == 0 ? C.card3 : C.a, borderRadius: const BorderRadius.vertical(top: Radius.circular(3)))))
                     ])));
           }),
           if (widget.h >= 60)
@@ -314,7 +327,7 @@ class _AdminTicketsState extends State<AdminTickets> {
             child: Seg<String>(value: _st, onChanged: (v) => setState(() => _st = v), items: [
               for (final k in [('open', L('مفتوحة', 'Open')), ('answered', L('تم الرد', 'Answered')), ('closed', L('مغلقة', 'Closed'))]) (k.$1, '${k.$2}${n(_counts[k.$1]) > 0 ? ' ${n(_counts[k.$1])}' : ''}')
             ])),
-        Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: TextField(onChanged: (v) => setState(() => _q = v.trim().toLowerCase()), decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('العنوان أو اللاعب أو الرقم', 'Subject, player or number')))),
+        Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: TextField(onChanged: (v) => setState(() => _q = v.trim().toLowerCase()), decoration: InputDecoration(isDense: true, prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('العنوان أو اللاعب أو الرقم', 'Subject, player or number')))),
       ]),
       load: () async {
         final r = await adm('tickets?status=$_st');
@@ -404,8 +417,9 @@ class _StaffTicketState extends State<StaffTicket> {
     final b = _t.text.trim();
     if (b.isEmpty || _busy) return;
     setState(() => _busy = true);
-    if (await attempt(() => adm('tickets/${widget.id}/reply', 'POST', {'body': b, 'status': _close ? 'closed' : 'answered'}))) {
+    if (await attempt(() => adm('tickets/${widget.id}/reply', 'POST', {'body': b, 'status': _close && _tk['status'] != 'closed' ? 'closed' : 'answered'}))) {
       _t.clear();
+      _close = false;
       await _load();
     }
     if (mounted) setState(() => _busy = false);
@@ -488,29 +502,24 @@ class _StaffTicketState extends State<StaffTicket> {
                   padding: const EdgeInsets.all(12),
                   itemCount: m.length,
                   itemBuilder: (_, i) {
-                    final x = m[i], staff = x['staff'] == true, u = userOf(x['user']);
-                    return Align(
-                        alignment: staff ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                        child: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .82),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(color: staff ? Color.alphaBlend(C.a.withValues(alpha: .22), C.card) : C.card2, borderRadius: BorderRadius.circular(18)),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(u.name.isEmpty ? L('فريق Qumrh', 'Qumrh Team') : iso(u.name), style: ts(12, w: 700, c: staff ? C.a : C.text2)),
-                              if ('${x['img']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Pic('${x['img']}', width: 230))) else SelectableText('${x['body']}', style: ts(14, h: 1.6)),
-                              Text(when(x['created']), style: ts(11, c: C.mute)),
-                            ])));
+                    final x = m[i];
+                    return TicketMsg(x, mine: x['staff'] == true, last: i == 0 || !ticketSame(m[i - 1], x), first: i == m.length - 1 || !ticketSame(m[i + 1], x));
                   })),
           Container(
-              decoration: const BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
+              decoration: BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
               padding: EdgeInsets.fromLTRB(8, 6, 8, 8 + MediaQuery.paddingOf(context).bottom),
               child: Column(children: [
                 Row(children: [
                   Btn(L('رد جاهز', 'Ready reply'), small: true, kind: 1, icon: Icons.quickreply_rounded, onTap: _ready),
-                  const Spacer(),
-                  Text(L('أغلقها بعد الرد', 'Close after replying'), style: ts(12.5, c: C.text2)),
-                  Switch(value: _close, onChanged: (v) => setState(() => _close = v)),
+                  const SizedBox(width: 10),
+                  // a closed ticket has nothing left to close: an answer opens it again
+                  if (closed)
+                    Expanded(child: Text(L('التذكرة مغلقة، والرد يفتحها من جديد.', 'This ticket is closed. A reply opens it again.'), textAlign: TextAlign.end, style: ts(12.5, c: C.mute)))
+                  else ...[
+                    const Spacer(),
+                    Text(L('أغلقها بعد الرد', 'Close after replying'), style: ts(12.5, c: C.text2)),
+                    Switch(value: _close, onChanged: (v) => setState(() => _close = v)),
+                  ],
                 ]),
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   RoundBtn(Icons.image_rounded, color: C.text2, size: 46, tip: L('صورة', 'Picture'), onTap: _busy ? null : _pic),
@@ -536,7 +545,7 @@ class LogText extends StatelessWidget {
             final l = t.split('\n');
             return Column(children: [
               Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Btn(L('نسخ الكل', 'Copy all'), kind: 1, wide: true, small: true, icon: Icons.copy_rounded, onTap: () => copy(t))),
-              Expanded(child: Directionality(textDirection: TextDirection.ltr, child: ListView.builder(reverse: true, padding: const EdgeInsets.all(12), itemCount: l.length, itemBuilder: (_, i) => Text(l[l.length - 1 - i], style: const TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5, color: C.text2))))),
+              Expanded(child: Directionality(textDirection: TextDirection.ltr, child: ListView.builder(reverse: true, padding: const EdgeInsets.all(12), itemCount: l.length, itemBuilder: (_, i) => Text(l[l.length - 1 - i], style: TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5, color: C.text2))))),
             ]);
           }));
 }
@@ -708,7 +717,7 @@ class AdminClips extends StatelessWidget {
                     Text('${iso('@${userOf(x['user']).handle}')} · ${ago(n(x['created']))}', style: ts(12, c: C.mute)),
                     Text(L('${nf(n(x['views']))} مشاهدة · ${iso(size(n(x['size'])))}', '${nf(n(x['views']))} views · ${size(n(x['size']))}'), style: ts(12, c: C.mute)),
                   ])),
-                  const Icon(Icons.more_vert_rounded, size: 20, color: C.mute),
+                  Icon(Icons.more_vert_rounded, size: 20, color: C.mute),
                 ]))
         ];
       });

@@ -8,7 +8,8 @@ import { parseMail, stripQuoted, buildMail } from './mime.js';
 import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey, CATALOG } from './games.js';
 export { warmGames };
 import { pcApi, pcPing, pcMedia, pcSchema, pcWipe } from './pc.js';
-import { phoneSchema, phoneWipe, pushOn, pushNotes, pushDm, appleOn, appleNote, appleKeep } from './phone.js';
+import { tell as line, openLine, hangUp, nudge, flushNudges } from './hub.js';
+import { phoneSchema, phoneWipe, pushOn, pushNotes, pushDm, push, quietFor, appleOn, appleNote, appleKeep } from './phone.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
 const rnd = (n = 24) => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map((x) => a[x % a.length]).join(''); };
@@ -105,7 +106,69 @@ async function proGrant(env, uid, until, src, plan, extra = '') {
   let frames = String(u.frames || '');
   if (!goingOn && (await sget(env)).earlyPro !== false) { const f = new Set(frames.split(',').filter(Boolean)); f.add('og'); frames = [...f].join(','); }
   await env.DB.prepare(`UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ?, pro_since = ?, frames = ?, pro_rev = COALESCE(pro_rev, 0) + 1${extra} WHERE id = ?`).bind(until, src, plan, since, frames, uid).run();
+  await proSync(env, uid).catch(() => {});
   return { until, since, early: !goingOn };
+}
+
+// ---------------- 1.5.0: what Pro opened goes away with it, and comes back with it ----------------
+const proOnOf = (u) => !Number(u.pro_off || 0) && isPro(u.pro_until);
+/** The first picture of a moving GIF, as a GIF of its own (null: not one, or it does not move). */
+export function gifStill(b) {
+  if (b.length < 20 || String.fromCharCode(b[0], b[1], b[2]) !== 'GIF') return null;
+  let i = 13 + (b[10] & 128 ? 3 * 2 ** ((b[10] & 7) + 1) : 0);
+  const blocks = () => { while (i < b.length && b[i]) i += b[i] + 1; i++; };
+  while (i < b.length) {
+    if (b[i] === 0x21) { i += 2; blocks(); continue; }
+    if (b[i] !== 0x2c) return null;
+    const f = b[i + 9]; i += 10 + (f & 128 ? 3 * 2 ** ((f & 7) + 1) : 0) + 1; blocks();
+    if (i > b.length || b[i] === 0x3b) return null;
+    const o = new Uint8Array(i + 1); o.set(b.subarray(0, i)); o[i] = 0x3b; return o;
+  }
+  return null;
+}
+/** Pro began or ended for this account since the last look: its moving pictures stop (or move again), a frame that only Pro opened
+ *  comes off (or goes back on), and its phone hears about it. Does nothing when nothing changed; two at once do it once. */
+export async function proSync(env, uid) {
+  const u = await env.DB.prepare('SELECT id, pro_until, pro_off, pro_live, pro_kept, avatar, banner, frame FROM users WHERE id = ?').bind(uid).first(); if (!u) return false;
+  const on = proOnOf(u), was = !!Number(u.pro_live || 0); if (on === was) return false;
+  const one = await env.DB.prepare('UPDATE users SET pro_live = ? WHERE id = ? AND COALESCE(pro_live, 0) = ?').bind(on ? 1 : 0, uid, was ? 1 : 0).run(); if (!one.meta || !one.meta.changes) return false;
+  let kept = {}; try { kept = JSON.parse(u.pro_kept || '{}') || {}; } catch {}
+  const set = {};
+  if (uid !== OWNER_ID && on) {
+    for (const k of ['avatar', 'banner']) if (kept[k] && u[k] === kept[k].still) { set[k] = kept[k].was; if (env.CLIPS) await env.CLIPS.delete(kept[k].still).catch(() => {}); await env.DB.prepare('DELETE FROM media WHERE key = ?').bind(kept[k].still).run(); }
+    if (kept.frame && !u.frame) set.frame = kept.frame;
+    kept = {};
+  } else if (uid !== OWNER_ID) {
+    kept = {};
+    if (u.frame && !(await framesOf(env, uid)).includes(u.frame)) { kept.frame = u.frame; set.frame = ''; }
+    for (const k of ['avatar', 'banner']) {
+      if (!String(u[k] || '').startsWith('s/') || !env.CLIPS) continue;
+      const o = await env.CLIPS.get(u[k]).catch(() => null); if (!o || !/gif/.test((o.httpMetadata && o.httpMetadata.contentType) || '')) continue;
+      const st = gifStill(new Uint8Array(await o.arrayBuffer())); if (!st) continue;
+      const key = `s/i/${uid}/${k}-${rnd(6)}`; await env.CLIPS.put(key, st, { httpMetadata: { contentType: 'image/gif' } });
+      await env.DB.prepare('INSERT INTO media (key, uid, size, created) VALUES (?, ?, ?, ?)').bind(key, uid, st.length, now()).run();
+      kept[k] = { still: key, was: u[k] }; set[k] = key;
+    }
+  }
+  // a picture changed by the player in this very moment is left alone
+  for (const k of Object.keys(set)) await env.DB.prepare(`UPDATE users SET ${k} = ? WHERE id = ? AND COALESCE(${k}, '') = ?`).bind(set[k], uid, u[k] || '').run();
+  await env.DB.prepare('UPDATE users SET pro_kept = ? WHERE id = ?').bind(Object.keys(kept).length ? JSON.stringify(kept) : '', uid).run();
+  if (!on) await push(env, uid, 'team', { ar: ['Qumrh Pro', 'انتهى Qumrh Pro في حسابك. يمكنك الاشتراك مرة أخرى في أي وقت.'], en: ['Qumrh Pro', 'Qumrh Pro has ended on your account. You can subscribe again at any time.'], tag: 'pro', data: { kind: 'proend' } }).catch(() => {});
+  else await (await quietFor(env, uid))().catch(() => {});
+  nudge(uid, { t: 'me' });
+  return true;
+}
+/** A short mark that changes whenever something about the account changed that its apps should show: Pro, role, permissions, name, picture, level. */
+export async function sigOf(env, uid) {
+  const u = await env.DB.prepare('SELECT pro_until, pro_off, pro_rev, role, perms, verified, handle, name, avatar, banner, frame, frames, nfx, accent, private, xp FROM users WHERE id = ?').bind(uid).first(); if (!u) return '';
+  const s = JSON.stringify([proOnOf(u), u.pro_rev || 0, u.role || '', u.perms || '', u.verified ? 1 : 0, u.handle, u.name, u.avatar || '', u.banner || '', u.frame || '', u.frames || '', u.nfx || '', u.accent || '', u.private ? 1 : 0, levelOf(u.xp).level]);
+  let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length.toString(36);
+}
+/** What the apps ask every little while: is this sign-in still good, did Pro or anything else about the account change. */
+async function lookAt(env, uid) {
+  let u = await env.DB.prepare('SELECT pro_until, pro_off, pro_rev, pro_live FROM users WHERE id = ?').bind(uid).first();
+  if (u && proOnOf(u) !== !!Number(u.pro_live || 0)) await proSync(env, uid).catch(() => {});
+  return { rev: Number((u && u.pro_rev) || 0), active: !!(u && proOnOf(u)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off), sig: await sigOf(env, uid) };
 }
 // 1.3.11 the owner's own badges (level, Pro colour, trophy) set by hand in the panel; kept a minute between requests
 let OWNERB = { at: 0, v: {} };
@@ -115,7 +178,8 @@ const PRO_TIERS = ['rec', 'clip', 'replay', 'spotlight', 'montage', 'director', 
 const proBadge = (u) => { const since = proSinceOf(u); if (!since && !(u && u.id === OWNER_ID && OWNERB.v.proTier)) return {}; return u.id === OWNER_ID && OWNERB.v.proTier ? { proSince: since, proTier: OWNERB.v.proTier } : { proSince: since }; };
 const lvObj = (uid, xp) => (uid === OWNER_ID && OWNERB.v.lv ? { level: OWNERB.v.lv, xp: lvStart(OWNERB.v.lv), from: lvStart(OWNERB.v.lv), to: lvStart(OWNERB.v.lv + 1) } : levelOf(xp));
 const obLv = (uid, xp) => (uid === OWNER_ID && OWNERB.v.lv ? OWNERB.v.lv : levelOf(xp).level);
-const nfxOk = (fx, xp, uid, proUntil) => (fx && NFX[fx] && (uid === OWNER_ID || isPro(proUntil) || levelOf(xp).level >= NFX[fx]) ? fx : '');
+// «dev» = the developer's gold, only for that role; nothing picked is a plain name for everyone
+const nfxOk = (fx, xp, uid, proUntil, role) => (fx === 'dev' ? (role === 'dev' ? fx : '') : fx && NFX[fx] && (uid === OWNER_ID || isPro(proUntil) || levelOf(xp).level >= NFX[fx]) ? fx : '');
 const dayOf = (t = now()) => new Date(t).toISOString().slice(0, 10);
 const weekStart = (t = now()) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.getTime(); };
 const seasonOf = (t = now()) => { const d = new Date(t), q = Math.floor(d.getUTCMonth() / 3); return { id: `s${d.getUTCFullYear()}q${q + 1}`, n: (d.getUTCFullYear() - 2026) * 4 + q - 2, from: Date.UTC(d.getUTCFullYear(), q * 3, 1), to: Date.UTC(d.getUTCFullYear(), q * 3 + 3, 1) }; };
@@ -178,19 +242,19 @@ export async function achCheck(env, uid) {
 }
 // the whole picture for one account (its own page shows progress; someone else's shows what is earned)
 export async function achOf(env, uid, mine) {
-  const [got, rr, u] = await Promise.all([env.DB.prepare('SELECT id, at FROM ach WHERE uid = ?').bind(uid).all().catch(() => ({ results: [] })), rarity(env), env.DB.prepare('SELECT xp, showcase, nfx, pro_until FROM users WHERE id = ?').bind(uid).first().catch(() => null)]);
+  const [got, rr, u] = await Promise.all([env.DB.prepare('SELECT id, at FROM ach WHERE uid = ?').bind(uid).all().catch(() => ({ results: [] })), rarity(env), env.DB.prepare('SELECT xp, showcase, nfx, pro_until, role FROM users WHERE id = ?').bind(uid).first().catch(() => null)]);
   const at = new Map((got.results || []).map((x) => [x.id, x.at])), st = mine ? await achStats(env, uid) : null;
   const list = ACH.map((a) => ({ id: a.id, tier: a.tier, need: a.n, have: st ? Math.min(a.n, st[a.k] || 0) : undefined, got: at.has(a.id), at: at.get(a.id) || 0, rare: rr[a.id] || 0 }));
   const seasons = [...at.keys()].filter((k) => /^s\d{4}q\d$/.test(k)).sort().map((k) => ({ id: k, n: (Number(k.slice(1, 5)) - 2026) * 4 + Number(k.slice(6)) - 3, at: at.get(k), rare: rr[k] || 0 }));
   let sc = {}; try { sc = JSON.parse((u && u.showcase) || '{}') || {}; } catch {}
-  const out = { list, seasons, showcase: { ach: (Array.isArray(sc.ach) ? sc.ach : []).filter((k) => at.has(k)).slice(0, 3), post: typeof sc.post === 'string' ? sc.post : '' }, nfx: nfxOk(u && u.nfx, u && u.xp, uid, u && u.pro_until) };
+  const out = { list, seasons, showcase: { ach: (Array.isArray(sc.ach) ? sc.ach : []).filter((k) => at.has(k)).slice(0, 3), post: typeof sc.post === 'string' ? sc.post : '' }, nfx: nfxOk(u && u.nfx, u && u.xp, uid, u && u.pro_until, u && u.role) };
   if (mine) {
     const ws = weekStart(), wk = dayOf(ws), se = seasonOf();
     const [done, sn] = await Promise.all([env.DB.prepare('SELECT id FROM chal WHERE uid = ? AND week = ?').bind(uid, wk).all().catch(() => ({ results: [] })), env.DB.prepare('SELECT COUNT(*) n FROM chal WHERE uid = ? AND at >= ? AND at < ?').bind(uid, se.from, se.to).first().catch(() => null)]);
     const dn = new Set((done.results || []).map((x) => x.id));
     out.week = { ends: ws + 7 * 864e5, list: weekChallenges(ws).map((k) => ({ id: k, need: CHAL[k].n, have: Math.min(CHAL[k].n, st.week[k] || 0), xp: CHAL[k].xp, done: dn.has(k) })) };
     out.season = { id: se.id, n: se.n, ends: se.to, done: sn ? sn.n : 0, need: SEASON_NEED, got: at.has(se.id) };
-    const lv = levelOf(u && u.xp).level; out.nfxOpen = Object.keys(NFX).filter((k) => uid === OWNER_ID || lv >= NFX[k]); out.nfxNeed = NFX;
+    const lv = levelOf(u && u.xp).level; out.nfxOpen = Object.keys(NFX).filter((k) => uid === OWNER_ID || isPro(u && u.pro_until) || lv >= NFX[k]); out.nfxNeed = NFX;
   }
   return out;
 }
@@ -263,7 +327,7 @@ async function dmOut(env, uid, pair, rows) {
 }
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.4.12-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.5.0-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -337,6 +401,12 @@ async function schema(env) {
     'CREATE TABLE IF NOT EXISTS dm_hidden (uid TEXT, pair TEXT, at INTEGER, PRIMARY KEY (uid, pair))'])
     await env.DB.prepare(q).run().catch(() => {});
   await env.DB.prepare("ALTER TABLE users ADD COLUMN dm_mode TEXT DEFAULT 'all'").run().catch(() => {});
+  // 1.5.0: accounts follow what happens to them by themselves. pro_live = what Pro opened is in place (moving pictures, frames);
+  // pro_kept = what was put aside when it ended, to come back with it; ban_at = banned under the rule that takes the clips too;
+  // kicked = sign-ins that were ended by a ban (as hashes), so their app can say why
+  if (await env.DB.prepare('ALTER TABLE users ADD COLUMN pro_live INTEGER DEFAULT 0').run().then(() => true, () => false)) await env.DB.prepare('UPDATE users SET pro_live = 1 WHERE COALESCE(pro_until, 0) > 0').run().catch(() => {});
+  for (const c of ["pro_kept TEXT DEFAULT ''", 'ban_at INTEGER DEFAULT 0']) await env.DB.prepare('ALTER TABLE users ADD COLUMN ' + c).run().catch(() => {});
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS kicked (token TEXT PRIMARY KEY, reason TEXT DEFAULT '', at INTEGER)").run().catch(() => {});
   // 1.4.12: answering one message (re), a reaction from each side (rs = who wrote it, rr = who got it), and taking a message back
   // (gone: its words are removed at once, the empty line stays a week so both sides see that it left). chg = when any of these happened
   for (const c of ["re TEXT DEFAULT ''", "rs TEXT DEFAULT ''", "rr TEXT DEFAULT ''", 'gone INTEGER DEFAULT 0', 'chg INTEGER DEFAULT 0']) await env.DB.prepare('ALTER TABLE dms ADD COLUMN ' + c).run().catch(() => {});
@@ -629,7 +699,7 @@ async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
   const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
   const rq = u.private ? await env.DB.prepare('SELECT COUNT(*) n FROM follow_req WHERE b = ?').bind(uid).first() : null;
-  return { ...userOut(u, origin), private: !!u.private, requests: rq ? rq.n : 0, nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0), since: proSinceOf(u), life: Number(u.pro_until || 0) >= PRO_LIFE }, level: lvObj(uid, u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), private: !!u.private, requests: rq ? rq.n : 0, nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until, u.role), sig: await sigOf(env, uid), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0), since: proSinceOf(u), life: Number(u.pro_until || 0) >= PRO_LIFE }, level: lvObj(uid, u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: obLv(u.id, u.xp), pro: isPro(u.pro_until), ...proBadge(u) };
@@ -647,7 +717,7 @@ function cleanLinks(b) {
 }
 function postOut(p, origin) {
   return { replyTo: p.reply_to && p.rhandle ? { id: p.reply_to, handle: p.rhandle } : null, replies: Number(p.nrep) || 0, id: p.id, title: p.title, game: p.game, video: pmedia(origin, p, p.vkey), thumb: pmedia(origin, p, p.tkey), w: p.w, h: p.h, dur: p.dur, views: p.views, likes: p.likes, comments: p.comments, created: p.created, liked: !!p.liked, saved: !!p.saved, vis: p.vis || 'public', rx: rxParse(p.rx),
-    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: obLv(p.uid, p.xp), nfx: nfxOk(p.nfx, p.xp, p.uid, p.pro_until), pro: isPro(p.pro_until), ...proBadge({ id: p.uid, pro_until: p.pro_until, pro_since: p.pro_since, created: p.ucreated }) } };
+    user: { id: p.uid, handle: p.handle, name: p.name, avatar: media(origin, p.avatar), verified: !!p.verified, role: p.role || '', frame: FRAMES[p.frame] ? p.frame : '', lv: obLv(p.uid, p.xp), nfx: nfxOk(p.nfx, p.xp, p.uid, p.pro_until, p.role), pro: isPro(p.pro_until), ...proBadge({ id: p.uid, pro_until: p.pro_until, pro_since: p.pro_since, created: p.ucreated }) } };
 }
 const POST_COLS = `p.*, u.handle, u.name, u.avatar, u.verified, u.role, u.frame, u.xp, u.nfx, u.pro_until, u.pro_since, u.created ucreated, (SELECT ru.handle FROM posts rp JOIN users ru ON ru.id = rp.uid WHERE rp.id = p.reply_to) rhandle, (SELECT COUNT(*) FROM posts r2 WHERE r2.reply_to = p.id AND r2.vis = 'public') nrep`;
 // who can see a clip: everyone (public), anyone with the link (unlisted: never listed anywhere, opens by its link),
@@ -690,6 +760,7 @@ async function notify(env, to, actor, kind, post, body) {
     if (dup) return;
   }
   await env.DB.prepare('INSERT INTO notes (id, uid, actor, kind, post, body, created) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rnd(12), to, actor, kind, post || '', clean(body, 140), now()).run();
+  nudge(to, { t: 'n' });
 }
 
 // ---------------- storage cap ----------------
@@ -889,6 +960,7 @@ async function resetPass(env, req, origin) {
     ...(ok === 'mail' ? [env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ?').bind(u.id)] : []),
   ]);
   logIt(env, req, u.id, 'reset', u.id, ok);
+  await hangUp(env, u.id, { t: 'out' });
   return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin), recovery: await backMake(env, u.id, 'own', 0) });
 }
 async function login(env, req, origin) {
@@ -1033,6 +1105,7 @@ async function subBind(env, rid, uid, key, base) {
 async function subEnd(env, uid, base) {
   const t = now(), left = Number(base || 0) > t;
   await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ? AND pro_src = 'store'").bind(left ? Number(base) : t, left ? 'gift' : 'store', left ? 'gift' : '', uid).run();
+  await proSync(env, uid).catch(() => {});
 }
 /** Ask Microsoft again about subscriptions not looked at for 20 hours: one account's (when its app says hello) or the oldest few (every 6 hours). */
 export async function subRecheck(env, uid) {
@@ -1089,7 +1162,19 @@ export async function storeLive(env) {
 
 /** After anything that can leave a line in someone's notifications, the new lines go out to their phones. */
 export async function social(req, env, url, ctx) {
-  const r = await route(req, env, url, ctx);
+  let r = await route(req, env, url, ctx);
+  // a sign-in ended by a ban: its app is told so (and why), not only "sign in first"
+  if (r && r.status === 401 && url.pathname.startsWith('/api/s/')) {
+    const h = req.headers.get('authorization') || '', t = h.startsWith('Bearer ') ? h.slice(7) : '';
+    const k = t && t.length <= 200 ? await env.DB.prepare('SELECT reason FROM kicked WHERE token = ?').bind(await tokHash(t)).first().catch(() => null) : null;
+    if (k) r = J({ error: 'banned', reason: k.reason || '' }, 401);
+  }
+  // 1.5.0 what changed is said on the open lines at once: to the account itself (its other devices), or to the one the team changed
+  if (r && req.method !== 'GET' && r.status < 400) {
+    const a = /^\/api\/s\/admin\/users\/([A-Za-z0-9]+)(\/[a-z]+)?$/.exec(url.pathname);
+    if (a && !['/ban', '/signout'].includes(a[2] || '')) nudge(a[1], { t: 'me' });
+    const w = flushNudges(env); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w;
+  }
   if (r && req.method !== 'GET' && r.status < 400 && pushOn(env) && /^\/api\/(s|admin)\//.test(url.pathname)) { const w = pushNotes(env).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
   return r;
 }
@@ -1133,6 +1218,18 @@ async function route(req, env, url, ctx) {
   if (p.startsWith('/api/s/admin/')) return admin(req, env, url);
   const uid = await who(env, req);
   const need = () => J({ error: 'sign in first' }, 401);
+  // 1.5.0 the open line of a phone, a PC or the site (see hub.js). A browser can't send the key as a header: it comes as the second protocol
+  if (p === '/api/s/live' && M === 'GET') {
+    if (!env.HUB) return J({ error: 'off' }, 503);
+    if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return J({ error: 'upgrade' }, 426);
+    const tk = (req.headers.get('authorization') || '').slice(7) || (req.headers.get('sec-websocket-protocol') || '').split(',').map((x) => x.trim())[1] || '';
+    const id = uid || (tk ? await who(env, new Request(req.url, { headers: { authorization: 'Bearer ' + tk } })) : null); if (!id) return need();
+    const pc = String(url.searchParams.get('pc') || ''), isPc = /^[A-Za-z0-9]{8,32}$/.test(pc);
+    if (isPc) await env.DB.prepare('UPDATE pcs SET seen = ? WHERE uid = ? AND id = ?').bind(now(), id, pc).run().catch(() => {});
+    return openLine(env, id, { kind: isPc ? 'pc' : 'phone', pc: isPc ? pc : '', sess: await tokHash(tk), v: url.searchParams.get('v') || '' });
+  }
+  if (uid && M !== 'GET' && /^\/api\/s\/(me(\/(avatar|banner|nfx|showcase|invite))?|pro\/(redeem|verify))$/.test(p)) nudge(uid, { t: 'me' }); // the account's other devices follow
+  const signed = (req.headers.get('authorization') || '').length > 12; // a key was sent: when it is not good any more the app must hear it
 
   // ---------------- 1.3.8 Qumrh Pro ----------------
   // Microsoft Store: the app asks here for a one-time ticket, turns it into a key with the Store on the player's PC, and sends the key
@@ -1150,9 +1247,8 @@ async function route(req, env, url, ctx) {
   }
   // 1.3.9 the app asks every ~30 s whether this account's Pro changed (one indexed row), so a gift, a code or a removal shows at once
   if (p === '/api/s/pro/ping' && M === 'GET') {
-    if (!uid) return J({ rev: 0, active: false });
-    const u = await env.DB.prepare('SELECT pro_until, pro_off, pro_rev FROM users WHERE id = ?').bind(uid).first();
-    return J({ rev: Number((u && u.pro_rev) || 0), active: !!(u && !u.pro_off && isPro(u.pro_until)), until: Number((u && u.pro_until) || 0), off: !!(u && u.pro_off), pc: await pcPing(env, uid, url.searchParams.get('pc'), url.searchParams.get('st')).catch(() => undefined) });
+    if (!uid) return signed ? need() : J({ rev: 0, active: false }); // 1.5.0: a sign-in that is over (a ban, signed out everywhere) hears it here, within half a minute
+    return J({ ...(await lookAt(env, uid)), pc: await pcPing(env, uid, url.searchParams.get('pc'), url.searchParams.get('st')).catch(() => undefined) });
   }
   if (p === '/api/s/pc' || p.startsWith('/api/s/pc/')) { if (!uid) return need(); const x = await pcApi(req, env, url, uid, p, M); if (x) return x; return J({ error: 'not found' }, 404); }
   // 1.3.9 a Pro code from the owner: any signed-in account may use it once, while it has uses left and has not expired
@@ -1259,6 +1355,7 @@ async function route(req, env, url, ctx) {
     const b = await req.json().catch(() => ({})), parts = (Array.isArray(b.parts) ? b.parts : []).map((x) => ({ partNumber: Number(x.n), etag: String(x.etag || '') })).sort((a, z) => a.partNumber - z.partNumber);
     const obj = await env.CLIPS.resumeMultipartUpload(c.r2key, c.pend).complete(parts);
     await env.DB.prepare("UPDATE clips SET pend = '', size = ? WHERE id = ?").bind(obj.size, m[1]).run();
+    if (!(await alive(env, uid))) { await wipeClips(env, uid); return need(); }
     return J({ id: m[1], url: `${origin}/v/${m[1]}`, file: `${origin}/f/${m[1]}.mp4`, size: obj.size });
   }
   if ((m = /^\/api\/s\/cloud\/([A-Za-z0-9]+)$/.exec(p)) && M === 'DELETE') {
@@ -1326,8 +1423,8 @@ async function route(req, env, url, ctx) {
   if (p === '/api/s/me/nfx' && M === 'PUT') {
     if (!uid) return need();
     const b = await req.json().catch(() => ({})), fx = String(b.fx || '');
-    const u = await env.DB.prepare('SELECT xp, pro_until FROM users WHERE id = ?').bind(uid).first();
-    if (fx && !nfxOk(fx, u && u.xp, uid, u && u.pro_until)) return J({ error: 'locked' }, 403);
+    const u = await env.DB.prepare('SELECT xp, pro_until, role FROM users WHERE id = ?').bind(uid).first();
+    if (fx && !nfxOk(fx, u && u.xp, uid, u && u.pro_until, u && u.role)) return J({ error: 'locked' }, 403);
     await env.DB.prepare('UPDATE users SET nfx = ? WHERE id = ?').bind(fx, uid).run();
     return J({ ok: true, nfx: fx });
   }
@@ -1541,7 +1638,7 @@ async function route(req, env, url, ctx) {
     return J({ users: (results || []).map((x) => ({ ...userOut(x, origin), followed: mine.has(x.id), requested: asked.has(x.id), isMe: x.id === uid })) });
   }
   // ---------- direct messages (1.4.4, answers and reactions 1.4.12) ----------
-  if (p === '/api/s/dm/count') { if (!uid) return J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM dms d WHERE d.recip = ? AND d.seen = 0 AND d.gone = 0 AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.a = ? AND k.b = d.sender)').bind(uid, uid).first(); return J({ unread: un.n }); }
+  if (p === '/api/s/dm/count') { if (!uid) return signed ? need() : J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM dms d WHERE d.recip = ? AND d.seen = 0 AND d.gone = 0 AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.a = ? AND k.b = d.sender)').bind(uid, uid).first(); return J({ unread: un.n }); }
   if (p === '/api/s/dm/settings') {
     if (!uid) return need();
     if (M === 'POST') { const b = await req.json().catch(() => ({})); const mode = ['all', 'followers', 'none'].includes(b.mode) ? b.mode : 'all'; await env.DB.prepare('UPDATE users SET dm_mode = ? WHERE id = ?').bind(mode, uid).run(); return J({ mode }); }
@@ -1578,13 +1675,13 @@ async function route(req, env, url, ctx) {
       const t = now();
       if (M === 'DELETE') {
         if (x.sender !== uid) return J({ error: 'forbidden' }, 403);
-        await env.DB.prepare("UPDATE dms SET body = '', re = '', rs = '', rr = '', gone = 1, seen = 1, chg = ? WHERE id = ?").bind(t, mid).run(); return J({ ok: true });
+        await env.DB.prepare("UPDATE dms SET body = '', re = '', rs = '', rr = '', gone = 1, seen = 1, chg = ? WHERE id = ?").bind(t, mid).run(); nudge(o.id, { t: 'dm', from: uid }); return J({ ok: true });
       }
       if (M === 'POST') {
         if (blocked) return J({ error: 'blocked' }, 403);
         const b = await req.json().catch(() => ({})), e = DM_RX.includes(b.react) ? b.react : ''; if (b.react && !e) return J({ error: 'bad' }, 400);
         const mine = x.sender === uid ? 'rs' : 'rr', had = x[mine] || '';
-        await env.DB.prepare(`UPDATE dms SET ${mine} = ?, chg = ? WHERE id = ?`).bind(e, t, mid).run();
+        await env.DB.prepare(`UPDATE dms SET ${mine} = ?, chg = ? WHERE id = ?`).bind(e, t, mid).run(); nudge(o.id, { t: 'dm', from: uid });
         // told once per message, however often it is changed
         if (e && !had && x.sender !== uid && t - Number(x.chg || 0) > 60e3 && pushOn(env)) { const w = pushDm(env, x.sender, uid, x.body, e).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
         return J({ msg: (await dmOut(env, uid, pair, [{ ...x, [mine]: e }]))[0] });
@@ -1599,6 +1696,7 @@ async function route(req, env, url, ctx) {
       const re = /^[A-Za-z0-9]{12}$/.test(b.re || '') && (await env.DB.prepare('SELECT 1 x FROM dms WHERE id = ? AND pair = ? AND gone = 0').bind(b.re, pair).first()) ? b.re : '';
       const msg = { id: rnd(12), pair, sender: uid, recip: o.id, body, created: now(), re };
       await env.DB.prepare('INSERT INTO dms (id, pair, sender, recip, body, created, seen, re) VALUES (?, ?, ?, ?, ?, ?, 0, ?)').bind(msg.id, pair, uid, o.id, body, msg.created, re).run();
+      nudge(o.id, { t: 'dm', from: uid }); nudge(uid, { t: 'dm', from: o.id });
       if (pushOn(env)) { const w = pushDm(env, o.id, uid, body).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(w); else await w; }
       return J({ msg: (await dmOut(env, uid, pair, [msg]))[0] });
     }
@@ -1622,7 +1720,14 @@ async function route(req, env, url, ctx) {
     const un = await env.DB.prepare('SELECT COUNT(*) n FROM notes WHERE uid = ? AND seen = 0').bind(uid).first();
     return J({ unread: un.n, notes: (results || []).map((n) => ({ id: n.id, kind: n.kind, post: n.post, body: n.body, created: n.created, seen: !!n.seen, waiting: n.kind === 'freq' && !!n.waiting, thumb: pmedia(origin, n, n.tkey), title: n.title || '', user: { id: n.actor, handle: n.handle, name: n.name, avatar: media(origin, n.avatar), verified: !!n.verified, role: n.role || '' } })) });
   }
-  if (p === '/api/s/notes/count') { if (!uid) return J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM notes WHERE uid = ? AND seen = 0').bind(uid).first(); return J({ unread: un.n }); }
+  // 1.5.0 the phone's one question while it is open: anything unread, and is the account still as it was
+  if (p === '/api/s/pulse' && M === 'GET') {
+    if (!uid) return need();
+    const [n, d, a] = await Promise.all([env.DB.prepare('SELECT COUNT(*) n FROM notes WHERE uid = ? AND seen = 0').bind(uid).first(),
+      env.DB.prepare('SELECT COUNT(*) n FROM dms d WHERE d.recip = ? AND d.seen = 0 AND d.gone = 0 AND NOT EXISTS (SELECT 1 FROM blocks k WHERE k.a = ? AND k.b = d.sender)').bind(uid, uid).first(), lookAt(env, uid)]);
+    return J({ notes: n.n, dm: d.n, pro: a.active, sig: a.sig });
+  }
+  if (p === '/api/s/notes/count') { if (!uid) return signed ? need() : J({ unread: 0 }); const un = await env.DB.prepare('SELECT COUNT(*) n FROM notes WHERE uid = ? AND seen = 0').bind(uid).first(); return J({ unread: un.n }); }
   // reports: anyone signed in can flag a clip, a comment or an account; the owner sees them in the admin panel
   if (p === '/api/s/report' && M === 'POST') {
     if (!uid) return need();
@@ -1662,9 +1767,13 @@ async function route(req, env, url, ctx) {
     await env.CLIPS.put(key, buf, { httpMetadata: { contentType: ct } });
     await env.DB.batch([env.DB.prepare(`UPDATE users SET ${m[1]} = ? WHERE id = ?`).bind(key, uid), env.DB.prepare('INSERT INTO media (key, uid, size, created) VALUES (?, ?, ?, ?)').bind(key, uid, buf.byteLength, now())]);
     if (old && old.k && old.k.startsWith('s/')) { await env.CLIPS.delete(old.k).catch(() => {}); await env.DB.prepare('DELETE FROM media WHERE key = ?').bind(old.k).run(); }
+    { // the moving picture put aside when Pro ended is not wanted any more
+      const kr = await env.DB.prepare('SELECT pro_kept k FROM users WHERE id = ?').bind(uid).first(); let k = {}; try { k = JSON.parse((kr && kr.k) || '{}') || {}; } catch {}
+      if (k[m[1]]) { await env.CLIPS.delete(k[m[1]].was).catch(() => {}); await env.DB.prepare('DELETE FROM media WHERE key = ?').bind(k[m[1]].was).run(); delete k[m[1]]; await env.DB.prepare('UPDATE users SET pro_kept = ? WHERE id = ?').bind(Object.keys(k).length ? JSON.stringify(k) : '', uid).run(); }
+    }
     return J({ me: await meFull(env, uid, origin) });
   }
-  if (p === '/api/s/signout' && M === 'POST') { const h = (req.headers.get('authorization') || '').slice(7); await env.DB.prepare('DELETE FROM sessions WHERE token IN (?, ?)').bind(await tokHash(h), h).run(); return J({ ok: true }); }
+  if (p === '/api/s/signout' && M === 'POST') { const h = (req.headers.get('authorization') || '').slice(7); await env.DB.prepare('DELETE FROM sessions WHERE token IN (?, ?)').bind(await tokHash(h), h).run(); if (uid) await hangUp(env, uid, { t: 'out' }, await tokHash(h)); return J({ ok: true }); }
 
   // new post: the video is the body; title/game/size come in the query; the thumbnail follows in a second request
   if (p === '/api/s/posts' && M === 'POST') {
@@ -1707,6 +1816,7 @@ async function route(req, env, url, ctx) {
     if (!cl) await env.CLIPS.put(vkey, req.body, { httpMetadata: { contentType: 'video/mp4' } });
     await env.DB.prepare('INSERT INTO posts (id, uid, title, game, vkey, tkey, w, h, dur, size, created, vis, hq, vis0, mkey) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, uid, (await sget(env)).filter ? filterText(clean(url.searchParams.get('title'), 120) || 'Clip').text : clean(url.searchParams.get('title'), 120) || 'Clip', game, vkey, Number(url.searchParams.get('w')) || 1280, Number(url.searchParams.get('h')) || 720, dur, len, when, vis, cl ? 1 : 0, vis0, mkey).run();
+    if (!(await alive(env, uid))) { await wipeClips(env, uid); return need(); } // banned (or deleted) while it was on its way
     if (cl) await env.DB.prepare('DELETE FROM clips WHERE id = ?').bind(cl.id).run(); // the file now belongs to the post (deleted with it)
     if (once) await env.DB.prepare('INSERT OR REPLACE INTO once (uid, k, post, at) VALUES (?, ?, ?, ?)').bind(uid, once, id, now()).run();
     const cv = /^[A-Za-z0-9]{16}$/.test(url.searchParams.get('cover') || '') && (await env.DB.prepare('SELECT id FROM covers WHERE id = ? AND uid = ?').bind(url.searchParams.get('cover'), uid).first());
@@ -2152,7 +2262,7 @@ export async function socialPage(req, env, url) {
     const q = /\/p\/([A-Za-z0-9_-]{1,40})/.exec(url.searchParams.get('url') || '');
     if (!q) return new Response('not found', { status: 404 });
     await schema(env);
-    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND ' + LINKED).bind(q[1]).first();
+    const x = await env.DB.prepare('SELECT p.title, p.tkey, p.w, p.h, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + LINKED).bind(q[1]).first();
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
@@ -2170,7 +2280,7 @@ export async function socialPage(req, env, url) {
   if (m[1] === 'x') { title = 'Explore game clips — Qumrh'; desc = 'Every game clip on Qumrh: scroll them like reels, or pick a game and browse its clips.'; }
   else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
   else if (m[1] === 'u') {
-    const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ?').bind(m[2]).first();
+    const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ? AND COALESCE(banned, 0) = 0').bind(m[2]).first();
     if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
   } else {
     const x = await env.DB.prepare('SELECT p.id, p.vis, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + LINKED).bind(m[2]).first();
@@ -2195,11 +2305,43 @@ export async function socialPage(req, env, url) {
 
 // ---------------- owner panel: every account and every clip ----------------
 function sameKey(a, b) { const x = new TextEncoder().encode(String(a)), y = new TextEncoder().encode(String(b)); if (x.length !== y.length) return false; let r = 0; for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i]; return r === 0; }
+const alive = async (env, uid) => !!(await env.DB.prepare('SELECT 1 x FROM users WHERE id = ? AND COALESCE(banned, 0) = 0').bind(uid).first());
+/** Every video of an account on Qumrh: its posts, its cloud and links, and what its PC had sent for the phone. In bunches, so it works
+ *  for an account with hundreds; answers whether some are left. Files on the player's own devices are never touched. */
+export async function wipeClips(env, uid) {
+  const N = 80, drop = async (keys) => { if (env.CLIPS && keys.length) await env.CLIPS.delete(keys).catch(() => {}); };
+  const po = (await env.DB.prepare('SELECT id, vkey, tkey FROM posts WHERE uid = ? LIMIT ?').bind(uid, N).all()).results || [];
+  if (po.length) {
+    await drop(po.flatMap((p) => [p.vkey, p.tkey]).filter((k) => k && !/^https?:/.test(k)));
+    const ids = po.map((p) => p.id), q = ids.map(() => '?').join(',');
+    await env.DB.batch([`DELETE FROM posts WHERE id IN (${q})`, ...['likes', 'comments', 'saves', 'reactions', 'post_tags', 'reposts'].map((t) => `DELETE FROM ${t} WHERE pid IN (${q})`), `DELETE FROM notes WHERE post IN (${q})`].map((s) => env.DB.prepare(s).bind(...ids)));
+  }
+  const cl = (await env.DB.prepare('SELECT id, r2key, pend FROM clips WHERE uid = ? LIMIT ?').bind(uid, N).all()).results || [];
+  if (cl.length) {
+    for (const c of cl) if (c.pend && env.CLIPS) await env.CLIPS.resumeMultipartUpload(c.r2key, c.pend).abort().catch(() => {});
+    await drop(cl.flatMap((c) => [c.r2key, `thumbs/${c.id}.jpg`]).filter(Boolean));
+    const ids = cl.map((c) => c.id), q = ids.map(() => '?').join(',');
+    await env.DB.batch([`DELETE FROM clips WHERE id IN (${q})`, `DELETE FROM up_parts WHERE id IN (${q})`].map((s) => env.DB.prepare(s).bind(...ids)));
+  }
+  await pcWipe(env, uid).catch(() => {});
+  return po.length === N || cl.length === N;
+}
+/** Every quarter of an hour: Pro that ran out while nobody was looking, and videos still left of banned or deleted accounts. */
+export async function acctSweep(env) {
+  await schema(env);
+  const pr = (await env.DB.prepare('SELECT id FROM users WHERE COALESCE(pro_live, 0) != (CASE WHEN COALESCE(pro_off, 0) = 0 AND COALESCE(pro_until, 0) > ? THEN 1 ELSE 0 END) LIMIT 15').bind(now()).all()).results || [];
+  for (const u of pr) await proSync(env, u.id).catch(() => {});
+  const lf = (await env.DB.prepare(`SELECT uid FROM (SELECT DISTINCT uid FROM posts UNION SELECT DISTINCT uid FROM clips WHERE COALESCE(uid, '') != '') x LEFT JOIN users u ON u.id = x.uid WHERE u.id IS NULL OR (u.banned = 1 AND COALESCE(u.ban_at, 0) > 0) LIMIT 4`).all()).results || [];
+  for (const x of lf) for (let i = 0; i < 3 && (await wipeClips(env, x.uid)); i++);
+  await env.DB.prepare('DELETE FROM kicked WHERE at < ?').bind(now() - 90 * 864e5).run();
+  await flushNudges(env);
+}
+
 async function deleteUser(env, id) {
+  await env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id).run(); await hangUp(env, id, { t: 'out' }); // out of every device first, then everything goes
   await phoneWipe(env, id).catch(() => {});
   await pcWipe(env, id).catch(() => {});
-  const { results } = await env.DB.prepare('SELECT * FROM posts WHERE uid = ?').bind(id).all();
-  for (const p of results || []) await deletePost(env, p);
+  for (let i = 0; i < 40 && (await wipeClips(env, id)); i++);
   const { results: ms } = await env.DB.prepare('SELECT key FROM media WHERE uid = ?').bind(id).all();
   for (const m of ms || []) if (env.CLIPS) await env.CLIPS.delete(m.key).catch(() => {});
   const cm = await env.DB.prepare('SELECT pid, COUNT(*) n FROM comments WHERE uid = ? GROUP BY pid').bind(id).all();
@@ -2507,11 +2649,13 @@ async function admin(req, env, url) {
       const b = await req.json().catch(() => ({}));
       if (b.remove) { // 1.4.1: take Pro away (a gift or a code) — the player is a normal free account again: can buy it or use a code
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 0, pro_src = '', pro_plan = '', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
+        await proSync(env, m[1]).catch(() => {});
         await env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(m[1]).run(); // its Store subscription may go to another account of theirs
         return J({ active: false, off: false, until: 0, removed: true });
       }
       if (b.off) { // switch Pro off now (and keep it off: Store checks and codes don't bring it back until the owner gives it again)
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 1, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
+        await proSync(env, m[1]).catch(() => {});
         return J({ active: false, off: true, until: 0 });
       }
       const days = Number(b.days) || 0, at = Math.floor(Number(b.until) || 0), life = !!b.life;
@@ -2690,22 +2834,28 @@ async function admin(req, env, url) {
     if (!u) return J({ error: 'not found' }, 404);
     if (M === 'POST') {
       const b = await req.json().catch(() => ({})); const reason = clean(b.reason, 200);
+      const tell = await quietFor(env, u.id);
       await env.DB.batch([
-        env.DB.prepare('UPDATE users SET banned = 1, ban_reason = ? WHERE id = ?').bind(reason, u.id),
+        env.DB.prepare('UPDATE users SET banned = 1, ban_reason = ?, ban_at = ? WHERE id = ?').bind(reason, now(), u.id),
+        env.DB.prepare('INSERT OR REPLACE INTO kicked (token, reason, at) SELECT token, ?, ? FROM sessions WHERE uid = ?').bind(reason, now(), u.id),
         env.DB.prepare('INSERT OR REPLACE INTO bans (provider, pid, email, reason, created) VALUES (?, ?, ?, ?, ?)').bind(u.provider, u.pid, u.email || '', reason, now()),
         env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(u.id),
         env.DB.prepare("INSERT OR REPLACE INTO bans (provider, pid, email, reason, created) SELECT provider, pid, COALESCE(email, ''), ?, ? FROM identities WHERE uid = ?").bind(reason, now(), u.id),
       ]);
+      // out of every device at once (its phone is woken, its PC asks within half a minute), and all its videos go; what is left of a
+      // very big account goes with the next sweeps
+      await Promise.all([hangUp(env, u.id, { t: 'out', error: 'banned', reason }), tell().catch(() => {})]); await env.DB.prepare('DELETE FROM push WHERE uid = ?').bind(u.id).run().catch(() => {});
+      let left = true; for (let i = 0; i < 5 && left; i++) left = await wipeClips(env, u.id);
       if (b.purge) await deleteUser(env, u.id);
-      return J({ ok: true });
+      return J({ ok: true, left });
     }
     if (M === 'DELETE') {
-      await env.DB.batch([env.DB.prepare("UPDATE users SET banned = 0, ban_reason = '' WHERE id = ?").bind(u.id), env.DB.prepare('DELETE FROM bans WHERE provider = ? AND pid = ?').bind(u.provider, u.pid), env.DB.prepare('DELETE FROM bans WHERE EXISTS (SELECT 1 FROM identities i WHERE i.uid = ? AND i.provider = bans.provider AND i.pid = bans.pid)').bind(u.id)]);
+      await env.DB.batch([env.DB.prepare("UPDATE users SET banned = 0, ban_reason = '', ban_at = 0 WHERE id = ?").bind(u.id), env.DB.prepare('DELETE FROM bans WHERE provider = ? AND pid = ?').bind(u.provider, u.pid), env.DB.prepare('DELETE FROM bans WHERE EXISTS (SELECT 1 FROM identities i WHERE i.uid = ? AND i.provider = bans.provider AND i.pid = bans.pid)').bind(u.id)]);
       return J({ ok: true });
     }
   }
   if (p === 'bans' && M === 'GET') { const { results } = await env.DB.prepare('SELECT b.*, u.id uid, u.handle FROM bans b LEFT JOIN users u ON u.provider = b.provider AND u.pid = b.pid ORDER BY b.created DESC LIMIT 200').all(); return J({ bans: results || [] }); }
-  if ((m = /^bans\/(google|discord)\/([A-Za-z0-9]+)$/.exec(p)) && M === 'DELETE') { await env.DB.batch([env.DB.prepare('DELETE FROM bans WHERE provider = ? AND pid = ?').bind(m[1], m[2]), env.DB.prepare("UPDATE users SET banned = 0, ban_reason = '' WHERE provider = ? AND pid = ?").bind(m[1], m[2])]); return J({ ok: true }); }
+  if ((m = /^bans\/(google|discord|local|apple)\/([A-Za-z0-9._-]+)$/.exec(p)) && M === 'DELETE') { await env.DB.batch([env.DB.prepare('DELETE FROM bans WHERE provider = ? AND pid = ?').bind(m[1], m[2]), env.DB.prepare("UPDATE users SET banned = 0, ban_reason = '', ban_at = 0 WHERE provider = ? AND pid = ?").bind(m[1], m[2])]); return J({ ok: true }); }
   // reports from players
   if (p === 'reports' && M === 'GET') {
     const st = url.searchParams.get('status') === 'done' ? 'done' : 'open';
@@ -2789,7 +2939,7 @@ async function admin(req, env, url) {
     const series = (rows) => { const a = Array(14).fill(0); for (const r of rows.results || []) if (r.d >= 0 && r.d < 14) a[r.d] = r.n; return a; };
     return J({ totals: { ...tot, capBytes: CAP, openReports: rep.n, signins7: act.n }, start: since, newUsers: series(nu), newPosts: series(np), games: games.results || [], heavy: top.results || [], ...extra });
   }
-  if ((m = /^users\/([A-Za-z0-9]+)\/signout$/.exec(p)) && M === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(m[1]).run(); return J({ ok: true }); }
+  if ((m = /^users\/([A-Za-z0-9]+)\/signout$/.exec(p)) && M === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(m[1]).run(); await hangUp(env, m[1], { t: 'out' }); return J({ ok: true }); }
   if ((m = /^users\/([A-Za-z0-9]+)\/posts$/.exec(p)) && M === 'GET') {
     const { results } = await env.DB.prepare(`SELECT ${POST_COLS} FROM posts p JOIN users u ON u.id = p.uid WHERE p.uid = ? ORDER BY p.created DESC LIMIT 200`).bind(m[1]).all();
     return J({ posts: (results || []).map((x) => ({ ...postOut(x, origin), size: x.size })) });
@@ -2845,6 +2995,7 @@ async function admin(req, env, url) {
       if (body) ops.push(env.DB.prepare('INSERT INTO ticket_msgs (id, tid, uid, staff, body, created) VALUES (?, ?, ?, 1, ?, ?)').bind(rnd(12), t.id, me, body, now()));
       await env.DB.batch(ops);
       if (body && t.uid) await notify(env, t.uid, me, 'ticket', t.id, body.slice(0, 140));
+      if (t.uid) nudge(t.uid, { t: 'tk', id: t.id });
       // the sender hears about it by e-mail: a reply (with the answer), a closed ticket, a reopened one
       let mailed = false;
       if (t.email) {

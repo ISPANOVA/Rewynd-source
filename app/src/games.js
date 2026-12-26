@@ -145,9 +145,39 @@ function detected() {
 }
 
 
+// 1.5.0 programs that many different games are started with (the anti-cheat's starter, plain "Game.exe"…): their own name says nothing
+// ("start_protected_game" showed as the game after a session), so the game is named by where it lives
+const SHARED = /^(start_protected_game|start_protected|protected_game|startgame|start|game|gameclient|client|launcher|play|win64-shipping|win32-shipping|shipping|main|app|application|engine|default|dx11|dx12|vulkan|x64|win64)$/i;
+const shared = (exe) => SHARED.test(String(exe || '').replace(/\.exe$/i, ''));
+const PLAIN_DIR = /^(game|games|bin|bin32|bin64|binaries|win64|win32|wingdk|x64|x86|x86_64|release|retail|_retail_|build|builds|client|content|contents|windows|windowsnoeditor|system|live|default|dx11|dx12|exe|app|application|data|engine|shipping|common|steamapps|steamlibrary|steam|epic games|gog games|xboxgames|program files( \(x86\))?|riot games|ea games|ubisoft|users|desktop|downloads|[a-z]:)$/i;
+/** The name of the game a program belongs to, from its place on the disk: the launcher's own list, the game's .exe beside it, or its folder. */
+function placeName(exePath) {
+  if (!exePath) return ''; const lib = inLibrary(exePath); if (lib && lib.name) return lib.name;
+  const dir = path.win32.dirname(exePath); let near = '';
+  try {
+    for (const f of fs.readdirSync(dir)) {
+      const m = /^(.+)\.exe$/i.exec(f), k = m && m[1].toLowerCase(); if (!k || SHARED.test(k) || NOT_GAME_EXE.test(k) || APP_EXE.test(k)) continue;
+      const n = SPECIAL[k] || byPattern(k); if (n) return n; const g = load()[k]; if (g && g.name && g.game && !GENERIC.test(g.name)) near = g.name;
+    }
+  } catch {}
+  if (near) return near;
+  const clean = (p) => tidy(p.replace(/[_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'));
+  // the folder a launcher made for it ("…\\Epic Games\\THE FINALS\\…"), else the nearest folder with a real name
+  const r = /\\(?:steamapps\\common|epic games|gog games|gog galaxy\\games|xboxgames|ea games|origin games|riot games|rockstar games|ubisoft game launcher\\games|games)\\([^\\]+)\\/i.exec(exePath); if (r && !PLAIN_DIR.test(r[1])) { const n = clean(r[1]); if (n.length > 1) return n; }
+  for (const p of dir.split(/[\\/]/).filter(Boolean).reverse()) { if (PLAIN_DIR.test(p)) continue; const n = clean(p); if (n && n.length > 1) return n; }
+  return '';
+}
+/** What to call a program on the screen: the game's name, never the name of an anti-cheat's starter. */
+function label(exe, exePath) {
+  const k = String(exe || '').replace(/\.exe$/i, ''), g = byExe(k), n = shared(k) ? placeName(exePath || (g && g.path)) : '';
+  return n || (g && g.name && !shared(g.name) && !GENERIC.test(g.name) && g.name) || placeName(exePath || (g && g.path)) || (shared(k) ? '' : k);
+}
+
 async function learn(exe, info = {}) {
   if (!exe) return null;
   const key = exe.toLowerCase(), d = load();
+  // named by its place when its own name says nothing (and named again when another game uses the same starter)
+  if (d[key] && info.path && (shared(key) ? d[key].path !== info.path || shared(d[key].name) || !d[key].name : !d[key].name)) { const n = placeName(info.path); if (n && n !== d[key].name) { d[key].name = n; d[key].path = info.path; save(); } }
   const lib = info.path ? inLibrary(info.path) : null;
   const known = d[key];
   if (known && (known.icon || known.tried > Date.now() - 864e5)) {
@@ -165,6 +195,7 @@ async function learn(exe, info = {}) {
   const lib2 = lib || inLibrary(exePath);
   let name = SPECIAL[key] || byPattern(key) || (lib2 && lib2.name) || '';
   if (!name) for (const c of [product, desc]) { const t = tidy(c); if (t && !GENERIC.test(t) && t.length > 1) { name = t; break; } }
+  if (!name || shared(key)) name = placeName(exePath) || name;
   const g = { name: name || '', path: exePath, icon: '', tried: Date.now(), ...(info.game ? { game: true } : {}), ...(info.strong ? { strong: true } : {}), ...(lib2 && lib2.appid ? { appid: lib2.appid } : {}) };
   if (exePath) {
     try {
@@ -219,4 +250,4 @@ async function runningGame() {
   runAt = Date.now(); runVal = best ? { exe: best.exe, name: best.name } : null;
   return runVal;
 }
-module.exports = { runningGame, capturable, art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };
+module.exports = { shared, label, placeName, runningGame, capturable, art, libraryReady, LAUNCHER_PATH, learn, byExe, byName, names, library, inLibrary, inGameFolder, knownGame, NOT_GAME_EXE, local, isGameWindow, strongGame, setUserGame, detected };

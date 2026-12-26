@@ -220,7 +220,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
                                   onTap: () => _pick(_names[i]),
                                   child: Center(child: Text(n, style: ts(14.5, w: tab == _names[i] ? 700 : 500, c: Color.lerp(C.text, C.mute, (at - i).abs().clamp(0, 1).toDouble()))))))),
                   ]),
-                  PositionedDirectional(start: (at + .5) * w - 14, bottom: 0, width: 28, height: 3, child: const DecoratedBox(decoration: BoxDecoration(color: C.a, borderRadius: BorderRadius.vertical(top: Radius.circular(3))))),
+                  PositionedDirectional(start: (at + .5) * w - 14, bottom: 0, width: 28, height: 3, child: DecoratedBox(decoration: BoxDecoration(color: C.a, borderRadius: BorderRadius.vertical(top: Radius.circular(3))))),
                 ]);
               })));
 
@@ -255,7 +255,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
                         ? Empty(icon: Icons.group_rounded, title: L('تابع لاعبين وألعابًا', 'Follow players and games'), sub: L('تظهر مقاطعهم هنا أولًا بأول.', 'Their clips show up here.'))
                         : Empty(icon: Icons.movie_rounded, title: L('لا توجد مقاطع بعد', 'No clips yet'), action: L('انشر أول مقطع', 'Post the first one'), onAction: () => createStart());
                   }
-                  if (i == l.length + 1) return Padding(padding: const EdgeInsets.all(26), child: _end.contains(t) ? const Center(child: Opacity(opacity: .35, child: Logo(size: 26, color: Colors.white))) : const Rewinding(size: 26));
+                  if (i == l.length + 1) return Padding(padding: const EdgeInsets.all(26), child: _end.contains(t) ? Center(child: Opacity(opacity: .35, child: Logo(size: 26, color: C.text))) : const Rewinding(size: 26));
                   final p = l[i - 1];
                   _ahead(t, i - 1);
                   return PostCard(p, _feeds[t]!, key: ValueKey('$t${p.id}'), onOpen: (at) => _open(t, i - 1, at), onTalk: () => _open(t, i - 1, Duration.zero, talk: true), onGone: () => setState(() => l.remove(p)));
@@ -285,7 +285,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
                             : Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Btn(L('دخول', 'Sign in'), small: true, onTap: needAccount))),
                   ]))),
           _tabs(),
-          const Divider(height: 1, color: C.line),
+          Divider(height: 1, color: C.line),
           Expanded(child: PageView.builder(controller: _pages, itemCount: 3, onPageChanged: _turned, itemBuilder: (_, i) => _Kept(key: ValueKey(i), child: _page(_names[i])))),
         ]));
   }
@@ -299,7 +299,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
           Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 4, 4),
               child: Row(children: [
-                const Icon(Icons.emoji_events_rounded, color: C.a, size: 20),
+                Icon(Icons.emoji_events_rounded, color: C.ink, size: 20),
                 const SizedBox(width: 7),
                 Expanded(child: Text(L('أفضل مقاطع الأسبوع', 'Best of the week'), style: ts(15.5, w: 700))),
                 TextButton(onPressed: () => _pick('top'), child: Text(L('الكل', 'See all'), style: ts(13, w: 600, c: C.a))),
@@ -325,7 +325,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
         padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 4, 6),
         decoration: BoxDecoration(color: C.a.withValues(alpha: .14), borderRadius: BorderRadius.circular(16)),
         child: Row(children: [
-          Icon(Icons.campaign_rounded, color: C.a),
+          Icon(Icons.campaign_rounded, color: C.ink),
           const SizedBox(width: 10),
           Expanded(child: GestureDetector(onTap: link.isEmpty ? null : () => openUrl(link), child: Text(t, style: ts(13.5, h: 1.5)))),
           RoundBtn(Icons.close_rounded, size: 38, color: C.mute, tip: L('إغلاق', 'Close'), onTap: () {

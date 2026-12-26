@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/live.dart';
 import '../core/models.dart';
 import '../ui/kit.dart';
 import '../ui/post_bits.dart';
@@ -24,6 +25,8 @@ class _MessagesScreenState extends State<MessagesScreen> with WidgetsBindingObse
   Object? _e;
   String _q = '';
   Timer? _t;
+  StreamSubscription<J>? _h;
+  int _beats = 0;
 
   @override
   void initState() {
@@ -33,7 +36,10 @@ class _MessagesScreenState extends State<MessagesScreen> with WidgetsBindingObse
     if (c != null) _l = jList(c['chats']);
     unawaited(_load());
     _t = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (!app.paused) unawaited(_load());
+      if (!app.paused && (!live.up || ++_beats % 5 == 0)) unawaited(_load());
+    });
+    _h = live.heard.stream.listen((m) {
+      if (m['t'] == 'dm') unawaited(_load());
     });
   }
 
@@ -41,6 +47,7 @@ class _MessagesScreenState extends State<MessagesScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _t?.cancel();
+    unawaited(_h?.cancel());
     super.dispose();
   }
 
@@ -87,7 +94,7 @@ class _MessagesScreenState extends State<MessagesScreen> with WidgetsBindingObse
         body: Pull(
             onRefresh: _load,
             child: ListView(children: [
-              if ((_l?.length ?? 0) > 6) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: TextField(decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث في المحادثات…', 'Find a chat…')), onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))),
+              if ((_l?.length ?? 0) > 6) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث في المحادثات…', 'Find a chat…')), onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))),
               if (_l == null) (_e != null ? Failed(_e!, _load) : const Padding(padding: EdgeInsets.all(40), child: Rewinding())),
               if (_l != null && l.isEmpty) Empty(icon: Icons.forum_rounded, title: L('لا توجد محادثات بعد', 'No chats yet'), sub: L('ابدأ محادثة مع صديق من الزر في الأعلى.', 'Start one with a friend from the button above.')),
               for (final c in l) _row(c),
@@ -169,7 +176,7 @@ class _PeopleState extends State<_People> {
       Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: TextField(
-              decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن لاعب…', 'Find a player…')),
+              decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن لاعب…', 'Find a player…')),
               onChanged: (v) {
                 setState(() => _q = v.trim().toLowerCase());
                 _t?.cancel();
@@ -210,6 +217,8 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _can = true, _busy = false, _old = true;
   String _why = '';
   Timer? _t;
+  StreamSubscription<J>? _h;
+  int _beats = 0;
   final _c = TextEditingController(), _focus = FocusNode(), _sc = ScrollController();
 
   /// The message being answered, and the one that lights up after its quote was touched.
@@ -225,13 +234,17 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     unawaited(_load());
     _t = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!app.paused && _m != null) unawaited(_pull());
+      if (!app.paused && _m != null && (!live.up || ++_beats % 8 == 0)) unawaited(_pull());
+    });
+    _h = live.heard.stream.listen((m) {
+      if (m['t'] == 'dm' && _m != null) unawaited(_pull()); // it is here the moment it is sent
     });
   }
 
   @override
   void dispose() {
     _t?.cancel();
+    unawaited(_h?.cancel());
     _c.dispose();
     _focus.dispose();
     _sc.dispose();
@@ -483,13 +496,13 @@ class _ChatScreenState extends State<ChatScreen> {
           else
             Container(
                 padding: EdgeInsets.fromLTRB(10, 8, 8, 8 + MediaQuery.paddingOf(context).bottom),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: C.line))),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (_re != null)
                   Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 0, 6),
                       child: Row(children: [
-                        const Icon(Icons.reply_rounded, size: 20, color: C.a),
+                        Icon(Icons.reply_rounded, size: 20, color: C.ink),
                         const SizedBox(width: 10),
                         Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -660,7 +673,7 @@ class _ClipCardState extends State<_ClipCard> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: Stack(fit: StackFit.expand, children: [Pic(p?.thumb ?? ''), Center(child: gone ? const Icon(Icons.videocam_off_rounded, color: C.mute) : p == null ? const Rewinding(size: 24) : const Icon(Icons.play_circle_fill_rounded, size: 44, color: Colors.white))])),
+                  child: Stack(fit: StackFit.expand, children: [Pic(p?.thumb ?? ''), Center(child: gone ? Icon(Icons.videocam_off_rounded, color: C.mute) : p == null ? const Rewinding(size: 24) : const Icon(Icons.play_circle_fill_rounded, size: 44, color: Colors.white))])),
               Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -83,7 +83,7 @@ class _RichState extends State<Rich> {
   InlineSpan _link(String t, VoidCallback f, TextStyle st) {
     final g = TapGestureRecognizer()..onTap = f;
     _r.add(g);
-    return TextSpan(text: '\u2068$t\u2069', recognizer: g, style: st.copyWith(color: C.a, fontWeight: FontWeight.w600, fontVariations: const [FontVariation('wght', 600)]));
+    return TextSpan(text: '\u2068$t\u2069', recognizer: g, style: st.copyWith(color: (st.color ?? C.text).computeLuminance() > .75 ? C.sun : C.ink, fontWeight: FontWeight.w600, fontVariations: const [FontVariation('wght', 600)]));
   }
 
   @override

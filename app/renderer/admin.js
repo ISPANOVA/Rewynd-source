@@ -517,9 +517,9 @@ async function adAuditLog(el) {
 }
 
 function adBan(u, after) {
-  const m = modal(`<h3>${A('حظر', 'Ban')} <bdi>@${esc(u.handle)}</bdi></h3><p class="hint">${A('لن يستطيع الدخول إلى المجتمع مرة أخرى، حتى لو أنشأ الحساب من جديد بنفس Google أو Discord أو بنفس البريد.', 'They can no longer sign in, even with a new account from the same Google, Discord or email.')}</p>
+  const m = modal(`<h3>${A('حظر', 'Ban')} <bdi>@${esc(u.handle)}</bdi></h3><p class="hint">${A('يخرج فورًا من كل أجهزته، وتُحذف كل فيديوهاته من Qumrh نهائيًا ولا تعود حتى لو أُلغي الحظر. ولن يستطيع الدخول مرة أخرى بنفس Google أو Discord أو البريد. ملفاته على جهازه لا تُمس.', 'They are signed out of every device at once and all their videos are deleted from Qumrh for good, even if you unban later. They can’t sign in again with the same Google, Discord or email. Files on their own PC are not touched.')}</p>
     <label class="cm-fl"><span>${A('السبب (يظهر له عند محاولة الدخول)', 'Reason (shown when they try to sign in)')}</span><input id="bn-r" maxlength="200" dir="auto"></label>
-    <label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="bn-p"><span>${A('احذف أيضًا كل فيديوهاته وتعليقاته وحسابه', 'Also delete all their clips, comments and the account')}</span></label>
+    <label class="ad-opt" style="margin-top:12px"><input type="checkbox" id="bn-p"><span>${A('احذف أيضًا تعليقاته وحسابه نفسه', 'Also delete their comments and the account itself')}</span></label>
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn red" id="bn-go">${A('حظر', 'Ban')}</button></div>`, { small: true });
   $$('[data-close]', m.el).forEach((x) => (x.onclick = m.close));
   $('#bn-go', m.el).onclick = async () => { try { await sapi(`users/${u.id}/ban`, 'POST', { reason: $('#bn-r', m.el).value.trim(), purge: $('#bn-p', m.el).checked }); m.close(); flash(A('تم الحظر', 'Banned')); after && after(); } catch (e) { flash(friendly(e.message)); } };

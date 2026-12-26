@@ -44,7 +44,7 @@ class _Row extends StatelessWidget {
               Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(8, 7, 4, 7),
                   child: Row(children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 52, height: 38, child: Image.file(pic, fit: BoxFit.cover, cacheWidth: 160, errorBuilder: (_, _, _) => const ColoredBox(color: C.card3, child: Icon(Icons.movie_rounded, size: 18, color: C.mute))))),
+                    ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 52, height: 38, child: Image.file(pic, fit: BoxFit.cover, cacheWidth: 160, errorBuilder: (_, _, _) => ColoredBox(color: C.card3, child: Icon(Icons.movie_rounded, size: 18, color: C.mute))))),
                     const SizedBox(width: 11),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13.5, w: 700, c: s == Sending.fail ? C.bad : C.text)),

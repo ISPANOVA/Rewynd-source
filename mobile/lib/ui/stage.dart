@@ -40,7 +40,7 @@ class MarkPainter extends CustomPainter {
         final hot = held || lit > .5;
         a
           ..strokeWidth = big ? 2.6 : 1.8
-          ..color = big ? Color.lerp(const Color(0x47FFFFFF), C.a.withValues(alpha: .75), hot ? 1 : 0)!.withValues(alpha: (hot ? .75 : .28) * dialOn) : Colors.white.withValues(alpha: .13 * dialOn);
+          ..color = big ? Color.lerp(const Color(0x47FFFFFF), C.sun.withValues(alpha: .75), hot ? 1 : 0)!.withValues(alpha: (hot ? .75 : .28) * dialOn) : Colors.white.withValues(alpha: .13 * dialOn);
         c.drawLine(mid + d * (big ? 153 : 161), mid + d * 169, a);
       }
     }
@@ -56,7 +56,7 @@ class MarkPainter extends CustomPainter {
         p.color = Color.lerp(const Color(0xFF2B2D31), const Color(0xFF3A3C43), held ? 1 : 0)!;
       } else {
         p.shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [
-          for (final x in const [_gold, C.a, Color(0xFFE6A412)]) Color.lerp(const Color(0xFF2B2D31), x, lit)!
+          for (final x in const [_gold, C.sun, Color(0xFFE6A412)]) Color.lerp(const Color(0xFF2B2D31), x, lit)!
         ]).createShader(const Rect.fromLTWH(24, 24, 208, 208));
       }
       c.drawPath(_solid, p);
@@ -72,15 +72,15 @@ class MarkPainter extends CustomPainter {
       body(const Color(0x80FF0046));
       c.restore();
     }
-    if (lit > 0) c.drawCircle(mid, 128, Paint()..shader = RadialGradient(colors: [C.a.withValues(alpha: .26 * lit), Colors.transparent]).createShader(Rect.fromCircle(center: mid, radius: 150)));
+    if (lit > 0) c.drawCircle(mid, 128, Paint()..shader = RadialGradient(colors: [C.sun.withValues(alpha: .26 * lit), Colors.transparent]).createShader(Rect.fromCircle(center: mid, radius: 150)));
     body(null);
     // the holes the arrows leave
     if (pull > .01) c.drawPath(_arrows, Paint()..color = const Color(0xFF08090C));
     c.save();
     c.translate(pull * 118, 0);
-    if (glow > 0 || held) c.drawPath(_arrows, Paint()..style = PaintingStyle.stroke..strokeWidth = 9..strokeJoin = StrokeJoin.round..color = C.a.withValues(alpha: held ? .32 : .22 * glow));
+    if (glow > 0 || held) c.drawPath(_arrows, Paint()..style = PaintingStyle.stroke..strokeWidth = 9..strokeJoin = StrokeJoin.round..color = C.sun.withValues(alpha: held ? .32 : .22 * glow));
     c.drawPath(_arrows, Paint()..color = held ? (pull > .55 ? const Color(0xFFFFF8E6) : _gold) : const Color(0xFF08090C));
-    if (lit < 1 || held) c.drawPath(_arrows, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeJoin = StrokeJoin.round..color = C.a.withValues(alpha: held ? 1 : (.4 + .6 * glow) * (1 - lit)));
+    if (lit < 1 || held) c.drawPath(_arrows, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeJoin = StrokeJoin.round..color = C.sun.withValues(alpha: held ? 1 : (.4 + .6 * glow) * (1 - lit)));
     c.restore();
   }
 

@@ -387,14 +387,16 @@ function renderChips() {
 
 // ---------------- HOME ----------------
 // ---- live previews: the real screen/window as a small muted video, stopped when not on screen ----
-// 1.4.7: a small picture, 5 times a second (it was 15 bigger ones: with Qumrh open in front it cost more than the recording itself)
+// 1.5.0: as sharp as what is recorded (the chosen quality), and only while Qumrh is the window in front: it stops the moment you leave it
+const liveMax = () => { const s = S.settings || {}, big = Math.max(1080, ...((typeof DISPLAYS !== 'undefined' && DISPLAYS.length ? DISPLAYS : [{ height: 1440 }]).map((d) => d.height || 0))), h = s.resolution === 'native' ? big : Math.min(2160, Number(s.resolution) || 1080); return { h, w: Math.round(h * 32 / 9), fps: Math.min(30, Number(s.fps) || 30) }; };
 const LIVE = new Map(); // key -> { stream, users }
 async function liveOpen(kind, key) {
   const k = kind + '|' + key, have = LIVE.get(k);
   if (have) return have.stream;
   const id = await call('sys:sourceId', kind, key).catch(() => '');
   if (!id) return null;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: 480, maxHeight: 270, maxFrameRate: 5 } } }).catch(() => null);
+  const q = liveMax();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: q.w, maxHeight: q.h, maxFrameRate: S.view === 'home' && !document.querySelector('.modal-bg') ? Math.min(15, q.fps) : q.fps } } }).catch(() => null);
   if (!stream) return null;
   if (LIVE.has(k)) { stream.getTracks().forEach((x) => x.stop()); return LIVE.get(k).stream; }
   LIVE.set(k, { stream }); return stream;

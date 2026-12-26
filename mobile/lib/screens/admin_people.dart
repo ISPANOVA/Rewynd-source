@@ -86,7 +86,7 @@ class _UserSearchState extends State<UserSearch> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             child: TextField(
                 autocorrect: false,
-                decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('اسم أو اسم مستخدم أو بريد', 'Name, username or e-mail')),
+                decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('اسم أو اسم مستخدم أو بريد', 'Name, username or e-mail')),
                 onChanged: (v) {
                   _q = v.trim();
                   _t?.cancel();
@@ -181,7 +181,7 @@ class _UserBox extends StatelessWidget {
           if ('${u.j['email'] ?? ''}'.isNotEmpty) Text('${u.j['email']}', textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute)),
           Text(L('${u.posts} فيديو · ${nf(u.followers ?? 0)} متابع · ${iso(size(n(u.j['bytes'])))} · انضم ${day(u.created)}', '${u.posts} clips · ${nf(u.followers ?? 0)} followers · ${size(n(u.j['bytes']))} · joined ${day(u.created)}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.text2)),
         ])),
-        const Icon(Icons.more_vert_rounded, size: 20, color: C.mute),
+        Icon(Icons.more_vert_rounded, size: 20, color: C.mute),
       ]));
 }
 
@@ -193,9 +193,9 @@ Future<void> banSheet(User u, Future<void> Function() after) async {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(L('حظر @${iso(u.handle)}', 'Ban @${u.handle}'), style: ts(18, w: 700)),
-            Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Text(L('لن يستطيع الدخول مرة أخرى، حتى لو أنشأ حسابًا جديدًا بالطريقة نفسها أو البريد نفسه.', 'They can no longer sign in, even with a new account from the same sign-in or e-mail.'), style: ts(13.5, c: C.text2, h: 1.6))),
+            Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Text(L('يخرج فورًا من كل أجهزته، وتُحذف كل فيديوهاته من Qumrh نهائيًا ولا تعود حتى لو أُلغي الحظر. ولن يستطيع الدخول مرة أخرى بالحساب أو البريد نفسه. الملفات على أجهزته لا تُمس.', 'They are signed out of every device at once and all their videos are deleted from Qumrh for good, even if you unban later. They can’t sign in again with the same account or email. Files on their own devices are not touched.'), style: ts(13.5, c: C.text2, h: 1.6))),
             TextField(controller: t, maxLength: 200, decoration: InputDecoration(hintText: L('السبب (يظهر له عند محاولة الدخول)', 'Reason (shown when they try to sign in)'))),
-            Tile(Icons.delete_sweep_rounded, L('حذف كل محتواه وحسابه أيضًا', 'Also delete their content and account'), trailing: Switch(value: purge, onChanged: (v) => set(() => purge = v)), onTap: () => set(() => purge = !purge)),
+            Tile(Icons.delete_sweep_rounded, L('حذف تعليقاته وحسابه نفسه أيضًا', 'Also delete their comments and the account itself'), trailing: Switch(value: purge, onChanged: (v) => set(() => purge = v)), onTap: () => set(() => purge = !purge)),
             const SizedBox(height: 12),
             Btn(purge ? L('حظر وحذف كل شيء', 'Ban and delete everything') : L('حظر', 'Ban'), kind: 3, wide: true, onTap: () => Navigator.pop(c, true)),
           ]))));
@@ -461,7 +461,7 @@ class AdminPro extends StatelessWidget {
                         ])),
                         if (st.isNotEmpty) Chip2(st),
                         const SizedBox(width: 6),
-                        const Icon(Icons.more_vert_rounded, size: 20, color: C.mute),
+                        Icon(Icons.more_vert_rounded, size: 20, color: C.mute),
                       ])));
             }()
         ];
@@ -473,7 +473,7 @@ class UserPick extends StatelessWidget {
   final User u;
   final VoidCallback f;
   @override
-  Widget build(BuildContext context) => Box(onTap: f, pad: 10, Row(children: [Avatar(u, size: 42), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(u, size: 14.5), Text(iso('@${u.handle}'), style: ts(12.5, c: C.mute))])), const Icon(Icons.chevron_right_rounded, color: C.mute)]));
+  Widget build(BuildContext context) => Box(onTap: f, pad: 10, Row(children: [Avatar(u, size: 42), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(u, size: 14.5), Text(iso('@${u.handle}'), style: ts(12.5, c: C.mute))])), Icon(Icons.chevron_right_rounded, color: C.mute)]));
 }
 
 class CodeUsers extends StatelessWidget {

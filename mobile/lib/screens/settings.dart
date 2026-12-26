@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/clipcache.dart';
 import '../core/mine.dart' show mine;
 import '../core/models.dart';
 import '../core/phone.dart';
@@ -27,6 +28,17 @@ import 'privacy.dart';
 import 'pro.dart';
 import 'support.dart';
 
+/// A page of settings: it follows what changes while it is open.
+class SettingsPage extends StatelessWidget {
+  const SettingsPage(this.title, this.rows, {super.key});
+  final String Function() title;
+  final List<Widget> Function(BuildContext c) rows;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: app,
+      builder: (context, _) => Scaffold(appBar: AppBar(title: Text(title())), body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 40), children: rows(context))));
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -42,6 +54,92 @@ class SettingsScreen extends StatelessWidget {
         app.set(key, !v);
         after?.call(!v);
       });
+
+  Widget _to(IconData i, String Function() t, List<Widget> Function(BuildContext c) rows, {String? sub, String? value}) => Tile(i, t(), sub: sub, value: value, onTap: () => push<void>(SettingsPage(t, rows)));
+
+  static String _lookName(String k) => switch (k) { 'light' => L('فاتح', 'Light'), 'auto' => L('مثل الهاتف', 'Automatic'), _ => L('داكن', 'Dark') };
+
+  // ---- the pages ----
+  List<Widget> _account(BuildContext context) {
+    final me = app.me;
+    if (me == null) return [];
+    return [
+      Group([
+        Tile(Icons.key_rounded, L('كلمة المرور', 'Password'), onTap: () => push<void>(const PasswordScreen())),
+        Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join(L('، ', ', ')), onTap: () => push<void>(const LinksScreen())),
+        Tile(Icons.verified_rounded, L('توثيق الحساب', 'Verified account'), onTap: () => _verify(me)),
+      ]),
+      const SizedBox(height: 14),
+      if (!me.owner) Group([Tile(Icons.delete_forever_rounded, L('حذف الحساب', 'Delete account'), color: C.bad, onTap: () => _delete(me))]),
+    ];
+  }
+
+  List<Widget> _privacy(BuildContext context) {
+    final me = app.me;
+    if (me == null) return [];
+    return [
+      Group([
+        Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: Switch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
+        if (me.private) Tile(Icons.person_add_rounded, L('طلبات المتابعة', 'Follow requests'), value: me.requests > 0 ? '${me.requests}' : null, onTap: () => push<void>(const RequestsScreen())),
+        Tile(Icons.visibility_off_rounded, L('ما يظهر في ملفي', 'What my profile shows'), sub: L('أخفِ من تتابعهم وإعادات النشر وإنجازاتك', 'Hide who you follow, your reposts and achievements'), onTap: () => push<void>(const ProfilePrivacy())),
+        Tile(Icons.block_rounded, L('المحظورون والمكتومون', 'Blocked and muted'), onTap: () => push<void>(const BlocksScreen())),
+      ]),
+    ];
+  }
+
+  List<Widget> _appearance(BuildContext context) => [
+        Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: Row(children: [
+              for (final (i, k) in ['dark', 'light', 'auto'].indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: _LookCard(k, _lookName(k)))],
+            ])),
+        const SizedBox(height: 14),
+        Group([
+          Tile(Icons.translate_rounded, L('اللغة', 'Language'), value: app.ar ? 'العربية' : 'English', onTap: () => menu([for (final l in [('ar', 'العربية'), ('en', 'English')]) Act(app.lang == l.$1 ? Icons.check_circle_rounded : Icons.circle_outlined, l.$2, () => app.set('lang', l.$1))])),
+          _sw(Icons.motion_photos_off_rounded, L('تقليل الحركة', 'Less motion'), 'calm', app.calm, sub: L('يوقف حركات التطبيق والانتقالات', 'Turns off the app’s animations and transitions')),
+          _sw(Icons.vibration_rounded, L('اهتزاز خفيف عند اللمس', 'Light vibration on touch'), 'haptics', app.haptics),
+        ]),
+      ];
+
+  List<Widget> _notices(BuildContext context) => [
+        Group([
+          _sw(Icons.notifications_active_rounded, L('نبّهني وأنا خارج التطبيق', 'Tell me when the app is closed'), 'notify', app.notify, sub: Push.on ? L('تصل الإشعارات فور حدوثها', 'Notices come the moment something happens') : L('يفحص كل فترة، فقد يتأخر الإشعار قليلًا', 'Checks every now and then, so a notice may come a little late'), after: (v) => unawaited(v ? Push.sync(ask: true) : Push.stop())),
+          if (Push.on && app.notify) Tile(Icons.tune_rounded, L('ما يصلني', 'What I get'), sub: L('الرسائل والتفاعل والمتابعون ومقاطع الكمبيوتر', 'Messages, activity, followers and PC clips'), onTap: () => push<void>(const NoticeKinds())),
+        ]),
+      ];
+
+  List<Widget> _playback(BuildContext context) => [
+        Group([
+          _sw(Icons.play_circle_rounded, L('تشغيل تلقائي في القوائم', 'Play by itself in lists'), 'autoplay', app.autoplay),
+          _sw(Icons.repeat_rounded, L('تكرار المقطع', 'Loop clips'), 'loop', app.loop),
+          _sw(Icons.data_saver_on_rounded, L('توفير البيانات', 'Data saver'), 'dataSaver', app.dataSaver, sub: L('لا يحمّل الفيديو إلا عندما تفتحه', 'Loads a video only when you open it')),
+        ]),
+        Group(title: L('المساحة', 'Space'), [
+          Tile(Icons.cleaning_services_rounded, L('مسح الملفات المؤقتة', 'Clear temporary files'), sub: L('الصور والمقاطع التي شاهدتها، ولا يُحذف شيء من مقاطعك', 'Pictures and clips you watched. None of your own clips is deleted'), onTap: () async {
+            await DefaultCacheManager().emptyCache();
+            await ClipCache.clear();
+            PaintingBinding.instance.imageCache.clear();
+            toast(L('تم المسح', 'Cleared'));
+          }),
+        ]),
+      ];
+
+  List<Widget> _about(BuildContext context) => [
+        Group([
+          Tile(Icons.description_rounded, L('الشروط', 'Terms'), onTap: () => openUrl(site('/terms'))),
+          Tile(Icons.privacy_tip_rounded, L('سياسة الخصوصية', 'Privacy Policy'), onTap: () => openUrl(site('/privacy'))),
+          Tile(Icons.copyright_rounded, L('حقوق النشر (DMCA)', 'Copyright (DMCA)'), onTap: () => push<void>(const CopyrightScreen())),
+        ]),
+        const SizedBox(height: 14),
+        Group([
+          _sw(Icons.bug_report_rounded, L('إرسال تقارير الأخطاء', 'Send error reports'), 'reports', app.reports, sub: L('تساعدنا على إصلاح الأعطال، دون مقاطعك أو رسائلك', 'They help us fix problems. Never your clips or messages')),
+          Tile(Icons.computer_rounded, L('حمّل Qumrh للكمبيوتر', 'Get Qumrh for PC'), onTap: () => openUrl(site('/'))),
+        ]),
+        const SizedBox(height: 28),
+        Center(child: Opacity(opacity: .5, child: Logo(size: 34, color: C.text))),
+        const SizedBox(height: 8),
+        FutureBuilder(future: PackageInfo.fromPlatform(), builder: (_, s) => Text('Qumrh ${s.data?.version ?? ''}', textAlign: TextAlign.center, style: ts(12.5, c: C.mute))),
+      ];
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -67,7 +165,7 @@ class SettingsScreen extends StatelessWidget {
                                   Avatar(me, size: 54),
                                   const SizedBox(width: 13),
                                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(me, size: 16.5, weight: 700), Text(L('تعديل الملف', 'Edit profile'), style: ts(13, c: C.mute))])),
-                                  const Icon(Icons.chevron_right_rounded, color: C.mute),
+                                  Icon(Icons.chevron_right_rounded, color: C.mute),
                                 ]))))),
                 if (me.staff)
                   Group([Tile(Icons.shield_rounded, me.owner ? L('لوحة التحكم', 'Control panel') : L('لوحة الإدارة', 'Staff panel'), sub: L('التذاكر والبلاغات والحسابات', 'Tickets, reports and accounts'), onTap: () => push<void>(const AdminScreen()))]),
@@ -78,58 +176,32 @@ class SettingsScreen extends StatelessWidget {
                   Tile(Icons.card_giftcard_rounded, L('ادعُ أصدقاءك', 'Invite friends'), sub: L('أسبوع Pro لك ولكل صديق', 'A Pro week for you and each friend'), onTap: () => push<void>(const InviteScreen())),
                   Tile(Icons.bookmark_rounded, L('المحفوظات', 'Saved'), onTap: () => push<void>(const SavedScreen())),
                 ]),
-                Group(title: L('الحساب والخصوصية', 'Account and privacy'), [
-                  Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: Switch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
-                  if (me.private) Tile(Icons.person_add_rounded, L('طلبات المتابعة', 'Follow requests'), value: me.requests > 0 ? '${me.requests}' : null, onTap: () => push<void>(const RequestsScreen())),
-                  Tile(Icons.visibility_off_rounded, L('ما يظهر في ملفي', 'What my profile shows'), sub: L('أخفِ من تتابعهم وإعادات النشر وإنجازاتك', 'Hide who you follow, your reposts and achievements'), onTap: () => push<void>(const ProfilePrivacy())),
-                  Tile(Icons.key_rounded, L('كلمة المرور', 'Password'), onTap: () => push<void>(const PasswordScreen())),
-                  Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join(L('، ', ', ')), onTap: () => push<void>(const LinksScreen())),
-                  Tile(Icons.block_rounded, L('المحظورون والمكتومون', 'Blocked and muted'), onTap: () => push<void>(const BlocksScreen())),
-                  Tile(Icons.verified_rounded, L('توثيق الحساب', 'Verified account'), onTap: () => _verify(me)),
-                ]),
+                const SizedBox(height: 12),
               ],
-              Group(title: L('التشغيل', 'Playback'), [
-                _sw(Icons.play_circle_rounded, L('تشغيل تلقائي في القوائم', 'Play by itself in lists'), 'autoplay', app.autoplay),
-                _sw(Icons.repeat_rounded, L('تكرار المقطع', 'Loop clips'), 'loop', app.loop),
-                _sw(Icons.data_saver_on_rounded, L('توفير البيانات', 'Data saver'), 'dataSaver', app.dataSaver, sub: L('لا يحمّل الفيديو إلا عندما تفتحه', 'Loads a video only when you open it')),
+              Group([
+                if (me != null) _to(Icons.person_rounded, () => L('الحساب والدخول', 'Account and sign-in'), _account),
+                if (me != null) _to(Icons.lock_rounded, () => L('الخصوصية', 'Privacy'), _privacy, value: me.requests > 0 ? '${me.requests}' : me.private ? L('خاص', 'Private') : null),
+                _to(Icons.notifications_rounded, () => L('الإشعارات', 'Notifications'), _notices, value: app.notify ? null : L('متوقفة', 'Off')),
+                _to(Icons.palette_rounded, () => L('المظهر واللغة', 'Look and language'), _appearance, value: _lookName(app.look)),
+                _to(Icons.play_circle_rounded, () => L('التشغيل والبيانات', 'Playback and data'), _playback),
               ]),
-              Group(title: L('التطبيق', 'App'), [
-                Tile(Icons.translate_rounded, L('اللغة', 'Language'), value: app.ar ? 'العربية' : 'English', onTap: () => menu([for (final l in [('ar', 'العربية'), ('en', 'English')]) Act(app.lang == l.$1 ? Icons.check_circle_rounded : Icons.circle_outlined, l.$2, () => app.set('lang', l.$1))])),
-                _sw(Icons.vibration_rounded, L('اهتزاز خفيف عند اللمس', 'Light vibration on touch'), 'haptics', app.haptics),
-                _sw(Icons.motion_photos_off_rounded, L('تقليل الحركة', 'Less motion'), 'calm', app.calm, sub: L('يوقف حركات التطبيق والانتقالات', 'Turns off the app’s animations and transitions')),
-              ]),
-              Group(title: L('الإشعارات', 'Notifications'), [
-                if (Push.on && app.notify) Tile(Icons.tune_rounded, L('ما يصلني', 'What I get'), sub: L('الرسائل والتفاعل والمتابعون ومقاطع الكمبيوتر', 'Messages, activity, followers and PC clips'), onTap: () => push<void>(const NoticeKinds())),
-                _sw(Icons.notifications_active_rounded, L('نبّهني وأنا خارج التطبيق', 'Tell me when the app is closed'), 'notify', app.notify, sub: Push.on ? L('تصل الإشعارات فور حدوثها', 'Notices come the moment something happens') : L('يفحص كل فترة، فقد يتأخر الإشعار قليلًا', 'Checks every now and then, so a notice may come a little late'), after: (v) => unawaited(v ? Push.sync(ask: true) : Push.stop())),
-              ]),
-              Group(title: L('المساعدة', 'Help'), [
+              const SizedBox(height: 12),
+              Group([
                 Tile(Icons.support_agent_rounded, L('تواصل مع الفريق', 'Contact the team'), onTap: () {
                   if (needAccount()) push<void>(const SupportScreen());
                 }),
-                Tile(Icons.description_rounded, L('الشروط', 'Terms'), onTap: () => openUrl(site('/terms'))),
-                Tile(Icons.privacy_tip_rounded, L('سياسة الخصوصية', 'Privacy Policy'), onTap: () => openUrl(site('/privacy'))),
-                Tile(Icons.copyright_rounded, L('حقوق النشر (DMCA)', 'Copyright (DMCA)'), onTap: () => push<void>(const CopyrightScreen())),
-                _sw(Icons.bug_report_rounded, L('إرسال تقارير الأخطاء', 'Send error reports'), 'reports', app.reports, sub: L('تساعدنا على إصلاح الأعطال، دون مقاطعك أو رسائلك', 'They help us fix problems. Never your clips or messages')),
-                Tile(Icons.computer_rounded, L('حمّل Qumrh للكمبيوتر', 'Get Qumrh for PC'), onTap: () => openUrl(site('/'))),
-                Tile(Icons.cleaning_services_rounded, L('مسح الصور المؤقتة', 'Clear cached pictures'), onTap: () async {
-                  await DefaultCacheManager().emptyCache();
-                  PaintingBinding.instance.imageCache.clear();
-                  toast(L('تم المسح', 'Cleared'));
-                }),
+                _to(Icons.info_rounded, () => L('حول Qumrh', 'About Qumrh'), _about),
               ]),
-              if (me != null)
-                Group(title: ' ', [
-                  Tile(Icons.logout_rounded, L('تسجيل الخروج', 'Sign out'), color: C.bad, onTap: () async {
+              if (me != null) ...[
+                const SizedBox(height: 12),
+                Group([
+                  Tile(Icons.logout_rounded, L('تسجيل الخروج', 'Sign out'), color: C.bad, trailing: const SizedBox.shrink(), onTap: () async {
                     if (!await ask(L('تسجيل الخروج؟', 'Sign out?'), yes: L('خروج', 'Sign out'), danger: true)) return;
                     await app.signOut();
                     navKey.currentState!.popUntil((r) => r.isFirst);
                   }),
-                  if (!me.owner) Tile(Icons.delete_forever_rounded, L('حذف الحساب', 'Delete account'), color: C.bad, onTap: () => _delete(me)),
                 ]),
-              const SizedBox(height: 26),
-              const Center(child: Opacity(opacity: .5, child: Logo(size: 30, color: Colors.white))),
-              const SizedBox(height: 8),
-              FutureBuilder(future: PackageInfo.fromPlatform(), builder: (_, s) => Text('Qumrh ${s.data?.version ?? ''}', textAlign: TextAlign.center, style: ts(12.5, c: C.mute))),
+              ],
             ]));
       });
 
@@ -156,6 +228,53 @@ class SettingsScreen extends StatelessWidget {
       navKey.currentState!.popUntil((r) => r.isFirst);
       toast(L('حُذف حسابك', 'Your account was deleted'));
     }
+  }
+}
+
+/// A small picture of the app in one of its looks.
+class _LookCard extends StatelessWidget {
+  const _LookCard(this.k, this.name);
+  final String k, name;
+  @override
+  Widget build(BuildContext context) {
+    final on = app.look == k;
+    Widget half(bool l) {
+      final bg = l ? const Color(0xFFD9DADC) : const Color(0xFF000000), card = l ? const Color(0xFFEEEFF1) : const Color(0xFF1B1B1F), w = l ? const Color(0xFF2B2D31) : const Color(0xFFF2F3F5);
+      Widget bar(double x, Color c, [double h = 5]) => Container(height: h, width: x, margin: const EdgeInsets.only(bottom: 5), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4)));
+      return Container(
+          color: bg,
+          padding: const EdgeInsets.all(10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            bar(30, w),
+            Container(height: 38, margin: const EdgeInsets.only(bottom: 6), decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(8))),
+            bar(44, w.withValues(alpha: .55), 4),
+            const Spacer(),
+            bar(26, C.sun, 9),
+          ]));
+    }
+
+    return Semantics(
+        button: true,
+        selected: on,
+        label: name,
+        child: Tap(
+            onTap: () {
+              app.tick();
+              app.set('look', k);
+            },
+            child: Column(children: [
+              AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  height: 118,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? C.a : C.line2, width: on ? 2.4 : 1)),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(11), child: k == 'auto' ? Row(children: [Expanded(child: half(false)), Expanded(child: half(true))]) : half(k == 'light'))),
+              const SizedBox(height: 7),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (on) Padding(padding: const EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.check_circle_rounded, size: 15, color: C.ink)),
+                Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: on ? 700 : 500))),
+              ]),
+            ])));
   }
 }
 
@@ -303,17 +422,43 @@ class _NoticeKindsState extends State<NoticeKinds> {
 
 /// An invite link was opened before: once there is an account young enough to use it, it asks and uses it.
 Future<void> useInvite() async {
-  final c = app.prefs.getString('invite') ?? '';
-  if (c.isEmpty || !app.signedIn) return;
+  final c = app.prefs.getString('invite') ?? '', typed = app.prefs.getBool('inviteTyped') ?? false, me = app.me;
+  if (!app.signedIn || me == null) return;
   await app.prefs.remove('invite');
+  await app.prefs.remove('inviteTyped');
+  if (typed && c.isNotEmpty) {
+    // written on the "new account" card: used right away
+    await Future<void>.delayed(const Duration(milliseconds: 2600)); // after the welcome
+    await _useCode(c);
+    return;
+  }
+  if (c.isEmpty) {
+    // a new account made with Google or Discord never saw that card: it is asked once
+    final k = 'invAsked:${me.id}';
+    if (DateTime.now().millisecondsSinceEpoch - me.created > 3600000 || app.prefs.getBool(k) == true) return;
+    await app.prefs.setBool(k, true);
+    try {
+      if ((await Api.get('/api/s/me/invite'))['canEnter'] != true) return;
+      await Future<void>.delayed(const Duration(milliseconds: 3200));
+      final t = await askText(L('هل دعاك صديق؟', 'Did a friend invite you?'), sub: L('اكتب كوده ليحصل كل منكما على أسبوع Pro. وتجد هذه الخانة لاحقًا في الإعدادات، ادعُ أصدقاءك.', 'Type their code and you both get a Pro week. You can also do it later in Settings, Invite friends.'), max: 12, ltr: true, yes: L('استخدام الكود', 'Use the code'));
+      if (t != null) await _useCode(t);
+    } catch (_) {}
+    return;
+  }
   try {
     final r = await Api.get('/api/s/me/invite');
     if (r['canEnter'] != true || r['code'] == c) return;
     final u = await Api.get('/api/s/invite/$c');
     await Future<void>.delayed(const Duration(milliseconds: 2800)); // after the welcome
     if (!await ask(L('دعاك ${iso('${u['name']}')} إلى Qumrh', '${u['name']} invited you to Qumrh'), sub: L('استخدم كوده ليحصل كل منكما على أسبوع Pro.', 'Use the code and you both get a Pro week.'), yes: L('استخدام الكود', 'Use the code'))) return;
-    if (await attempt(() => Api.post('/api/s/me/invite', {'code': c}), ok: L('تفعّل الكود، ولكل منكما هدية!', 'Code used. You both got your gift!'))) await app.refreshMe();
+    await _useCode(c);
   } catch (_) {}
+}
+
+Future<bool> _useCode(String c) async {
+  final ok = await attempt(() => Api.post('/api/s/me/invite', {'code': c}), ok: L('تفعّل الكود، ولكل منكما هدية!', 'Code used. You both got your gift!'));
+  if (ok) await app.refreshMe();
+  return ok;
 }
 
 class InviteScreen extends StatelessWidget {
@@ -348,10 +493,7 @@ class InviteScreen extends StatelessWidget {
                   Btn(L('لدي كود من صديق', 'I have a friend’s code'), kind: 2, wide: true, onTap: () async {
                     final c = await askText(L('كود صديقك', 'Your friend’s code'), max: 12, ltr: true, yes: L('تفعيل', 'Use it'));
                     if (c == null) return;
-                    if (await attempt(() => Api.post('/api/s/me/invite', {'code': c}), ok: L('تفعّل الكود، ولكل منكما هدية!', 'Code used. You both got your gift!'))) {
-                      await app.refreshMe();
-                      await reload();
-                    }
+                    if (await _useCode(c)) await reload();
                   }),
                 ] else if (r['invitedBy'] is Map) Padding(padding: const EdgeInsets.only(top: 16), child: Text(L('انضممت بدعوة من ${(r['invitedBy'] as Map)['name']}', 'You joined with an invite from ${(r['invitedBy'] as Map)['name']}'), textAlign: TextAlign.center, style: ts(13, c: C.mute))),
               ])));

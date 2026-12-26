@@ -264,7 +264,7 @@ class TallTile extends StatelessWidget {
           child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: Stack(fit: StackFit.expand, children: [
-                Pic(p.thumb, cacheW: big ? 720 : 560, fallback: const ColoredBox(color: C.card2)),
+                Pic(p.thumb, cacheW: big ? 720 : 560, fallback: ColoredBox(color: C.card2)),
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Colors.transparent, Color(0xE6000000)]))),
                 if (rank > 0)
                   PositionedDirectional(
@@ -388,7 +388,7 @@ class PostThumb extends StatelessWidget {
                 child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: Stack(fit: StackFit.expand, children: [
-                      Pic(p.thumb, cacheW: 480, fallback: Container(color: C.card2, child: const Icon(Icons.movie_rounded, color: C.mute))),
+                      Pic(p.thumb, cacheW: 480, fallback: Container(color: C.card2, child: Icon(Icons.movie_rounded, color: C.mute))),
                       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54]))),
                       PositionedDirectional(
                           bottom: 7,
@@ -445,14 +445,14 @@ class PostGrid extends StatelessWidget {
           child: ListenableBuilder(
               listenable: p,
               builder: (_, _) => ClipRRect(borderRadius: BorderRadius.circular(12), child: Stack(fit: StackFit.expand, children: [
-                    Pic(p.thumb, cacheW: 420, fallback: const ColoredBox(color: C.card2)),
+                    Pic(p.thumb, cacheW: 420, fallback: ColoredBox(color: C.card2)),
                     const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54]))),
                     PositionedDirectional(bottom: 6, start: 6, child: Row(children: [const Icon(Icons.play_arrow_rounded, size: 15, color: Colors.white), Text(nf(p.views), style: ts(12, w: 600, c: Colors.white, h: 1.2))])),
                     PositionedDirectional(
                         top: 6,
                         start: 6,
                         child: Row(children: [
-                          if (p.id == pinned) const Icon(Icons.push_pin_rounded, size: 15, color: C.a),
+                          if (p.id == pinned) Icon(Icons.push_pin_rounded, size: 15, color: C.ink),
                           if (p.vis != 'public') Icon(visIcon(p.vis), size: 15, color: Colors.white, semanticLabel: visName(p.vis)),
                           if (p.created > DateTime.now().millisecondsSinceEpoch) const Icon(Icons.schedule_rounded, size: 15, color: Colors.white),
                         ])),

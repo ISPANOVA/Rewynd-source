@@ -74,7 +74,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       case 'verify_ok':
         return (const Icon(Icons.verified_rounded, size: 36, color: Color(0xFF1D9BF0)), L('تم توثيق حسابك!', 'Your account is now verified!'));
       case 'verify_no':
-        return (const Icon(Icons.mail_rounded, size: 34, color: C.mute), L('لم يُقبل طلب التوثيق هذه المرة. يمكنك الطلب مرة أخرى بعد أسبوع.', 'Your verification request was not accepted this time. You can ask again in a week.'));
+        return (Icon(Icons.mail_rounded, size: 34, color: C.mute), L('لم يُقبل طلب التوثيق هذه المرة. يمكنك الطلب مرة أخرى بعد أسبوع.', 'Your verification request was not accepted this time. You can ask again in a week.'));
     }
     return null;
   }
@@ -141,7 +141,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     if (n.waiting || _answered[n.id] != null) Padding(padding: const EdgeInsets.only(top: 8), child: _answered[n.id] != null ? Text(_answered[n.id]!, style: ts(13, w: 600, c: C.text2)) : RequestButtons(n.user.id, (yes) => setState(() => _answered[n.id] = yes ? L('أصبح يتابعك', 'Now follows you') : L('رُفض الطلب', 'Request declined')))),
                   ])),
                   if (n.thumb.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(start: 10), child: ClipRRect(borderRadius: BorderRadius.circular(9), child: Pic(n.thumb, width: 66, height: 42, cacheW: 200))),
-                  if (!n.seen) Container(width: 8, height: 8, margin: const EdgeInsetsDirectional.only(start: 10, top: 8), decoration: const BoxDecoration(color: C.a, shape: BoxShape.circle)),
+                  if (!n.seen) Container(width: 8, height: 8, margin: const EdgeInsetsDirectional.only(start: 10, top: 8), decoration: BoxDecoration(color: C.a, shape: BoxShape.circle)),
                 ]))));
   }
 }

@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../ui/bar.dart';
 import '../ui/outbar.dart';
 import '../ui/kit.dart';
+import '../ui/theme.dart';
 import 'auth.dart';
 import 'create.dart';
 import 'explore.dart';
@@ -16,6 +17,7 @@ import 'library.dart';
 import 'messages.dart';
 import 'notifications.dart';
 import 'post_screen.dart';
+import 'pro.dart';
 import 'profile.dart';
 
 /// A notice that arrived through Firebase was touched: straight to what it is about.
@@ -27,6 +29,8 @@ void openPush(Map<String, dynamic> d) {
     unawaited(push<void>(ChatScreen(user: User({'handle': user, 'name': user}))));
   } else if (g == 'pc') {
     toLibrary.value++;
+  } else if (k == 'proend') {
+    unawaited(push<void>(const ProScreen()));
   } else if (k == 'follow' || k == 'faccept') {
     unawaited(push<void>(ProfileScreen(handle: user)));
   } else if (post.isNotEmpty && k != 'ticket') {
@@ -122,7 +126,7 @@ class _ShellState extends State<Shell> {
       },
       child: Scaffold(
           body: Places(index: _i, count: 5, page: _page),
-          bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [const OutBar(), ListenableBuilder(
+          bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [OutBar(), ListenableBuilder(
               listenable: app,
               builder: (_, _) => QBar(index: _i, onTap: _go, items: [
                     BarItem(L('الرئيسية', 'Home'), icon: BarIcon.home),
@@ -131,11 +135,11 @@ class _ShellState extends State<Shell> {
                     BarItem(L('مكتبتي', 'Library'), icon: BarIcon.clips),
                     BarItem(L('ملفي', 'Me'),
                         face: (on) => app.me == null
-                            ? Icon(on ? Icons.person_rounded : Icons.person_outline_rounded, size: 27, color: on ? Colors.white : const Color(0xFF85878E))
+                            ? Icon(on ? Icons.person_rounded : Icons.person_outline_rounded, size: 27, color: on ? C.text : C.mute)
                             : AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? Colors.white : Colors.transparent, width: 2)),
+                                duration: Duration(milliseconds: 200),
+                                padding: EdgeInsets.all(2),
+                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? C.text : Colors.transparent, width: 2)),
                                 child: Avatar(app.me, size: 28, frame: ''))),
                   ]))])));
 }

@@ -183,7 +183,7 @@ class ReelPage extends StatefulWidget {
 class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   VideoPlayerController? _v;
   Timer? _seen;
-  bool _open = false, _was = false;
+  bool _open = false, _was = false, _starting = false, _seek = false;
 
   /// How far the comments are up: 0 = away, 1 = open. The finger moves it directly; let go, a spring finishes.
   late final _up = AnimationController(vsync: this);
@@ -271,18 +271,27 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
 
   Future<void> _start() async {
     if (widget.p.video.isEmpty) return;
-    final v = _v = netVideo(widget.p.video);
     // the one on the screen first, its neighbours a moment later
-    if (!widget.active) await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (_v != v || !mounted) return;
+    if (_starting) return;
+    _starting = true;
+    await Future<void>.delayed(Duration(milliseconds: widget.active ? 0 : 350));
     try {
-      await v.initialize();
-      if (_v != v || !mounted) return;
+      final v = await openVideo(widget.p.video, (x) {
+        if (!mounted || !widget.near) return false;
+        setState(() => _v = x);
+        return true;
+      });
+      _starting = false;
+      if (v == null || _v != v || !mounted) {
+        if (mounted && widget.near && _v == null) unawaited(_start()); // left and came back meanwhile
+        return;
+      }
       await v.setLooping(app.loop);
       if (widget.at > Duration.zero) await v.seekTo(widget.at);
       if (mounted) setState(() {});
       if (widget.active) _play();
     } catch (_) {
+      _starting = false;
       if (mounted) setState(() {});
     }
   }
@@ -328,7 +337,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                 controller: _v!,
                 poster: p.thumb,
                 cover: cover,
-                barBottom: widget.embedded ? 0 : pad.bottom,
+                showBar: false,
+                hold: _seek,
                 onLike: () {
                   if (needAccount() && !p.liked) unawaited(attempt(() => p.like(true)));
                 })
@@ -371,17 +381,17 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
         listenable: p,
         builder: (context, _) => Stack(fit: StackFit.expand, children: [
               const Positioned(left: 0, right: 0, bottom: 0, height: 460, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Colors.transparent, Color(0x59000000), Color(0xD9000000)]))))),
-              // the buttons
+              // the buttons (out of the way while the place in the clip is picked)
               PositionedDirectional(
                   end: 8,
-                  bottom: bottom + 26,
-                  child: Column(children: [
+                  bottom: bottom + SeekBar.height - 6,
+                  child: _aside(Column(children: [
                     if (!p.tall && _v != null && _v!.value.isInitialized) _side(Icons.screen_rotation_rounded, '', () => push<void>(FullscreenClip(_v!, title: p.title)), tip: L('ملء الشاشة', 'Full screen')),
                     _side(p.liked ? Icons.favorite_rounded : Icons.favorite_rounded, nf(p.likes), () {
                       if (!needAccount()) return;
                       app.bump();
                       unawaited(attempt(p.like));
-                    }, c: p.liked ? C.a : Colors.white, tip: L('إعجاب', 'Like')),
+                    }, c: p.liked ? C.sun : Colors.white, tip: L('إعجاب', 'Like')),
                     _side(Icons.mode_comment_rounded, nf(p.comments), () => widget.talk.value = true, tip: L('التعليقات', 'Comments')),
                     Tap(
                         onTap: () => reactPick(p),
@@ -389,22 +399,22 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                             child: Column(children: [
                               if (p.rx.isEmpty) Icon(Icons.add_reaction_rounded, size: 29, color: Colors.white, semanticLabel: L('تفاعل', 'React')) else Text(reactEmoji[(p.rx.entries.toList()..sort((a, b) => b.value - a.value)).first.key] ?? '🔥', style: const TextStyle(fontSize: 25, height: 1.2)),
-                              if (p.rx.isNotEmpty) Text(nf(p.rx.values.fold(0, (a, b) => a + b)), style: ts(12, w: 600, c: p.myRx.isEmpty ? Colors.white : C.a)),
+                              if (p.rx.isNotEmpty) Text(nf(p.rx.values.fold(0, (a, b) => a + b)), style: ts(12, w: 600, c: p.myRx.isEmpty ? Colors.white : C.sun)),
                             ]))),
                     _side(Icons.bookmark_rounded, '', () {
                       if (!needAccount()) return;
                       app.tick();
                       unawaited(attempt(p.save));
-                    }, c: p.saved ? C.gold : Colors.white, tip: L('حفظ', 'Save')),
+                    }, c: p.saved ? C.sun : Colors.white, tip: L('حفظ', 'Save')),
                     _side(Icons.ios_share_rounded, '', () => shareSheet(p), tip: L('مشاركة', 'Share')),
                     _side(Icons.more_horiz_rounded, '', () => postMenu(p, onGone: widget.onGone), tip: L('المزيد', 'More')),
-                  ])),
+                  ]))),
               // who and what
               PositionedDirectional(
                   start: 14,
                   end: 74,
-                  bottom: bottom + 26,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  bottom: bottom + SeekBar.height - 6,
+                  child: _aside(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Avatar(p.user, size: 40, onTap: () => _go(ProfileScreen(handle: p.user.handle))),
                       const SizedBox(width: 10),
@@ -431,7 +441,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                             onTap: () => _go(RepliesScreen(p)), child: Row(children: [const Icon(Icons.movie_filter_rounded, size: 15, color: Colors.white70), const SizedBox(width: 4), Text(L(arN(p.replies, 'رد بمقطع', 'ردّان بمقطع', 'ردود بمقاطع', 'ردًّا بمقطع'), p.replies == 1 ? '1 clip reply' : '${p.replies} clip replies'), style: ts(12.5, w: 600, c: Colors.white70))]))
                       ],
                     ]),
-                  ])),
+                  ]))),
+              if (_v != null) Positioned(left: 0, right: 0, bottom: bottom - 10, child: SeekBar(_v!, key: ObjectKey(_v), onDrag: (d) => setState(() => _seek = d))),
               PositionedDirectional(
                   top: 0,
                   end: 6,
@@ -444,6 +455,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                             unawaited(_v?.setVolume(_viewerMuted ? 0 : 1));
                           }))),
             ]));
+
+  Widget _aside(Widget w) => IgnorePointer(ignoring: _seek, child: AnimatedOpacity(opacity: _seek ? .08 : 1, duration: const Duration(milliseconds: 140), child: w));
 
   Widget _side(IconData i, String t, VoidCallback f, {Color c = Colors.white, required String tip}) => Semantics(
       button: true,
@@ -606,7 +619,7 @@ class _CommentsState extends State<_Comments> {
                 Flexible(child: NameText(c.user, size: 13)),
                 const SizedBox(width: 6),
                 Text(ago(c.created), style: ts(11.5, c: C.mute)),
-                if (c.pinned) ...[const SizedBox(width: 6), Icon(Icons.push_pin_rounded, size: 13, color: C.a)],
+                if (c.pinned) ...[const SizedBox(width: 6), Icon(Icons.push_pin_rounded, size: 13, color: C.ink)],
               ]),
               const SizedBox(height: 2),
               Rich(c.body,
@@ -639,10 +652,10 @@ class _CommentsState extends State<_Comments> {
           padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 6, 0),
           child: Row(children: [
             Expanded(child: Text(L('التعليقات', 'Comments') + (l == null || l.isEmpty ? '' : '  ${l.length}'), style: ts(15.5, w: 700))),
-            if ((l?.length ?? 0) > 3) TextButton.icon(onPressed: () => setState(() => _new = !_new), icon: const Icon(Icons.swap_vert_rounded, size: 18, color: C.text2), label: Text(_new ? L('الأحدث أولًا', 'Newest first') : L('الأقدم أولًا', 'Oldest first'), style: ts(12.5, w: 600, c: C.text2))),
+            if ((l?.length ?? 0) > 3) TextButton.icon(onPressed: () => setState(() => _new = !_new), icon: Icon(Icons.swap_vert_rounded, size: 18, color: C.text2), label: Text(_new ? L('الأحدث أولًا', 'Newest first') : L('الأقدم أولًا', 'Oldest first'), style: ts(12.5, w: 600, c: C.text2))),
             if (widget.onClose != null) RoundBtn(Icons.close_rounded, size: 44, color: C.text2, tip: L('إغلاق', 'Close'), onTap: widget.onClose),
           ])),
-      const Divider(height: 1, color: C.line),
+      Divider(height: 1, color: C.line),
       Expanded(
           child: _err != null
               ? Failed(_err!, () {
@@ -673,12 +686,12 @@ class _CommentsState extends State<_Comments> {
                         ])),
       Container(
           padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: C.line))),
           child: Column(children: [
             if (_to != null)
               Padding(
                   padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(children: [Icon(Icons.reply_rounded, size: 17, color: C.a), const SizedBox(width: 6), Expanded(child: Text(L('رد على ${_to!.user.name}', 'Replying to ${_to!.user.name}'), style: ts(12.5, c: C.text2))), RoundBtn(Icons.close_rounded, size: 30, color: C.mute, onTap: () => setState(() => _to = null))])),
+                  child: Row(children: [Icon(Icons.reply_rounded, size: 17, color: C.ink), const SizedBox(width: 6), Expanded(child: Text(L('رد على ${_to!.user.name}', 'Replying to ${_to!.user.name}'), style: ts(12.5, c: C.text2))), RoundBtn(Icons.close_rounded, size: 30, color: C.mute, onTap: () => setState(() => _to = null))])),
             SizedBox(
                 height: 36,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -690,7 +703,7 @@ class _CommentsState extends State<_Comments> {
                           _t.value = TextEditingValue(text: x.replaceRange(at, s.isValid ? s.end : at, e), selection: TextSelection.collapsed(offset: at + e.length));
                           setState(() {});
                         },
-                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), child: Text(e, style: const TextStyle(fontSize: 20, height: 1.4, color: C.text2))))
+                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), child: Text(e, style: TextStyle(fontSize: 20, height: 1.4, color: C.text2))))
                 ])),
             const SizedBox(height: 6),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [

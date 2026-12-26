@@ -8,6 +8,7 @@ import '../ui/kit.dart' show toast;
 import 'api.dart';
 import 'app_state.dart';
 import 'background.dart';
+import 'live.dart';
 import 'mine.dart';
 import 'phone.dart';
 
@@ -43,7 +44,7 @@ class Push {
     await Firebase.initializeApp(options: o);
     _init = true;
     FirebaseMessaging.onMessage.listen((m) {
-      unawaited(app.counts());
+      if (!live.up) unawaited(app.counts());
       if (m.data['kind'] == 'clip') {
         unawaited(mine.load(cloudToo: false));
         toast(m.notification?.body ?? L('وصل مقطعك', 'Your clip is here'));
@@ -91,6 +92,12 @@ class Push {
     } finally {
       _busy = false;
     }
+  }
+
+  /// The server ended the session itself: nothing to tell it, only the regular check stops.
+  static Future<void> over() async {
+    on = false;
+    await Background.off();
   }
 
   static Future<void> stop() async {

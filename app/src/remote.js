@@ -10,6 +10,8 @@ const { app, nativeImage } = require('electron');
 const settings = require('./settings');
 const library = require('./library');
 const share = require('./share');
+const bin = require('./bin');
+const live = require('./live'); // 1.5.0 the open line: orders and asks come over it at once, and nothing has to be asked about every few seconds
 
 let ctl = null, hot = false; // 1.4.11 the phone as a remote: what it may ask for, and whether its remote page is open right now
 let community = null, pro = null, log = () => {}, onState = () => {};
@@ -47,24 +49,43 @@ function heard(pc) {
     if (dirty && Date.now() >= wantAt) sync().catch(() => {});
     if (pc.asks && pc.asks.length) work(pc.asks).catch(() => {});
   }
-  if (was !== st.on) onState(st);
+  if (was !== st.on) { onState(st); tell(true); }
   pace();
 }
 // while the phone is looking at the library the check runs every 4 seconds, so a clip opens quickly; while its remote is open, every
 // second and a half; connected but not looking, every 15; else only the usual one
 let every = 0, asking = false;
 function pace() {
-  const want = hot ? 1500 : st.live ? 4000 : st.on ? 15e3 : 0;
+  const want = live.isUp() ? 0 : hot ? 1500 : st.live ? 4000 : st.on ? 15e3 : 0;
   if (want === every) return; every = want; clearInterval(fast); fast = null;
   if (want) fast = setInterval(() => { if (asking) return; asking = true; pro.ping().catch(() => {}).finally(() => { asking = false; }); }, want);
 }
+// ---- the open line ----
+let told = '';
+/** How this PC is (replay on, recording, the game), said when it changes. */
+function tell(force) {
+  if (!live.isUp() || !st.on || !ctl) return; let s = ''; try { s = JSON.stringify(mayCtl() ? ctl.state() : { v: app.getVersion() }); } catch { return; }
+  if (force || s !== told) { told = s; live.say({ t: 'st', st: JSON.parse(s) }); }
+}
+let tellT = null; const tellSoon = () => { clearTimeout(tellT); tellT = setTimeout(() => tell(), 60); };
+function line(isUp) { told = ''; pace(); if (isUp) pro.ping().catch(() => {}).then(() => tell(true)); }
+/** Something was said on the line. Answers true when it was for the phone link. */
+function said(m) {
+  if (m.t === 'cmd') order({ ...m, live: !m.db }); else if (m.t === 'ask' && Array.isArray(m.asks)) work(m.asks); else if (m.t === 'want') play(m, Number(m.n) || 0).catch(() => {}); else if (m.t === 'state') tell(true); else return false;
+  return true;
+}
+
+const done = new Set(); // an order that came over the line and again with a check is carried out once
 /** One order from the phone. It is refused, not queued, when the player switched the remote off here. */
 async function order(c) {
-  const say = (b) => community.api('POST', `/api/s/pc/cmd/${c.id}`, b).catch(() => {});
+  if (done.has(c.id)) return; done.add(c.id); if (done.size > 200) done.delete(done.values().next().value);
+  const say = (b) => { const over = c.live && live.say({ t: 'done', id: c.id, ...b }); return over ? null : c.live ? null : community.api('POST', `/api/s/pc/cmd/${c.id}`, b).catch(() => {}); };
+  if (c.live && !st.on) return say({ ok: false, err: 'off' });
+  if (mayCtl()) live.say({ t: 'got', id: c.id });
   if (!mayCtl()) return say({ ok: false, err: 'off' });
   try { const r = await ctl.run(c.act, Number(c.sec) || 0, Math.max(0, Math.min(30e3, Number(c.ago) || 0)), { clips: Array.isArray(c.clips) ? c.clips.filter((k) => /^[a-f0-9]{16}$/.test(k)).slice(0, 100) : [], name: String(c.name || '') }); await say(r === false ? { ok: false, err: 'none' } : { ok: true }); }
   catch (e) { log('phone remote: ' + (e && e.message)); await say({ ok: false, err: ['gone', 'busy', 'exists', 'name'].includes(e && e.message) ? e.message : 'error' }); }
-  pro.ping().catch(() => {});
+  if (live.isUp()) tell(true); else pro.ping().catch(() => {});
 }
 
 const AUTO = /^(.*?) ?\d{4}-\d\d-\d\d[ _]\d\d-\d\d-\d\d( \(\d+m?\d*s?\))?( \(\d+\))?$/;
@@ -113,9 +134,67 @@ async function sync() {
 }
 
 // ---------------- a clip the phone opened ----------------
+const queue = [];
 async function work(asks) {
-  if (working) return; working = true;
-  try { for (const a of asks) await one(a); } finally { working = false; }
+  for (const a of asks) { if (a.kind === 'play') { if (!jobs.has(a.id)) play(a, 0).catch(() => {}); } else if (a.id !== working && !queue.some((x) => x.id === a.id)) queue.push(a); }
+  if (working) return;
+  while (queue.length) { const a = queue.shift(); working = a.id; try { await one(a); } catch {} } working = false;
+}
+
+// ---------------- 1.5.0 a clip the phone is watching: made and sent in pieces of two seconds, so it starts within moments ----------------
+// The pieces near the player's place go first, and never far more than is being watched. The size follows how fast this PC's internet sends.
+const jobs = new Map();
+const sizeFor = (up) => (up < 2.2 ? [480, 900, 30] : up < 4.5 ? [540, 1500, 30] : up < 9 ? [720, 2600, 30] : up < 18 ? [1080, 4800, 30] : [1080, 7000, 60]);
+async function play(a, n) {
+  let j = jobs.get(a.id); if (j) { j.want = n; j.seen = Date.now(); return j.go && j.go(); }
+  if (!enabled() || !community.signedIn()) return;
+  for (const [k, o] of jobs) if (o.clip !== a.clip) o.stop && o.stop(); else if (k !== a.id) o.stop && o.stop(); // one clip at a time: the one being watched now
+  j = { clip: a.clip, want: n, seen: Date.now(), dead: false }; jobs.set(a.id, j);
+  const say = (b) => community.api('POST', `/api/s/pc/ask/${a.id}`, b).catch(() => {});
+  const c = (await library.list()).find((x) => keyOf(x.name) === a.clip);
+  if (!c || !library.isOwnFile(c.file)) { jobs.delete(a.id); return void await say({ state: 'fail', err: 'gone' }); }
+  const info = await library.probe(c.file), dur = info.duration || c.duration || 0; if (!dur || j.dead) { jobs.delete(a.id); if (!dur) await say({ state: 'fail', err: 'error' }); return; }
+  const seg = dur > 240 ? 4 : 2, total = Math.max(1, Math.ceil(dur / seg - 0.05)), m = load(), [H, kbps, F] = sizeFor(Number(m.up) || 6), fps = Math.min(F, Math.round(info.fps || 30));
+  const tall = (info.height || 0) > (info.width || 0), short = Math.min(H, tall ? info.width : info.height || H) & ~1, dir = path.join(os.tmpdir(), `qumrh-play-${a.id.slice(0, 12)}`);
+  fs.mkdirSync(dir, { recursive: true }); say({ dur, seg });
+  let proc = null, made = n, from = n, sending = 0, enc = (ctl && ctl.encoder && ctl.encoder()) || 'libx264', timer = null; const sent = new Set(), bad = new Map();
+  const file = (i) => path.join(dir, i + '.ts');
+  const make = (at) => {
+    if (proc) { const p = proc; proc = null; try { p.kill(); } catch {} } from = made = at; if (at >= total) return;
+    const gpu = /nvenc|amf|qsv/.test(enc), V = gpu ? (/nvenc/.test(enc) ? ['-c:v', enc, '-preset', 'p3', '-forced-idr', '1'] : /amf/.test(enc) ? ['-c:v', enc, '-quality', 'speed'] : ['-c:v', enc, '-preset', 'fast', '-forced_idr', '1']) : ['-c:v', 'libx264', '-preset', 'veryfast', '-sc_threshold', '0'];
+    const p = proc = bin.start(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-nostdin', ...(gpu ? ['-hwaccel', 'auto'] : []), '-ss', String(at * seg), '-i', c.file, '-map', '0:v:0', '-map', '0:a:0?', '-t', (dur - at * seg).toFixed(3),
+      '-vf', `scale=${tall ? `${short}:-2` : `-2:${short}`},fps=${fps},tpad=stop_mode=clone:stop_duration=2,format=yuv420p`, ...V, '-b:v', `${kbps}k`, '-maxrate', `${Math.round(kbps * 1.25)}k`, '-bufsize', `${kbps}k`, '-g', String(fps * seg), '-bf', '0', '-force_key_frames', `expr:gte(t,n_forced*${seg})`,
+      '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000', '-output_ts_offset', String(at * seg), '-f', 'hls', '-hls_time', String(seg), '-hls_list_size', '0', '-hls_segment_type', 'mpegts', '-hls_flags', 'temp_file+independent_segments', '-start_number', String(at), '-hls_segment_filename', path.join(dir, '%d.ts'), path.join(dir, 'l.m3u8')], { cwd: dir });
+    let err = ''; p.stderr.on('data', (d) => { err = (err + d).slice(-600); }); p.stdout.resume(); p.on('error', () => {});
+    p.on('close', (code) => {
+      if (proc !== p) return; proc = null; if (j.dead) return; while (made < total && bin.has(file(made))) made++;
+      if (code && made === at) { if (gpu) { enc = 'libx264'; return make(at); } log('phone app play: ' + err.trim().slice(0, 300)); say({ state: 'fail', err: 'error' }); return stop(); } // the graphics card refused this size: the processor does it
+      j.over = true; go();
+    });
+  };
+  const put1 = async (i) => {
+    sending++; const t = Date.now();
+    try {
+      const b = fs.readFileSync(file(i)), r = await share.request(`${share.cloud()}/api/s/pc/ask/${a.id}/seg/${i}`, { method: 'PUT', headers: { authorization: 'Bearer ' + community.token(), 'content-type': 'video/mp2t', 'content-length': b.length }, body: b });
+      if (r.status === 404) return stop(); if (r.status >= 400) throw new Error('HTTP ' + r.status);
+      sent.add(i); try { fs.unlinkSync(file(i)); } catch {}
+      if (b.length > 60000) { const mbps = (b.length * 8 / 1e6) / Math.max(0.05, (Date.now() - t) / 1000) * (sending > 1 ? 1.7 : 1); m.up = Math.round(((Number(m.up) || mbps) * 0.7 + mbps * 0.3) * 10) / 10; }
+    } catch { bad.set(i, (bad.get(i) || 0) + 1); await new Promise((r) => setTimeout(r, 700)); if (bad.get(i) > 5) stop(); }
+    finally { sending--; go(); }
+  };
+  const busy = new Set();
+  function go() {
+    if (j.dead) return; while (made < total && bin.has(file(made))) made++;
+    const far = Math.ceil(36 / seg), w = Math.max(0, Math.min(total - 1, j.want));
+    // a jump to a part that is not made yet (or that this run never makes): start again from there
+    if (!sent.has(w) && !bin.has(file(w)) && (w < from || w > made + Math.ceil(16 / seg))) { j.over = false; make(w); }
+    else if (proc && made - w > far * 4) { const p = proc; proc = null; try { p.kill(); } catch {} } // plenty is ready: the rest is made when it is needed
+    else if (!proc && !j.over && made < total && made - w < far * 2) make(made);
+    while (sending < 2) { let i = -1; for (let k = w; k < Math.min(total, w + far); k++) if (!sent.has(k) && !busy.has(k) && bin.has(file(k))) { i = k; break; } if (i < 0) break; busy.add(i); put1(i).finally(() => busy.delete(i)); }
+    if (sent.size >= total) { say({ state: 'done' }); stop(); } else if (Date.now() - j.seen > 4 * 60e3) stop(); // nobody watches any more
+  }
+  function stop() { if (j.dead) return; j.dead = true; clearInterval(timer); if (proc) try { proc.kill(); } catch {} jobs.delete(a.id); save(); setTimeout(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }, 1500); }
+  j.go = go; j.stop = stop; make(n); timer = setInterval(go, 70);
 }
 async function one(a) {
   const say = (b) => community.api('POST', `/api/s/pc/ask/${a.id}`, b).catch(() => {});
@@ -124,7 +203,7 @@ async function one(a) {
     const c = (await library.list()).find((x) => keyOf(x.name) === a.clip);
     if (!c || !library.isOwnFile(c.file)) return void await say({ state: 'fail', err: 'gone' });
     await say({ state: 'work', pct: 1 });
-    for (let i = 0; i < 120 && !share.idle(); i++) await new Promise((r) => setTimeout(r, 5000)); // something the player is sending goes first
+    for (let i = 0; i < 600 && !share.idle(); i++) await new Promise((r) => setTimeout(r, 1000)); // something the player is sending goes first
     let last = Date.now(); const pct = (p) => { if (Date.now() - last > 1500) { last = Date.now(); say({ state: 'work', pct: p }); } };
     share.begin();
     if (a.kind === 'cloud') { // Pro: the clip itself, in full quality, into the player's own cloud
@@ -138,7 +217,7 @@ async function one(a) {
     if (c.size > 24 * 1048576 || (settings.load().videoFormat || 'h264') !== 'h264') {
       tmp = out = path.join(os.tmpdir(), `qumrh-phone-${a.id.slice(0, 10)}.mp4`);
       const targetMB = Math.max(4, Math.min(dur > 61 ? 88 : 30, Math.round(dur * 0.5)));
-      await library.exportClip(c.file, { start: 0, end: dur, targetMB, height: Math.min(dur > 400 ? 540 : 720, info.height || 720), fps: Math.min(30, Math.round(info.fps || 30)), volumes: (info.tracks || []).map(() => 1), out }, (p) => pct(Math.round(p * 60)));
+      await library.exportClip(c.file, { start: 0, end: dur, targetMB, height: Math.min(dur > 400 ? 540 : 720, info.height || 720), fps: Math.min(30, Math.round(info.fps || 30)), volumes: (info.tracks || []).map(() => 1), out, encoder: ctl && ctl.encoder ? ctl.encoder() : undefined }, (p) => pct(Math.round(p * 60))); // on the graphics card when there is one: several times faster
     }
     const size = fs.statSync(out).size; if (size > 95 * 1048576) return void await say({ state: 'fail', err: 'long' });
     const r = await share.request(`${share.cloud()}/api/s/pc/ask/${a.id}/file`, { method: 'PUT', headers: { authorization: 'Bearer ' + community.token(), 'content-type': 'video/mp4' }, stream: out, size, onProgress: (p) => pct(60 + Math.round(p * 39)) });
@@ -150,5 +229,5 @@ async function one(a) {
 async function now() { for (let i = 0; i < 20 && syncing; i++) await new Promise((r) => setTimeout(r, 250)); dirty = true; wantAt = 0; await sync(); }
 /** Switched on again: everything is sent anew. */
 function fresh() { const m = load(); m.hash = ''; m.thumbs = {}; save(); dirty = true; wantAt = 0; }
-function stop() { dead = true; clearInterval(fast); clearTimeout(laterT); }
-module.exports = { init, now, fresh, pcId: id, query, heard, changed, stop, state: () => ({ ...st, enabled: enabled() }), keyOf, AUTO };
+function stop() { dead = true; for (const j of jobs.values()) j.stop && j.stop(); clearInterval(fast); clearTimeout(laterT); }
+module.exports = { line, said, tell: tellSoon, init, now, fresh, pcId: id, query, heard, changed, stop, state: () => ({ ...st, enabled: enabled() }), keyOf, AUTO };

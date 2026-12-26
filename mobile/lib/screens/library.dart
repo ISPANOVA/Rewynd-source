@@ -5,10 +5,12 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/edit.dart';
+import '../core/live.dart';
 import '../core/drafts.dart';
 import '../core/mine.dart';
 import '../core/models.dart';
@@ -145,7 +147,7 @@ class _MyClipsState extends State<MyClips> {
                           child: _find
                               ? TextField(
                                   autofocus: true,
-                                  decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search_rounded, color: C.mute, size: 20), hintText: L('ابحث بالاسم أو اللعبة…', 'Search by name or game…')),
+                                  decoration: InputDecoration(isDense: true, prefixIcon: Icon(Icons.search_rounded, color: C.mute, size: 20), hintText: L('ابحث بالاسم أو اللعبة…', 'Search by name or game…')),
                                   onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))
                               : widget.head!),
                       if (any)
@@ -242,7 +244,7 @@ class _MyClipsState extends State<MyClips> {
 
   Widget _pickBar(List<MyClip> l) {
     final one = l.length == 1 && l.first.from != From.cloud;
-    Widget b(IconData i, String t, VoidCallback? f, {Color c = C.text}) => Expanded(
+    Widget b(IconData i, String t, VoidCallback? f, {Color? c}) => Expanded(
         child: Semantics(
             button: true,
             enabled: f != null,
@@ -250,9 +252,9 @@ class _MyClipsState extends State<MyClips> {
                 onTap: f,
                 child: Opacity(
                     opacity: f == null ? .35 : 1,
-                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 24, color: c), const SizedBox(height: 4), Text(t, maxLines: 1, style: ts(12, w: 600, c: c))]))))));
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 24, color: c ?? C.text), const SizedBox(height: 4), Text(t, maxLines: 1, style: ts(12, w: 600, c: c))]))))));
     return Container(
-        decoration: const BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
+        decoration: BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
         child: Row(children: [
           b(Icons.download_rounded, L('حفظ في الهاتف', 'Save'), l.any((c) => c.from != From.phone || !kIsWeb) ? () => saveMany(l) : null),
           b(Icons.edit_rounded, L('تغيير الاسم', 'Rename'), one ? () => renameClip(l.first) : null),
@@ -285,7 +287,7 @@ class _MyClipsState extends State<MyClips> {
                           Flexible(child: Text(mine.online ? L('متصل · ${clipsN(mine.pcClips.length)}', 'Online · ${clipsN(mine.pcClips.length)}') : L('غير متصل، آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'Offline, last seen ${ago((p['seen'] as num).toInt())}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute))),
                         ]),
                       ])),
-                      const Icon(Icons.expand_more_rounded, color: C.mute, size: 22),
+                      Icon(Icons.expand_more_rounded, color: C.mute, size: 22),
                       const SizedBox(width: 8),
                       if (widget.many) Btn(L('تحكم', 'Remote'), small: true, icon: Icons.settings_remote_rounded, onTap: () => push<void>(const RemoteScreen())),
                     ])))));
@@ -307,7 +309,7 @@ class _MyClipsState extends State<MyClips> {
                             borderRadius: BorderRadius.circular(12),
                             child: Stack(fit: StackFit.expand, children: [
                               // the picture changes under the same name, so it is keyed by the time it was saved
-                              Image.file(File(d.pic), key: ValueKey(d.at), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: C.card2, child: Icon(Icons.movie_rounded, color: C.mute))),
+                              Image.file(File(d.pic), key: ValueKey(d.at), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: C.card2, child: Icon(Icons.movie_rounded, color: C.mute))),
                               PositionedDirectional(top: 2, end: 2, child: RoundBtn(Icons.delete_outline_rounded, size: 38, color: Colors.white, tip: L('حذف', 'Delete'), onTap: () => _dropDraft(d))),
                               PositionedDirectional(bottom: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(6)), child: Text(clock(d.ms / 1000), style: ts(11.5, w: 600, c: Colors.white, h: 1.15)))),
                             ]))),
@@ -330,7 +332,7 @@ class _MyClipsState extends State<MyClips> {
             decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)),
             child: Column(children: [
               Row(children: [
-                const Icon(Icons.cloud_rounded, color: C.a, size: 22),
+                Icon(Icons.cloud_rounded, color: C.ink, size: 22),
                 const SizedBox(width: 10),
                 Expanded(child: Text(L('${iso(size(mine.used))} من ${iso(size(mine.quota))}', '${size(mine.used)} of ${size(mine.quota)}'), style: ts(14, w: 600))),
                 if (pro) Btn(L('رفع فيديو', 'Upload'), small: true, kind: 1, icon: Icons.upload_rounded, onTap: uploadToCloud),
@@ -345,7 +347,7 @@ class _MyClipsState extends State<MyClips> {
 Future<void> pcMenu() => menu([
       for (final p in mine.pcs)
         Act(p['id'] == mine.pc ? Icons.check_circle_rounded : Icons.computer_rounded, '${p['name']}', () => mine.pick('${p['id']}'),
-            sub: '${clipsN((p['n'] as num?) ?? 0)} · ${p['online'] == true ? L('متصل', 'online') : L('آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'last seen ${ago((p['seen'] as num).toInt())}')}'),
+            sub: '${clipsN((p['n'] as num?) ?? 0)} · ${mine.isOn(p['id']) ? L('متصل', 'online') : L('آخر ظهور ${iso(ago((p['seen'] as num).toInt()))}', 'last seen ${ago((p['seen'] as num).toInt())}')}'),
       Act(Icons.add_rounded, L('إضافة كمبيوتر آخر', 'Add another PC'), () => ask(L('أضف كمبيوترًا آخر', 'Add another PC'), sub: L('افتح Qumrh على الكمبيوتر الآخر وسجّل الدخول بالحساب نفسه، فيظهر هنا وحده.', 'Open Qumrh on the other PC and sign in with the same account; it shows up here by itself.'), yes: L('حسنًا', 'OK'), only: true)),
       Act(Icons.link_off_rounded, L('إلغاء الربط', 'Disconnect'), () async {
         if (!await ask(L('إلغاء ربط الكمبيوتر؟', 'Disconnect your PC?'), sub: L('تختفي قائمة مقاطع الكمبيوتر من الهاتف وتُحذف من حسابك. المقاطع نفسها تبقى على الكمبيوتر.', 'The list of PC clips leaves this phone and your account. The clips themselves stay on the PC.'), yes: L('إلغاء الربط', 'Disconnect'), danger: true)) return;
@@ -381,7 +383,7 @@ class _ConnectState extends State<_Connect> {
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
           decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [Icon(Icons.computer_rounded, size: 40, color: C.text), SizedBox(width: 10), Icon(Icons.sync_alt_rounded, size: 24, color: C.a), SizedBox(width: 10), Icon(Icons.smartphone_rounded, size: 36, color: C.text)]),
+            Row(children: [Icon(Icons.computer_rounded, size: 40, color: C.text), SizedBox(width: 10), Icon(Icons.sync_alt_rounded, size: 24, color: C.ink), SizedBox(width: 10), Icon(Icons.smartphone_rounded, size: 36, color: C.text)]),
             const SizedBox(height: 18),
             Text(L('اربط كمبيوترك', 'Connect your PC'), style: ts(21, w: 800)),
             const SizedBox(height: 6),
@@ -423,7 +425,7 @@ class ClipTile extends StatelessWidget {
   final bool? picked;
   @override
   Widget build(BuildContext context) {
-    const none = ColoredBox(color: C.card2, child: Center(child: Icon(Icons.movie_rounded, color: C.mute)));
+    final none = ColoredBox(color: C.card2, child: Center(child: Icon(Icons.movie_rounded, color: C.mute)));
     return Semantics(
         button: true,
         selected: picked,
@@ -614,8 +616,9 @@ Future<String> _askPc(MyClip c, String kind, void Function(double) on, CancelTok
     }
     if (DateTime.now().difference(quiet).inSeconds > (a['state'] == 'wait' ? 50 : 150) || DateTime.now().isAfter(end)) throw ApiError('pc quiet', 408);
     on(((a['pct'] as num?) ?? 0) / 100);
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    a = await Api.get('/api/s/pc/ask/$id');
+    // over the open line the PC says how far it is as it goes; otherwise it is asked about
+    final h = live.up ? await live.next((m) => m['t'] == 'ask' && m['id'] == id, const Duration(seconds: 3)) : await Future<J?>.delayed(const Duration(milliseconds: 1200));
+    a = h != null && h['state'] != 'done' ? {...a, 'state': h['state'], 'pct': h['pct'], 'err': h['err']} : await Api.get('/api/s/pc/ask/$id');
   }
 }
 
@@ -657,15 +660,33 @@ Future<void> openClip(MyClip c) async {
     ]));
     return;
   }
-  final url = await fromPc(c);
-  if (url == null || url.isEmpty) return;
-  Future<String?> here() => fetchVideo(url, 'pc-${c.id}');
-  await push<void>(ClipViewer(url: url, title: t, note: L('نسخة خفيفة للمشاهدة من الكمبيوتر', 'A light copy from your PC'), onPost: () => postClip(c, url: url), acts: [
+  if (!mine.online) {
+    await mine.load(cloudToo: false);
+    if (!mine.online) {
+      await fromPc(c); // it says the PC is off
+      return;
+    }
+  }
+  // To post, edit, save or share it the whole clip is fetched, once; to watch it, it starts while the PC is still sending the rest.
+  String? got;
+  Future<String?> whole() async => got ??= await fromPc(c);
+  Future<String?> here() async {
+    final u = await whole();
+    return u == null || u.isEmpty ? null : fetchVideo(u, 'pc-${c.id}');
+  }
+
+  await push<void>(ClipViewer(source: () => _watchPc(c, whole), poster: c.pic, title: t, note: L('يُعرض مباشرة من كمبيوترك', 'Playing straight from your PC'), onPost: () async {
+    final u = await whole();
+    if (u != null && u.isNotEmpty) await postClip(c, url: u);
+  }, acts: [
     Act(Icons.content_cut_rounded, L('قص وتعديل', 'Trim and edit'), () async {
       final f = await here();
       if (f != null) await openEditor([f], title: c.title, game: c.game);
     }),
-    Act(Icons.download_rounded, L('حفظ في الهاتف', 'Save to the phone'), () => saveToGallery(url, 'pc-${c.id}')),
+    Act(Icons.download_rounded, L('حفظ في الهاتف', 'Save to the phone'), () async {
+      final u = await whole();
+      if (u != null && u.isNotEmpty) await saveToGallery(u, 'pc-${c.id}');
+    }),
     Act(Icons.ios_share_rounded, L('إرسال إلى تطبيق آخر', 'Send to another app'), () async {
       final f = await here();
       if (f != null) await shareFile(f, text: c.title);
@@ -679,6 +700,17 @@ Future<void> openClip(MyClip c) async {
     }, sub: L('يبقى متاحًا حتى والكمبيوتر مغلق', 'Stays available while the PC is off')),
     ..._own(c),
   ]));
+}
+
+/// The address to watch a PC clip at: in pieces that arrive as they are made, or (an older Qumrh there) the finished copy.
+Future<String> _watchPc(MyClip c, Future<String?> Function() whole) async {
+  try {
+    final a = await Api.post('/api/s/pc/ask', {'pc': mine.pc, 'clip': c.id, 'kind': 'play'});
+    if ('${a['url']}'.isNotEmpty) return '${a['url']}';
+  } on ApiError catch (e) {
+    if (e.code != 'pc old' && e.status != 404) rethrow;
+  }
+  return await whole() ?? '';
 }
 
 /// Renaming and deleting, on the page of one clip.
@@ -722,8 +754,11 @@ Future<void> postFile(String f, {String title = '', String game = '', Post? repl
 
 /// A video on its own page with what you can do with it.
 class ClipViewer extends StatefulWidget {
-  const ClipViewer({super.key, this.url = '', this.file = '', required this.title, required this.acts, this.onPost, this.note = ''});
-  final String url, file, title, note;
+  const ClipViewer({super.key, this.url = '', this.file = '', this.source, this.poster = '', required this.title, required this.acts, this.onPost, this.note = ''});
+  final String url, file, title, note, poster;
+
+  /// Asked for the address when the page is already open (a clip on the PC).
+  final Future<String> Function()? source;
   final List<Act> acts;
   final FutureOr<void> Function()? onPost;
   @override
@@ -731,47 +766,88 @@ class ClipViewer extends StatefulWidget {
 }
 
 class _ClipViewerState extends State<ClipViewer> {
-  late final _v = widget.file.isNotEmpty ? fileVideo(widget.file) : netVideo(widget.url);
+  VideoPlayerController? _v;
+  Object? _e;
+
   @override
   void initState() {
     super.initState();
-    unawaited(() async {
-      try {
-        await _v.initialize();
-        await _v.setLooping(true);
-        await _v.play();
-      } catch (_) {}
-      if (mounted) setState(() {});
-    }());
+    unawaited(_open());
+  }
+
+  Future<void> _open() async {
+    setState(() => _e = null);
+    try {
+      final u = widget.source == null ? widget.url : await widget.source!();
+      if (!mounted) return;
+      if (widget.file.isEmpty && u.isEmpty) throw ApiError('pc quiet', 408);
+      final VideoPlayerController? v;
+      if (widget.file.isNotEmpty) {
+        v = _v = fileVideo(widget.file);
+        await v.initialize();
+      } else {
+        v = await openVideo(u, (x) {
+          if (!mounted) return false;
+          _v = x;
+          return true;
+        });
+      }
+      if (v == null || !mounted) return;
+      await v.setLooping(true);
+      await v.play();
+    } catch (e) {
+      final v = _v;
+      _v = null;
+      unawaited(v?.dispose());
+      _e = e is ApiError ? e : ApiError('pc quiet', 408);
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    unawaited(_v.dispose());
+    unawaited(_v?.dispose());
     super.dispose();
+  }
+
+  Widget _picture() {
+    final v = _v;
+    if (v != null) return Player(controller: v, poster: widget.poster);
+    return Stack(fit: StackFit.expand, children: [
+      if (widget.poster.isNotEmpty) Opacity(opacity: .55, child: Pic(widget.poster, cacheW: fullW(context), fit: BoxFit.contain, fallback: const SizedBox.shrink())),
+      if (_e == null)
+        const Center(child: Rewinding(size: 36))
+      else
+        Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text(friendly(_e!), textAlign: TextAlign.center, style: ts(14, w: 600, c: Colors.white))),
+          const SizedBox(height: 10),
+          Btn(L('إعادة المحاولة', 'Try again'), small: true, onTap: _open),
+        ])),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text(widget.title.isEmpty ? L('مقطع', 'Clip') : iso(widget.title), maxLines: 1), actions: [
-        if (_v.value.isInitialized && _v.value.aspectRatio > 1) RoundBtn(Icons.screen_rotation_rounded, size: 46, tip: L('ملء الشاشة', 'Full screen'), onTap: () => push<void>(FullscreenClip(_v, title: widget.title))),
+        if (_v != null && _v!.value.isInitialized && _v!.value.aspectRatio > 1) RoundBtn(Icons.screen_rotation_rounded, size: 46, tip: L('ملء الشاشة', 'Full screen'), onTap: () => push<void>(FullscreenClip(_v!, title: widget.title))),
         const SizedBox(width: 6),
       ]),
       body: ListView(children: [
-        AspectRatio(aspectRatio: (_v.value.isInitialized ? _v.value.aspectRatio : 16 / 9).clamp(.75, 2.4), child: ColoredBox(color: Colors.black, child: Player(controller: _v))),
+        AspectRatio(aspectRatio: (_v != null && _v!.value.isInitialized ? _v!.value.aspectRatio : 16 / 9).clamp(.75, 2.4), child: ColoredBox(color: Colors.black, child: _picture())),
         if (widget.note.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Text(widget.note, style: ts(12.5, c: C.mute))),
         if (widget.onPost != null)
           Padding(
               padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
               child: Btn(L('نشر في Qumrh', 'Post on Qumrh'), wide: true, icon: Icons.publish_rounded, onTap: () {
-                unawaited(_v.pause());
+                unawaited(_v?.pause());
                 unawaited(Future.sync(widget.onPost!));
               })),
         const SizedBox(height: 12),
         Group([
           for (final a in widget.acts)
             Tile(a.icon, a.label, sub: a.sub, color: a.danger ? C.bad : null, trailing: const SizedBox.shrink(), onTap: () {
-              unawaited(_v.pause());
+              unawaited(_v?.pause());
               unawaited(Future.sync(a.run));
             })
         ]),

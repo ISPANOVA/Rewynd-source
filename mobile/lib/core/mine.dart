@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'api.dart';
 import 'app_state.dart';
 import 'edit.dart';
+import 'live.dart';
 import 'models.dart' show jList;
 
 enum From { pc, cloud, phone }
@@ -58,7 +59,21 @@ class Mine extends ChangeNotifier {
 
   /// Asks the PC to do something with its own clips and waits until it has: 'del' (to its Recycle Bin) or 'ren'.
   Future<void> pcOrder(String act, List<MyClip> l, {String name = ''}) async {
-    final to = pc, r = await Api.post('/api/s/pc/cmd', {'pc': to, 'act': act, 'clips': [for (final c in l) c.id], 'name': name});
+    final to = pc, early = <J>[], sub = live.heard.stream.where((m) => m['t'] == 'done').listen(early.add); // the answer may come before the order's own number
+    final J r;
+    try {
+      r = await Api.post('/api/s/pc/cmd', {'pc': to, 'act': act, 'clips': [for (final c in l) c.id], 'name': name});
+      if (live.up) {
+        final a = early.where((m) => m['id'] == r['id']).firstOrNull ?? await live.next((m) => m['t'] == 'done' && m['id'] == r['id'], Duration(seconds: act == 'del' ? 60 : 20));
+        if (a != null) {
+          await load(cloudToo: false);
+          if (a['ok'] == true) return;
+          throw ApiError('pc ${a['err'] == 'none' ? 'old' : a['err']}', 400);
+        }
+      }
+    } finally {
+      unawaited(sub.cancel());
+    }
     final end = DateTime.now().add(Duration(seconds: act == 'del' ? 240 : 60));
     while (DateTime.now().isBefore(end)) {
       await Future<void>.delayed(const Duration(milliseconds: 900));
@@ -73,7 +88,18 @@ class Mine extends ChangeNotifier {
   }
 
   J? get current => pcs.where((x) => x['id'] == pc).firstOrNull;
-  bool get online => current?['online'] == true;
+  /// With the line open it is known to the second; without it, from when the PC was last heard.
+  bool isOn(Object? id) => live.pcs.containsKey('$id') || (pcs.where((x) => x['id'] == id).firstOrNull?['online'] == true && !(live.up && pcs.where((x) => x['id'] == id).firstOrNull?['live'] == 1));
+  bool get online => isOn(pc);
+
+  Mine() {
+    live.addListener(notifyListeners);
+    // the PC sent its list again (a clip was saved, renamed or deleted there)
+    live.heard.stream.listen((m) {
+      if (m['t'] == 'list' && linked) unawaited(load(cloudToo: false));
+      if (m['t'] == 'pc' && m['on'] == true && linked && !pcs.any((x) => x['id'] == m['id'])) unawaited(load(cloudToo: false));
+    });
+  }
   num get used => (cloud['usedBytes'] as num?) ?? 0;
   num get quota => (cloud['quotaBytes'] as num?) ?? 1;
 

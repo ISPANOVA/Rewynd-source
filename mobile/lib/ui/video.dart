@@ -7,11 +7,36 @@ import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/app_state.dart';
+import '../core/clipcache.dart';
 import '../core/models.dart';
 import 'kit.dart';
 import 'theme.dart';
 
-VideoPlayerController netVideo(String url) => VideoPlayerController.networkUrl(Uri.parse(url), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false));
+/// [direct]: straight from the net, not through the app's own store of watched clips.
+VideoPlayerController netVideo(String url, {bool direct = false}) =>
+    VideoPlayerController.networkUrl(Uri.parse(direct ? url : ClipCache.of(url)), formatHint: url.contains('.m3u8') ? VideoFormat.hls : null, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false));
+
+/// Opens a clip: from the store first; if this phone's player can't use it, straight from the net. [hold] keeps each player tried;
+/// it answers whether the clip is still wanted.
+Future<VideoPlayerController?> openVideo(String url, bool Function(VideoPlayerController v) hold, {Duration most = const Duration(seconds: 40)}) async {
+  final store = ClipCache.of(url) != url && ClipCache.ok;
+  for (final direct in [if (store) false, true]) {
+    final v = netVideo(url, direct: direct);
+    if (!hold(v)) {
+      unawaited(v.dispose());
+      return null;
+    }
+    try {
+      await v.initialize().timeout(most);
+      if (direct && store) ClipCache.giveUp();
+      return v;
+    } catch (_) {
+      if (direct) rethrow;
+      unawaited(v.dispose());
+    }
+  }
+  return null;
+}
 
 /// Players that are no longer needed are closed when nothing is moving: closing one takes a few milliseconds of the phone's main
 /// thread, which showed as a hitch when it happened in the middle of a scroll.
@@ -175,16 +200,22 @@ class _InlineClipState extends State<InlineClip> {
 
   Future<void> _start() async {
     if (widget.p.video.isEmpty) return;
-    final v = _v = netVideo(widget.p.video);
+    var mine = true;
     try {
-      await v.initialize();
-      if (_v != v || !mounted) return;
+      final v = await openVideo(widget.p.video, (x) {
+        if (!mounted || !mine || widget.feed.current != widget.p.id) return false;
+        _v = x;
+        return true;
+      });
+      if (v == null || _v != v || !mounted) return;
       await v.setLooping(true);
       await v.setVolume(app.muted ? 0 : 1);
       await v.play();
       _seen = Timer(const Duration(seconds: 3), () => unawaited(widget.p.view()));
       if (mounted) setState(() => _ready = true);
-    } catch (_) {}
+    } catch (_) {
+      mine = false;
+    }
   }
 
   @override
@@ -193,7 +224,7 @@ class _InlineClipState extends State<InlineClip> {
     return GestureDetector(
         onTap: () => widget.onOpen?.call(v?.value.position ?? Duration.zero),
         child: Stack(fit: StackFit.expand, children: [
-          const ColoredBox(color: C.card),
+          ColoredBox(color: C.card),
           Pic(p.thumb, cacheW: fullW(context), fallback: const SizedBox.shrink()),
           if (_ready && v != null) RepaintBoundary(child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v)))),
           if (_ready && v != null)
@@ -228,12 +259,15 @@ class ThinBar extends StatelessWidget {
       child: ValueListenableBuilder(
           valueListenable: v,
           builder: (_, x, _) => LinearProgressIndicator(
-              minHeight: 2.5, value: x.duration.inMilliseconds == 0 ? 0 : (x.position.inMilliseconds / x.duration.inMilliseconds).clamp(0, 1), color: C.a, backgroundColor: Colors.white12)));
+              minHeight: 2.5, value: x.duration.inMilliseconds == 0 ? 0 : (x.position.inMilliseconds / x.duration.inMilliseconds).clamp(0, 1), color: C.sun, backgroundColor: Colors.white12)));
 }
 
 /// The full player: tap = pause, double tap on the sides = back / forward 5 seconds, double tap in the middle = like, hold = 2x.
 class Player extends StatefulWidget {
-  const Player({super.key, required this.controller, this.poster = '', this.onLike, this.cover = false, this.onTapOverride, this.barBottom = 0, this.showBar = true});
+  const Player({super.key, required this.controller, this.poster = '', this.onLike, this.cover = false, this.onTapOverride, this.barBottom = 0, this.showBar = true, this.hold = false});
+
+  /// The place in the clip is being picked (by a bar that is not in here).
+  final bool hold;
   final VideoPlayerController controller;
   final String poster;
   final VoidCallback? onLike, onTapOverride;
@@ -249,7 +283,6 @@ class _PlayerState extends State<Player> with TickerProviderStateMixin {
   int _dir = -1;
   Offset _at = Offset.zero;
   bool _fast = false, _drag = false;
-  double _pos = 0;
 
   VideoPlayerController get v => widget.controller;
 
@@ -313,7 +346,7 @@ class _PlayerState extends State<Player> with TickerProviderStateMixin {
                             Center(child: _bubble(Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.videocam_off_rounded, color: Colors.white, size: 30), const SizedBox(height: 6), Text(L('تعذّر تشغيل المقطع', 'This clip can’t be played'), style: ts(13, c: Colors.white))])))
                           else if (!x.isInitialized || x.isBuffering && x.isPlaying)
                             const Center(child: Rewinding(size: 36))
-                          else if (!x.isPlaying && !_drag)
+                          else if (!x.isPlaying && !_drag && !widget.hold)
                             const Center(child: IgnorePointer(child: Icon(Icons.play_arrow_rounded, size: 78, color: Colors.white70))),
                         ]))),
             if (_fast) Positioned(top: 90, left: 0, right: 0, child: Center(child: _bubble(Text('2x  ▶▶', style: ts(13, w: 700, c: Colors.white))))),
@@ -328,7 +361,7 @@ class _PlayerState extends State<Player> with TickerProviderStateMixin {
                                 top: _at.dy - 60 - 40 * _heart.value,
                                 child: Opacity(
                                     opacity: (1 - math.max(0, _heart.value - .6) / .4).clamp(0, 1),
-                                    child: Transform.scale(scale: .5 + Curves.elasticOut.transform((_heart.value * 1.6).clamp(0, 1)) * .6, child: Icon(Icons.favorite_rounded, size: 100, color: C.a))))
+                                    child: Transform.scale(scale: .5 + Curves.elasticOut.transform((_heart.value * 1.6).clamp(0, 1)) * .6, child: Icon(Icons.favorite_rounded, size: 100, color: C.sun))))
                           ]))),
             IgnorePointer(
                 child: AnimatedBuilder(
@@ -343,52 +376,131 @@ class _PlayerState extends State<Player> with TickerProviderStateMixin {
                                   Transform.translate(offset: Offset(_dir * 10 * _jump.value, 0), child: Icon(_dir < 0 ? Icons.fast_rewind_rounded : Icons.fast_forward_rounded, color: Colors.white, size: 32)),
                                   Text(L('5 ث', '5 s'), style: ts(12, w: 600, c: Colors.white)),
                                 ])))))),
-            if (widget.showBar)
-              Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: widget.barBottom,
-                  child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: ValueListenableBuilder(
-                          valueListenable: v,
-                          builder: (_, x, _) {
-                            final m = x.duration.inMilliseconds.toDouble();
-                            if (m <= 0) return const SizedBox(height: 24);
-                            final p = _drag ? _pos : (x.position.inMilliseconds / m).clamp(0.0, 1.0);
-                            void go(double dx) {
-                              _pos = (dx / box.maxWidth).clamp(0, 1);
-                              setState(() {});
-                            }
-
-                            return Column(mainAxisSize: MainAxisSize.min, children: [
-                              if (_drag) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${clock(_pos * m / 1000)} / ${clock(m / 1000)}', style: ts(20, w: 700, c: Colors.white).copyWith(shadows: const [Shadow(blurRadius: 8)]))),
-                              GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onHorizontalDragStart: (d) {
-                                    _drag = true;
-                                    go(d.localPosition.dx);
-                                  },
-                                  onHorizontalDragUpdate: (d) => go(d.localPosition.dx),
-                                  onHorizontalDragEnd: (_) {
-                                    unawaited(v.seekTo(Duration(milliseconds: (_pos * m).round())));
-                                    setState(() => _drag = false);
-                                  },
-                                  onTapDown: (d) => unawaited(v.seekTo(Duration(milliseconds: ((d.localPosition.dx / box.maxWidth) * m).round()))),
-                                  child: SizedBox(
-                                      height: 24,
-                                      child: Align(
-                                          alignment: Alignment.bottomLeft,
-                                          child: Stack(clipBehavior: Clip.none, children: [
-                                            Container(height: _drag ? 6 : 3, color: Colors.white24),
-                                            Container(height: _drag ? 6 : 3, width: box.maxWidth * p, color: C.a),
-                                            if (_drag) Positioned(left: box.maxWidth * p - 7, top: -4, child: const CircleAvatar(radius: 7, backgroundColor: Colors.white)),
-                                          ])))),
-                            ]);
-                          }))),
+            if (widget.showBar) Positioned(left: 0, right: 0, bottom: widget.barBottom, child: SeekBar(v, onDrag: (d) => setState(() => _drag = d))),
           ]));
 
   Widget _bubble(Widget w) => Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .55), borderRadius: BorderRadius.circular(16)), child: w);
+}
+
+/// Where the clip is, in words and on a line wide enough for a finger: the time so far, the line, the whole length. While it is dragged the
+/// picture follows, and the second it is on stands above the finger.
+class SeekBar extends StatefulWidget {
+  const SeekBar(this.v, {super.key, this.onDrag});
+  final VideoPlayerController v;
+  final void Function(bool on)? onDrag;
+  static const height = 46.0;
+  @override
+  State<SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<SeekBar> {
+  double? _at; // where the finger is (0 … 1), while it is down
+  bool _was = false, _going = false;
+  double _from = 0;
+  int _last = -1;
+
+  VideoPlayerController get v => widget.v;
+  double get _ms => v.value.duration.inMilliseconds.toDouble();
+
+  void _down(double x, double w) {
+    _was = v.value.isPlaying;
+    _from = v.value.position.inMilliseconds / math.max(1, _ms);
+    if (_was) unawaited(v.pause());
+    app.tick();
+    widget.onDrag?.call(true);
+    _move(x, w);
+  }
+
+  void _move(double x, double w) {
+    setState(() => _at = (x / w).clamp(0.0, 1.0));
+    final s = (_at! * _ms / 1000).floor();
+    if (s != _last && (s == 0 || _at == 1)) app.tick();
+    _last = s;
+    unawaited(_show());
+  }
+
+  /// The picture under the finger: one jump at a time, always the newest place.
+  Future<void> _show() async {
+    if (_going) return;
+    _going = true;
+    while (_at != null && mounted) {
+      final a = _at!;
+      try {
+        await v.seekTo(Duration(milliseconds: (a * _ms).round()));
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      if (_at == a) break;
+    }
+    _going = false;
+  }
+
+  Future<void> _up() async {
+    final a = _at;
+    if (a == null) return;
+    widget.onDrag?.call(false);
+    try {
+      await v.seekTo(Duration(milliseconds: (a * _ms).round()));
+      if (_was) await v.play();
+    } catch (_) {}
+    if (mounted) setState(() => _at = null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: ValueListenableBuilder(
+          valueListenable: v,
+          builder: (_, x, _) {
+            if (_ms <= 0) return const SizedBox(height: SeekBar.height);
+            final p = _at ?? (x.position.inMilliseconds / _ms).clamp(0.0, 1.0), held = _at != null, long = _ms >= 600000;
+            final buf = x.buffered.isEmpty ? 0.0 : (x.buffered.last.end.inMilliseconds / _ms).clamp(0.0, 1.0);
+            Widget t(double s, [TextAlign a = TextAlign.left]) => SizedBox(width: long ? 50 : 38, child: Text(clock(s), textAlign: a, maxLines: 1, style: ts(12, w: 600, c: Colors.white).copyWith(fontFeatures: const [FontFeature.tabularFigures()], shadows: const [Shadow(blurRadius: 5, color: Colors.black87)])));
+            return Semantics(
+                slider: true,
+                label: L('موضع المقطع', 'Position in the clip'),
+                value: clock(p * _ms / 1000),
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(children: [
+                      t(p * _ms / 1000),
+                      Expanded(
+                          child: LayoutBuilder(
+                              builder: (_, b) => GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragStart: (d) => _down(d.localPosition.dx, b.maxWidth),
+                                  onHorizontalDragUpdate: (d) => _move(d.localPosition.dx, b.maxWidth),
+                                  onHorizontalDragEnd: (_) => unawaited(_up()),
+                                  onHorizontalDragCancel: () => unawaited(_up()),
+                                  onTapUp: (d) => unawaited(v.seekTo(Duration(milliseconds: ((d.localPosition.dx / b.maxWidth).clamp(0.0, 1.0) * _ms).round()))),
+                                  child: SizedBox(
+                                      height: SeekBar.height,
+                                      child: Stack(clipBehavior: Clip.none, alignment: Alignment.centerLeft, children: [
+                                        AnimatedContainer(duration: const Duration(milliseconds: 120), height: held ? 8 : 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4), boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)])),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 120), height: held ? 8 : 4, width: b.maxWidth * buf, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(4))),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 120), height: held ? 8 : 4, width: b.maxWidth * p, decoration: BoxDecoration(color: C.sun, borderRadius: BorderRadius.circular(4))),
+                                        Positioned(
+                                            left: b.maxWidth * p - (held ? 11 : 7),
+                                            child: AnimatedContainer(
+                                                duration: const Duration(milliseconds: 120), width: held ? 22 : 14, height: held ? 22 : 14, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(blurRadius: 6, color: Colors.black54)]))),
+                                        if (held)
+                                          Positioned(
+                                              left: (b.maxWidth * p - 60).clamp(-46.0, b.maxWidth - 74),
+                                              bottom: SeekBar.height + 2,
+                                              child: Container(
+                                                  width: 120,
+                                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                                  decoration: BoxDecoration(color: const Color(0xE6101012), borderRadius: BorderRadius.circular(14)),
+                                                  child: Column(children: [
+                                                    Text(clock(p * _ms / 1000), style: ts(24, w: 800, c: Colors.white, h: 1.15).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                                                    Text(() {
+                                                      final d = ((p - _from) * _ms / 1000).round();
+                                                      return '${d < 0 ? '−' : '+'}${clock(d.abs())}';
+                                                    }(), style: ts(12.5, w: 600, c: C.sun)),
+                                                  ]))),
+                                      ]))))),
+                      t(_ms / 1000, TextAlign.right),
+                    ])));
+          }));
 }
 
 /// A wide clip on the whole screen, turned on its side.

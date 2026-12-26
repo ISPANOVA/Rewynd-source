@@ -10,7 +10,7 @@ const bin = require('./bin');
 const FREE = { bufferSeconds: 1200, bitrate: 60, height: 1080, fps: 60 }; // what stays free (1.3.9: pictures taller than 1080p are Pro)
 let state = { active: false, until: 0, src: '', plan: '', local: false, store: !!process.windowsStore };
 let community = null, cfg = () => ({}), onChange = () => {};
-let lastRefresh = 0, busy = null, lastRev = -1;
+let lastRefresh = 0, busy = null, lastRev = -1, lastSig = '', onAccount = () => {};
 
 const helper = () => path.join(bin.binDir(), 'qumrh-store.exe');
 function storeCall(args, ms = 15000) {
@@ -92,7 +92,7 @@ async function buy(storeId, win) {
   return { ...r, state };
 }
 
-function init(opts) { community = opts.community; cfg = opts.cfg || cfg; onChange = opts.onChange || onChange; } // nothing kept in a file: a file could be edited
+function init(opts) { community = opts.community; cfg = opts.cfg || cfg; onChange = opts.onChange || onChange; onAccount = opts.onAccount || onAccount; } // nothing kept in a file: a file could be edited
 
 // 1.3.9 the Store's updates for Qumrh itself (the Store version only)
 async function storeUpdates() { const r = await storeCall(['updates'], 30000); return r && typeof r.count === 'number' ? r.count : 0; }
@@ -102,12 +102,20 @@ async function storeUpdate(win) {
   return storeCall(['update', hwnd], 30 * 60e3);
 }
 // 1.3.9 a gift, a code or a removal by the owner shows within seconds: a tiny check of the account's Pro version
+let pingedAt = 0;
+/** The regular check: every half a minute, or every five while the open line tells what changes. */
+const tick = () => (require('./live').isUp() && Date.now() - pingedAt < 290e3 && !(state.active && !state.local && state.until && state.until <= Date.now()) ? Promise.resolve() : ping());
 async function ping() {
+  pingedAt = Date.now();
+  // a Pro that runs out while the server can't be reached ends on time too
+  if (state.active && !state.local && state.until && state.until <= Date.now()) set({});
   const remote = require('./remote'); // 1.4.10: the same check tells whether the phone app wants something from this PC
   if (!community || !community.signedIn || !community.signedIn()) return remote.heard(null);
   const r = await community.api('GET', '/api/s/pro/ping' + remote.query()).catch(() => null);
   if (!r || typeof r.rev !== 'number') return;
   remote.heard(r.pc);
+  // 1.5.0: anything else about the account changed (its role, permissions, name, picture, level): the window reads it again
+  if (r.sig) { const was = lastSig; lastSig = r.sig; if (was && was !== r.sig) onAccount(); }
   if (lastRev < 0) { lastRev = r.rev; if (!!r.active === state.active || state.local) return; }
   if (r.rev !== lastRev || (!!r.active !== state.active && !state.local)) { lastRev = r.rev; await refresh(true); }
 }
@@ -116,4 +124,4 @@ async function redeem(code) {
   const r = await community.api('POST', '/api/s/pro/redeem', { code: String(code || '').trim() });
   await refresh(true); return r;
 }
-module.exports = { init, ping, redeem, refresh, active, cap, buy, products, linkAccount, storeUpdates, storeUpdate, state: () => state, FREE };
+module.exports = { tick, init, ping, redeem, refresh, active, cap, buy, products, linkAccount, storeUpdates, storeUpdate, state: () => state, FREE };

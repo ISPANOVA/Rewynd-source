@@ -22,7 +22,7 @@ class CopyrightScreen extends StatelessWidget {
   Widget _p(String t) => Text(t, style: ts(14, c: C.text2, h: 1.7));
   Widget _li(String t) => Padding(
       padding: const EdgeInsets.only(top: 7),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Container(margin: const EdgeInsets.only(top: 9), width: 6, height: 6, decoration: const BoxDecoration(color: C.a, shape: BoxShape.circle)), const SizedBox(width: 11), Expanded(child: _p(t))]));
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Container(margin: const EdgeInsets.only(top: 9), width: 6, height: 6, decoration: BoxDecoration(color: C.a, shape: BoxShape.circle)), const SizedBox(width: 11), Expanded(child: _p(t))]));
 
   @override
   Widget build(BuildContext context) => Scaffold(

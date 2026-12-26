@@ -197,14 +197,25 @@ function proCodeRow(box, paint) {
   };
   btn.onclick = run; inp.onkeydown = (e) => { if (e.key === 'Enter') run(); };
 }
+const ownProfileOpen = () => S.view === 'home' && CM.view === 'profile' && !!CM.me && !!CM.profile && !!CM.profile.user && CM.profile.user.id === CM.me.id && typeof cmProfile === 'function' && !document.querySelector('#modal-root .modal-bg');
 /** Pro just turned on or off: the account (frames, effects, GIFs, the gem) and every open page follow right away. */
 async function proChanged(on) {
   if (typeof cmLoadMe === 'function' && typeof CM !== 'undefined' && CM.me) { try { await cmLoadMe(); } catch {} }
+  if (ownProfileOpen()) { cmProfile(CM.me.handle); return; }
   if (S.view === 'settings' && typeof renderSettings === 'function') renderSettings().then(() => { if (typeof oneSection === 'function') oneSection(); }).catch(() => {}); // the 🔒 marks follow
   else if (S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
   else if (S.view === 'library' && typeof renderLibrary === 'function') renderLibrary();
   void on;
 }
+// 1.5.0: something else about the account changed on the server (its role, permissions, name, picture, level): shown without a restart
+let acctT = null;
+window.smrh.on('account', () => { clearTimeout(acctT); acctT = setTimeout(async () => {
+  if (!CM.me) return; const look = (m) => JSON.stringify([m.name, m.handle, m.avatar, m.banner, m.frame, m.nfx, m.verified, m.role, m.lv]), had = look(CM.me), was = JSON.stringify([CM.me.role, CM.me.perms, CM.me.staff]); await cmLoadMe().catch(() => {}); if (!CM.me) return;
+  if (JSON.stringify([CM.me.role, CM.me.perms, CM.me.staff]) !== was && S.view === 'admin' && !CM.me.staff) go('home'); // no longer in the team: the panel closes
+  const shown = CM.profile && CM.profile.user; // (another reload may have brought the news already: what is on the page decides)
+  for (let i = 0; i < 300 && document.querySelector('#modal-root .modal-bg'); i++) await new Promise((r) => setTimeout(r, 400)); // a window is open over it: when it closes
+  if (CM.me && ownProfileOpen() && (look(CM.me) !== had || shown.name !== CM.me.name || shown.handle !== CM.me.handle || (shown.nfx || '') !== (CM.me.nfx || '') || (shown.frame || '') !== (CM.me.frame || ''))) cmProfile(CM.me.handle);
+}, 300); });
 window.smrh.on('pro', (st) => {
   const was = !!(S.pro && S.pro.active); S.pro = { ...(S.pro || {}), ...st }; proChip();
   // the owner gave or took Pro (or a code / the Store did): say so right away, and everything follows

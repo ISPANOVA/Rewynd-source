@@ -368,7 +368,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         ], title: L('الخروج من المحرر؟', 'Leave the editor?'));
       },
       child: Scaffold(
-          backgroundColor: Colors.black,
+          backgroundColor: C.bg,
           body: SafeArea(
               child: Column(children: [
             Padding(
@@ -505,12 +505,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                                   child: Stack(fit: StackFit.expand, children: [
                                     _thumbs(p.parts[i]),
                                     if (p.parts[i].speed != 1 || p.parts[i].volume == 0)
-                                      Align(alignment: Alignment.bottomLeft, child: Container(margin: const EdgeInsets.all(5), padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)), child: Row(mainAxisSize: MainAxisSize.min, children: [if (p.parts[i].speed != 1) Text('${_n(p.parts[i].speed)}x', style: ts(10, w: 700)), if (p.parts[i].volume == 0) const Icon(Icons.volume_off_rounded, size: 11)]))),
+                                      Align(alignment: Alignment.bottomLeft, child: Container(margin: const EdgeInsets.all(5), padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)), child: Row(mainAxisSize: MainAxisSize.min, children: [if (p.parts[i].speed != 1) Text('${_n(p.parts[i].speed)}x', style: ts(10, w: 700, c: Colors.white)), if (p.parts[i].volume == 0) const Icon(Icons.volume_off_rounded, size: 11, color: Colors.white)]))),
                                   ])))
                       ]),
                       ValueListenableBuilder(
                           valueListenable: _pos,
-                          builder: (_, t, _) => Positioned(left: (t / total * w).clamp(0, w) - 1.5, top: -5, bottom: -5, child: Container(width: 3, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2), boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black87)])))),
+                          builder: (_, t, _) => Positioned(left: (t / total * w).clamp(0, w) - 1.5, top: -5, bottom: -5, child: Container(width: 3, decoration: BoxDecoration(color: C.light ? C.text : Colors.white, borderRadius: BorderRadius.circular(2), boxShadow: [if (!C.light) const BoxShadow(blurRadius: 4, color: Colors.black87)])))),
                     ])));
           })));
 
@@ -608,7 +608,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ? Row(children: [Expanded(child: Text(L('أضف ملفًا صوتيًا من هاتفك.', 'Add an audio file from your phone.'), style: ts(13.5, c: C.text2))), Btn(L('اختيار ملف', 'Pick a file'), small: true, icon: Icons.library_music_rounded, onTap: _pickSong)])
           : Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
-                Icon(Icons.music_note_rounded, size: 18, color: C.a),
+                Icon(Icons.music_note_rounded, size: 18, color: C.ink),
                 const SizedBox(width: 6),
                 Expanded(child: Text(p.musicName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600))),
                 TextButton(onPressed: _pickSong, child: Text(L('تغيير', 'Change'), style: ts(13, w: 600, c: C.text2))),

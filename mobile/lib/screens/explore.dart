@@ -88,7 +88,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                           height: 48,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(14)),
-                          child: Row(children: [const Icon(Icons.search_rounded, color: C.text2), const SizedBox(width: 10), Expanded(child: Text(L('لاعب، لعبة، #هاشتاج', 'Player, game, #hashtag'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14.5, c: C.mute)))]))))),
+                          child: Row(children: [Icon(Icons.search_rounded, color: C.text2), const SizedBox(width: 10), Expanded(child: Text(L('لاعب، لعبة، #هاشتاج', 'Player, game, #hashtag'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14.5, c: C.mute)))]))))),
           Expanded(
               child: _x == null
                   ? (_e != null ? Failed(_e!, _load) : const Rewinding())
@@ -113,7 +113,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                                             padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
                                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                                               ConstrainedBox(constraints: const BoxConstraints(maxWidth: 140), child: Text(_g.isEmpty ? L('كل الألعاب', 'All games') : iso(_g), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600))),
-                                              const Icon(Icons.expand_more_rounded, size: 20, color: C.text2),
+                                              Icon(Icons.expand_more_rounded, size: 20, color: C.text2),
                                             ])))),
                             ])),
                         if (hot == null)
@@ -225,7 +225,7 @@ class _GamesScreenState extends State<GamesScreen> {
     return Scaffold(
         appBar: AppBar(title: Text(L('الألعاب', 'Games'))),
         body: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: TextField(decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن لعبة…', 'Find a game…')), onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: L('ابحث عن لعبة…', 'Find a game…')), onChanged: (v) => setState(() => _q = v.trim().toLowerCase()))),
           Expanded(child: GridView.builder(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 130, mainAxisExtent: 200, mainAxisSpacing: 14, crossAxisSpacing: 10), itemCount: l.length, itemBuilder: (_, i) => GameTile(l[i]))),
         ]));
   }
@@ -312,7 +312,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ? null
                                 : IconButton(
                                     tooltip: L('مسح', 'Clear'),
-                                    icon: const Icon(Icons.close_rounded, color: C.mute),
+                                    icon: Icon(Icons.close_rounded, color: C.mute),
                                     onPressed: () {
                                       _t.clear();
                                       _type('');

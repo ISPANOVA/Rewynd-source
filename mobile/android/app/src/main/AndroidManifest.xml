@@ -9,6 +9,7 @@
     <application
         android:label="Qumrh"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/net"
         android:requestLegacyExternalStorage="true"
         android:localeConfig="@xml/locales"
         android:name="${applicationName}"

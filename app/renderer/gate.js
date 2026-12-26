@@ -88,14 +88,17 @@ function gateCard(g) {
         ${reg ? `<em class="gt-hint">${t('g_user_d')}</em>` : ''}
         ${reg && GT.mailOn ? `<label><span>${t('g_mail')}</span><input id="gt-mail" type="email" maxlength="254" dir="ltr" spellcheck="false" placeholder="name@example.com"></label><em class="gt-hint">${t('g_mail_d')}</em>` : ''}
         <label><span>${t('g_pass')}</span><span class="gt-pw"><input id="gt-pass" type="password" maxlength="128" dir="ltr"><button type="button" id="gt-eye" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
-        ${reg ? `<em class="gt-hint">${t('g_pass_d')}</em>` : ''}
+        ${reg ? `<em class="gt-hint">${t('g_pass_d')}</em>
+        <label><span>${t('g_inv')}</span><input id="gt-inv" maxlength="12" dir="ltr" spellcheck="false" style="text-transform:uppercase" value="${esc(GT.invite || '')}"></label><em class="gt-hint">${t('g_inv_d')}</em>` : ''}
         <p class="gt-err" id="gt-err"></p>
         <button class="btn brass gt-go" id="gt-go" type="submit">${t(reg ? 'g_go_up' : 'g_go_in')}</button>
         ${reg ? '' : `<button type="button" class="gt-link" id="gt-forgot">${t('g_pw_forgot')}</button>`}
       </form>
       <p class="cm-agree gt-agree">${t('cm_agree').replace('{t}', `<a data-url="/terms">${t('cm_terms')}</a>`).replace('{p}', `<a data-url="/privacy">${t('cm_privacy')}</a>`)}</p>`;
   [...card.children].forEach((el, i) => el.style.setProperty('--i', i)); // the pieces come in one after another, top to bottom
+  if (GT.note && !reg) $('#gt-err', card).textContent = GT.note;
   cmSsoButtons($('#gt-sso', card), gateDone);
+  if ($('#gt-inv', card)) $('#gt-inv', card).oninput = (e) => { GT.invite = e.target.value.trim().toUpperCase(); }; // kept for whichever way the account is made (also with Google or Discord)
   if ($('#gt-forgot', card)) $('#gt-forgot', card).onclick = () => { GT.forgot = { handle: $('#gt-user', card).value.trim() }; gateSwapTo(g, () => gateCard(g)); };
   $$('[data-tab]', card).forEach((b) => (b.onclick = () => { if (GT.tab !== b.dataset.tab) gateSwap(g, b.dataset.tab); }));
   $('#gt-eye', card).onclick = () => { const p = $('#gt-pass', card); p.type = p.type === 'password' ? 'text' : 'password'; };
@@ -322,6 +325,20 @@ function gateSwap(g, tab) {
   setTimeout(() => $('#gt-user', g)?.focus({ preventScroll: true }), 300);
 }
 
+const invErr = (m) => (/no such/.test(m) ? AL('هذا الكود غير موجود', 'That code doesn’t exist') : /own/.test(m) ? AL('هذا كودك أنت', 'That’s your own code') : /already|too late/.test(m) ? AL('لا يمكن استخدام كود دعوة لهذا الحساب.', 'This account can’t use an invite code.') : friendly(m));
+/** A friend's invite code: the one typed on the card is used now; a new account made with Google or Discord is asked once. */
+async function gateInvite() {
+  const code = GT.invite, me = CM.me; GT.invite = ''; if (!me) return;
+  const use = async (c) => { const r = await call('cm:api', 'POST', '/api/s/me/invite', { code: c }); flash(t('g_inv_ok').replace('{n}', (r.from && r.from.name) || ''), 5000); cmLoadMe().catch(() => {}); };
+  if (code) { try { await use(code); } catch (e) { flash(invErr(e.message), 4500, { kind: 'err' }); } return; }
+  const k = 'invAsked:' + me.id; if (!me.created || Date.now() - me.created > 3600e3 || localStorage.getItem(k)) return; localStorage.setItem(k, '1');
+  try { if (!(await call('cm:api', 'GET', '/api/s/me/invite')).canEnter) return; } catch { return; }
+  for (let i = 0; i < 600 && document.querySelector('#modal-root .modal-bg'); i++) await new Promise((r) => setTimeout(r, 1000)); // after the first setup
+  if (!CM.me || CM.me.id !== me.id) return;
+  const m = modal(`<h3>${t('g_inv_h')}</h3><p class="hint">${t('g_inv_q')}</p><input id="gi-c" maxlength="12" dir="ltr" spellcheck="false" style="text-transform:uppercase;width:100%"><p class="gt-err" id="gi-e"></p><div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn ghost" data-close>${t('g_inv_no')}</button><button class="btn brass" id="gi-ok">${t('g_inv_use')}</button></div>`, { small: true });
+  $('#gi-ok', m.el).onclick = async () => { const c = $('#gi-c', m.el).value.trim().toUpperCase(); if (!c) return m.close(); try { await use(c); m.close(); } catch (e) { $('#gi-e', m.el).textContent = invErr(e.message); } };
+  $('#gi-c', m.el).focus();
+}
 async function gateDone(local) {
   const g = $('#gate'); GT.verify = null;
   await cmLoadMe().catch(() => {});
@@ -329,7 +346,7 @@ async function gateDone(local) {
   if (g && !g.classList.contains('out')) await gateEnter(g);
   else if (local) flash(t('cm_welcome').replace('{n}', CM.me.name));
   if (g) { g.classList.add('out'); setTimeout(() => g.remove(), 650); }
-  GT.lit = false;
+  GT.lit = false; GT.note = ''; setTimeout(gateInvite, 1200);
   S.status = await call('cm:ready').catch(() => S.status); renderStatus();
   if (S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
   if (S.settings && S.settings.firstRun && typeof showWelcome === 'function') setTimeout(showWelcome, 700); // a new account: the first setup
@@ -340,4 +357,12 @@ async function gateCheck() {
   if (!(await call('cm:signedIn').catch(() => true))) showGate();
 }
 window.smrh.on('need-signin', () => showGate());
+// 1.5.0: the server ended the sign-in while Qumrh was open: everything open is closed, and the way in says why
+window.smrh.on('signed-out', (why) => {
+  const banned = !!(why && why.banned); CM.me = null; CM.pending = false; GT.verify = null; GT.forgot = null; GT.tab = 'in'; GT.lit = true;
+  GT.note = banned ? t('g_e_banned') + (why.reason ? ` (${why.reason})` : '') : t('g_out');
+  document.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
+  $$('#modal-root .modal-bg').forEach((x) => x.remove()); document.querySelectorAll('.dm-pop').forEach((x) => x.remove());
+  if (typeof cmTb === 'function') cmTb(); showGate(true);
+});
 gateCheck();

@@ -3,26 +3,53 @@ import 'package:flutter/services.dart';
 
 import 'motion.dart';
 
-/// Colours: Qumrh is yellow on black, the same two as on the PC.
+/// Colours: Qumrh is yellow on black, and in the light look silver with grey words — the same two looks as on the PC.
+class Shade {
+  const Shade(this.bg, this.card, this.card2, this.card3, this.line, this.line2, this.text, this.text2, this.mute, this.ok, this.bad, this.a, this.ink);
+  final Color bg, card, card2, card3, line, line2, text, text2, mute, ok, bad, a, ink;
+}
+
+const _dark = Shade(Color(0xFF000000), Color(0xFF0F0F11), Color(0xFF18181B), Color(0xFF27272B), Color(0x14FFFFFF), Color(0x26FFFFFF), Color(0xFFF2F3F5), Color(0xFFBFC1C7), Color(0xFF8D8F96), Color(0xFF4ADE80), Color(0xFFFF5D64),
+    Color(0xFFFFC93C), Color(0xFFFFC93C));
+const _light = Shade(Color(0xFFD9DADC), Color(0xFFEEEFF1), Color(0xFFE4E5E8), Color(0xFFC6C8CC), Color(0x1A1E2024), Color(0x2B1E2024), Color(0xFF2B2D31), Color(0xFF45474D), Color(0xFF5C5F66), Color(0xFF0B7A45), Color(0xFFB3161D),
+    Color(0xFFF5B81C), Color(0xFF6E4D00));
+
 class C {
-  static const bg = Color(0xFF000000);
-  static const card = Color(0xFF0F0F11);
-  static const card2 = Color(0xFF18181B);
-  static const card3 = Color(0xFF27272B);
-  static const line = Color(0x14FFFFFF);
-  static const line2 = Color(0x26FFFFFF);
-  static const text = Color(0xFFF2F3F5);
-  static const text2 = Color(0xFFBFC1C7);
-  static const mute = Color(0xFF8D8F96);
-  static const ok = Color(0xFF4ADE80);
-  static const bad = Color(0xFFFF5D64);
-  static const gold = Color(0xFFFFC93C);
-  static const a = Color(0xFFFFC93C);
+  static Shade _s = _dark;
+  static bool get light => identical(_s, _light);
+
+  /// Answers whether anything changed.
+  static bool use(bool light) {
+    final n = light ? _light : _dark, was = _s;
+    _s = n;
+    return !identical(n, was);
+  }
+
+  static Color get bg => _s.bg;
+  static Color get card => _s.card;
+  static Color get card2 => _s.card2;
+  static Color get card3 => _s.card3;
+  static Color get line => _s.line;
+  static Color get line2 => _s.line2;
+  static Color get text => _s.text;
+  static Color get text2 => _s.text2;
+  static Color get mute => _s.mute;
+  static Color get ok => _s.ok;
+  static Color get bad => _s.bad;
+  static Color get gold => _s.a;
+
+  /// The yellow of buttons and marks. Words and small signs in yellow use [ink]: on silver it is a dark gold that can be read.
+  static Color get a => _s.a;
+  static Color get ink => _s.ink;
+
+  /// Yellow that stays yellow: over a video, or on the screens that are always dark.
+  static const sun = Color(0xFFFFC93C);
   static const onA = Color(0xFF141005);
 }
 
 ThemeData buildTheme() {
-  final s = ColorScheme.dark(
+  final l = C.light;
+  final s = (l ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
     primary: C.a,
     onPrimary: C.onA,
     secondary: C.a,
@@ -34,7 +61,7 @@ ThemeData buildTheme() {
     surfaceContainerHigh: C.card2,
     surfaceContainer: C.card,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: s, fontFamily: 'Alexandria', brightness: Brightness.dark);
+  final base = ThemeData(useMaterial3: true, colorScheme: s, fontFamily: 'Alexandria', brightness: l ? Brightness.light : Brightness.dark);
   TextStyle v(double size, int w, [double h = 1.4]) =>
       TextStyle(fontFamily: 'Alexandria', fontSize: size, height: h, color: C.text, fontWeight: FontWeight.values[w ~/ 100 - 1], fontVariations: [FontVariation('wght', w.toDouble())]);
   return base.copyWith(
@@ -43,7 +70,7 @@ ThemeData buildTheme() {
     // no ripple: what is pressed gives way under the finger, and a row lights up a little
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
-    highlightColor: Colors.white.withValues(alpha: .05),
+    highlightColor: C.text.withValues(alpha: .05),
     dividerColor: C.line,
     textTheme: TextTheme(
       bodyMedium: v(14, 400, 1.5),
@@ -64,8 +91,7 @@ ThemeData buildTheme() {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: v(18, 700),
-        systemOverlayStyle: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light, statusBarBrightness: Brightness.dark, systemNavigationBarColor: Colors.transparent)),
+        systemOverlayStyle: bars(!l)),
     bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: C.card,
         surfaceTintColor: Colors.transparent,
@@ -88,7 +114,7 @@ ThemeData buildTheme() {
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.a : C.card3),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    sliderTheme: SliderThemeData(activeTrackColor: C.a, thumbColor: Colors.white, inactiveTrackColor: C.card3, overlayColor: C.a.withValues(alpha: .15), trackHeight: 3),
+    sliderTheme: SliderThemeData(activeTrackColor: C.a, thumbColor: l ? C.a : Colors.white, inactiveTrackColor: C.card3, overlayColor: C.a.withValues(alpha: .15), trackHeight: 3),
     snackBarTheme: SnackBarThemeData(
         backgroundColor: C.card3, contentTextStyle: v(14, 500), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     tabBarTheme: TabBarThemeData(
@@ -97,5 +123,13 @@ ThemeData buildTheme() {
   );
 }
 
+/// The clock and battery at the top: light signs over a dark page, dark ones over a light page.
+SystemUiOverlayStyle bars(bool dark) => SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark);
+
 TextStyle ts(double size, {int w = 400, Color? c, double? h}) =>
-    TextStyle(fontSize: size, color: c ?? C.text, height: h, fontWeight: FontWeight.values[w ~/ 100 - 1], fontVariations: [FontVariation('wght', w.toDouble())]);
+    TextStyle(fontSize: size, color: c == null ? C.text : c == C.a ? C.ink : c, height: h, fontWeight: FontWeight.values[w ~/ 100 - 1], fontVariations: [FontVariation('wght', w.toDouble())]);

@@ -180,7 +180,7 @@ class _AdminLogState extends State<AdminLog> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             child: TextField(
                 autocorrect: false,
-                decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded, color: C.mute), hintText: isOwner ? L('اسم مستخدم أو كلمة أو IP', 'Username, word or IP') : L('اسم مستخدم أو كلمة', 'Username or word')),
+                decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.mute), hintText: isOwner ? L('اسم مستخدم أو كلمة أو IP', 'Username, word or IP') : L('اسم مستخدم أو كلمة', 'Username or word')),
                 onChanged: (v) {
                   _q = v.trim();
                   _t?.cancel();
@@ -222,7 +222,7 @@ class _AdminLogState extends State<AdminLog> {
                                       pad: 11,
                                       onTap: u == null || u.handle.isEmpty ? null : () => push<void>(ProfileScreen(handle: u.handle)),
                                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                        if (u != null) Avatar(u, size: 34) else const SizedBox(width: 34, child: Icon(Icons.public_rounded, color: C.mute)),
+                                        if (u != null) Avatar(u, size: 34) else SizedBox(width: 34, child: Icon(Icons.public_rounded, color: C.mute)),
                                         const SizedBox(width: 11),
                                         Expanded(
                                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

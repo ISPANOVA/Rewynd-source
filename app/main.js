@@ -46,7 +46,7 @@ const move = require('./src/move'); // 1.3.9 the move to the Microsoft Store ver
 const STORE = !!process.windowsStore;
 
 let win = null, tray = null, pendingUpdate = null;
-const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+const send = (ch, data) => { if (ch === 'status') require('./src/remote').tell(); if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 const icon = () => path.join(__dirname, 'assets', 'icon.png');
 
 // while the start screen is up, the main window loads hidden behind it and appears the moment the start screen goes
@@ -463,13 +463,14 @@ const onBattery = () => { try { return !!settings.load().pauseOnBattery && power
 const session = { exe: '', clips: 0, since: 0 };
 // every session that was really played is kept (the last 200): the session page and the monthly recap are built from them
 const SESS_FILE = () => path.join(app.getPath('userData'), 'sessions.json');
-function sessionsLoad() { try { const a = JSON.parse(fs.readFileSync(SESS_FILE(), 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } }
+// (a session kept under the name of an anti-cheat's starter gets its game's name)
+function sessionsLoad() { try { const a = JSON.parse(fs.readFileSync(SESS_FILE(), 'utf8')); return Array.isArray(a) ? a.map((x) => (x && games.shared(x.game) ? { ...x, game: games.label(x.exe) || L('لعبة', 'A game') } : x)) : []; } catch { return []; } }
 function sessionKeep(rec) { const a = sessionsLoad().filter((x) => x.id !== rec.id); a.unshift(rec); try { fs.writeFileSync(SESS_FILE(), JSON.stringify(a.slice(0, 200))); } catch {} }
 // the game closed: "3 clips from ROB RUN" — a click opens that session's page (its clips, how long it was played)
 function sessionRecap(played, ses) {
   const n = ses.clips, exe = ses.exe, since = ses.since, mins = Math.round((Date.now() - since) / 60000);
   if (!exe || played < MIN_PLAY) return;
-  const g0 = games.byExe(exe), rec = { id: since.toString(36), game: (g0 && g0.name) || exe, exe, start: since, end: Date.now(), played: Math.round(played / 1000), clips: n, kills: ses.kills || 0 };
+  const rec = { id: since.toString(36), game: games.label(exe, ses.path) || L('لعبة', 'A game'), exe, start: since, end: Date.now(), played: Math.round(played / 1000), clips: n, kills: ses.kills || 0 };
   sessionKeep(rec); send('session-end', rec);
   if (!n || !Notification.isSupported() || settings.load().desktopNotes === false) return;
   const name = rec.game;
@@ -558,7 +559,7 @@ async function updatePresence() {
   if (s.discordStatus === false) { presence.stop(); return; }
   const cfg = await loadCloudCfg(); if (!cfg.discordApp) return;
   presence.start(cfg.discordApp);
-  const g = play ? ((games.byExe(play.exe) || {}).name || play.exe) : '';
+  const g = play ? games.label(play.exe, play.path) : '';
   if (!g && !recorder.rec) { presence.set(null); return; } // only while playing (or recording): never a stale status
   const buttons = [{ label: L('حمّل Qumrh مجانًا', 'Get Qumrh — free'), url: 'https://qumrh.com' }];
   if (meHandle) buttons.push({ label: L('لقطاتي', 'My clips'), url: `https://qumrh.com/@${encodeURIComponent(meHandle)}` });
@@ -567,21 +568,22 @@ async function updatePresence() {
 function startPlay(exe, byGame, exePath, pid) {
   setTimeout(() => reportAct('play'), 60e3); // a minute in: a real game, not a flash
   setTimeout(toastWindow, 1500); // a game is on: the notice window gets ready again (if it was closed while idle)
-  play = { exe, names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0, pid: pid || 0, fullAt: Date.now() };
-  session.exe = exe; session.clips = 0; session.since = play.since;
+  play = { exe, path: exePath || '', names: new Map([[exe.toLowerCase(), exe]]), dirs: new Set(exePath ? [path.dirname(exePath)] : []), since: Date.now(), curSince: Date.now(), byGame, missing: 0, goneAt: 0, pid: pid || 0, fullAt: Date.now() };
+  session.exe = exe; session.path = exePath || ''; session.clips = 0; session.since = play.since; remote.tell();
   setTimeout(() => updatePresence().catch(() => {}), 50);
   clearInterval(playTimer); playTimer = setInterval(checkPlay, CHECK_EVERY);
   recorder.emit('log', `game ${exe} -> session (${byGame ? 'records for it' : 'replay already on'})`);
 }
-function endPlay() { play = null; clearInterval(playTimer); playTimer = null; setTimeout(() => updatePresence().catch(() => {}), 50); }
+function endPlay() { play = null; clearInterval(playTimer); playTimer = null; remote.tell(); setTimeout(() => updatePresence().catch(() => {}), 50); }
 // another game window in front while a session runs: the session moves to it (launcher -> game, or a game restarting itself)
 function followPlay(exe, exePath, pid) {
   const k = exe.toLowerCase();
   if (exePath) play.dirs.add(path.dirname(exePath));
+  if (games.shared(exe) && !games.shared(play.exe)) { play.names.set(k, exe); return; } // the anti-cheat's starter showing again: the session stays with the game itself
   if (play.exe.toLowerCase() !== k) { recorder.emit('log', `game ${play.exe} -> ${exe} (same session)`); play.curSince = Date.now(); }
   play.names.set(k, exe); play.exe = exe; play.pid = pid || 0; play.missing = 0; play.goneAt = 0;
   if (gameRun) gameRun = exe;
-  session.exe = exe;
+  session.exe = exe; if (exePath || !games.shared(exe)) { session.path = play.path = exePath || ''; } remote.tell();
 }
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 async function checkPlay() {
@@ -614,7 +616,7 @@ async function closePlay() {
   const p = play; endPlay();
   const closed = p.exe, played = (p.goneAt || Date.now()) - p.since, tail = Math.max(0, Math.round((Date.now() - (p.goneAt || Date.now())) / 1000));
   const keep = Number(settings.load().closeSave ?? 300);
-  const ses = { exe: session.exe, clips: session.clips, since: session.since, kills: session.kills || 0 }; session.exe = ''; session.clips = 0; session.kills = 0;
+  const ses = { exe: session.exe, path: session.path || '', clips: session.clips, since: session.since, kills: session.kills || 0 }; session.exe = ''; session.clips = 0; session.kills = 0;
   recorder.emit('log', `game ${closed} closed after ${Math.round(played / 1000)}s`);
   // the game closed — by you, by itself or in a crash: its last minutes are kept (only when it was really played)
   if (keep > 0 && played >= MIN_PLAY && recorder.running) {
@@ -986,10 +988,10 @@ function ipc() {
   h('cm:signedIn', () => community.signedIn());
   h('cm:kept', (p) => community.keptGet(String(p || '')));
   // after signing in through the browser, bring Qumrh back to the front so the way in plays where the person can see it
-  h('cm:signIn', async (prov) => { const r = await community.signIn(prov); setTimeout(() => pro.refresh(true).catch(() => {}), 1500); try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch {} return r; });
+  h('cm:signIn', async (prov) => { const r = await community.signIn(prov); require('./src/live').check(); setTimeout(() => pro.refresh(true).catch(() => {}), 1500); try { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch {} return r; });
   h('cm:cancelSignIn', () => community.cancelSignIn());
-  h('cm:signOut', async () => { await community.signOut(); setTimeout(() => pro.refresh(true).catch(() => {}), 500); manualOn = false; gameRun = null; endPlay(); if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
-  h('cm:local', (kind, body) => community.local(kind, body));
+  h('cm:signOut', async () => { await community.signOut(); require('./src/live').check(); setTimeout(() => pro.refresh(true).catch(() => {}), 500); manualOn = false; gameRun = null; endPlay(); if (recorder.running) { await recorder.stop(); buildTray(); send('status', recorder.status()); } return true; });
+  h('cm:local', async (kind, body) => { const r = await community.local(kind, body); require('./src/live').check(); return r; });
   // just signed in: start recording the way the chosen source asks
   h('cm:ready', async () => {
     const s = settings.load(); if (!signedIn() || recorder.running || s.firstRun) return recorder.status();
@@ -1336,7 +1338,7 @@ app.on('second-instance', (_e, argv) => {
   if (!runCommand(argv)) createWindow();
 });
 app.on('window-all-closed', () => { /* stay in tray */ });
-app.on('will-quit', () => { require('./src/usage').stop(); phone.stop(); remote.stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
+app.on('will-quit', () => { require('./src/usage').stop(); phone.stop(); remote.stop(); require('./src/live').stop(); if (fgWatch) try { fgWatch.kill(); } catch {} globalShortcut.unregisterAll(); if (keyHelper) try { keyHelper.kill(); } catch {} voice.stop(); recorder.stop(); });
 
 // ---- the update window: the same look as Qumrh's setup; the setup window opens in its place to finish ----
 function updateWindow(lang, u) {
@@ -1473,7 +1475,16 @@ app.whenReady().then(async () => {
   setTimeout(() => updatePresence().catch(() => {}), 8000);
   // 1.3.8 Qumrh Pro: what this player has (Store licence on this PC + the account), again every 6 hours
   let proWas = pro.active();
-  pro.init({ community, cfg: () => cloudCfg, onChange: (st) => {
+  // 1.5.0: the server ended the sign-in while Qumrh was open (a ban, or signed out everywhere): what is being recorded is finished and
+  // kept, nothing more is recorded, and the window shows the way in with the reason
+  community.watchOut(async (why) => {
+    if (recorder.rec) await toggleRecording('stop').catch(() => {});
+    manualOn = false; gameRun = null; endPlay(); if (recorder.running || recorder.coming) await recorder.stop().catch(() => {});
+    buildTray(); send('status', recorder.status()); send('signed-out', why || {}); pro.refresh(true).catch(() => {});
+    if (why && why.banned) toast(L('حُظر هذا الحساب', 'This account was banned'), why.reason || L('توقف Qumrh على هذا الجهاز', 'Qumrh stopped on this PC'), 'err');
+    else toast(L('انتهت جلستك', 'You were signed out'), L('سجّل الدخول من جديد ليعود التسجيل', 'Sign in again to record'), 'err');
+  });
+  pro.init({ community, cfg: () => cloudCfg, onAccount: () => send('account'), onChange: (st) => {
     send('pro', st);
     if (!!st.active === proWas) return; proWas = !!st.active;
     const s = settings.load(); // the recorder uses more than the free limit only with Pro: restart it when that changes what it records
@@ -1482,7 +1493,8 @@ app.whenReady().then(async () => {
   } });
   // 1.4.11 the phone app as a remote: what this PC is doing, and the few things it may ask for
   remote.init({ ctl: {
-    state: () => { const s = settings.load(), r = recorder.status(); return { on: r.running ? 1 : 0, rec: r.recording ? r.recording.since : 0, save: r.saving ? 1 : 0, buf: s.bufferSeconds || 600, len: [...new Set((s.hotkeys || []).map((h) => h.seconds).filter(Boolean))].sort((a, b) => a - b), game: play ? ((games.byExe(play.exe) || {}).name || play.exe) : '', v: app.getVersion() }; },
+    encoder: () => recorder.ffEncoder(),
+    state: () => { const s = settings.load(), r = recorder.status(); return { on: r.running ? 1 : 0, rec: r.recording ? r.recording.since : 0, save: r.saving ? 1 : 0, buf: s.bufferSeconds || 600, len: [...new Set((s.hotkeys || []).map((h) => h.seconds).filter(Boolean))].sort((a, b) => a - b), game: play ? games.label(play.exe, play.path) : '', v: app.getVersion() }; },
     run: async (act, sec, ago, o = {}) => {
       if (act === 'save') { if (!recorder.running && !recorder.coming) return false; const f = await saveClip(Math.max(5, Math.min(3600, sec || 60)), 'phone', null, 'all', { endAt: Date.now() - ago }); return !!(f && f.length); } // the clip ends when the phone was pressed, not when the order got here
       if (act === 'shot') { await takeShot(); return true; }
@@ -1514,7 +1526,13 @@ app.whenReady().then(async () => {
   { const ask = () => loadCloudCfg().then(() => pro.refresh(true)).catch(() => {});
     if (signedIn() && aboveFree(s)) { const first = ask(); recorder.waitFor = Promise.race([first, new Promise((r) => setTimeout(r, 4000))]); } else setTimeout(ask, 6000); }
   setInterval(() => pro.refresh(true).catch(() => {}), 6 * 3600e3);
-  setInterval(() => pro.ping().catch(() => {}), 30e3); // 1.3.9 the owner's gifts, codes and removals show within seconds
+  setInterval(() => pro.tick().catch(() => {}), 30e3);
+  // 1.5.0 the open line to qumrh.com: orders from the phone, messages, Pro and bans arrive the moment they happen
+  const live = require('./src/live');
+  live.init({ where: () => { const t = community.token(); return t ? { token: t, url: `${require('./src/share').cloud()}/api/s/live?v=${app.getVersion()}${settings.load().phoneApp === false ? '' : '&pc=' + remote.pcId()}` } : null; },
+    onUp: (on) => remote.line(on), log: (m) => recorder.emit('log', m),
+    onMsg: (m) => { if (remote.said(m)) return; if (m.t === 'n' || m.t === 'dm' || m.t === 'tk') send('live', m); else if (m.t === 'me' || m.t === 'look' || m.t === 'out') pro.ping().catch(() => {}); } });
+  powerMonitor.on('resume', () => setTimeout(() => live.now(), 1500)); // 1.3.9 the owner's gifts, codes and removals show within seconds
   let pingAt = 0; app.on('browser-window-focus', () => { if (Date.now() - pingAt > 5000) { pingAt = Date.now(); pro.ping().catch(() => {}); } }); // 1.4.1: and the moment Qumrh is opened again
   // laptops: instant replay rests while unplugged (only when the person turned it on), never in the middle of a recording
   powerMonitor.on('on-battery', async () => {

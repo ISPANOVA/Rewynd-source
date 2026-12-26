@@ -85,7 +85,7 @@ class _BarTabState extends State<_BarTab> with TickerProviderStateMixin {
                         final s = (1 - .08 * t) * (1 + (widget.on ? .14 * math.sin(_fill.value * math.pi) : 0));
                         return Stack(alignment: Alignment.center, children: [
                           if (t > 0)
-                            Transform.scale(scale: .7 + .3 * Curves.easeOut.transform(t), child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: .15 * t)), child: const SizedBox.square(dimension: 48))),
+                            Transform.scale(scale: .7 + .3 * Curves.easeOut.transform(t), child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: C.text.withValues(alpha: .15 * t)), child: const SizedBox.square(dimension: 48))),
                           Transform.scale(scale: s, child: widget.item.face?.call(widget.on) ?? CustomPaint(size: const Size.square(27), painter: BarIconPainter(widget.item.icon!, f))),
                         ]);
                       })))));
@@ -93,21 +93,22 @@ class _BarTabState extends State<_BarTab> with TickerProviderStateMixin {
 
 /// Qumrh's own line icons, drawn on a 24 grid. [f] goes from the line drawing (0) to the filled one (1).
 class BarIconPainter extends CustomPainter {
-  const BarIconPainter(this.icon, this.f);
+  BarIconPainter(this.icon, this.f);
+  final bool _light = C.light;
   final BarIcon icon;
   final double f;
 
   @override
   void paint(Canvas c, Size s) {
     c.scale(s.width / 24);
-    final col = Color.lerp(const Color(0xFF85878E), Colors.white, f)!;
+    final col = Color.lerp(C.light ? C.mute : const Color(0xFF85878E), C.light ? C.text : Colors.white, f)!;
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.7
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = col;
-    final fill = Paint()..color = Colors.white.withValues(alpha: f);
+    final fill = Paint()..color = (C.light ? C.text : Colors.white).withValues(alpha: f);
     // what is cut out of the filled icon: the line in the empty one, black in the full one
     final cut = Paint()
       ..style = PaintingStyle.stroke
@@ -172,5 +173,5 @@ class BarIconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(BarIconPainter o) => o.f != f || o.icon != icon;
+  bool shouldRepaint(BarIconPainter o) => o.f != f || o.icon != icon || o._light != _light;
 }

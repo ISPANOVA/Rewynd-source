@@ -148,14 +148,14 @@ async function achShowcaseEdit(u, a) {
   const earned = [...a.list.filter((x) => x.got), ...(a.seasons || []).map((x) => ({ ...x, tier: 'legend' }))];
   let pick = [...(a.showcase && a.showcase.ach) || []], post = (a.showcase && a.showcase.post) || '', fx = a.nfx || '';
   const posts = (CM.profile && CM.profile.posts) || [];
-  const FX = [['', AL('عادي', 'Plain')], ['glow', AL('توهج', 'Glow')], ['gradient', AL('متدرج', 'Gradient')], ['rainbow', AL('قوس قزح متحرك', 'Animated rainbow')]];
+  const FX = [['', AL('عادي', 'Plain')], ['glow', AL('توهج', 'Glow')], ['gradient', AL('متدرج', 'Gradient')], ['rainbow', AL('قوس قزح متحرك', 'Animated rainbow')], ...(CM.me && CM.me.role === 'dev' ? [['dev', AL('ذهبي المطوّر', 'Developer gold')]] : [])];
   const m = modal(`<div class="acs"><h3>${AL('واجهة ملفك', 'Your profile showcase')}</h3><p class="hint">${AL('اختر حتى 3 إنجازات ولقطة مميزة تظهر لكل من يفتح ملفك.', 'Pick up to 3 achievements and a featured clip everyone sees on your profile.')}</p>
     <h4>${AL('الإنجازات', 'Achievements')} <span class="num" id="acs-n"></span></h4>
     <div class="acs-meds">${earned.map((x) => `<button class="acs-m" data-a="${esc(x.id)}">${achMedal(x.id, x.tier, 46)}<span>${esc(achName(x.id))}</span></button>`).join('') || `<p class="hint">${AL('لا توجد إنجازات بعد، العب وانشر وستبدأ في جمعها.', 'No achievements yet — play and post to start collecting.')}</p>`}</div>
     <h4>${AL('لقطة مميزة', 'Featured clip')}</h4>
     <div class="acs-posts"><button class="acs-p none" data-p="">${AL('بدون', 'None')}</button>${posts.map((p) => `<button class="acs-p" data-p="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : ''}<b dir="auto">${esc(p.title || '')}</b></button>`).join('')}</div>
     <h4>${AL('تأثير الاسم', 'Name effect')}</h4>
-    <div class="acs-fx">${FX.map(([k, l]) => { const open = !k || (a.nfxOpen || []).includes(k); return `<button class="acs-f ${open ? '' : 'lk'}" data-fx="${k}" ${open ? '' : 'disabled'}><b class="nfx-${k}" dir="auto">${esc((CM.me && CM.me.name) || 'Qumrh')}</b><span>${open ? l : AL(`مستوى ${a.nfxNeed[k]}`, `Level ${a.nfxNeed[k]}`)}</span></button>`; }).join('')}</div>
+    <div class="acs-fx">${FX.map(([k, l]) => { const open = !k || k === 'dev' || (a.nfxOpen || []).includes(k); return `<button class="acs-f ${open ? '' : 'lk'}" data-fx="${k}" ${open ? '' : 'disabled'}><b class="${k === 'dev' ? 'nm-dev' : 'nfx-' + k}" dir="auto">${esc((CM.me && CM.me.name) || 'Qumrh')}</b><span>${open ? l : AL(`مستوى ${a.nfxNeed[k]}`, `Level ${a.nfxNeed[k]}`)}</span></button>`; }).join('')}</div>
     <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${AL('إلغاء', 'Cancel')}</button><button class="btn brass" id="acs-save">${AL('حفظ', 'Save')}</button></div></div>`);
   m.el.classList.add('acs-modal');
   const paint = () => {

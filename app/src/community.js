@@ -21,7 +21,7 @@ async function api(method, p, body) {
   // the account is forgotten only when the server really no longer knows THIS sign-in: a request sent before signing in
   // (no key, or an old one) that comes back after the new sign-in never wipes it, and one refusal is checked again first
   // (a moment of trouble on the server used to sign people out right after they signed in)
-  if (r.status === 401 && sent && token() === sent) recheck(sent, p);
+  if (r.status === 401 && sent && token() === sent) { if (j.error === 'banned') out(sent, p, { banned: true, reason: String(j.reason || '').slice(0, 200) }); else recheck(sent, p); }
   if (r.status >= 400) { const e = new Error(j.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
   if (method === 'GET' && sent) keep(sent, p, j);
   return j;
@@ -66,6 +66,13 @@ async function apiText(method, p, text) {
   return r.text;
 }
 
+// 1.5.0: the server ended this sign-in (a ban, or signed out everywhere): the app hears it at once, stops recording and shows the way in
+let onOut = () => {};
+function out(sent, from, why) {
+  if (token() !== sent) return;
+  settings.save({ socialToken: '' }); keptDrop(); accountLog(`signed out: ${why.banned ? 'the account was banned' : 'the server no longer knows this sign-in'} (first refused at ${from})`);
+  try { onOut(why); } catch {}
+}
 let rechecking = null;
 function accountLog(line) { try { const { app } = require('electron'); fs.appendFileSync(path.join(app.getPath('userData'), 'engine.log'), `${new Date().toISOString()} account: ${line}\n`); } catch {} }
 function recheck(sent, from) {
@@ -77,7 +84,7 @@ function recheck(sent, from) {
       const r = await share.request(cloud() + '/api/s/me', { method: 'GET', headers: { authorization: 'Bearer ' + sent } }).catch(() => null);
       if (!r || r.status !== 401) { rechecking = null; accountLog(`refused once at ${from}, still signed in`); return; }
     }
-    if (token() === sent) { settings.save({ socialToken: '' }); keptDrop(); accountLog(`signed out: the server no longer knows this sign-in (first refused at ${from})`); }
+    out(sent, from, {});
     rechecking = null;
   })();
 }
@@ -267,4 +274,4 @@ async function link(provider) {
   throw new Error(job.cancelled ? 'CANCELLED' : 'TIMEOUT');
 }
 
-module.exports = { fetchGif, postQuality, cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };
+module.exports = { watchOut: (f) => { onOut = f; }, fetchGif, postQuality, cover, apiText, api, putBytes, keptGet, signIn, local, cancelSignIn, signOut, publish, image, imageUrl, link, signedIn: () => !!token(), token };

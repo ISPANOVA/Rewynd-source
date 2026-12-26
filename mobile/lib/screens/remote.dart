@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/live.dart';
 import '../core/mine.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
@@ -27,8 +28,12 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
   int _len = app.prefs.getInt('remoteLen') ?? 60, _skew = 0;
   Timer? _quiet;
 
-  J get _st => Map<String, dynamic>.from(_r?['st'] as Map? ?? {});
-  bool get _on => _r?['online'] == true;
+  String get _pc => mine.pc.isNotEmpty ? mine.pc : '${_r?['id'] ?? (live.pcs.length == 1 ? live.pcs.keys.first : '')}';
+
+  /// What the PC said last over the open line; an older Qumrh there answers the slower way.
+  J? get _now => live.pcs[_pc];
+  J get _st => _now != null && _now!.isNotEmpty ? _now! : Map<String, dynamic>.from(_r?['st'] as Map? ?? {});
+  bool get _on => _now != null || _r?['online'] == true;
   bool get _replay => (_st['on'] as num? ?? 0) == 1;
   int get _rec => (_st['rec'] as num? ?? 0).toInt();
 
@@ -36,15 +41,51 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
   void initState() {
     super.initState();
     unawaited(WakelockPlus.enable().then((_) {}, onError: (_) {}));
+    live.addListener(_line);
+    _h = live.heard.stream.listen(_heard);
+    if (_now != null) live.say({'t': 'look', 'pc': _pc});
     unawaited(_look());
-    _poll = Timer.periodic(const Duration(milliseconds: 1500), (_) => unawaited(_look()));
+    _poll = Timer.periodic(const Duration(milliseconds: 1500), (_) {
+      if (_now == null || (_cmd.isNotEmpty && !_over)) unawaited(_look());
+    });
     _sec = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _rec > 0) setState(() {});
     });
   }
 
+  StreamSubscription<J>? _h;
+  bool _over = false; // the order went over the open line
+  Timer? _late;
+
+  void _line() {
+    if (mounted) setState(() {});
+  }
+
+  void _heard(J m) {
+    if (!mounted || !_over || m['id'] != _cmd) return;
+    if (m['t'] == 'got') {
+      setState(() {
+        if (_act == 'save') _say(L('حُفظت اللحظة، وجاري تجهيز المقطع…', 'Got it. Putting the clip together…'), keep: true);
+      });
+      _wait(120);
+    } else if (m['t'] == 'done') {
+      _late?.cancel();
+      setState(() => _finish(m['ok'] == true, '${m['err'] ?? ''}'));
+    }
+  }
+
+  void _wait(int s) {
+    _late?.cancel();
+    _late = Timer(Duration(seconds: s), () {
+      if (mounted && _cmd.isNotEmpty) setState(() => _finish(false, 'late'));
+    });
+  }
+
   @override
   void dispose() {
+    live.removeListener(_line);
+    unawaited(_h?.cancel());
+    _late?.cancel();
     _poll?.cancel();
     _sec?.cancel();
     _quiet?.cancel();
@@ -63,6 +104,7 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
       setState(() {
         _r = r;
         _skew = DateTime.now().millisecondsSinceEpoch - ((r['now'] as num?) ?? 0).toInt();
+        if (_over) return;
         // the PC is there but never answers this page: its Qumrh is older than the remote
         _old = !_on && mine.online && DateTime.now().difference(_since).inSeconds > 45;
         if (c is Map && _cmd.isNotEmpty) {
@@ -124,14 +166,17 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
   Future<void> _do(String act, [int sec = 0]) async {
     if (_cmd.isNotEmpty || !_on) return;
     app.bump();
+    final id = Live.id(), over = _now != null && live.say({'t': 'cmd', 'id': id, 'pc': _pc, 'act': act, 'sec': sec});
     setState(() {
       _act = act;
-      _cmd = '…';
-      _say(L('جاري الإرسال…', 'Sending…'), keep: true);
+      _over = over;
+      _cmd = over ? id : '…';
+      if (!over) _say(L('جاري الإرسال…', 'Sending…'), keep: true);
     });
     if (act == 'save' && !app.calm) unawaited(_spin.forward(from: 0));
+    if (over) return _wait(8);
     try {
-      final r = await Api.post('/api/s/pc/cmd', {'pc': _r!['id'], 'act': act, 'sec': sec});
+      final r = await Api.post('/api/s/pc/cmd', {'pc': _pc, 'act': act, 'sec': sec});
       if (mounted) setState(() => _cmd = '${r['id']}');
     } catch (e) {
       if (mounted) {
@@ -273,7 +318,7 @@ class _DialPainter extends CustomPainter {
       ..lineTo(o.dx, o.dy + m)
       ..arcToPoint(Offset(o.dx + m, o.dy), radius: Radius.circular(m), largeArc: true)
       ..close();
-    c.drawPath(body, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFDD7A), C.a, Color(0xFFF0B224)]).createShader(Rect.fromCircle(center: o, radius: m)));
+    c.drawPath(body, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFDD7A), C.a, Color(0xFFF0B224)]).createShader(Rect.fromCircle(center: o, radius: m)));
     final u = m / 104, dx = -math.sin(t * math.pi) * 12 * u;
     for (final x in const [-52.0, -2.0]) {
       final p = Path()

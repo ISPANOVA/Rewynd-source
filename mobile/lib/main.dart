@@ -8,10 +8,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/background.dart';
+import 'core/clipcache.dart';
 import 'core/crash.dart';
 import 'core/drafts.dart';
 import 'core/edit.dart' show tidyTemp;
 import 'core/incoming.dart';
+import 'core/live.dart';
 import 'core/outbox.dart';
 import 'core/phone.dart';
 import 'core/push.dart';
@@ -29,6 +31,7 @@ Future<void> main() async {
   QumrhBinding.ensure();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20; // pictures in memory: 60 MB at most
   await app.load();
+  unawaited(ClipCache.start());
   Crash.start();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
@@ -57,6 +60,12 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
     Background.onTap = (w) => openFromNotice(w);
     Push.onTap = openPush;
     app.leaving = Push.stop;
+    app.ended = (banned) {
+      navKey.currentState?.popUntil((r) => r.isFirst);
+      unawaited(Push.over());
+      if (banned && !kIsWeb) unawaited(outbox.drop());
+    };
+    app.proTurned = (on) => toast(on ? L('فُعّل Qumrh Pro على حسابك ✨', 'Qumrh Pro is on for your account ✨') : L('انتهى Qumrh Pro على حسابك', 'Qumrh Pro is off for your account'));
     phone.addListener(_gate);
     await phone.load();
     await Background.start();
@@ -107,7 +116,9 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     app.paused = s != AppLifecycleState.resumed;
+    if (s == AppLifecycleState.paused) live.rest();
     if (!app.paused) {
+      if (app.signedIn) live.start();
       unawaited(app.counts());
       unawaited(outbox.check());
       if (DateTime.now().difference(_looked).inHours >= 3) {
@@ -126,21 +137,48 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// The look changed: every open page is drawn again in the new colours.
+  void _shade() {
+    final light = (app.signedIn || app.guest) && (app.look == 'light' || (app.look == 'auto' && WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.light));
+    if (!C.use(light)) return;
+    _theme = buildTheme();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      void again(Element e) {
+        e.markNeedsBuild();
+        if (e is RenderObjectElement) e.renderObject.markNeedsPaint();
+        e.visitChildren(again);
+      }
+
+      WidgetsBinding.instance.rootElement?.visitChildren(again);
+    });
+  }
+
+  ThemeData _theme = buildTheme();
+
+  @override
+  void didChangePlatformBrightness() {
+    if (app.look == 'auto' && mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: app,
-      builder: (context, _) => MaterialApp(
+      builder: (context, _) {
+        _shade();
+        return MaterialApp(
           title: 'Qumrh',
           debugShowCheckedModeBanner: false,
           navigatorKey: navKey,
           scaffoldMessengerKey: snackKey,
-          theme: buildTheme(),
+          theme: _theme,
+          themeAnimationStyle: AnimationStyle.noAnimation,
           locale: Locale(app.lang),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
           // the app's own motion setting decides, not the phone's (see QumrhBinding)
           builder: (c, w) => MediaQuery(
               data: MediaQuery.of(c).copyWith(disableAnimations: app.calm),
-              child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: Launch(key: launchKey, atStart: app.signedIn, child: w!))),
-          home: phone.stopped ? const UpdateScreen() : app.signedIn || app.guest ? Shell(key: ValueKey('${app.lang}${app.me?.id ?? ''}')) : const SignInScreen(root: true)));
+              child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: AnnotatedRegion<SystemUiOverlayStyle>(value: bars(!C.light), child: Launch(key: launchKey, atStart: app.signedIn, child: w!)))),
+          home: phone.stopped ? const UpdateScreen() : app.signedIn || app.guest ? Shell(key: ValueKey('${app.lang}${app.me?.id ?? ''}')) : const SignInScreen(root: true));
+      });
 }

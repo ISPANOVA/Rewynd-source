@@ -104,7 +104,7 @@ function proMark(tier) {
 }
 const PRO_GEM = proMark('clip');
 const PRO_B = (u) => (u && u.pro ? `<span class="pgem t-${proTierOf(u)}" data-pro-since="${Number(u.proSince) || 0}" data-pro-tier="${proTierOf(u)}" aria-label="Qumrh Pro">${proMark(proTierOf(u))}</span>` : '');
-const nameHtml = (u) => { const b = VB(u) + ROLE_B(u) + PRO_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
+const nameHtml = (u) => { const b = VB(u) + ROLE_B(u) + PRO_B(u); return `<bdi dir="auto" class="${u && u.role === 'dev' && u.nfx === 'dev' ? 'nm-dev' : ''} ${u && /^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi>${b ? `<span class="bdgs">${b}</span>` : ''}`; };
 const LINKS = {
   youtube: ['YouTube', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15V9l5.8 3z"/></svg>'],
   twitch: ['Twitch', '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4.3 2 3 5.4v13.8h4.7V22h2.6l2.7-2.8h3.9L22 14V2zm16 11.2-2.9 3h-4.7l-2.6 2.6v-2.6H6.2V3.7h14.1zM17.4 7v5h-1.7V7zm-4.7 0v5H11V7z"/></svg>'],
@@ -136,7 +136,7 @@ async function cmLoadMe() {
   // a moment without internet keeps you signed in; only the server saying "sign in first" signs you out here
   const had = !!CM.me;
   try { const r = await call('cm:api', 'GET', '/api/s/me'); CM.me = r.me; CM.usedGB = r.usedGB; CM.capGB = r.capGB; CM.pending = false; cmRetry(true); }
-  catch (e) { if (/sign in first|HTTP 401/i.test(String(e && e.message || e))) { CM.me = null; CM.pending = false; } else { CM.pending = !CM.me; cmRetry(); } }
+  catch (e) { if (/sign in first|^banned|HTTP 401/i.test(String(e && e.message || e))) { CM.me = null; CM.pending = false; } else { CM.pending = !CM.me; cmRetry(); } }
   cmTb(); if (typeof cmNote === 'function') cmNote('cmLoadMe done me=' + !!CM.me + ' pending=' + !!CM.pending);
   // the account arrived late (the PC had just started and the internet wasn't ready): fill in what was drawn without it
   if (!had && CM.me && CM.ready && S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
@@ -195,6 +195,7 @@ function cmMeMenu(btn) {
 }
 function cmSetUnread(n) { if (n > (CM.unread || 0) && CM.unreadSeen) sfxNote(); CM.unreadSeen = true; CM.unread = n; const d = $('#tb-bell i'); if (d) { d.textContent = n > 99 ? '99+' : n; d.hidden = !n; } }
 let cmNotesTimer = null;
+const cmNotesNow = () => { if (CM.me) call('cm:api', 'GET', '/api/s/notes/count').then((r) => cmSetUnread(r.unread)).catch(() => {}); };
 function cmPollNotes() {
   clearInterval(cmNotesTimer);
   const tick = () => { if (!CM.me || document.hidden) return; call('cm:api', 'GET', '/api/s/notes/count').then((r) => cmSetUnread(r.unread)).catch(() => {}); };
@@ -793,7 +794,7 @@ async function cmProfile(handle) {
         <div class="pf3-top">
           <div class="pf2-av">${avatarHtml(u, 112)}${u.isMe ? `<button class="pf2-av-ed" id="cm-av" title="${cmT('avatar')}">${icon('i-cam')}</button>` : ''}</div>
           <div class="pf3-who">
-            <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
+            <h1><bdi dir="auto" class="pf-nm ${u.role === 'dev' && u.nfx === 'dev' ? 'nm-dev' : ''} ${/^(glow|gradient|rainbow)$/.test(u.nfx || '') ? 'nfx-' + u.nfx : ''}">${esc(u.name)}</bdi><span class="pf-bdg">${VB(u)}${ROLE_B(u)}${PRO_B(u)}${trophyBadge(u)}${u.level ? `<button class="pf-lv" id="pf-lv" title="${cmT('lv')} ${u.level.level}">${lvBadge(u.level.level, 28)}</button>` : ''}</span></h1>
             <div class="pf2-sub"><bdi dir="ltr">@${esc(u.handle)}</bdi>${u.private ? `<span class="pv-tag" title="${PVL('حساب خاص', 'Private account')}">${PV_LOCK}${PVL('خاص', 'Private')}</span>` : ''}<i></i><span>${cmT('since')} ${since}</span>${u.mutedByMe ? `<span class="pf-muted">${cmT('muted_tag')}</span>` : ''}</div>
           </div>
           <div class="pf2-acts">${u.isMe ? `${achShowcaseEmpty(u) ? `<button class="btn ic" id="pf-scedit" title="${AL('اعرض أفضل إنجازاتك ولقطة مميزة', 'Show off your best achievements and a featured clip')}">${icon('i-spark')}</button>` : ''}<button class="btn" id="cm-edit">${icon('i-edit')} ${cmT('edit')}</button><button class="btn ic" id="cm-acct" title="${t('s_account')}">${icon('i-gear')}</button>`

@@ -48,12 +48,19 @@ class ProfileScreenState extends State<ProfileScreen> {
     if (c != null) _read(c);
     unawaited(reload());
     if (widget.root) app.posted.addListener(reload);
+    app.changed.addListener(_mine);
   }
 
   @override
   void dispose() {
     if (widget.root) app.posted.removeListener(reload);
+    app.changed.removeListener(_mine);
     super.dispose();
+  }
+
+  /// Something about the signed-in account changed: its own page shows it at once.
+  void _mine() {
+    if (widget.root || _u?.id == app.me?.id) unawaited(reload());
   }
 
   void _read(J r) {
@@ -200,7 +207,7 @@ class ProfileScreenState extends State<ProfileScreen> {
             if (!widget.root) PositionedDirectional(top: 0, start: 6, child: SafeArea(child: BackButton(color: Colors.white, onPressed: () => Navigator.maybePop(context)))),
             PositionedDirectional(top: 0, end: 6, child: SafeArea(child: me ? Row(children: [if (app.me?.staff ?? false) RoundBtn(Icons.shield_rounded, size: 46, color: Colors.white, tip: L('لوحة التحكم', 'Control panel'), onTap: () => push<void>(const AdminScreen())), RoundBtn(Icons.settings_rounded, size: 46, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen()))]) : RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more))),
             Positioned(bottom: 0, left: 0, right: 0, child: Center(child: Tap(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
-              Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(u, size: 96)),
+              Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(u, size: 96)),
               if (me) PositionedDirectional(bottom: 4, end: 2, child: Container(width: 28, height: 28, decoration: BoxDecoration(color: C.a, shape: BoxShape.circle, border: Border.all(color: C.bg, width: 3)), child: const Icon(Icons.edit_rounded, size: 13, color: C.onA))),
               // the level sits on the picture's edge, like a player card
               PositionedDirectional(
@@ -210,7 +217,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   child: Tap(
                       onTap: () => levelSheet(u),
                       label: L('المستوى', 'Level'),
-                      child: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 29)))),
+                      child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 29)))),
             ])))),
           ])),
       Padding(
@@ -218,7 +225,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: NameText(u, size: 21, weight: 700)),
-              if (u.private) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_rounded, size: 16, color: C.mute)),
+              if (u.private) Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_rounded, size: 16, color: C.mute)),
             ]),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(child: Tap(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(13.5, c: C.mute)))),
@@ -281,7 +288,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(child: Text(L('الإنجازات والتروفيات', 'Achievements and trophies'), style: ts(13.5, w: 600))),
                                 Text('${got + tr.length}', style: ts(13, c: C.mute)),
-                                const Icon(Icons.chevron_right_rounded, color: C.mute),
+                                Icon(Icons.chevron_right_rounded, color: C.mute),
                               ]))))),
           ])),
     ]);
@@ -305,7 +312,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       child: PressInk(
           borderRadius: BorderRadius.circular(12),
           onTap: f,
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [Text(n, maxLines: 1, style: ts(17, w: 700, h: 1.2)), Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (hidden) const Padding(padding: EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.visibility_off_rounded, size: 12, color: C.mute)), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute)))])]))));
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [Text(n, maxLines: 1, style: ts(17, w: 700, h: 1.2)), Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (hidden) Padding(padding: EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.visibility_off_rounded, size: 12, color: C.mute)), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute)))])]))));
 }
 
 /// The default cover: the mark's two arrows, repeated, in the player's colour.

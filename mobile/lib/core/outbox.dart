@@ -220,6 +220,13 @@ class Outbox extends ChangeNotifier {
 
   Future<void> again(Out x) => _send(x);
 
+  /// The account was banned: nothing of it goes up any more.
+  Future<void> drop() async {
+    for (final x in [...list]) {
+      await remove(x);
+    }
+  }
+
   Future<void> remove(Out x) async {
     if (x.state == Sending.up) await bd.FileDownloader().cancelTasksWithIds([for (var i = 1; i <= x.parts; i++) '${x.id}-$i']);
     list = [for (final y in list) if (y != x) y];

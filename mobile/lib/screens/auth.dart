@@ -85,7 +85,7 @@ Future<J?> appleInside() async {
 Future<void> recoverySheet(String code) => sheet<void>((c) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.key_rounded, size: 44, color: C.a),
+      Icon(Icons.key_rounded, size: 44, color: C.ink),
       const SizedBox(height: 10),
       Text(L('احتفظ بكود الاسترجاع', 'Keep your recovery code'), textAlign: TextAlign.center, style: ts(20, w: 700)),
       const SizedBox(height: 6),
@@ -130,6 +130,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   Timer? _tick;
   int _left = 0;
   final _h = TextEditingController(), _p = TextEditingController(), _e = TextEditingController(), _n = TextEditingController(), _c = TextEditingController();
+  late final _inv = TextEditingController(text: app.prefs.getString('invite'));
 
   // ---- the stage ----
   late final _pull = AnimationController.unbounded(vsync: this); // the arrows, 0 … 1
@@ -215,7 +216,8 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    if (widget.root) {
+    _err = app.why;
+    if (widget.root && _err.isEmpty) {
       unawaited(_call.repeat());
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => Future<void>.delayed(const Duration(milliseconds: 260), () {
@@ -238,7 +240,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   @override
   void dispose() {
     _tick?.cancel();
-    for (final x in [_h, _p, _e, _n, _c]) {
+    for (final x in [_h, _p, _e, _n, _c, _inv]) {
       x.dispose();
     }
     for (final x in [_pull, _call, _rw, _place, _pieces, _swap, _bye, _shake]) {
@@ -359,7 +361,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         child: Scaffold(
             backgroundColor: C.bg,
             body: Stack(children: [
-              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.1, colors: [Color(0xFF191813), C.bg])))),
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.1, colors: [Color(0xFF191813), C.bg])))),
               // the card
               if (_small)
                 Positioned.fill(
@@ -494,7 +496,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         if (_goog || _discord || _apple)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(children: [const Expanded(child: Divider(color: C.line2)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(L('أو', 'or'), style: ts(13, c: C.mute))), const Expanded(child: Divider(color: C.line2))])),
+              child: Row(children: [Expanded(child: Divider(color: C.line2)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(L('أو', 'or'), style: ts(13, c: C.mute))), Expanded(child: Divider(color: C.line2))])),
         Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Seg<bool>(value: _new, onChanged: (v) => v == _new ? null : _change(() => _new = v), items: [(false, L('تسجيل الدخول', 'Sign in')), (true, L('حساب جديد', 'New account'))])),
@@ -516,6 +518,19 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
                 hintText: L('كلمة المرور', 'Password'), suffixIcon: IconButton(tooltip: L('إظهار', 'Show'), icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: C.mute, size: 21), onPressed: () => setState(() => _show = !_show)))),
+        if (_new) ...[
+          const SizedBox(height: 10),
+          TextField(
+              controller: _inv,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.characters,
+              textDirection: TextDirection.ltr,
+              maxLength: 12,
+              buildCounter: _noCount,
+              onChanged: _invite,
+              decoration: InputDecoration(hintText: L('كود دعوة من صديق (اختياري)', 'A friend’s invite code (optional)'), prefixIcon: Icon(Icons.card_giftcard_rounded, color: C.mute, size: 20))),
+        ],
         if (_new)
           PressInk(
               onTap: () => setState(() => _agree = !_agree),
@@ -537,6 +552,13 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         ]),
         Text(L('اسحب السهمين في الشعار للتبديل بين الدخول وإنشاء حساب.', 'Pull the logo’s arrows to change between signing in and a new account.'), textAlign: TextAlign.center, style: ts(11.5, c: C.mute, h: 1.5)),
       ]);
+
+  /// Kept until there is an account to use it for, whichever way it is made (also with Google or Discord).
+  void _invite(String v) {
+    final c = v.trim().toUpperCase();
+    unawaited(c.isEmpty ? app.prefs.remove('invite') : app.prefs.setString('invite', c));
+    unawaited(app.prefs.setBool('inviteTyped', c.isNotEmpty));
+  }
 
   void _submit() {
     if (_busy) return;
@@ -580,7 +602,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
       ]);
 
   Widget _code() => _card([
-        const Icon(Icons.mark_email_read_rounded, size: 46, color: C.a),
+        Icon(Icons.mark_email_read_rounded, size: 46, color: C.ink),
         const SizedBox(height: 12),
         Text(L('افحص بريدك', 'Check your e-mail'), textAlign: TextAlign.center, style: ts(23, w: 700)),
         const SizedBox(height: 6),

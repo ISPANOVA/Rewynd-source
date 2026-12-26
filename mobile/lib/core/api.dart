@@ -33,7 +33,8 @@ class Api {
     responseType: ResponseType.plain,
   ));
   static String token = '';
-  static VoidCallback? onSignedOut;
+  /// The server no longer knows this sign-in; [why] is its answer (error 'banned' with the reason, when that is what happened).
+  static void Function(J why)? onSignedOut;
 
   static Map<String, String> get _auth => token.isEmpty ? {} : {'authorization': 'Bearer $token'};
 
@@ -46,8 +47,9 @@ class Api {
       if (o is List) j = {'list': o};
     } catch (_) {}
     final s = r.statusCode ?? 0;
-    if (s == 401 && token.isNotEmpty && !path.startsWith('/api/s/login') && !path.startsWith('/api/s/password')) {
-      onSignedOut?.call();
+    // (an answer to a request of an earlier sign-in says nothing about this one)
+    if (s == 401 && token.isNotEmpty && r.requestOptions.headers['authorization'] == 'Bearer $token' && !path.startsWith('/api/s/login') && !path.startsWith('/api/s/password')) {
+      onSignedOut?.call(j);
     }
     if (s < 200 || s >= 300) throw ApiError('${j['error'] ?? 'HTTP $s'}', s, j);
     return j;
