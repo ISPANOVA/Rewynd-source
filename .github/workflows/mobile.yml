@@ -211,7 +211,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash tool/report.sh aab "${{ job.status }}" ../aab.log ../none
 
-  ipa:
+  ipa: # when no Mac is free GitHub gives up after 15 minutes ("cancelled"): push once more
     if: contains(github.event.head_commit.message, '[ipa]')
     runs-on: macos-26
     timeout-minutes: 45
