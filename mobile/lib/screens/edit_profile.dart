@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -25,6 +26,92 @@ const frameNames = {
   'og': ['من الأوائل', 'Early one', 'هدية', 'A gift'],
 };
 
+/// What stands behind the top of the profile: one of my clips (it plays there), a picture, or a moving picture.
+enum TopKind { clip, picture, gif }
+
+TopKind topKind(User u) => u.hero != 'cover' && u.pinned.isNotEmpty ? TopKind.clip : u.banner.isNotEmpty && app.prefs.getString('coverGif') == u.banner ? TopKind.gif : TopKind.picture;
+
+void _setMe(J r) => app.setMe(Map<String, dynamic>.from(r['me'] as Map));
+
+String _imageType(Uint8List b) => b.length > 3 && b[0] == 0x47 ? 'image/gif' : b.length > 3 && b[0] == 0x89 ? 'image/png' : b.length > 11 && b[8] == 0x57 ? 'image/webp' : 'image/jpeg';
+
+/// A new picture for the account or the cover; answers whether it changed. A new cover is what is shown from then on, also when a clip is pinned.
+Future<bool> putPicture(String kind, {required bool gif, void Function()? started}) async {
+  final Uint8List b;
+  if (gif) {
+    if (!(app.me?.proOn ?? false)) {
+      toast(L('الصور المتحركة لمشتركي Qumrh Pro.', 'Moving pictures are for Qumrh Pro.'), bad: true);
+      return false;
+    }
+    final u = await gifPicker();
+    if (u == null) return false;
+    started?.call();
+    try {
+      b = Uint8List.fromList(await Api.bytes(u));
+    } catch (e) {
+      toast(friendly(e), bad: true);
+      return false;
+    }
+  } else {
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: kind == 'avatar' ? 640 : 1600, maxHeight: kind == 'avatar' ? 640 : 900, imageQuality: 88);
+    if (f == null) return false;
+    started?.call();
+    b = await f.readAsBytes();
+  }
+  return attempt(() async {
+    _setMe(await Api.sendBytes('PUT', '/api/s/me/$kind', b, type: gif ? 'image/gif' : _imageType(b)));
+    if (kind == 'banner') unawaited(app.prefs.setString('coverGif', gif ? app.me!.banner : '')); // only to say here which kind it is
+    if (kind == 'banner' && app.me?.hero != 'cover') _setMe(await Api.patch('/api/s/me', {'hero': 'cover'}));
+  });
+}
+
+/// Picks one of my clips to play on top of my profile (it is pinned there).
+Future<bool> pickTopClip() async {
+  final List<Post> l;
+  try {
+    l = Post.list((await Api.get('/api/s/u/${Uri.encodeComponent(app.me!.handle)}'))['posts']).where((p) => p.created <= DateTime.now().millisecondsSinceEpoch).toList();
+  } catch (e) {
+    toast(friendly(e), bad: true);
+    return false;
+  }
+  if (l.isEmpty) {
+    toast(L('انشر مقطعًا أولًا، ثم اختره خلفية لملفك.', 'Post a clip first, then put it here.'));
+    return false;
+  }
+  final id = await sheet<String>((c) => Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text(L('المقطع الذي يعمل خلف ملفك', 'The clip that plays behind your profile'), style: ts(16, w: 700))),
+        Expanded(
+            child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.5),
+                itemCount: l.length,
+                itemBuilder: (_, i) => Tap(
+                    label: l[i].title,
+                    onTap: () => Navigator.pop(c, l[i].id),
+                    child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Stack(fit: StackFit.expand, children: [
+                          Pic(l[i].thumb, cacheW: 480),
+                          if (l[i].id == app.me?.pinned) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.a, width: 3))),
+                        ])))))
+      ]), tall: true);
+  if (id == null) return false;
+  return attempt(() async => _setMe(await Api.patch('/api/s/me', {'pinned': id, 'hero': ''})));
+}
+
+/// The three ways to fill the top of the profile, from anywhere; answers whether it changed.
+Future<bool> topMenu({void Function()? started}) async {
+  var did = false;
+  final me = app.me!, now = topKind(me);
+  await menu([
+    Act(Icons.movie_rounded, L('مقطع من مقاطعي', 'One of my clips'), () async => did = await pickTopClip(), sub: L('يعمل خلف ملفك بلا صوت', 'It plays behind your profile, without sound')),
+    Act(Icons.photo_library_rounded, L('صورة من الهاتف', 'A picture from the phone'), () async => did = await putPicture('banner', gif: false, started: started)),
+    Act(Icons.gif_box_rounded, L('صورة متحركة GIF', 'A moving picture (GIF)'), () async => did = await putPicture('banner', gif: true, started: started), sub: 'Qumrh Pro'),
+    if (now == TopKind.clip && me.banner.isNotEmpty) Act(Icons.undo_rounded, L('العودة إلى صورة الغلاف السابقة', 'Back to my cover picture'), () async => did = await attempt(() async => _setMe(await Api.patch('/api/s/me', {'hero': 'cover'})))),
+  ], title: L('خلفية الملف', 'Behind your profile'));
+  return did;
+}
+
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
   @override
@@ -44,14 +131,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _pinned();
+  }
+
+  void _pinned() {
+    _hero = app.me?.hero ?? '';
     final id = app.me?.pinned ?? '';
-    if (id.isNotEmpty) {
+    if (id != _pin?.id) _pin = null;
+    if (id.isNotEmpty && _pin == null) {
       unawaited(Api.get('/api/s/posts/$id').then((r) {
         _pin = Post.of(r['post']);
         _look();
       }, onError: (_) {}));
     }
     _look();
+  }
+
+  /// What was chosen is saved at once and shown here.
+  Future<void> _behind(Future<bool> Function() f) async {
+    await f();
+    if (!mounted) return;
+    _up = '';
+    _pinned();
+  }
+
+  void _started() {
+    if (mounted) setState(() => _up = 'banner');
   }
 
   void _look() {
@@ -71,32 +176,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _picture(String kind) async {
-    await menu([
-      Act(Icons.photo_library_rounded, L('من صور الهاتف', 'From the phone’s photos'), () async {
-        final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: kind == 'avatar' ? 640 : 1600, maxHeight: kind == 'avatar' ? 640 : 900, imageQuality: 88);
-        if (f == null) return;
-        final b = await f.readAsBytes(), t = b.length > 3 && b[0] == 0x47 ? 'image/gif' : b.length > 3 && b[0] == 0x89 ? 'image/png' : b.length > 11 && b[8] == 0x57 ? 'image/webp' : 'image/jpeg';
-        setState(() => _up = kind);
-        await attempt(() async => app.setMe(Map<String, dynamic>.from((await Api.sendBytes('PUT', '/api/s/me/$kind', b, type: t))['me'] as Map)));
-        if (mounted) setState(() => _up = '');
-      }),
-      Act(Icons.gif_box_rounded, L('صورة متحركة GIF', 'A moving picture (GIF)'), () async {
-        if (!(app.me?.proOn ?? false)) {
-          toast(L('الصور المتحركة لمشتركي Qumrh Pro.', 'Moving pictures are for Qumrh Pro.'), bad: true);
-          return;
-        }
-        final u = await gifPicker();
-        if (u == null) return;
-        setState(() => _up = kind);
-        await attempt(() async {
-          final b = await Api.bytes(u);
-          app.setMe(Map<String, dynamic>.from((await Api.sendBytes('PUT', '/api/s/me/$kind', b, type: 'image/gif'))['me'] as Map));
-        });
-        if (mounted) setState(() => _up = '');
-      }, sub: 'Qumrh Pro'),
-    ], title: kind == 'avatar' ? L('صورة الحساب', 'Profile picture') : L('صورة الغلاف', 'Cover picture'));
-  }
+  Future<void> _avatar() => menu([
+        for (final gif in [false, true])
+          Act(gif ? Icons.gif_box_rounded : Icons.photo_library_rounded, gif ? L('صورة متحركة GIF', 'A moving picture (GIF)') : L('من صور الهاتف', 'From the phone’s photos'), () async {
+            await putPicture('avatar', gif: gif, started: () {
+              if (mounted) setState(() => _up = 'avatar');
+            });
+            if (mounted) setState(() => _up = '');
+          }, sub: gif ? 'Qumrh Pro' : null)
+      ], title: L('صورة الحساب', 'Profile picture'));
 
   Future<void> _save() async {
     setState(() => _busy = true);
@@ -106,7 +194,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'name': _name.text.trim(),
         'bio': _bio.text.trim(),
         'accent': _accent,
-        'hero': _hero,
         'frame': _frame,
         'links': {for (final e in _links.entries) if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim()},
         'gids': {for (final e in _gids.entries) if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim()},
@@ -146,7 +233,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               bottom: 26,
                               child: Tap(
                                   scale: 1,
-                                  onTap: () => _picture('banner'),
+                                  onTap: () => _behind(() => topMenu(started: _started)),
                                   child: Stack(fit: StackFit.expand, children: [
                                     Pic(_top, cacheW: 1080, fallback: CoverPattern(tint.main)),
                                     DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [.2, .7, 1], colors: [const Color(0x33000000), tint.top.withValues(alpha: .5), tint.top]))),
@@ -157,7 +244,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                             : Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                                                 decoration: BoxDecoration(color: const Color(0x80000000), borderRadius: BorderRadius.circular(20)),
-                                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 18), const SizedBox(width: 7), Text(L('تغيير الغلاف', 'Change the cover'), style: ts(13, w: 600, c: Colors.white))]))),
+                                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 18), const SizedBox(width: 7), Text(L('تغيير الخلفية', 'Change the cover'), style: ts(13, w: 600, c: Colors.white))]))),
                                   ]))),
                           Positioned(
                               bottom: 0,
@@ -165,7 +252,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               right: 0,
                               child: Center(
                                   child: Tap(
-                                      onTap: () => _picture('avatar'),
+                                      onTap: _avatar,
                                       label: L('تغيير صورة الحساب', 'Change the profile picture'),
                                       child: Stack(alignment: Alignment.center, children: [
                                         Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: tint.ink, width: 3)), child: Avatar(me, size: 92, frame: _frame)),
@@ -176,6 +263,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     // how the name stands on the page, in the chosen effect
                     ListenableBuilder(listenable: _name, builder: (_, _) => NameText(User({'name': _name.text.trim().isEmpty ? me.name : _name.text.trim(), 'nfx': _nfx}), marks: false, size: 21, weight: 800)),
                     const SizedBox(height: 14),
+                    _kinds(me, tint),
+                    const SizedBox(height: 18),
                     _colours(tint),
                     const SizedBox(height: 4),
                   ])),
@@ -231,16 +320,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         }()
                     ]),
                     const SizedBox(height: 18),
-                    _lab(L('أعلى الملف', 'On top of your profile')),
-                    Seg<String>(
-                        bg: tint.piece,
-                        value: _hero == 'cover' || _pin == null ? 'cover' : '',
-                        onChanged: (v) {
-                          if (v.isEmpty && _pin == null) return toast(L('ثبّت مقطعًا من ملفك أولًا: زر «ثبّت مقطعك المفضل» أعلى الملف.', 'Pin a clip first: the “Pin your favourite clip” button on top of your profile.'));
-                          _hero = v;
-                          _look();
-                        },
-                        items: [('', L('المقطع المثبت', 'Pinned clip')), ('cover', L('صورة الغلاف', 'Cover picture'))]),
                     const SizedBox(height: 18),
                     _lab(L('روابطك', 'Your links')),
                     for (final e in _links.entries) Padding(padding: const EdgeInsets.only(bottom: 9), child: TextField(controller: e.value, textDirection: TextDirection.ltr, keyboardType: TextInputType.url, autocorrect: false, decoration: InputDecoration(prefixIcon: Icon(linkIcons[e.key], size: 20, color: C.mute), hintText: linkNames[e.key]))),
@@ -250,6 +329,45 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ])),
             ]));
       });
+
+  /// Clip, picture or GIF: the three side by side, the one in use lit.
+  Widget _kinds(Me me, Tint tint) {
+    final now = topKind(me);
+    return Column(children: [
+      Text(L('خلفية الملف', 'Behind your profile'), style: ts(13, w: 600, c: C.text2)),
+      const SizedBox(height: 10),
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            for (final (k, i, t, f) in [
+              (TopKind.clip, Icons.movie_rounded, L('مقطع مثبت', 'A clip'), pickTopClip),
+              (TopKind.picture, Icons.image_rounded, L('صورة', 'Picture'), () => putPicture('banner', gif: false, started: _started)),
+              (TopKind.gif, Icons.gif_box_rounded, 'GIF', () => putPicture('banner', gif: true, started: _started)),
+            ]) ...[
+              if (k != TopKind.clip) const SizedBox(width: 9),
+              Expanded(
+                  child: Tap(
+                      label: t,
+                      onTap: () {
+                        app.tick();
+                        unawaited(_behind(f));
+                      },
+                      child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          height: 70,
+                          decoration: BoxDecoration(color: tint.piece, borderRadius: BorderRadius.circular(18), border: Border.all(color: now == k ? tint.ink : Colors.transparent, width: 2.2)),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(i, size: 24, color: now == k ? tint.ink : C.text),
+                            const SizedBox(height: 4),
+                            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600, h: 1.25))),
+                              if (k == TopKind.gif && !me.proOn) ...[const SizedBox(width: 4), Icon(Icons.lock_rounded, size: 12, color: C.text2)],
+                            ]),
+                          ]))))
+            ]
+          ])),
+    ]);
+  }
 
   /// The colour of the profile, chosen where it is seen: the whole page changes with it.
   Widget _colours(Tint tint) {

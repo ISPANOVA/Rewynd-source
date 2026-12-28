@@ -287,29 +287,9 @@ class ProfileScreenState extends State<ProfileScreen> {
                             ])))));
           }));
 
-  /// My own page: which clip plays on top.
+  /// My own page: what stands behind it.
   Future<void> _pickTop() async {
-    final l = _posts.where((p) => p.created <= DateTime.now().millisecondsSinceEpoch).toList();
-    if (l.isEmpty) return toast(L('انشر مقطعًا أولًا، ثم ثبّته هنا.', 'Post a clip first, then pin it here.'));
-    final id = await sheet<String>((c) => Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text(L('المقطع الذي يعمل أعلى ملفك', 'The clip that plays on top of your profile'), style: ts(16, w: 700))),
-          Expanded(
-              child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.5),
-                  itemCount: l.length,
-                  itemBuilder: (_, i) => Tap(
-                      label: l[i].title,
-                      onTap: () => Navigator.pop(c, l[i].id),
-                      child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Stack(fit: StackFit.expand, children: [
-                            Pic(l[i].thumb, cacheW: 480),
-                            if (l[i].id == _u!.pinned) DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.a, width: 3))),
-                          ])))))
-        ]), tall: true);
-    if (id == null) return;
-    if (await attempt(() async => app.setMe(Map<String, dynamic>.from((await Api.patch('/api/s/me', {'pinned': id, 'hero': ''}))['me'] as Map)), ok: L('ثُبّت أعلى ملفك', 'It is on top of your profile'))) await reload();
+    if (await topMenu()) await reload();
   }
 
   Widget _head(User u, bool me, Tint tint) {
@@ -337,7 +317,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                 child: SafeArea(
                     child: Row(children: [
                   if (!widget.root) BackButton(color: Colors.white, onPressed: () => Navigator.maybePop(context)),
-                  if (pin != null || me)
+                  if (pin != null || me) // on my own page: the way to change it
                     Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Tap(
@@ -346,9 +326,9 @@ class ProfileScreenState extends State<ProfileScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(20)),
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Icon(pin != null ? Icons.play_arrow_rounded : Icons.push_pin_rounded, size: 16, color: Colors.white),
+                                  Icon(me ? Icons.wallpaper_rounded : Icons.play_arrow_rounded, size: 16, color: Colors.white),
                                   const SizedBox(width: 5),
-                                  Text(pin != null ? L('المقطع المفضل', 'Favourite clip') : L('ثبّت مقطعك المفضل', 'Pin your favourite clip'), style: ts(12.5, w: 600, c: Colors.white, h: 1.25)),
+                                  Text(me ? L('تغيير الخلفية', 'Change the cover') : L('المقطع المفضل', 'Favourite clip'), style: ts(12.5, w: 600, c: Colors.white, h: 1.25)),
                                 ]))))
                 ]))),
             PositionedDirectional(top: 0, end: 6, child: SafeArea(child: me ? Row(children: [if (app.me?.staff ?? false) RoundBtn(Icons.shield_rounded, size: 46, color: Colors.white, tip: L('لوحة التحكم', 'Control panel'), onTap: () => push<void>(const AdminScreen())), RoundBtn(Icons.settings_rounded, size: 46, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen()))]) : RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more))),
