@@ -425,9 +425,16 @@ Future<void> pcSaveNow() async {
     if (live.pcs.containsKey(pc)) {
       final id = Live.id(), got = live.next((m) => m['id'] == id && (m['t'] == 'got' || m['t'] == 'done'), const Duration(seconds: 8)), end = live.next((m) => m['id'] == id && m['t'] == 'done', const Duration(seconds: 90));
       live.say({'t': 'cmd', 'id': id, 'pc': pc, 'act': 'save', 'sec': sec});
-      if (await got != null) {
-        final d = await end;
-        ok = d?['ok'] == true;
+      final g = await got;
+      if (g != null) {
+        // the PC has the moment from here on; the file is put together on its own, and nobody waits for that. A refusal comes within a second.
+        final d = g['t'] == 'done' ? g : await end.timeout(const Duration(milliseconds: 900), onTimeout: () => null);
+        if (d == null) {
+          unawaited(end.then((x) {
+            if (x != null && x['ok'] != true) toast(pcSaid('${x['err'] ?? ''}', save: true), bad: true);
+          }));
+        }
+        ok = d == null || d['ok'] == true;
         err = '${d?['err'] ?? ''}';
       }
     } else {
@@ -435,14 +442,14 @@ Future<void> pcSaveNow() async {
       for (var i = 0; i < 60; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 1200));
         final c = (await Api.get('/api/s/pc/remote', query: {'pc': pc, 'cmd': r['id']}))['cmd'];
-        if (c is! Map || c['state'] == 'wait' || c['state'] == 'work') continue;
-        ok = c['state'] == 'done';
+        if (c is! Map || c['state'] == 'wait') continue;
+        ok = c['state'] == 'done' || c['state'] == 'work';
         err = c['state'] == 'late' ? 'late' : '${c['err']}';
         break;
       }
     }
     app.bump();
-    ok ? toast(L('حُفظت آخر دقيقة على الكمبيوتر', 'The last minute is saved on your PC')) : toast(pcSaid(err, save: true), bad: true);
+    ok ? toast(L('التُقطت آخر دقيقة، ويصل المقطع إلى مكتبتك بعد لحظات', 'Got the last minute. The clip reaches your library in a moment')) : toast(pcSaid(err, save: true), bad: true);
     if (ok) unawaited(Future<void>.delayed(const Duration(seconds: 3), () => mine.load(cloudToo: false)));
   } catch (e) {
     toast(friendly(e), bad: true);

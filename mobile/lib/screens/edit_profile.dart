@@ -10,6 +10,7 @@ import '../core/glow.dart';
 import '../core/models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'pro.dart';
 import 'profile.dart';
 
 const frameNames = {
@@ -41,6 +42,7 @@ Future<bool> putPicture(String kind, {required bool gif, void Function()? starte
   if (gif) {
     if (!(app.me?.proOn ?? false)) {
       toast(L('الصور المتحركة لمشتركي Qumrh Pro.', 'Moving pictures are for Qumrh Pro.'), bad: true);
+      unawaited(push<void>(const ProScreen()));
       return false;
     }
     final u = await gifPicker();
@@ -58,9 +60,10 @@ Future<bool> putPicture(String kind, {required bool gif, void Function()? starte
     started?.call();
     b = await f.readAsBytes();
   }
+  final type = _imageType(b);
   return attempt(() async {
-    _setMe(await Api.sendBytes('PUT', '/api/s/me/$kind', b, type: gif ? 'image/gif' : _imageType(b)));
-    if (kind == 'banner') unawaited(app.prefs.setString('coverGif', gif ? app.me!.banner : '')); // only to say here which kind it is
+    _setMe(await Api.sendBytes('PUT', '/api/s/me/$kind', b, type: type));
+    if (kind == 'banner') unawaited(app.prefs.setString('coverGif', type == 'image/gif' ? app.me!.banner : '')); // only to say here which kind it is
     if (kind == 'banner' && app.me?.hero != 'cover') _setMe(await Api.patch('/api/s/me', {'hero': 'cover'}));
   });
 }
@@ -361,7 +364,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             const SizedBox(height: 4),
                             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                               Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600, h: 1.25))),
-                              if (k == TopKind.gif && !me.proOn) ...[const SizedBox(width: 4), Icon(Icons.lock_rounded, size: 12, color: C.text2)],
+                              if (k == TopKind.gif) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(color: C.sun, borderRadius: BorderRadius.circular(6)),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      if (!me.proOn) const Padding(padding: EdgeInsetsDirectional.only(end: 2), child: Icon(Icons.lock_rounded, size: 9, color: C.onA)),
+                                      Text('PRO', style: ts(9, w: 800, c: C.onA, h: 1.2)),
+                                    ])),
+                              ],
                             ]),
                           ]))))
             ]
