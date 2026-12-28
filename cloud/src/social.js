@@ -2255,7 +2255,7 @@ export async function socialPage(req, env, url) {
     return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(x.title)} — Qumrh</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}a{position:fixed;top:10px;right:10px;padding:5px 10px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font:600 12px system-ui,sans-serif;text-decoration:none}a b{color:#ffc93c}</style></head>
 <body><video src="${esc(v)}" ${poster ? `poster="${esc(poster)}"` : ''} controls autoplay muted loop playsinline preload="metadata"></video><a href="${esc(url.origin)}/p/${esc(m[1])}" target="_blank" rel="noopener"><b>▶</b> Qumrh</a></body></html>`,
-      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-robots-tag': 'noindex' } }); // the clip's own page is the one to find
   }
   // oEmbed: sites that ask "how do I show this link" get the player above
   if (p === '/oembed') {
@@ -2276,12 +2276,15 @@ export async function socialPage(req, env, url) {
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-8.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false;
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-8.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false, gone = false;
+  const site = String(env.SITE_URL || url.origin).replace(/\/+$/, ''); // the one address of this page, whatever was added to the link
+  let own = m[1] === 'x' ? '/explore' : `/${m[1]}/${encodeURIComponent(m[2])}`;
   if (m[1] === 'x') { title = 'Explore game clips — Qumrh'; desc = 'Every game clip on Qumrh: scroll them like reels, or pick a game and browse its clips.'; }
-  else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`; }
+  else if (m[1] === 't') { title = `#${m[2]} — Qumrh`; desc = `Clips tagged #${m[2]} on Qumrh`;
+    hide = !(await env.DB.prepare("SELECT 1 x FROM post_tags t JOIN posts p ON p.id = t.pid WHERE t.tag = ? AND COALESCE(p.vis, 'public') = 'public' LIMIT 1").bind(m[2]).first().catch(() => 1)); } // an empty tag page
   else if (m[1] === 'u') {
     const u = await env.DB.prepare('SELECT name, handle, bio, avatar FROM users WHERE handle = ? AND COALESCE(banned, 0) = 0').bind(m[2]).first();
-    if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); }
+    if (u) { title = `${u.name} (@${u.handle}) — Qumrh`; desc = u.bio || `Clips by @${u.handle} on Qumrh`; if (u.avatar) img = media(url.origin, u.avatar); own = `/u/${encodeURIComponent(u.handle)}`; } else gone = true;
   } else {
     const x = await env.DB.prepare('SELECT p.id, p.vis, p.title, p.game, p.tkey, p.vkey, p.w, p.h, p.dur, p.views, p.likes, u.handle, u.name FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND COALESCE(u.banned, 0) = 0 AND ' + LINKED).bind(m[2]).first();
     if (x) {
@@ -2290,17 +2293,18 @@ export async function socialPage(req, env, url) {
       hide = x.vis === 'unlisted'; // link-only clips stay out of search engines
       if (x.tkey) img = media(url.origin, x.tkey); video = media(url.origin, x.vkey); embed = `${url.origin}/e/${x.id}`;
       if (x.w && x.h) { vw = x.w; vh = x.h; }
-    }
+    } else gone = true;
   }
   const page = await env.ASSETS.fetch(new Request(new URL('/community.html', url.origin)));
   let html = await page.text();
-  const tags = `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(url.href)}"><meta name="theme-color" content="#ffc93c">`
+  const tags = `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:url" content="${esc(site + own)}"><meta name="theme-color" content="#ffc93c">`
+    + (gone || hide ? '' : `<link rel="canonical" href="${esc(site + own)}">`)
     + (video ? `<meta property="og:type" content="video.other"><meta property="og:video" content="${esc(video)}"><meta property="og:video:url" content="${esc(video)}"><meta property="og:video:secure_url" content="${esc(video)}"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${vw}"><meta property="og:video:height" content="${vh}"><meta property="og:image:width" content="${vw}"><meta property="og:image:height" content="${vh}">`
       + `<meta name="twitter:card" content="player"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:image" content="${esc(img)}"><meta name="twitter:player" content="${esc(embed)}"><meta name="twitter:player:width" content="${vw}"><meta name="twitter:player:height" content="${vh}"><meta name="twitter:player:stream" content="${esc(video)}"><meta name="twitter:player:stream:content_type" content="video/mp4">`
       + `<link rel="alternate" type="application/json+oembed" href="${esc(url.origin)}/oembed?url=${encodeURIComponent(url.href)}" title="${esc(title)}">`
       : '<meta name="twitter:card" content="summary_large_image">');
-  html = html.replace('<!--OG-->', tags + (hide ? '<meta name="robots" content="noindex">' : ''));
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  html = html.replace('<!--OG-->', tags + (hide || gone ? '<meta name="robots" content="noindex">' : ''));
+  return new Response(html, { status: gone ? 404 : 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
 // ---------------- owner panel: every account and every clip ----------------

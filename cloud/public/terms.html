@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Qumrh — شروط الاستخدام · Terms of use</title>
 <meta name="description" content="شروط استخدام Qumrh ومجتمعه. Terms of use for Qumrh and its community.">
-<link rel="icon" href="/icon.png?v=6"><meta name="theme-color" content="#09090b">
+<link rel="canonical" href="https://qumrh.com/terms"><link rel="icon" href="/icon.png?v=6"><meta name="theme-color" content="#09090b">
 <style>
 @font-face { font-family: 'Rw'; src: url('/fonts/alexandria.woff') format('woff'); font-weight: 100 900; font-display: swap; }
 :root { --bg:#232428; --surface:#313338; --line:rgba(255,255,255,.08); --text:#eceef2; --text-2:#b3b9c5; --muted:#8d94a3; --accent:#ffc93c; }
@@ -54,7 +54,7 @@ a{color:#ffd86b;text-decoration-color:rgba(255,216,107,.4);text-underline-offset
 @media(max-width:600px){.top{height:62px}h2{font-size:19px}}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
 </style>
-<script>(function(){var l=(location.search.match(/[?&]lang=(ar|en)/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';document.title=l==='ar'?'Qumrh — شروط الاستخدام':'Qumrh — Terms of use';})();</script>
+<script>(function(){var l=((location.search+location.hash).match(/[?&]lang=(ar|en)/)||location.hash.match(/^#(ar|en)$/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';document.title=l==='ar'?'Qumrh — شروط الاستخدام':'Qumrh — Terms of use';})();</script>
 </head>
 <body><div class="wrap">
 <div class="top"><a class="brand" href="/"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>Qumrh</a><button class="lang" id="lang" type="button"></button></div>
@@ -144,6 +144,6 @@ a{color:#ffd86b;text-decoration-color:rgba(255,216,107,.4);text-underline-offset
 </section>
 </div>
 <script>(function(){var h=document.documentElement,b=document.getElementById('lang');
-function paint(){b.textContent=h.lang==='ar'?'English':'العربية';document.querySelectorAll('[data-o]').forEach(function(a){a.href='/privacy?lang='+h.lang});document.title=h.lang==='ar'?'Qumrh — شروط الاستخدام':'Qumrh — Terms of use';}
-b.onclick=function(){var l=h.lang==='ar'?'en':'ar';h.lang=l;h.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('lang',l)}catch(e){}history.replaceState(null,'','?lang='+l);paint();scrollTo(0,0);};paint();})();</script>
+function paint(){b.textContent=h.lang==='ar'?'English':'العربية';document.querySelectorAll('[data-o]').forEach(function(a){a.href='/privacy#'+h.lang});document.title=h.lang==='ar'?'Qumrh — شروط الاستخدام':'Qumrh — Terms of use';}
+b.onclick=function(){var l=h.lang==='ar'?'en':'ar';h.lang=l;h.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('lang',l)}catch(e){}history.replaceState(null,'',location.pathname+'#'+l);paint();scrollTo(0,0);};paint();})();</script>
 </body></html>

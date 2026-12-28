@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Qumrh — حذف الحساب · Delete your account</title>
 <meta name="description" content="حذف حساب Qumrh وكل ما فيه. Delete your Qumrh account and everything in it.">
-<link rel="icon" href="/icon.png?v=6"><meta name="theme-color" content="#09090b">
+<link rel="canonical" href="https://qumrh.com/delete"><link rel="icon" href="/icon.png?v=6"><meta name="theme-color" content="#09090b">
 <style>
 @font-face { font-family: 'Rw'; src: url('/fonts/alexandria.woff') format('woff'); font-weight: 100 900; font-display: swap; }
 :root { --bg:#232428; --surface:#313338; --line:rgba(255,255,255,.08); --text:#eceef2; --text-2:#b3b9c5; --muted:#8d94a3; --accent:#ffc93c; }
@@ -59,7 +59,7 @@ a{color:#ffd86b;text-decoration-color:rgba(255,216,107,.4);text-underline-offset
 .box button{width:100%;height:48px;border-radius:12px;border:0;font:700 15px 'Rw',sans-serif;cursor:pointer;margin-top:8px;background:var(--accent);color:#141005}.box button.q{background:#25272d;color:var(--text)}.box button.d{background:#d93a42;color:#fff}.box button:disabled{opacity:.5;cursor:default}
 .err{color:#ff8086;min-height:1.6em;margin:10px 0 0;font-size:14px}.or{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 4px}[hidden]{display:none!important}
 </style>
-<script>(function(){var l=(location.search.match(/[?&]lang=(ar|en)/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';document.title=l==='ar'?'Qumrh — حذف الحساب':'Qumrh — Delete your account';})();</script>
+<script>(function(){var l=((location.search+location.hash).match(/[?&]lang=(ar|en)/)||location.hash.match(/^#(ar|en)$/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';document.title=l==='ar'?'Qumrh — حذف الحساب':'Qumrh — Delete your account';})();</script>
 </head>
 <body><div class="wrap">
 <div class="top"><a class="brand" href="/"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>Qumrh</a><button class="lang" id="lang" type="button"></button></div>
@@ -108,6 +108,6 @@ if(pv.discord||pv.google)box.appendChild(el('div',{'class':'or',text:t('or')}));
 else{var g=el('form',{onsubmit:function(e){e.preventDefault();if(busy)return;if(g.c.value.trim().replace(/^@/,'').toLowerCase()!==String(me.handle).toLowerCase())return bad(new Error('same'));busy=true;api('DELETE','/api/s/me').then(function(){me='gone';tok='';draw()}).catch(bad)}},[el('p',{dir:'auto',text:t('hi')+'@'+me.handle}),el('label',{text:t('ty')},[el('input',{name:'c',required:'',dir:'ltr',autocomplete:'off',maxlength:'60'})]),el('button',{type:'submit','class':'d',text:t('del')}),el('button',{type:'button','class':'q',text:t('back'),onclick:function(){var x=tok;api('POST','/api/s/signout').catch(function(){});tok='';me=null;msg='';draw()}})]);box.appendChild(g)}
 box.appendChild(el('p',{'class':'err',role:'status',text:msg}))}
 function paint(){b.textContent=h.lang==='ar'?'English':'العربية';document.title=h.lang==='ar'?'Qumrh — حذف الحساب':'Qumrh — Delete your account';draw()}
-b.onclick=function(){var l=h.lang==='ar'?'en':'ar';h.lang=l;h.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('lang',l)}catch(e){}history.replaceState(null,'','?lang='+l);paint()};
+b.onclick=function(){var l=h.lang==='ar'?'en':'ar';h.lang=l;h.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('lang',l)}catch(e){}history.replaceState(null,'',location.pathname+'#'+l);paint()};
 paint();api('GET','/api/s/providers').then(function(x){pv=x;if(!me&&!msg)draw()}).catch(function(){})})();</script>
 </div></body></html>

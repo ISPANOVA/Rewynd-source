@@ -90,7 +90,7 @@ function render() {
   $$('[data-th]').forEach((el) => { el.innerHTML = L(el.dataset.th); });
   $$('#lang, #lang2').forEach((b) => (b.textContent = lang === 'ar' ? 'English' : 'العربية'));
   $$('[data-shot]').forEach((i) => { i.src = `/shots/${i.dataset.shot}-${lang}.webp?v=7`; i.alt = L('shot_alt'); });
-  $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}?lang=${lang}`));
+  $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}#${lang}`));
   $('#faqs').innerHTML = L('faq').map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
   bindFaq(); showVersion();
 }

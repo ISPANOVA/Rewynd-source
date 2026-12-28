@@ -1,3 +1,4 @@
+import { HOME } from './home-text.js';
 import { pcCleanup } from './pc.js';
 export { Hub } from './hub.js';
 import { wellKnown, phoneCleanup, pushNotes } from './phone.js';
@@ -174,27 +175,45 @@ const SEO = {
   en: { title: 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC',
     desc: 'Free game clipping and screen recorder for Windows: press a key to save the last moments of your game, trim it and share it with one link. No ads.' },
 };
-function seoHead(origin, l) {
-  const s = SEO[l], url = `${origin}/${l}`;
-  const ld = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Qumrh', url, image: `${origin}/og-8.png`, description: s.desc,
+// The home has two addresses for search engines: / (English, and the default for everyone else) and /ar (Arabic). /en shows the same page
+// as /, so it names / as the original: two addresses with the same words are one page to Google, and it had already picked /.
+const HOME_URL = { ar: '/ar', en: '/' };
+const siteOf = (env, url) => String(env.SITE_URL || url.origin).replace(/\/+$/, '');
+function seoHead(site, l, url) {
+  const s = SEO[l];
+  const ld = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Qumrh', url, image: `${site}/og-8.png`, description: s.desc,
     applicationCategory: 'MultimediaApplication', applicationSubCategory: l === 'ar' ? 'تصوير الألعاب وتسجيل الشاشة' : 'Game clipping and screen recording',
     operatingSystem: 'Windows 10, Windows 11', inLanguage: ['ar', 'en'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    downloadUrl: 'https://apps.microsoft.com/detail/9PMR8SSR3MMV', publisher: { '@type': 'Organization', name: 'SMRH', url: origin } };
-  return `<link rel="canonical" href="${url}"><link rel="alternate" hreflang="ar" href="${origin}/ar"><link rel="alternate" hreflang="en" href="${origin}/en"><link rel="alternate" hreflang="x-default" href="${origin}/">`
+    downloadUrl: 'https://apps.microsoft.com/detail/9PMR8SSR3MMV', publisher: { '@type': 'Organization', name: 'SMRH', url: site } };
+  return `<link rel="canonical" href="${url}"><link rel="alternate" hreflang="ar" href="${site}/ar"><link rel="alternate" hreflang="en" href="${site}/"><link rel="alternate" hreflang="x-default" href="${site}/">`
     + `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
 }
-async function seoPage(req, env, url, l) {
+// which language / opens in: the one asked for, the visitor's own, and English when none is given (Googlebot gives none).
+// Link previews in chats (Discord, WhatsApp...) keep the Arabic card they always had.
+function homeLang(req, url) {
+  const q = url.searchParams.get('lang'); if (q === 'ar' || q === 'en') return q;
+  if (/facebookexternalhit|whatsapp|telegrambot|discordbot|twitterbot|slackbot/i.test(req.headers.get('user-agent') || '')) return 'ar';
+  return /^\s*ar\b/i.test(req.headers.get('accept-language') || '') ? 'ar' : 'en';
+}
+// the home, written in its language on the server; own = the address itself decides the language (/ar, /en)
+async function homePage(req, env, url, l, own) {
   const page = await env.ASSETS.fetch(new Request(new URL('/', url.origin)));
-  const s = SEO[l], set = (a) => ({ element(e) { e.setAttribute('content', a); } });
+  const s = SEO[l], t = HOME[l], site = siteOf(env, url), addr = site + (own ? HOME_URL[l] : '/'), set = (a) => ({ element(e) { e.setAttribute('content', a); } });
+  const faq = (t.faq || []).map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
   return new HTMLRewriter()
-    .on('html', { element(e) { e.setAttribute('lang', l); e.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr'); e.setAttribute('data-l', l); } })
+    .on('html', { element(e) { e.setAttribute('lang', l); e.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr'); if (own) e.setAttribute('data-l', l); } })
     .on('title', { element(e) { e.setInnerContent(s.title); } })
     .on('meta[name="description"]', set(s.desc))
     .on('meta[property="og:title"]', set(s.title))
     .on('meta[property="og:description"]', set(s.desc))
-    .on('meta[property="og:url"]', set(`${url.origin}/${l}`))
-    .on('head', { element(e) { e.append(seoHead(url.origin, l), { html: true }); } })
-    .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'content-language': l } }));
+    .on('meta[property="og:url"]', set(addr))
+    .on('head', { element(e) { e.append(seoHead(site, l, addr), { html: true }); } })
+    .on('[data-t]', { element(e) { const v = t[e.getAttribute('data-t')]; if (v) e.setInnerContent(v); } })
+    .on('[data-th]', { element(e) { const v = t[e.getAttribute('data-th')]; if (v) e.setInnerContent(v, { html: true }); } })
+    .on('[data-shot]', { element(e) { e.setAttribute('src', `/shots/${e.getAttribute('data-shot')}-${l}.webp?v=7`); e.setAttribute('alt', t.shot_alt || ''); } })
+    .on('#lang, #lang2', { element(e) { e.setInnerContent(l === 'ar' ? 'English' : 'العربية'); } })
+    .on('#faqs', { element(e) { if (faq) e.setInnerContent(faq, { html: true }); } })
+    .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': own ? 'public, max-age=300' : 'private, max-age=300', 'content-language': l, ...(own ? {} : { vary: 'accept-language' }) } }));
 }
 // what Qumrh is, for AI assistants and answer engines (llms.txt)
 const LLMS = (o) => `# Qumrh
@@ -215,19 +234,21 @@ const LLMS = (o) => `# Qumrh
 Free. Qumrh Pro is optional (no watermark, own cloud, up to the last hour, up to 100 Mbps), paid monthly or yearly through the Microsoft Store.
 
 ## Links
+- English: ${o}/
 - Arabic: ${o}/ar
-- English: ${o}/en
 - Get it on the Microsoft Store: https://apps.microsoft.com/detail/9PMR8SSR3MMV
 - Community: ${o}/explore
-- Privacy: ${o}/privacy.html
+- Privacy: ${o}/privacy
 `;
-function sitemap(origin) {
-  const day = new Date().toISOString().slice(0, 10);
-  const alt = `<xhtml:link rel="alternate" hreflang="ar" href="${origin}/ar"/><xhtml:link rel="alternate" hreflang="en" href="${origin}/en"/><xhtml:link rel="alternate" hreflang="x-default" href="${origin}/"/>`;
-  const u = (p, pr, a = '') => `<url><loc>${origin}${p}</loc><lastmod>${day}</lastmod><priority>${pr}</priority>${a}</url>`;
+// only addresses that answer by themselves (no redirects, no second names of the same page), with the day each one last changed
+function sitemap(o) {
+  const alt = `<xhtml:link rel="alternate" hreflang="ar" href="${o}/ar"/><xhtml:link rel="alternate" hreflang="en" href="${o}/"/><xhtml:link rel="alternate" hreflang="x-default" href="${o}/"/>`;
+  const u = (p, day, a = '') => `<url><loc>${o}${p}</loc><lastmod>${day}</lastmod>${a}</url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">`
-    + u('/', '1.0', alt) + u('/ar', '1.0', alt) + u('/en', '1.0', alt) + u('/explore', '0.6') + u('/privacy.html', '0.2') + u('/terms.html', '0.2') + '</urlset>';
+    + u('/', '2026-12-28', alt) + u('/ar', '2026-12-28', alt) + u('/explore', '2026-12-28') + u('/privacy', '2026-12-28') + u('/terms', '2026-12-28') + u('/delete', '2026-12-28') + '</urlset>';
 }
+// second names of a page, sent to the real one for good
+const MOVED = { '/index.html': '/', '/privacy.html': '/privacy', '/terms.html': '/terms', '/delete.html': '/delete', '/community': '/explore', '/community.html': '/explore' };
 async function handle(req, env, ctx) {
   {
     const url = new URL(req.url);
@@ -241,6 +262,9 @@ async function handle(req, env, ctx) {
       const page = !/^\/(api|auth|e|m|media|clip|thumb|r2|f)\//.test(p) && /text\/html/.test(req.headers.get('accept') || '');
       if (www || page) return Response.redirect(SITE + p + url.search, 301);
     }
+    // http:// opened as a second copy of every page: pages go to https (the app's own calls are left alone)
+    if (SITE.startsWith('https:') && url.protocol === 'http:' && url.host === new URL(SITE).host && (req.method === 'GET' || req.method === 'HEAD') && !/^\/(api|auth)\//.test(p)) return Response.redirect(SITE + (MOVED[p] || p) + url.search, 301);
+    if (MOVED[p] && (req.method === 'GET' || req.method === 'HEAD')) return Response.redirect(url.origin + MOVED[p] + url.search, 301);
     if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE', 'access-control-allow-headers': '*' } });
 
     try {
@@ -393,7 +417,7 @@ async function handle(req, env, ctx) {
         if (!c || c.expires < now()) return new Response(await notFound(env, req), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
         ctx.waitUntil(env.DB.prepare('UPDATE clips SET views = views + 1 WHERE id = ?').bind(c.id).run());
         const thumb = env.CLIPS ? !!(await env.CLIPS.head(`thumbs/${c.id}.jpg`).catch(() => null)) : false;
-        return new Response(sharePage({ ...c, thumb }, origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60' } });
+        return new Response(sharePage({ ...c, thumb }, origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60', 'x-robots-tag': 'noindex' } }); // the link expires: not for search engines
       }
 
       m = p.match(/^\/f\/([A-Za-z0-9]+)\.mp4$/);
@@ -452,18 +476,14 @@ async function handle(req, env, ctx) {
       }
 
       if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
-      if ((p === '/ar' || p === '/en') && req.method === 'GET') return seoPage(req, env, url, p.slice(1));
+      if ((p === '/ar' || p === '/en') && req.method === 'GET') return homePage(req, env, url, p.slice(1), true);
       // search engine ownership proofs (Google Search Console)
       if (p === '/google6512407e48302d59.html') return new Response('google-site-verification: google6512407e48302d59.html', { headers: { 'content-type': 'text/html; charset=utf-8' } });
       if (p === '/93983179e1350edbaca864f8b515aa35.txt') return new Response('93983179e1350edbaca864f8b515aa35', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
-      if (p === '/llms.txt') return new Response(LLMS(url.origin), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
-      if (p === '/sitemap.xml') return new Response(sitemap(url.origin), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+      if (p === '/llms.txt') return new Response(LLMS(siteOf(env, url)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+      if (p === '/sitemap.xml') return new Response(sitemap(siteOf(env, url)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
-      if (p === '/' && req.method === 'GET') { // the home: tell search engines which address holds each language
-        const page = await env.ASSETS.fetch(req);
-        if (!/text\/html/.test(page.headers.get('content-type') || '')) return page;
-        return new HTMLRewriter().on('head', { element(e) { e.append(`<link rel="alternate" hreflang="ar" href="${url.origin}/ar"><link rel="alternate" hreflang="en" href="${url.origin}/en"><link rel="alternate" hreflang="x-default" href="${url.origin}/">`, { html: true }); } }).transform(page);
-      }
+      if (p === '/' && req.method === 'GET') return homePage(req, env, url, homeLang(req, url), false);
       // everything else = static website
       return env.ASSETS.fetch(req);
     } catch (e) {
