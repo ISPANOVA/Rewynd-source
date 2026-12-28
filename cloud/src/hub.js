@@ -11,7 +11,7 @@ const ACTS = ['save', 'shot', 'rec', 'stop', 'on', 'off'];
 /** What the PC says about itself (only the known fields, as short values). */
 export function pcState(s) {
   let o = s; if (typeof s === 'string') { try { o = JSON.parse(s.slice(0, 1200)); } catch { return ''; } } if (!o || typeof o !== 'object') return '';
-  return JSON.stringify({ on: o.on ? 1 : 0, rec: num(o.rec), save: o.save ? 1 : 0, buf: num(o.buf, 36000), len: (Array.isArray(o.len) ? o.len : []).map((x) => num(x, 3600)).filter(Boolean).slice(0, 6), game: txt(o.game, 60), v: txt(o.v, 16) });
+  return JSON.stringify({ on: o.on ? 1 : 0, rec: num(o.rec), save: o.save ? 1 : 0, buf: num(o.buf, 36000), ...(o.held !== undefined ? { held: num(o.held, 36000) } : {}),  len: (Array.isArray(o.len) ? o.len : []).map((x) => num(x, 3600)).filter(Boolean).slice(0, 6), game: txt(o.game, 60), v: txt(o.v, 16) });
 }
 
 const room = (env, uid) => env.HUB.get(env.HUB.idFromName(uid));
@@ -87,12 +87,14 @@ export class Hub {
     if (t - a.t > 10e3) { a.t = t; a.n = 0; } if (++a.n > 60) return ws.serializeAttachment(a);
     if (a.kind === 'pc') {
       if (m.t === 'st') { const st = pcState(m.st); if (st) { a.st = st; this.say('phone', { t: 'st', pc: a.pc, st }); } }
+      // 1.5.1 a tiny picture of the game for the remote's background: passed on, never kept
+      else if (m.t === 'pic') { if (typeof m.d === 'string' && /^[A-Za-z0-9+/]{80,3500}={0,2}$/.test(m.d)) this.say('phone', { t: 'pic', pc: a.pc, d: m.d }); }
       else if (m.t === 'got' || m.t === 'done') this.say('phone', { t: m.t, pc: a.pc, id: txt(m.id, 24), ok: !!m.ok, err: txt(m.err, 40) });
       else if (m.t === 'bye') { a.bye = 1; ws.serializeAttachment(a); await this.gone(a); return; }
     } else if (m.t === 'cmd' && ACTS.includes(m.act) && /^[A-Za-z0-9]{6,24}$/.test(m.id || '') && /^[A-Za-z0-9]{8,32}$/.test(m.pc || '')) {
       const n = this.say('pc:' + m.pc, { t: 'cmd', id: m.id, act: m.act, sec: num(m.sec, 3600) });
       if (!n) try { ws.send(JSON.stringify({ t: 'done', id: m.id, pc: m.pc, ok: false, err: 'late' })); } catch {}
-    } else if (m.t === 'look' && /^[A-Za-z0-9]{8,32}$/.test(m.pc || '')) this.say('pc:' + m.pc, { t: 'state' });
+    } else if (m.t === 'look' && /^[A-Za-z0-9]{8,32}$/.test(m.pc || '')) this.say('pc:' + m.pc, { t: 'state', ...(m.pic ? { pic: 1 } : {}) });
     ws.serializeAttachment(a);
   }
   async webSocketClose(ws, code) { try { ws.close(code === 1006 || code === 1005 ? 1000 : code); } catch {} await this.left(ws); }

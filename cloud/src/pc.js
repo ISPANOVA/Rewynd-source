@@ -26,6 +26,7 @@ export async function pcSchema(env) {
     // the phone as a remote: what it asked the PC to do, and what the PC last said about itself
     "CREATE TABLE IF NOT EXISTS pc_cmds (id TEXT PRIMARY KEY, uid TEXT, pc TEXT, act TEXT, sec INTEGER DEFAULT 0, state TEXT DEFAULT 'wait', err TEXT DEFAULT '', created INTEGER)",
     'CREATE INDEX IF NOT EXISTS pc_cmds_u ON pc_cmds (uid, pc, created)', 'ALTER TABLE pcs ADD COLUMN st TEXT', "ALTER TABLE pc_cmds ADD COLUMN clips TEXT DEFAULT ''", "ALTER TABLE pc_cmds ADD COLUMN name TEXT DEFAULT ''", "ALTER TABLE pcs ADD COLUMN v TEXT DEFAULT ''", 'ALTER TABLE pcs ADD COLUMN st_at INTEGER DEFAULT 0', 'ALTER TABLE pc_link ADD COLUMN hot INTEGER DEFAULT 0',
+    "ALTER TABLE pcs ADD COLUMN ses TEXT DEFAULT ''", // 1.5.1 its play sessions: game, from, to, seconds really played
     'ALTER TABLE pc_asks ADD COLUMN dur REAL DEFAULT 0', 'ALTER TABLE pc_asks ADD COLUMN seg REAL DEFAULT 0',
     'CREATE INDEX IF NOT EXISTS pc_asks_u ON pc_asks (uid, pc, state)', 'CREATE INDEX IF NOT EXISTS pc_asks_t ON pc_asks (at)',
   ]) await env.DB.prepare(q).run().catch(() => {});
@@ -154,7 +155,7 @@ export async function pcApi(req, env, url, uid, p, M) {
     const pcs = (results || []).map((x) => ({ ...x, online: !!(on && x.id in on) || now() - x.seen < SEEN, ...(on && x.id in on ? { live: 1 } : {}) }));
     const want = url.searchParams.get('id') || (pcs[0] && pcs[0].id) || '', pc = pcs.find((x) => x.id === want) || pcs[0];
     const out = { on: true, pcs, id: pc ? pc.id : '', base: pc ? `${origin}/m/pc/${uid}/t/${pc.id}/` : '', k: l.k };
-    if (pc && Number(url.searchParams.get('rev')) !== pc.rev) { const r = await env.DB.prepare('SELECT list FROM pcs WHERE uid = ? AND id = ?').bind(uid, pc.id).first(); try { out.clips = JSON.parse(r.list); } catch { out.clips = []; } }
+    if (pc && Number(url.searchParams.get('rev')) !== pc.rev) { const r = await env.DB.prepare('SELECT list, ses FROM pcs WHERE uid = ? AND id = ?').bind(uid, pc.id).first(); try { out.clips = JSON.parse(r.list); } catch { out.clips = []; } try { out.ses = JSON.parse(r.ses || '[]'); } catch { out.ses = []; } }
     return J(out);
   }
   if (p === '/api/s/pc/link' && M === 'POST') {
@@ -242,11 +243,12 @@ export async function pcApi(req, env, url, uid, p, M) {
       const o = { k: c.k, t: txt(c.t, 100), g: txt(c.g, 60), c: num(c.c), d: num(c.d, 864e3), s: num(c.s) };
       if (c.w) o.w = num(c.w, 20000); if (c.h) o.h = num(c.h, 20000); if (c.f) o.f = 1; if (c.i) o.i = 1; if (c.p) o.p = 1; if (/^[A-Za-z0-9]{4,20}$/.test(c.cl || '')) o.cl = c.cl; return o;
     });
+    const ses = (Array.isArray(b.ses) ? b.ses : []).filter((x) => x && num(x.a) && num(x.b) >= num(x.a)).slice(0, 200).map((x) => ({ g: txt(x.g, 60), a: num(x.a), b: num(x.b), s: num(x.s, 864e3) }));
     const n = await env.DB.prepare('SELECT COUNT(*) n FROM pcs WHERE uid = ? AND id != ?').bind(uid, m[1]).first(); if (n && n.n >= 6) return J({ error: 'too many' }, 429);
     const rev = now();
     const was = await env.DB.prepare('SELECT list, rev FROM pcs WHERE uid = ? AND id = ?').bind(uid, m[1]).first();
-    await env.DB.prepare('INSERT INTO pcs (uid, id, name, seen, rev, n, list, v) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uid, id) DO UPDATE SET v = excluded.v, name = excluded.name, seen = excluded.seen, rev = excluded.rev, n = excluded.n, list = excluded.list')
-      .bind(uid, m[1], txt(b.name, 40) || 'PC', rev, rev, clips.length, JSON.stringify(clips), txt(b.v, 16)).run();
+    await env.DB.prepare('INSERT INTO pcs (uid, id, name, seen, rev, n, list, v, ses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uid, id) DO UPDATE SET v = excluded.v, ses = excluded.ses, name = excluded.name, seen = excluded.seen, rev = excluded.rev, n = excluded.n, list = excluded.list')
+      .bind(uid, m[1], txt(b.name, 40) || 'PC', rev, rev, clips.length, JSON.stringify(clips), txt(b.v, 16), JSON.stringify(ses)).run();
     // pictures of clips that are gone from the PC
     const gone = (Array.isArray(b.gone) ? b.gone : []).filter((k) => /^[a-f0-9]{16}$/.test(k) && !seen.has(k)).slice(0, 500).map((k) => `pc/${uid}/t/${m[1]}/${k}.jpg`);
     if (gone.length && env.CLIPS) await env.CLIPS.delete(gone).catch(() => {});

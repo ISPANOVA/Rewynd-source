@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/live.dart';
 import '../core/mine.dart';
 import '../core/models.dart';
 import '../ui/bar.dart';
@@ -19,6 +20,7 @@ import 'notifications.dart';
 import 'post_screen.dart';
 import 'pro.dart';
 import 'profile.dart';
+import 'remote.dart' show pcSaveNow;
 
 /// A notice that arrived through Firebase was touched: straight to what it is about.
 void openPush(Map<String, dynamic> d) {
@@ -74,11 +76,13 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     toLibrary.addListener(_lib);
+    live.addListener(_hint);
   }
 
   @override
   void dispose() {
     toLibrary.removeListener(_lib);
+    live.removeListener(_hint);
     _homeOn.dispose();
     super.dispose();
   }
@@ -88,6 +92,22 @@ class _ShellState extends State<Shell> {
     _homeOn.value = false;
     await createStart();
     if (mounted) _homeOn.value = _i == 0;
+  }
+
+  /// The mark was held: the last minute is saved on the PC, from any place of the app.
+  Future<void> _keep() async {
+    app.bump();
+    await pcSaveNow();
+  }
+
+  /// Said once, the first time a PC is there to hear it.
+  void _hint() {
+    if (live.pcs.isEmpty || app.prefs.getBool('holdHint') == true) return;
+    live.removeListener(_hint);
+    unawaited(app.prefs.setBool('holdHint', true));
+    Timer(const Duration(seconds: 4), () {
+      if (mounted) toast(L('اضغط مطولًا على شعار Qumrh في الأسفل لحفظ آخر دقيقة على الكمبيوتر.', 'Hold the Qumrh mark below to save the last minute on your PC.'));
+    });
   }
 
   void _go(int i) {
@@ -125,10 +145,11 @@ class _ShellState extends State<Shell> {
         }
       },
       child: Scaffold(
+          extendBody: true, // the bar floats over the page
           body: Places(index: _i, count: 5, page: _page),
           bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [OutBar(), ListenableBuilder(
               listenable: app,
-              builder: (_, _) => QBar(index: _i, onTap: _go, items: [
+              builder: (_, _) => QBar(index: _i, onTap: _go, onHold: _keep, items: [
                     BarItem(L('الرئيسية', 'Home'), icon: BarIcon.home),
                     BarItem(L('استكشف', 'Explore'), icon: BarIcon.find),
                     BarItem(L('منشور جديد', 'New post'), icon: BarIcon.add),

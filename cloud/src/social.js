@@ -327,7 +327,7 @@ async function dmOut(env, uid, pair, rows) {
 }
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.5.0-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.5.1-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -405,7 +405,7 @@ async function schema(env) {
   // pro_kept = what was put aside when it ended, to come back with it; ban_at = banned under the rule that takes the clips too;
   // kicked = sign-ins that were ended by a ban (as hashes), so their app can say why
   if (await env.DB.prepare('ALTER TABLE users ADD COLUMN pro_live INTEGER DEFAULT 0').run().then(() => true, () => false)) await env.DB.prepare('UPDATE users SET pro_live = 1 WHERE COALESCE(pro_until, 0) > 0').run().catch(() => {});
-  for (const c of ["pro_kept TEXT DEFAULT ''", 'ban_at INTEGER DEFAULT 0']) await env.DB.prepare('ALTER TABLE users ADD COLUMN ' + c).run().catch(() => {});
+  for (const c of ["pro_kept TEXT DEFAULT ''", 'ban_at INTEGER DEFAULT 0', "hero TEXT DEFAULT ''"]) await env.DB.prepare('ALTER TABLE users ADD COLUMN ' + c).run().catch(() => {});
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS kicked (token TEXT PRIMARY KEY, reason TEXT DEFAULT '', at INTEGER)").run().catch(() => {});
   // 1.4.12: answering one message (re), a reaction from each side (rs = who wrote it, rr = who got it), and taking a message back
   // (gone: its words are removed at once, the empty line stays a week so both sides see that it left). chg = when any of these happened
@@ -692,7 +692,7 @@ const media = (origin, key) => (!key ? '' : /^https?:/.test(key) ? key : `${orig
 // a clip's file or picture: one that is not public carries its key
 const pmedia = (origin, p, key) => (key && p.mkey && (p.vis === 'followers' || p.vis === 'private') && !/^https?:/.test(key) ? `${media(origin, key)}?k=${p.mkey}` : media(origin, key));
 async function meOf(env, uid) {
-  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, xp, frame, hide_fol, fol_label, hide_fwg, hide_rep, hide_ach, nfx, pro_until, pro_since, pro_off, pro_rev, pro_src, pro_plan, private FROM users WHERE id = ?').bind(uid).first();
+  const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, handle_changed, role, links, gids, pinned, hero, xp, frame, hide_fol, fol_label, hide_fwg, hide_rep, hide_ach, nfx, pro_until, pro_since, pro_off, pro_rev, pro_src, pro_plan, private FROM users WHERE id = ?').bind(uid).first();
   return u;
 }
 async function meFull(env, uid, origin) {
@@ -702,7 +702,7 @@ async function meFull(env, uid, origin) {
   return { ...userOut(u, origin), private: !!u.private, requests: rq ? rq.n : 0, nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until, u.role), sig: await sigOf(env, uid), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0), since: proSinceOf(u), life: Number(u.pro_until || 0) >= PRO_LIFE }, level: lvObj(uid, u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
-  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', frame: FRAMES[u.frame] ? u.frame : '', lv: obLv(u.id, u.xp), pro: isPro(u.pro_until), ...proBadge(u) };
+  return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', hero: u.hero === 'cover' ? 'cover' : '', frame: FRAMES[u.frame] ? u.frame : '', lv: obLv(u.id, u.xp), pro: isPro(u.pro_until), ...proBadge(u) };
 }
 const LINK_KINDS = { youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i, twitch: /^https:\/\/(www\.)?twitch\.tv\//i, tiktok: /^https:\/\/(www\.)?tiktok\.com\//i, x: /^https:\/\/(www\.)?(x|twitter)\.com\//i, instagram: /^https:\/\/(www\.)?instagram\.com\//i, kick: /^https:\/\/(www\.)?kick\.com\//i, discord: /^https:\/\/(www\.)?(discord\.gg|discord\.com\/invite)\//i };
 function parseLinks(s) { try { const o = JSON.parse(s || '{}'); const r = {}; for (const k in LINK_KINDS) if (typeof o[k] === 'string' && LINK_KINDS[k].test(o[k])) r[k] = o[k]; return r; } catch { return {}; } }
@@ -1446,6 +1446,7 @@ async function route(req, env, url, ctx) {
       if (uid === OWNER_ID && b.followersLabel !== undefined) { sets.push('fol_label = ?'); args.push(clean(String(b.followersLabel || ''), 16)); } // shown instead of the number
       if (b.frame !== undefined) { const f = String(b.frame || ''); if (f && !(await framesOf(env, uid)).includes(f)) return J({ error: 'frame locked' }, 403); sets.push('frame = ?'); args.push(f); }
       if (b.links !== undefined) { let l; try { l = cleanLinks(b.links); } catch (e) { return J({ error: e.message }, 400); } sets.push('links = ?'); args.push(JSON.stringify(l)); }
+      if (b.hero !== undefined) { sets.push('hero = ?'); args.push(b.hero === 'cover' ? 'cover' : ''); } // the top of the profile in the phone app: the pinned clip, or always the cover picture
       if (b.pinned !== undefined) {
         const pid = String(b.pinned || '');
         if (pid && !(await env.DB.prepare('SELECT 1 x FROM posts WHERE id = ? AND uid = ?').bind(pid, uid).first())) return J({ error: 'not yours' }, 403);
@@ -1915,7 +1916,7 @@ async function route(req, env, url, ctx) {
   }
   if ((m = /^\/api\/s\/u\/([^/]{1,120})$/.exec(p))) {
     let hd; try { hd = decodeURIComponent(m[1]).normalize('NFC'); } catch { hd = m[1]; }
-    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, banned, xp, frame, hide_fol, fol_label, hide_fwg, hide_rep, hide_ach, nfx, showcase, pro_since, pro_until, private FROM users WHERE handle = ?').bind(hd).first();
+    const u = await env.DB.prepare('SELECT id, handle, name, bio, avatar, banner, accent, created, verified, role, links, gids, pinned, hero, banned, xp, frame, hide_fol, fol_label, hide_fwg, hide_rep, hide_ach, nfx, showcase, pro_since, pro_until, private FROM users WHERE handle = ?').bind(hd).first();
     if (!u || u.banned) return J({ error: 'not found' }, 404);
     // blocks: someone who blocked you is "not found" for you; someone you blocked shows only the way to unblock
     let rel = { blocked: false, muted: false };
@@ -1937,8 +1938,14 @@ async function route(req, env, url, ctx) {
     const [tr, ach] = await Promise.all([trophiesOf(env, u.id), achOf(env, u.id, false)]);
     const other = uid !== u.id; // what the player chose to hide is hidden from everyone but them
     if (other && u.hide_ach) { ach.list = []; ach.seasons = []; ach.showcase.ach = []; tr.list = []; }
+    // the pinned clip is on the page however old it is
+    if (u.pinned && !(posts.results || []).some((x) => x.id === u.pinned)) { const pn = await env.DB.prepare(`SELECT ${POST_COLS}${lk} FROM posts p JOIN users u ON u.id = p.uid WHERE p.id = ? AND p.uid = ? AND ${visOk(uid, false, true)}`).bind(u.pinned, u.id).first(); if (pn) posts.results.push(pn); }
+    // the games this player posts from the most
+    const seeAll = !u.private || uid === u.id || me || uid === OWNER_ID;
+    const gl = seeAll ? ((await env.DB.prepare(`SELECT p.game g, COUNT(*) n, (SELECT x.tkey FROM posts x WHERE x.uid = p.uid AND x.game = p.game AND COALESCE(x.vis, 'public') = 'public' ORDER BY x.views DESC LIMIT 1) t FROM posts p WHERE p.uid = ? AND COALESCE(p.game, '') != '' AND ${visOk(uid, false, true)} GROUP BY p.game ORDER BY n DESC, MAX(p.created) DESC LIMIT 8`).bind(u.id).all()).results || []) : [];
+    const gm = gl.length ? await metaMap(env) : null, gamesOut = gl.map((x) => { const q = gm.get(gkey(x.g)); return { name: x.g, n: x.n, cover: q && q.cover ? `${origin}/g/cover/${gkey(x.g)}` : '', thumb: media(origin, x.t) }; });
     const scPost = ach.showcase.post ? (posts.results || []).find((x) => x.id === ach.showcase.post) : null;
-    return J({ user: { ...userOut(u, origin), nfx: ach.nfx, ach: { list: ach.list.filter((x) => x.got), seasons: ach.seasons, showcase: { ach: ach.showcase.ach, post: scPost ? postOut(scPost, origin) : null } }, level: lvObj(u.id, u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: other && u.hide_fwg ? null : fi.n, hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, likes: st.l, views: st.v, posts: st.n, isMe: uid === u.id, followed: !!me, private: !!u.private, requested: asked, locked: !!u.private && uid !== u.id && !me && uid !== OWNER_ID, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
+    return J({ user: { ...userOut(u, origin), nfx: ach.nfx, ach: { list: ach.list.filter((x) => x.got), seasons: ach.seasons, showcase: { ach: ach.showcase.ach, post: scPost ? postOut(scPost, origin) : null } }, level: lvObj(u.id, u.xp), followers: (u.hide_fol || u.fol_label) && uid !== u.id ? null : fo.n, hideFollowers: !!u.hide_fol, followersLabel: u.hide_fol ? '' : u.fol_label || '', following: other && u.hide_fwg ? null : fi.n, hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, likes: st.l, views: st.v, posts: st.n, games: gamesOut, isMe: uid === u.id, followed: !!me, private: !!u.private, requested: asked, locked: !!u.private && uid !== u.id && !me && uid !== OWNER_ID, mutedByMe: rel.muted, blockedByMe: false, trophies: tr }, posts: await withRx(env, uid, (posts.results || []).map((x) => postOut(x, origin))) });
   }
   // 1.4.4: the clips that answer a clip (newest first)
   if ((m = /^\/api\/s\/posts\/([A-Za-z0-9]+)\/replies$/.exec(p)) && M === 'GET') {

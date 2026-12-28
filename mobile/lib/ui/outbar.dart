@@ -20,7 +20,7 @@ class OutBar extends StatelessWidget {
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
           alignment: Alignment.bottomCenter,
-          child: outbox.list.isEmpty ? const SizedBox(width: double.infinity) : ColoredBox(color: C.bg, child: Column(mainAxisSize: MainAxisSize.min, children: [for (final x in outbox.list.take(3)) _Row(x, key: ValueKey(x.id))]))));
+          child: outbox.list.isEmpty ? const SizedBox(width: double.infinity) : Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Column(mainAxisSize: MainAxisSize.min, children: [for (final x in outbox.list.take(3)) _Row(x, key: ValueKey(x.id))]))));
 }
 
 class _Row extends StatelessWidget {

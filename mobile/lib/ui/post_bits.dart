@@ -64,7 +64,8 @@ Future<void> followToggle(User u, [VoidCallback? after]) async {
 }
 
 class FollowBtn extends StatefulWidget {
-  const FollowBtn(this.u, {super.key, this.small = true, this.wide = false, this.onChange});
+  const FollowBtn(this.u, {super.key, this.small = true, this.wide = false, this.onChange, this.bg});
+  final Color? bg;
   final User u;
   final bool small, wide;
   final VoidCallback? onChange;
@@ -80,6 +81,7 @@ class _FollowBtnState extends State<FollowBtn> {
     return Btn(u.followed ? L('تتابعه', 'Following') : u.requested ? L('تم الطلب', 'Requested') : L('متابعة', 'Follow'),
         small: widget.small,
         wide: widget.wide,
+        bg: widget.bg,
         kind: u.followed || u.requested ? 1 : 0,
         onTap: () => followToggle(u, () {
               if (mounted) setState(() {});
@@ -452,7 +454,7 @@ class PostGrid extends StatelessWidget {
                         top: 6,
                         start: 6,
                         child: Row(children: [
-                          if (p.id == pinned) Icon(Icons.push_pin_rounded, size: 15, color: C.ink),
+                          if (p.id == pinned) const Icon(Icons.push_pin_rounded, size: 15, color: C.sun),
                           if (p.vis != 'public') Icon(visIcon(p.vis), size: 15, color: Colors.white, semanticLabel: visName(p.vis)),
                           if (p.created > DateTime.now().millisecondsSinceEpoch) const Icon(Icons.schedule_rounded, size: 15, color: Colors.white),
                         ])),

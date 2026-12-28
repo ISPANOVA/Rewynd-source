@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/glow.dart';
 import '../core/models.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
@@ -34,7 +35,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _name = TextEditingController(text: app.me?.name), _bio = TextEditingController(text: app.me?.bio), _handle = TextEditingController(text: app.me?.handle);
   late final Map<String, TextEditingController> _links = {for (final k in linkNames.keys) k: TextEditingController(text: '${app.me?.links[k] ?? ''}')};
   late final Map<String, TextEditingController> _gids = {for (final k in gameIds.keys) k: TextEditingController(text: '${app.me?.gids[k] ?? ''}')};
-  late String _frame = app.me?.frame ?? '', _nfx = app.me?.nfx ?? '', _accent = app.me?.accent ?? '';
+  late String _frame = app.me?.frame ?? '', _nfx = app.me?.nfx ?? '', _accent = app.me?.accent ?? '', _hero = app.me?.hero ?? '';
+  Post? _pin;
+
+  /// The picture on top as it will be, and with it the page's colour: this page shows every change at once.
+  String get _top => _hero != 'cover' && _pin != null ? _pin!.thumb : app.me?.banner ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    final id = app.me?.pinned ?? '';
+    if (id.isNotEmpty) {
+      unawaited(Api.get('/api/s/posts/$id').then((r) {
+        _pin = Post.of(r['post']);
+        _look();
+      }, onError: (_) {}));
+    }
+    _look();
+  }
+
+  void _look() {
+    if (mounted) setState(() {});
+    unawaited(Glow.of(_top).then((g) {
+      if (mounted && g != null) setState(() {});
+    }));
+  }
   bool _busy = false;
   String _up = '';
 
@@ -81,6 +106,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'name': _name.text.trim(),
         'bio': _bio.text.trim(),
         'accent': _accent,
+        'hero': _hero,
         'frame': _frame,
         'links': {for (final e in _links.entries) if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim()},
         'gids': {for (final e in _gids.entries) if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim()},
@@ -104,20 +130,54 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       builder: (context, _) {
         final me = app.me;
         if (me == null) return const Scaffold(body: Rewinding());
+        final tint = Tint(hexColor(_accent) ?? Glow.now(_top)?.color ?? C.sun);
         final fx = {'': 0, 'glow': 10, 'gradient': 20, 'rainbow': 35, if (me.role == 'dev') 'dev': 0};
         return Scaffold(
-            appBar: AppBar(title: Text(L('تعديل الملف', 'Edit profile')), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: Btn(L('حفظ', 'Save'), small: true, busy: _busy, onTap: _save))]),
+            backgroundColor: tint.page,
+            appBar: AppBar(backgroundColor: tint.top, title: Text(L('تعديل الملف', 'Edit profile')), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: Btn(L('حفظ', 'Save'), small: true, busy: _busy, onTap: _save))]),
             body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
-              SizedBox(
-                  height: 196,
-                  child: Stack(children: [
-                    Positioned.fill(bottom: 46, child: Tap(onTap: () => _picture('banner'), child: Stack(fit: StackFit.expand, children: [Pic(me.banner, fallback: Container(color: C.card2)), Container(color: Colors.black26, child: _up == 'banner' ? const Rewinding() : const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 28))]))),
-                    PositionedDirectional(
-                        bottom: 0,
-                        start: 16,
-                        child: Tap(
-                            onTap: () => _picture('avatar'),
-                            child: Stack(alignment: Alignment.center, children: [Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: C.bg, shape: BoxShape.circle), child: Avatar(me, size: 92, frame: _frame)), Container(width: 84, height: 84, decoration: const BoxDecoration(color: Color(0x8C000000), shape: BoxShape.circle), child: _up == 'avatar' ? const Rewinding(size: 24) : const Icon(Icons.photo_camera_rounded, size: 26, color: Colors.white))]))),
+              DecoratedBox(
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [.6, 1], colors: [tint.top, tint.page])),
+                  child: Column(children: [
+                    SizedBox(
+                        height: 216,
+                        child: Stack(children: [
+                          Positioned.fill(
+                              bottom: 26,
+                              child: Tap(
+                                  scale: 1,
+                                  onTap: () => _picture('banner'),
+                                  child: Stack(fit: StackFit.expand, children: [
+                                    Pic(_top, cacheW: 1080, fallback: CoverPattern(tint.main)),
+                                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [.2, .7, 1], colors: [const Color(0x33000000), tint.top.withValues(alpha: .5), tint.top]))),
+                                    Align(
+                                        alignment: const Alignment(0, -.45),
+                                        child: _up == 'banner'
+                                            ? const Rewinding()
+                                            : Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                                                decoration: BoxDecoration(color: const Color(0x80000000), borderRadius: BorderRadius.circular(20)),
+                                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 18), const SizedBox(width: 7), Text(L('تغيير الغلاف', 'Change the cover'), style: ts(13, w: 600, c: Colors.white))]))),
+                                  ]))),
+                          Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              child: Center(
+                                  child: Tap(
+                                      onTap: () => _picture('avatar'),
+                                      label: L('تغيير صورة الحساب', 'Change the profile picture'),
+                                      child: Stack(alignment: Alignment.center, children: [
+                                        Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: tint.ink, width: 3)), child: Avatar(me, size: 92, frame: _frame)),
+                                        Container(width: 84, height: 84, decoration: const BoxDecoration(color: Color(0x73000000), shape: BoxShape.circle), child: _up == 'avatar' ? const Rewinding(size: 24) : const Icon(Icons.photo_camera_rounded, size: 26, color: Colors.white)),
+                                      ])))),
+                        ])),
+                    const SizedBox(height: 10),
+                    // how the name stands on the page, in the chosen effect
+                    ListenableBuilder(listenable: _name, builder: (_, _) => NameText(User({'name': _name.text.trim().isEmpty ? me.name : _name.text.trim(), 'nfx': _nfx}), marks: false, size: 21, weight: 800)),
+                    const SizedBox(height: 14),
+                    _colours(tint),
+                    const SizedBox(height: 4),
                   ])),
               Padding(
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
@@ -171,13 +231,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         }()
                     ]),
                     const SizedBox(height: 18),
-                    _lab(L('لون الملف', 'Profile colour')),
-                    Wrap(spacing: 10, runSpacing: 10, children: [
-                      for (final c in ['', '#ff5b3a', '#ffc93c', '#3fd18b', '#38bdf8', '#7c6cff', '#ff4fb8', '#e8e4da'])
-                        Tap(
-                            onTap: () => setState(() => _accent = c),
-                            child: Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: c.isEmpty ? C.card3 : Color(0xFF000000 | int.parse(c.substring(1), radix: 16)), border: Border.all(color: _accent == c ? C.text : Colors.transparent, width: 2.5)), child: c.isEmpty ? Icon(Icons.block_rounded, size: 18, color: C.mute) : null))
-                    ]),
+                    _lab(L('أعلى الملف', 'On top of your profile')),
+                    Seg<String>(
+                        bg: tint.piece,
+                        value: _hero == 'cover' || _pin == null ? 'cover' : '',
+                        onChanged: (v) {
+                          if (v.isEmpty && _pin == null) return toast(L('ثبّت مقطعًا من ملفك أولًا: زر «ثبّت مقطعك المفضل» أعلى الملف.', 'Pin a clip first: the “Pin your favourite clip” button on top of your profile.'));
+                          _hero = v;
+                          _look();
+                        },
+                        items: [('', L('المقطع المثبت', 'Pinned clip')), ('cover', L('صورة الغلاف', 'Cover picture'))]),
                     const SizedBox(height: 18),
                     _lab(L('روابطك', 'Your links')),
                     for (final e in _links.entries) Padding(padding: const EdgeInsets.only(bottom: 9), child: TextField(controller: e.value, textDirection: TextDirection.ltr, keyboardType: TextInputType.url, autocorrect: false, decoration: InputDecoration(prefixIcon: Icon(linkIcons[e.key], size: 20, color: C.mute), hintText: linkNames[e.key]))),
@@ -187,6 +250,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ])),
             ]));
       });
+
+  /// The colour of the profile, chosen where it is seen: the whole page changes with it.
+  Widget _colours(Tint tint) {
+    const l = ['', '#ff5b3a', '#ff8a3d', '#ffc93c', '#a3e635', '#3fd18b', '#22d3ee', '#38bdf8', '#5b7cff', '#7c6cff', '#c26bff', '#ff4fb8', '#ff5d7a', '#e8e4da'];
+    return Column(children: [
+      Text(L('لون الملف', 'Profile colour'), style: ts(13, w: 600, c: C.text2)),
+      const SizedBox(height: 10),
+      SizedBox(
+          height: 48,
+          child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: l.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 9),
+              itemBuilder: (_, i) {
+                final c = l[i], on = _accent.toLowerCase() == c, col = hexColor(c) ?? Glow.now(_top)?.color ?? C.sun;
+                return Tap(
+                    scale: .86,
+                    label: c.isEmpty ? L('لون تلقائي', 'Automatic colour') : c,
+                    onTap: () {
+                      app.tick();
+                      setState(() => _accent = c);
+                    },
+                    child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: c.isEmpty ? null : 44,
+                        padding: EdgeInsets.all(on ? 4 : 2),
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: on ? C.text : Colors.transparent, width: 2.5)),
+                        child: Container(
+                            alignment: Alignment.center,
+                            padding: EdgeInsets.symmetric(horizontal: c.isEmpty ? 12 : 0),
+                            decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(20)),
+                            child: c.isEmpty ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_awesome_rounded, size: 15, color: col.computeLuminance() > .42 ? Colors.black : Colors.white), const SizedBox(width: 5), Text(L('تلقائي', 'Auto'), style: ts(12.5, w: 700, c: col.computeLuminance() > .42 ? Colors.black : Colors.white, h: 1.2))]) : null)));
+              })),
+    ]);
+  }
 
   Widget _lab(String s) => Padding(padding: const EdgeInsets.only(bottom: 8, top: 2), child: Text(s, style: ts(13, w: 600, c: C.text2)));
 }

@@ -341,7 +341,7 @@ class NameText extends StatelessWidget {
       final w = size * .62 * u.name.length.clamp(3, 26);
       t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: center ? TextAlign.center : null, style: ts(size, w: weight).copyWith(color: null, foreground: Paint()..shader = LinearGradient(colors: g, tileMode: TileMode.mirror).createShader(Rect.fromLTWH(0, 0, w, size))));
     } else if (u.nfx == 'glow') {
-      t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(size, w: weight, c: C.light ? C.text : Colors.white).copyWith(shadows: const [Shadow(color: Color(0xD9FFC93C), blurRadius: 10), Shadow(color: Color(0x73FFC93C), blurRadius: 22)]));
+      t = Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(size, w: weight, c: color ?? (C.light ? C.text : Colors.white)).copyWith(shadows: const [Shadow(color: Color(0xD9FFC93C), blurRadius: 10), Shadow(color: Color(0x73FFC93C), blurRadius: 22)]));
     }
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: t),
@@ -379,7 +379,10 @@ class LevelBadge extends StatelessWidget {
 
 // ---------------- buttons, rows, states ----------------
 class Btn extends StatelessWidget {
-  const Btn(this.label, {super.key, this.icon, this.onTap, this.kind = 0, this.busy = false, this.small = false, this.wide = false, this.color});
+  const Btn(this.label, {super.key, this.icon, this.onTap, this.kind = 0, this.busy = false, this.small = false, this.wide = false, this.color, this.bg});
+
+  /// Another ground for a quiet button (on a page with a colour of its own).
+  final Color? bg;
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
@@ -390,7 +393,7 @@ class Btn extends StatelessWidget {
   final Color? color;
   @override
   Widget build(BuildContext context) {
-    final bg = switch (kind) { 0 => color ?? C.a, 1 => C.card2, 3 => C.bad.withValues(alpha: .16), _ => Colors.transparent };
+    final bg = switch (kind) { 0 => color ?? C.a, 1 => this.bg ?? C.card2, 3 => C.bad.withValues(alpha: .16), _ => Colors.transparent };
     final fg = switch (kind) { 0 => color == null ? C.onA : (color!.computeLuminance() > .42 ? Colors.black : Colors.white), 3 => C.bad, _ => C.text };
     final on = onTap != null && !busy;
     final w = Press(
@@ -553,7 +556,8 @@ class Group extends StatelessWidget {
 }
 
 class Seg<T> extends StatelessWidget {
-  const Seg({super.key, required this.items, required this.value, required this.onChanged, this.scroll = false});
+  const Seg({super.key, required this.items, required this.value, required this.onChanged, this.scroll = false, this.bg});
+  final Color? bg;
   final List<(T, String)> items;
   final T value;
   final ValueChanged<T> onChanged;
@@ -572,12 +576,12 @@ class Seg<T> extends StatelessWidget {
                 margin: scroll ? const EdgeInsetsDirectional.only(end: 8) : EdgeInsets.zero,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: it.$1 == value ? (scroll ? C.text : C.card3) : (scroll ? C.card2 : Colors.transparent), borderRadius: BorderRadius.circular(scroll ? 20 : 11)),
+                decoration: BoxDecoration(color: it.$1 == value ? (scroll ? C.text : bg ?? C.card3) : (scroll ? C.card2 : Colors.transparent), borderRadius: BorderRadius.circular(scroll ? 20 : 11)),
                 child: Text(it.$2, maxLines: 1, style: ts(13, w: 600, c: it.$1 == value ? (scroll ? C.bg : C.text) : C.text2, h: 1.2))))
     ];
     if (scroll) return SizedBox(height: 38, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: row));
     return Container(
-        padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(14)), child: Row(children: [for (final w in row) Expanded(child: w)]));
+        padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: bg ?? C.card2, borderRadius: BorderRadius.circular(14)), child: Row(children: [for (final w in row) Expanded(child: w)]));
   }
 }
 

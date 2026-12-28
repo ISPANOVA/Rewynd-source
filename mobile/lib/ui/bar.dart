@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/app_state.dart';
 import 'theme.dart';
 
 enum BarIcon { home, find, add, clips }
@@ -13,25 +15,168 @@ class BarItem {
   final Widget Function(bool on)? face;
 }
 
-/// The bar at the bottom: flat, black, always there. Thin line icons without words; the one of the open place fills with white.
+/// The bar at the bottom: a dark capsule that floats over the page. Thin line icons without words; the one of the open place fills with
+/// white, and a soft light slides under it. In the middle is the mark itself: touched, a new post; held, the last minute is saved on the PC.
 class QBar extends StatelessWidget {
-  const QBar({super.key, required this.items, required this.index, required this.onTap});
+  const QBar({super.key, required this.items, required this.index, required this.onTap, required this.onHold});
   final List<BarItem> items;
   final int index;
   final ValueChanged<int> onTap;
-  static const height = 58.0;
+
+  /// Answers when the PC has done it (the mark winds back until then).
+  final Future<void> Function() onHold;
+  static const height = 60.0, _rise = 12.0;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-      color: C.bg,
-      child: SafeArea(
-          top: false,
-          child: SizedBox(
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewPaddingOf(context).bottom, ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final under = ios ? math.max(12.0, inset - 12) : inset + 8;
+    return SizedBox(
+        height: _rise + height + under,
+        child: Stack(clipBehavior: Clip.none, children: [
+          // the page fades out under the capsule
+          Positioned.fill(
+              top: -18,
+              child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .55, 1], colors: [C.bg.withValues(alpha: 0), C.bg.withValues(alpha: .62), C.bg.withValues(alpha: .95)]))))),
+          Positioned(
+              left: 14,
+              right: 14,
+              bottom: under,
               height: height,
-              child: Row(children: [
-                for (final (i, it) in items.indexed)
-                  Expanded(child: Semantics(button: true, selected: i == index, label: it.label, onTap: () => onTap(i), excludeSemantics: true, child: _BarTab(it, on: i == index, onTap: () => onTap(i))))
-              ]))));
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      color: C.light ? const Color(0xFFF7F8F9) : const Color(0xFF17181B),
+                      borderRadius: BorderRadius.circular(height / 2),
+                      border: Border.all(color: C.light ? Colors.white : const Color(0x14FFFFFF)),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: C.light ? .16 : .5), blurRadius: 24, offset: const Offset(0, 8))]))),
+          Positioned(
+              left: 20,
+              right: 20,
+              bottom: under,
+              height: height + _rise,
+              child: LayoutBuilder(builder: (context, box) {
+                final w = box.maxWidth / items.length;
+                return Stack(clipBehavior: Clip.none, children: [
+                  AnimatedPositionedDirectional(
+                      duration: const Duration(milliseconds: 380),
+                      curve: const Cubic(.3, 1.35, .5, 1),
+                      start: w * index + (w - 46) / 2,
+                      bottom: (height - 46) / 2,
+                      child: IgnorePointer(child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: C.text.withValues(alpha: C.light ? .07 : .09))))),
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (final (i, it) in items.indexed)
+                      Expanded(
+                          child: i == 2
+                              ? SizedBox(height: height + _rise, child: MarkButton(label: it.label, onTap: () => onTap(i), onHold: onHold))
+                              : SizedBox(height: height, child: Semantics(button: true, selected: i == index, label: it.label, onTap: () => onTap(i), excludeSemantics: true, child: _BarTab(it, on: i == index, onTap: () => onTap(i)))))
+                  ]),
+                ]);
+              })),
+        ]));
+  }
+}
+
+/// The mark drawn around [o] with radius [m]; [dx] moves its two arrows (they wind back).
+void paintMark(Canvas c, Offset o, double m, [double dx = 0]) {
+  final body = Path()
+    ..moveTo(o.dx + m, o.dy)
+    ..lineTo(o.dx + m, o.dy + m)
+    ..lineTo(o.dx, o.dy + m)
+    ..arcToPoint(Offset(o.dx + m, o.dy), radius: Radius.circular(m), largeArc: true)
+    ..close();
+  c.drawPath(body, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFDD7A), C.sun, Color(0xFFF0B224)]).createShader(Rect.fromCircle(center: o, radius: m)));
+  final u = m / 104;
+  for (final x in const [-52.0, -2.0]) {
+    final p = Path()
+      ..moveTo(o.dx + x * u + dx, o.dy)
+      ..lineTo(o.dx + (x + 50) * u + dx, o.dy - 33 * u)
+      ..lineTo(o.dx + (x + 50) * u + dx, o.dy + 33 * u)
+      ..close();
+    c.drawPath(p, Paint()..color = C.onA);
+  }
+}
+
+/// The mark in the middle of the bar.
+class MarkButton extends StatefulWidget {
+  const MarkButton({super.key, required this.label, required this.onTap, required this.onHold});
+  final String label;
+  final VoidCallback onTap;
+  final Future<void> Function() onHold;
+  @override
+  State<MarkButton> createState() => _MarkButtonState();
+}
+
+class _MarkButtonState extends State<MarkButton> with TickerProviderStateMixin {
+  late final _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 500), reverseDuration: const Duration(milliseconds: 180));
+  late final _wind = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    _wind.dispose();
+    super.dispose();
+  }
+
+  Future<void> _held() async {
+    if (_busy) return;
+    _busy = true;
+    if (!app.calm) unawaited(_wind.repeat());
+    try {
+      await widget.onHold();
+    } finally {
+      _busy = false;
+      if (mounted) {
+        _wind.stop();
+        unawaited(_wind.animateTo(1, duration: const Duration(milliseconds: 260)).then((_) {
+          if (mounted && !_busy) _wind.value = 0;
+        }));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      label: widget.label,
+      onLongPressHint: L('حفظ آخر دقيقة على الكمبيوتر', 'Save the last minute on your PC'),
+      child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _busy ? null : _ring.forward(from: 0),
+          onTapUp: (_) => _ring.reverse(),
+          onTapCancel: () => _ring.reverse(),
+          onTap: widget.onTap,
+          onLongPress: _held,
+          child: Center(
+              child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                      animation: Listenable.merge([_ring, _wind]),
+                      builder: (_, _) => Transform.scale(
+                          scale: 1 - .07 * math.min(1, _ring.value * 5),
+                          child: CustomPaint(size: const Size.square(64), painter: _MarkPaint(_ring.status == AnimationStatus.forward || _ring.isCompleted ? const Interval(.24, 1).transform(_ring.value) : 0, _wind.value, _wind.isAnimating))))))));
+}
+
+class _MarkPaint extends CustomPainter {
+  _MarkPaint(this.ring, this.wind, this.busy);
+  final double ring, wind;
+  final bool busy;
+  @override
+  void paint(Canvas c, Size s) {
+    final o = s.center(Offset.zero);
+    const m = 25.0;
+    c.drawCircle(o + const Offset(0, 5), m + 3, Paint()..color = const Color(0x40FFC93C)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+    paintMark(c, o, m, busy ? -math.sin(wind * math.pi) * 4 : 0);
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white;
+    if (ring > 0) c.drawArc(Rect.fromCircle(center: o, radius: 30), -math.pi / 2, -math.pi * 2 * ring, false, arc);
+    if (busy) c.drawArc(Rect.fromCircle(center: o, radius: 30), -math.pi / 2 - wind * math.pi * 2, math.pi * .55, false, arc..color = C.sun);
+  }
+
+  @override
+  bool shouldRepaint(_MarkPaint o) => o.ring != ring || o.wind != wind || o.busy != busy;
 }
 
 class _BarTab extends StatefulWidget {

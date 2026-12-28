@@ -10,6 +10,7 @@ import 'app_state.dart';
 import 'edit.dart';
 import 'live.dart';
 import 'models.dart' show jList;
+import 'plays.dart';
 
 enum From { pc, cloud, phone }
 
@@ -32,6 +33,9 @@ class Mine extends ChangeNotifier {
   List<J> pcs = [];
   String pc = '';
   List<MyClip> pcClips = [], cloudClips = [], phoneClips = [];
+
+  /// When which game was played on the chosen PC (Qumrh 1.5.1 there, or newer).
+  List<PlayNote> plays = [];
   J cloud = {};
   Object? error;
   int _rev = 0, _watch = 0;
@@ -112,6 +116,7 @@ class Mine extends ChangeNotifier {
 
   void _reset() {
     known = linked = false;
+    plays = [];
     pcs = [];
     pc = '';
     pcClips = [];
@@ -149,6 +154,7 @@ class Mine extends ChangeNotifier {
     pcs = jList(r['pcs']);
     if (!linked) {
       pcClips = [];
+      plays = [];
       pc = '';
       _rev = 0;
       _last = r;
@@ -159,6 +165,7 @@ class Mine extends ChangeNotifier {
     _k = '${r['k'] ?? ''}';
     if (r['clips'] is List) {
       _rev = ((current?['rev'] as num?) ?? 0).toInt();
+      plays = [for (final x in jList(r['ses'])) PlayNote('${x['g'] ?? ''}', ((x['a'] as num?) ?? 0).toInt(), ((x['b'] as num?) ?? 0).toInt(), ((x['s'] as num?) ?? 0).toInt())];
       pcClips = [
         for (final x in jList(r['clips']))
           MyClip(From.pc, '${x['k']}',
@@ -211,6 +218,7 @@ class Mine extends ChangeNotifier {
     unawaited(app.prefs.setString('pc', id));
     _rev = 0;
     pcClips = [];
+    plays = [];
     notifyListeners();
     await load(cloudToo: false);
   }

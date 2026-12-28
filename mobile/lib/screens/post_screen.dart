@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import '../core/glow.dart';
 import '../core/models.dart';
 import '../core/share.dart';
 import '../ui/kit.dart';
@@ -344,6 +345,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
                 })
             : Pic(p.thumb, cacheW: fullW(context), fit: BoxFit.contain, fallback: const SizedBox.shrink()));
     final words = RepaintBoundary(child: _words(p, bottom));
+    // around a clip that does not fill the screen: its own colours, soft
+    final back = cover ? const ColoredBox(color: Colors.black) : RepaintBoundary(child: Stack(fit: StackFit.expand, children: [const ColoredBox(color: Color(0xFF0B0B0D)), GlowBack(url: p.thumb), const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .3, .62, 1], colors: [Color(0x66000000), Color(0x1F000000), Color(0x40000000), Color(0x99000000)])))]));
     // With the comments open the clip moves up and stays whole above them; they take the rest of the screen.
     // The clip itself is only moved and scaled (never laid out again), so the video keeps running smoothly under it.
     return LayoutBuilder(builder: (context, box) {
@@ -351,16 +354,17 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
       final real = cover ? h : (box.maxWidth / p.ratio).clamp(0.0, h); // how tall the picture is on the full screen
       final most = h * (.46 - .18 * keys), small = real.clamp(h * .2, most > h * .2 ? most : h * .2), k = (small / real).clamp(0.0, 1.0);
       _range = h - pad.top - small;
+      final lift = p.ratio > 1 ? -h * .085 : 0.0; // a wide clip stands a little higher: its words are under it, not on it
       return AnimatedBuilder(
           animation: _up,
           builder: (context, _) {
             final t = _up.value.clamp(0.0, 1.0), top = pad.top + small;
             return Stack(children: [
-              const Positioned.fill(child: ColoredBox(color: Colors.black)),
+              Positioned.fill(child: t > 0 ? Opacity(opacity: 1 - t * .6, child: back) : back),
               Positioned.fill(
                   child: Transform(
                       alignment: Alignment.center,
-                      transform: Matrix4.translationValues(0, (pad.top + small / 2 - h / 2) * t, 0)..scaleByDouble(1 + (k - 1) * t, 1 + (k - 1) * t, 1, 1),
+                      transform: Matrix4.translationValues(0, lift + (pad.top + small / 2 - h / 2 - lift) * t, 0)..scaleByDouble(1 + (k - 1) * t, 1 + (k - 1) * t, 1, 1),
                       child: screen)),
               if (t > 0) // the finger on the clip pulls the comments down too
                 Positioned(top: 0, left: 0, right: 0, height: top, child: GestureDetector(behavior: HitTestBehavior.translucent, onVerticalDragUpdate: (d) => _drag(d.delta.dy), onVerticalDragEnd: (d) => _drop(d.primaryVelocity ?? 0))),
@@ -380,95 +384,108 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver, Single
   Widget _words(Post p, double bottom) => ListenableBuilder(
         listenable: p,
         builder: (context, _) => Stack(fit: StackFit.expand, children: [
-              const Positioned(left: 0, right: 0, bottom: 0, height: 460, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Colors.transparent, Color(0x59000000), Color(0xD9000000)]))))),
-              // the buttons (out of the way while the place in the clip is picked)
-              PositionedDirectional(
-                  end: 8,
-                  bottom: bottom + SeekBar.height - 6,
-                  child: _aside(Column(children: [
-                    if (!p.tall && _v != null && _v!.value.isInitialized) _side(Icons.screen_rotation_rounded, '', () => push<void>(FullscreenClip(_v!, title: p.title)), tip: L('ملء الشاشة', 'Full screen')),
-                    _side(p.liked ? Icons.favorite_rounded : Icons.favorite_rounded, nf(p.likes), () {
-                      if (!needAccount()) return;
-                      app.bump();
-                      unawaited(attempt(p.like));
-                    }, c: p.liked ? C.sun : Colors.white, tip: L('إعجاب', 'Like')),
-                    _side(Icons.mode_comment_rounded, nf(p.comments), () => widget.talk.value = true, tip: L('التعليقات', 'Comments')),
-                    Tap(
-                        onTap: () => reactPick(p),
-                        child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                            child: Column(children: [
-                              if (p.rx.isEmpty) Icon(Icons.add_reaction_rounded, size: 29, color: Colors.white, semanticLabel: L('تفاعل', 'React')) else Text(reactEmoji[(p.rx.entries.toList()..sort((a, b) => b.value - a.value)).first.key] ?? '🔥', style: const TextStyle(fontSize: 25, height: 1.2)),
-                              if (p.rx.isNotEmpty) Text(nf(p.rx.values.fold(0, (a, b) => a + b)), style: ts(12, w: 600, c: p.myRx.isEmpty ? Colors.white : C.sun)),
-                            ]))),
-                    _side(Icons.bookmark_rounded, '', () {
-                      if (!needAccount()) return;
-                      app.tick();
-                      unawaited(attempt(p.save));
-                    }, c: p.saved ? C.sun : Colors.white, tip: L('حفظ', 'Save')),
-                    _side(Icons.ios_share_rounded, '', () => shareSheet(p), tip: L('مشاركة', 'Share')),
-                    _side(Icons.more_horiz_rounded, '', () => postMenu(p, onGone: widget.onGone), tip: L('المزيد', 'More')),
-                  ]))),
-              // who and what
-              PositionedDirectional(
-                  start: 14,
-                  end: 74,
-                  bottom: bottom + SeekBar.height - 6,
+              if (p.ratio < 1) const Positioned(left: 0, right: 0, bottom: 0, height: 460, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Colors.transparent, Color(0x59000000), Color(0xD9000000)]))))),
+              // who and what, then everything to do with it in one row near the thumb (out of the way while the place in the clip is picked)
+              Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: bottom + SeekBar.height - 4,
                   child: _aside(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Avatar(p.user, size: 40, onTap: () => _go(ProfileScreen(handle: p.user.handle))),
-                      const SizedBox(width: 10),
-                      Flexible(
+                      Avatar(p.user, size: 44, onTap: () => _go(ProfileScreen(handle: p.user.handle))),
+                      const SizedBox(width: 11),
+                      Expanded(
                           child: Tap(
                               onTap: () => _go(ProfileScreen(handle: p.user.handle)),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(p.user, size: 15, weight: 700, color: Colors.white), Text('${iso('@${p.user.handle}')} · ${iso(ago(p.created))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: Colors.white70))]))),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(p.user, size: 16, weight: 700, color: Colors.white), Text('${iso('@${p.user.handle}')} · ${iso(ago(p.created))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, c: Colors.white70))]))),
+                      if (!_followed && p.user.id != app.me?.id) ...[const SizedBox(width: 10), _follow(p.user)],
                     ]),
                     if (p.replyId.isNotEmpty)
                       Padding(
-                          padding: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.only(top: 9),
                           child: Tap(onTap: () => _go(PostScreen(id: p.replyId)), child: Row(children: [const Icon(Icons.reply_rounded, size: 16, color: Colors.white70), const SizedBox(width: 5), Text(L('ردًّا على @${p.replyHandle}', 'Reply to @${p.replyHandle}'), style: ts(12.5, w: 600, c: Colors.white70))]))),
-                    if (p.title.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 9), child: GestureDetector(onTap: () => setState(() => _open = !_open), child: Rich(p.title, maxLines: _open ? null : 2, style: ts(14.5, w: 500, c: Colors.white, h: 1.5)))),
-                    const SizedBox(height: 9),
+                    if (p.title.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 11), child: GestureDetector(onTap: () => setState(() => _open = !_open), child: Rich(p.title, maxLines: _open ? null : 2, style: ts(16.5, w: 600, c: Colors.white, h: 1.45)))),
+                    const SizedBox(height: 11),
                     Row(children: [
-                      if (p.game.isNotEmpty) Flexible(child: GameChip(p.game, dark: true)),
-                      if (p.game.isNotEmpty) const SizedBox(width: 8),
-                      const Icon(Icons.visibility_rounded, size: 15, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Text(nf(p.views), style: ts(12.5, w: 600, c: Colors.white70)),
-                      if (p.replies > 0) ...[
-                        const SizedBox(width: 10),
-                        Tap(
-                            onTap: () => _go(RepliesScreen(p)), child: Row(children: [const Icon(Icons.movie_filter_rounded, size: 15, color: Colors.white70), const SizedBox(width: 4), Text(L(arN(p.replies, 'رد بمقطع', 'ردّان بمقطع', 'ردود بمقاطع', 'ردًّا بمقطع'), p.replies == 1 ? '1 clip reply' : '${p.replies} clip replies'), style: ts(12.5, w: 600, c: Colors.white70))]))
-                      ],
+                      if (p.game.isNotEmpty) ...[Flexible(child: _pill(Icons.sports_esports_rounded, iso(p.game), () => _go(GameScreen(name: p.game)))), const SizedBox(width: 8)],
+                      _pill(Icons.visibility_rounded, nf(p.views), null),
+                      if (p.replies > 0) ...[const SizedBox(width: 8), _pill(Icons.movie_filter_rounded, L(arN(p.replies, 'رد', 'ردّان', 'ردود', 'ردًّا'), p.replies == 1 ? '1 reply' : '${p.replies} replies'), () => _go(RepliesScreen(p)))],
                     ]),
+                    const SizedBox(height: 14),
+                    Container(
+                        height: 66,
+                        decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(24)),
+                        child: Row(children: [
+                          _side(Icons.favorite_rounded, nf(p.likes), () {
+                            if (!needAccount()) return;
+                            app.bump();
+                            unawaited(attempt(p.like));
+                          }, c: p.liked ? C.sun : Colors.white, tip: L('إعجاب', 'Like')),
+                          _side(Icons.mode_comment_rounded, nf(p.comments), () => widget.talk.value = true, tip: L('التعليقات', 'Comments')),
+                          _side(Icons.add_reaction_rounded, p.rx.isEmpty ? L('تفاعل', 'React') : nf(p.rx.values.fold(0, (a, b) => a + b)), () => reactPick(p),
+                              c: p.myRx.isEmpty ? Colors.white : C.sun,
+                              tip: L('تفاعل', 'React'),
+                              face: p.rx.isEmpty ? null : reactEmoji[(p.rx.entries.toList()..sort((a, b) => b.value - a.value)).first.key] ?? '🔥'),
+                          _side(Icons.bookmark_rounded, p.saved ? L('محفوظ', 'Saved') : L('حفظ', 'Save'), () {
+                            if (!needAccount()) return;
+                            app.tick();
+                            unawaited(attempt(p.save));
+                          }, c: p.saved ? C.sun : Colors.white, tip: L('حفظ', 'Save')),
+                          _side(Icons.ios_share_rounded, L('إرسال', 'Send'), () => shareSheet(p), tip: L('مشاركة', 'Share')),
+                        ])),
                   ]))),
               if (_v != null) Positioned(left: 0, right: 0, bottom: bottom - 10, child: SeekBar(_v!, key: ObjectKey(_v), onDrag: (d) => setState(() => _seek = d))),
               PositionedDirectional(
                   top: 0,
-                  end: 6,
+                  end: 4,
                   child: SafeArea(
-                      child: IconButton(
-                          tooltip: L('الصوت', 'Sound'),
-                          icon: Icon(_viewerMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white),
-                          onPressed: () {
-                            setState(() => _viewerMuted = !_viewerMuted);
-                            unawaited(_v?.setVolume(_viewerMuted ? 0 : 1));
-                          }))),
+                      child: _aside(Row(children: [
+                    if (!p.tall && _v != null && _v!.value.isInitialized) RoundBtn(Icons.screen_rotation_rounded, size: 46, color: Colors.white, tip: L('ملء الشاشة', 'Full screen'), onTap: () => push<void>(FullscreenClip(_v!, title: p.title))),
+                    RoundBtn(_viewerMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded, size: 46, color: Colors.white, tip: L('الصوت', 'Sound'), onTap: () {
+                      setState(() => _viewerMuted = !_viewerMuted);
+                      unawaited(_v?.setVolume(_viewerMuted ? 0 : 1));
+                    }),
+                    RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: () => postMenu(p, onGone: widget.onGone)),
+                  ])))),
             ]));
+
+  /// Followed before this clip was opened: no button. Followed from here: the button stays and says so.
+  late final bool _followed = widget.p.user.followed;
+
+  Widget _follow(User u) => Tap(
+      scale: .9,
+      onTap: () => followToggle(u, () {
+            if (mounted) setState(() {});
+          }),
+      child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
+          decoration: BoxDecoration(color: u.followed || u.requested ? Colors.white24 : Colors.white, borderRadius: BorderRadius.circular(22)),
+          child: Text(u.followed ? L('تتابعه', 'Following') : u.requested ? L('تم الطلب', 'Requested') : L('متابعة', 'Follow'), style: ts(13, w: 700, c: u.followed || u.requested ? Colors.white : Colors.black, h: 1.25))));
+
+  Widget _pill(IconData i, String t, VoidCallback? f) {
+    final w = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 15, color: Colors.white), const SizedBox(width: 6), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600, c: Colors.white, h: 1.25)))]));
+    return f == null ? w : Tap(onTap: f, child: w);
+  }
 
   Widget _aside(Widget w) => IgnorePointer(ignoring: _seek, child: AnimatedOpacity(opacity: _seek ? .08 : 1, duration: const Duration(milliseconds: 140), child: w));
 
-  Widget _side(IconData i, String t, VoidCallback f, {Color c = Colors.white, required String tip}) => Semantics(
-      button: true,
-      label: '$tip $t',
-      child: Tap(
-          scale: .8,
+  Widget _side(IconData i, String t, VoidCallback f, {Color c = Colors.white, required String tip, String? face}) => Expanded(
+      child: Semantics(
+          button: true,
+          label: '$tip $t',
+          excludeSemantics: true,
           onTap: f,
-          child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-              child: Column(children: [
-                Pop(on: c != Colors.white, child: Icon(i, size: 30, color: c)),
-                if (t.isNotEmpty) Text(t, style: ts(12, w: 600, c: Colors.white)),
+          child: Tap(
+              scale: .82,
+              onTap: f,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(height: 28, child: Center(child: face != null ? Text(face, style: const TextStyle(fontSize: 22, height: 1.1)) : Pop(on: c != Colors.white, child: Icon(i, size: 26, color: c)))),
+                const SizedBox(height: 3),
+                Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, w: 600, c: c == Colors.white ? Colors.white : C.sun, h: 1.2)),
               ]))));
 }
 

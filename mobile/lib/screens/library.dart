@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -14,6 +15,7 @@ import '../core/live.dart';
 import '../core/drafts.dart';
 import '../core/mine.dart';
 import '../core/models.dart';
+import '../core/plays.dart';
 import '../core/share.dart';
 import '../core/upload.dart';
 import '../ui/kit.dart';
@@ -106,6 +108,11 @@ class _MyClipsState extends State<MyClips> {
     _made = key;
     _cols = cols;
     final l = _list(), rows = <Object>[];
+    // everything from the PC stands as it was played: one card for each time a game was open
+    if (widget.many && _q.isEmpty && (_f == 'all' || _f == 'fav' || _f.startsWith('g:'))) {
+      _rows = playsOf(l, mine.plays);
+      return;
+    }
     var last = '';
     List<MyClip>? line;
     for (final c in l) {
@@ -198,6 +205,7 @@ class _MyClipsState extends State<MyClips> {
                             itemCount: _rows.length,
                             itemBuilder: (_, i) {
                               final r = _rows[i];
+                              if (r is Play) return _PlayCard(r, key: ValueKey('${r.from}${r.game}'), pick: pick, onPick: widget.onPick);
                               if (r is String) return Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text(r, style: ts(14, w: 700, c: C.text2)));
                               final l = r as List<MyClip>;
                               return Padding(
@@ -226,7 +234,7 @@ class _MyClipsState extends State<MyClips> {
       });
 
   Widget _pickHead(Set<String> p) {
-    final shown = {for (final r in _rows) if (r is List<MyClip>) for (final c in r) c.key}, all = shown.isNotEmpty && p.containsAll(shown);
+    final shown = {for (final r in _rows) for (final c in r is Play ? r.clips : r is List<MyClip> ? r : const <MyClip>[]) c.key}, all = shown.isNotEmpty && p.containsAll(shown);
     return Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(6, 8, 10, 4),
         child: SizedBox(
@@ -254,7 +262,8 @@ class _MyClipsState extends State<MyClips> {
                     opacity: f == null ? .35 : 1,
                     child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 24, color: c ?? C.text), const SizedBox(height: 4), Text(t, maxLines: 1, style: ts(12, w: 600, c: c))]))))));
     return Container(
-        decoration: BoxDecoration(color: C.card, border: Border(top: BorderSide(color: C.line))),
+        margin: EdgeInsets.fromLTRB(14, 0, 14, MediaQuery.paddingOf(context).bottom - 8 > 0 ? MediaQuery.paddingOf(context).bottom - 8 : 0),
+        decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(20)),
         child: Row(children: [
           b(Icons.download_rounded, L('حفظ في الهاتف', 'Save'), l.any((c) => c.from != From.phone || !kIsWeb) ? () => saveMany(l) : null),
           b(Icons.edit_rounded, L('تغيير الاسم', 'Rename'), one ? () => renameClip(l.first) : null),
@@ -341,6 +350,202 @@ class _MyClipsState extends State<MyClips> {
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 6, value: (mine.used / mine.quota).clamp(0, 1).toDouble(), color: C.a, backgroundColor: C.card3)),
             ])));
   }
+}
+
+/// How long a game was played, in words.
+String playedFor(int s) {
+  final m = (s / 60).round(), h = m ~/ 60, r = m % 60;
+  String mins(int n) => L(arN(n, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'), '$n min');
+  if (h == 0) return mins(math.max(1, m));
+  final hs = L(arN(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'), h == 1 ? '1 hour' : '$h hours');
+  return r < 5 ? hs : L('$hs و${mins(r)}', '$hs ${mins(r)}');
+}
+
+Widget clipPic(MyClip c, {int w = 480}) {
+  final none = ColoredBox(color: C.card2, child: Center(child: Icon(Icons.movie_rounded, color: C.mute)));
+  return c.from == From.phone && !kIsWeb ? Image.file(File(c.pic), fit: BoxFit.cover, cacheWidth: w, errorBuilder: (_, _, _) => none) : Pic(c.pic, cacheW: w, fallback: none);
+}
+
+/// One time a game was played: a wide picture with its name and how long, and its clips under it.
+class _PlayCard extends StatelessWidget {
+  const _PlayCard(this.p, {super.key, required this.pick, required this.onPick});
+  final Play p;
+  final Set<String>? pick;
+  final void Function(MyClip) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = p.clips, one = l.length == 1, first = l.first, all = pick != null && l.every((c) => pick!.contains(c.key));
+    final playing = mine.online && p.game.isNotEmpty && live.pcs[mine.pc]?['game'] == p.game && identical(p.clips.first, mine.pcClips.firstOrNull);
+    final name = p.game.isNotEmpty
+        ? iso(p.game)
+        : one && first.title.isNotEmpty
+            ? iso(tidy(first.title))
+        : first.from == From.cloud
+            ? L('من السحابة', 'From the cloud')
+            : first.from == From.phone
+                ? L('من الهاتف', 'Made on this phone')
+                : L('سطح المكتب', 'Desktop');
+    final when = '${dayWord(first.at)} · ${iso(hm(first.at))}';
+    void open() {
+      if (pick != null) {
+        app.tick();
+        for (final c in l) {
+          if (pick!.contains(c.key) == all) mine.pickClip(c);
+        }
+      } else {
+        one ? onPick(first) : unawaited(push<void>(PlayScreen(p, title: name, sub: _sub(when, playing), onPick: onPick)));
+      }
+    }
+
+    void hold(MyClip c) {
+      app.bump();
+      pick != null ? mine.pickClip(c) : mine.pickMode(true, c);
+    }
+
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Tap(
+              scale: .975,
+              label: '$name، ${clipsN(l.length)}',
+              onTap: open,
+              onLongPress: () => hold(first),
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: SizedBox(
+                      height: one ? 168 : 146,
+                      width: double.infinity,
+                      child: Stack(fit: StackFit.expand, children: [
+                        clipPic(first, w: 900),
+                        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.2, 1], colors: [Color(0x14000000), Color(0xD1000000)]))),
+                        PositionedDirectional(
+                            start: 16,
+                            end: 16,
+                            bottom: 13,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(21, w: 800, c: Colors.white, h: 1.3)),
+                              const SizedBox(height: 1),
+                              Text(one && p.game.isNotEmpty && first.title.isNotEmpty ? '${iso(tidy(first.title))} · $when' : _sub(when, playing), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 500, c: Colors.white.withValues(alpha: .85))),
+                            ])),
+                        PositionedDirectional(
+                            top: 12,
+                            end: 12,
+                            child: pick != null
+                                ? _check(all)
+                                : Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                    decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(16)),
+                                    child: Text(one ? clock(first.dur) : clipsN(l.length), style: ts(12.5, w: 700, c: Colors.white, h: 1.2)))),
+                        if (one) PositionedDirectional(top: 12, start: 12, child: _marks(first)),
+                      ])))),
+          if (!one)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                    height: 80,
+                    child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: l.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) => _Mini(l[i], picked: pick?.contains(l[i].key), onTap: () => pick != null ? mine.pickClip(l[i]) : onPick(l[i]), onHold: () => hold(l[i]))))),
+        ]));
+  }
+
+  String _sub(String when, bool playing) => playing
+      ? L('تلعبها الآن', 'You are playing it now')
+      : p.known && p.secs >= 60
+          ? L('$when · لعبت ${playedFor(p.secs)}', '$when · played ${playedFor(p.secs)}')
+          : when;
+}
+
+Widget _check(bool on) => Container(
+    width: 26,
+    height: 26,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: on ? C.a : const Color(0x99000000), border: Border.all(color: on ? C.a : Colors.white, width: 2)),
+    child: on ? const Icon(Icons.check_rounded, size: 18, color: C.onA) : null);
+
+Widget _marks(MyClip c) => Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final (on, i, t) in [(c.cloud.isNotEmpty, Icons.cloud_rounded, L('في السحابة', 'In the cloud')), (c.fav, Icons.star_rounded, L('مفضل', 'Favourite'))])
+        if (on) Container(margin: const EdgeInsetsDirectional.only(end: 4), padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(8)), child: Icon(i, size: 13, color: i == Icons.star_rounded ? C.sun : Colors.white, semanticLabel: t))
+    ]);
+
+/// A clip in the row under its game.
+class _Mini extends StatelessWidget {
+  const _Mini(this.c, {required this.onTap, required this.onHold, this.picked});
+  final MyClip c;
+  final VoidCallback onTap, onHold;
+  final bool? picked;
+  @override
+  Widget build(BuildContext context) => Tap(
+      label: c.name.isEmpty ? L('مقطع', 'Clip') : c.name,
+      onTap: onTap,
+      onLongPress: onHold,
+      child: SizedBox(
+          width: 134,
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Stack(fit: StackFit.expand, children: [
+                clipPic(c, w: 380),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xB3000000)]))),
+                PositionedDirectional(top: 6, start: 6, child: _marks(c)),
+                PositionedDirectional(
+                    bottom: 6,
+                    start: 9,
+                    end: 8,
+                    child: Row(children: [
+                      Expanded(child: Text(c.title.isEmpty ? hm(c.at) : iso(tidy(c.title)), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, w: 600, c: Colors.white, h: 1.25))),
+                      if (c.dur > 0) ...[const SizedBox(width: 6), Text(clock(c.dur), style: ts(11, w: 700, c: Colors.white, h: 1.25))],
+                    ])),
+                if (picked != null) ...[
+                  if (picked!) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: C.a, width: 3)))),
+                  PositionedDirectional(top: 6, end: 6, child: _check(picked!)),
+                ],
+              ]))));
+}
+
+/// All the clips of one time a game was played.
+class PlayScreen extends StatelessWidget {
+  const PlayScreen(this.p, {super.key, required this.title, required this.sub, required this.onPick});
+  final Play p;
+  final String title, sub;
+  final void Function(MyClip) onPick;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: mine,
+      builder: (context, _) {
+        final cols = (MediaQuery.sizeOf(context).width / 260).ceil().clamp(2, 5), tall = (MediaQuery.sizeOf(context).width - 24 - 10 * (cols - 1)) / cols * 9.4 / 16 + 50;
+        final have = {for (final c in mine.all) c.key: c}, l = [for (final c in p.clips) ?have[c.key]]; // what was deleted meanwhile is gone here too
+        return Scaffold(
+            body: CustomScrollView(slivers: [
+          SliverAppBar(
+              pinned: true,
+              expandedHeight: 230,
+              backgroundColor: C.bg,
+              foregroundColor: Colors.white,
+              systemOverlayStyle: bars(true),
+              flexibleSpace: FlexibleSpaceBar(
+                  background: Stack(fit: StackFit.expand, children: [
+                clipPic(l.firstOrNull ?? p.clips.first, w: 1080),
+                DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .35, 1], colors: [const Color(0x8C000000), const Color(0x26000000), C.light ? const Color(0xCC000000) : C.bg]))),
+                PositionedDirectional(
+                    start: 16,
+                    end: 16,
+                    bottom: 14,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(27, w: 800, c: Colors.white, h: 1.3)),
+                      Text('$sub · ${clipsN(l.length)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 500, c: Colors.white70)),
+                    ])),
+              ]))),
+          if (l.isEmpty) SliverToBoxAdapter(child: Empty(icon: Icons.movie_rounded, title: L('لا توجد مقاطع هنا الآن', 'No clips here any more'))),
+          SliverPadding(
+              padding: EdgeInsets.fromLTRB(12, 14, 12, 24 + MediaQuery.paddingOf(context).bottom),
+              sliver: SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, mainAxisExtent: tall),
+                  itemCount: l.length,
+                  itemBuilder: (_, i) => ClipTile(l[i], onTap: () => onPick(l[i])))),
+        ]));
+      });
 }
 
 /// Which PC the library shows; also where it is disconnected.

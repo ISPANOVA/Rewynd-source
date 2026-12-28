@@ -471,7 +471,7 @@ function sessionRecap(played, ses) {
   const n = ses.clips, exe = ses.exe, since = ses.since, mins = Math.round((Date.now() - since) / 60000);
   if (!exe || played < MIN_PLAY) return;
   const rec = { id: since.toString(36), game: games.label(exe, ses.path) || L('لعبة', 'A game'), exe, start: since, end: Date.now(), played: Math.round(played / 1000), clips: n, kills: ses.kills || 0 };
-  sessionKeep(rec); send('session-end', rec);
+  sessionKeep(rec); send('session-end', rec); remote.changed();
   if (!n || !Notification.isSupported() || settings.load().desktopNotes === false) return;
   const name = rec.game;
   const nt = new Notification({ title: L(`${n} ${n === 1 ? 'لقطة' : n === 2 ? 'لقطتان' : n <= 10 ? 'لقطات' : 'لقطة'} من ${name}`, `${n} clip${n === 1 ? '' : 's'} from ${name}`), body: L(`في جلسة مدتها ${mins} دقيقة — اضغط لمشاهدتها`, `From a ${mins}-minute session — click to watch them`), icon: icon(), silent: true });
@@ -1494,7 +1494,9 @@ app.whenReady().then(async () => {
   // 1.4.11 the phone app as a remote: what this PC is doing, and the few things it may ask for
   remote.init({ ctl: {
     encoder: () => recorder.ffEncoder(),
-    state: () => { const s = settings.load(), r = recorder.status(); return { on: r.running ? 1 : 0, rec: r.recording ? r.recording.since : 0, save: r.saving ? 1 : 0, buf: s.bufferSeconds || 600, len: [...new Set((s.hotkeys || []).map((h) => h.seconds).filter(Boolean))].sort((a, b) => a - b), game: play ? games.label(play.exe, play.path) : '', v: app.getVersion() }; },
+    sessions: () => sessionsLoad().map((x) => ({ g: x.game, a: x.start, b: x.end, s: x.played })),
+    pic: () => (play && recorder.running ? recorder.still() : ''), // only a game, never the desktop
+    state: () => { const s = settings.load(), r = recorder.status(); return { held: r.running ? Math.round(recorder.bufferedSeconds()) : 0, on: r.running ? 1 : 0, rec: r.recording ? r.recording.since : 0, save: r.saving ? 1 : 0, buf: s.bufferSeconds || 600, len: [...new Set((s.hotkeys || []).map((h) => h.seconds).filter(Boolean))].sort((a, b) => a - b), game: play ? games.label(play.exe, play.path) : '', v: app.getVersion() }; },
     run: async (act, sec, ago, o = {}) => {
       if (act === 'save') { if (!recorder.running && !recorder.coming) return false; const f = await saveClip(Math.max(5, Math.min(3600, sec || 60)), 'phone', null, 'all', { endAt: Date.now() - ago }); return !!(f && f.length); } // the clip ends when the phone was pressed, not when the order got here
       if (act === 'shot') { await takeShot(); return true; }

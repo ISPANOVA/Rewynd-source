@@ -29,6 +29,12 @@ class User {
   J get links => _m(j['links']);
   J get gids => _m(j['gids']);
   String get pinned => _s(j['pinned']);
+
+  /// 'cover': the top of the profile is always the cover picture; '' = the pinned clip when there is one.
+  String get hero => _s(j['hero']);
+
+  /// The games this player posts from the most: name, n, cover, thumb.
+  List<J> get games => jList(j['games']);
   bool get isMe => _b(j['isMe']);
   bool get private => _b(j['private']);
   bool get locked => _b(j['locked']);

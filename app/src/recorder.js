@@ -530,6 +530,15 @@ class Recorder extends EventEmitter {
     try { const b = fs.readFileSync(out); fs.unlinkSync(out); return b.length ? 'data:image/jpeg;base64,' + b.toString('base64') : ''; } catch { this.emit('log', 'quick menu pictures: ' + String(r.stderr || '').slice(0, 200)); return ''; }
   }
 
+  /** a very small picture of the last seconds (the phone shows it blurred, as the background of its remote) */
+  async still() {
+    const tag = this.tags && this.tags[0]; if (!this.running || !tag) return '';
+    const seg = this.segments(tag).slice(0, -1).pop(); if (!seg) return '';
+    const out = path.join(os.tmpdir(), `smrh_st_${Date.now()}.jpg`);
+    await bin.run(bin.ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-threads', '1', '-an', '-i', seg.p, '-frames:v', '1', '-vf', 'scale=72:-2:flags=fast_bilinear', '-pix_fmt', 'yuvj420p', '-q:v', '7', out], { timeout: 8000 });
+    try { const b = fs.readFileSync(out); fs.unlinkSync(out); return b.length < 2500 ? b.toString('base64') : ''; } catch { return ''; }
+  }
+
   async saveClip(seconds, source = 'hotkey', monitor = 'all', opts = {}) {
     if (!this.running) throw new Error('buffer not running');
     const drop = Math.ceil(Math.max(0, Number(opts.skipEnd) || 0) / SEG); // pieces recorded after the moment that matters (a game that closed 20 s ago)

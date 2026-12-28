@@ -65,13 +65,20 @@ let told = '';
 /** How this PC is (replay on, recording, the game), said when it changes. */
 function tell(force) {
   if (!live.isUp() || !st.on || !ctl) return; let s = ''; try { s = JSON.stringify(mayCtl() ? ctl.state() : { v: app.getVersion() }); } catch { return; }
-  if (force || s !== told) { told = s; live.say({ t: 'st', st: JSON.parse(s) }); }
+  const o = JSON.parse(s), same = JSON.stringify({ ...o, held: 0 }); // the seconds held change all the time: they go along, they are no news
+  if (force || same !== told) { told = same; live.say({ t: 'st', st: o }); }
+}
+/** 1.5.1 the background of the phone's remote: one very small picture of the game being played, only while that page is open and asks. */
+let picAt = 0;
+async function pic() {
+  if (!mayCtl() || !ctl || !ctl.pic || Date.now() - picAt < 8000) return; picAt = Date.now();
+  try { const d = await ctl.pic(); if (d && live.isUp()) live.say({ t: 'pic', d }); } catch {}
 }
 let tellT = null; const tellSoon = () => { clearTimeout(tellT); tellT = setTimeout(() => tell(), 60); };
 function line(isUp) { told = ''; pace(); if (isUp) pro.ping().catch(() => {}).then(() => tell(true)); }
 /** Something was said on the line. Answers true when it was for the phone link. */
 function said(m) {
-  if (m.t === 'cmd') order({ ...m, live: !m.db }); else if (m.t === 'ask' && Array.isArray(m.asks)) work(m.asks); else if (m.t === 'want') play(m, Number(m.n) || 0).catch(() => {}); else if (m.t === 'state') tell(true); else return false;
+  if (m.t === 'cmd') order({ ...m, live: !m.db }); else if (m.t === 'ask' && Array.isArray(m.asks)) work(m.asks); else if (m.t === 'want') play(m, Number(m.n) || 0).catch(() => {}); else if (m.t === 'state') { tell(true); if (m.pic) pic(); } else return false;
   return true;
 }
 
@@ -108,7 +115,7 @@ async function sync() {
       return o;
     });
     const send = async () => {
-      const list = rows(), body = Buffer.from(JSON.stringify({ name: os.hostname(), v: app.getVersion(), clips: list })), hash = crypto.createHash('sha1').update(body).digest('hex');
+      const list = rows(), body = Buffer.from(JSON.stringify({ name: os.hostname(), v: app.getVersion(), clips: list, ses: ctl && ctl.sessions ? ctl.sessions() : [] })), hash = crypto.createHash('sha1').update(body).digest('hex');
       if (hash === m.hash) return;
       const have = new Set(list.map((x) => x.k)), gone = Object.keys(m.thumbs).filter((k) => !have.has(k));
       const full = gone.length ? Buffer.from(JSON.stringify({ name: os.hostname(), v: app.getVersion(), clips: list, gone: gone.slice(0, 500) })) : body;
