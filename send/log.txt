@@ -21,6 +21,7 @@ Downloading packages...
   code_assets 1.2.1 (2.2.0 available)
   cross_file 0.3.5+5 (0.4.1 available)
   cupertino_icons 1.0.9 (2.0.0 available)
+  dio 5.11.1 (5.12.0 available)
   hooks 2.0.2 (2.2.0 available)
   material_color_utilities 0.13.0 (0.13.1 available)
   meta 1.18.3 (1.19.0 available)
@@ -32,7 +33,7 @@ Downloading packages...
   vector_math 2.4.0 (2.4.4 available)
   xml 7.0.1 (7.4.0 available)
 Got dependencies!
-13 packages have newer versions incompatible with dependency constraints.
+14 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 Running Gradle task 'assembleDebug'...                          
 Loading package information...                                                  
@@ -47,19 +48,20 @@ Preparing "Install CMake 3.22.1 v.3.22.1".
 Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
 "Install CMake 3.22.1 v.3.22.1" complete.
 "Install CMake 3.22.1 v.3.22.1" finished.
-Running Gradle task 'assembleDebug'...                            313.9s
+Running Gradle task 'assembleDebug'...                            411.7s
 ✓ Built build/app/outputs/flutter-apk/app-debug.apk
-Filesystem            Size  Used Avail Use% Mounted on
-/dev/mapper/cow-root  145G   49G   97G  34% /
-/dev/mapper/cow-root  145G   49G   97G  34% /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   52G   93G  36% /
+/dev/root       145G   52G   93G  36% /
                total        used        free      shared  buff/cache   available
-Mem:              15           7           0           0           7           8
+Mem:              15           7           0           0           8           8
 Swap:              2           0           2
 Resolving dependencies...
 Downloading packages...
   code_assets 1.2.1 (2.2.0 available)
   cross_file 0.3.5+5 (0.4.1 available)
   cupertino_icons 1.0.9 (2.0.0 available)
+  dio 5.11.1 (5.12.0 available)
   hooks 2.0.2 (2.2.0 available)
   material_color_utilities 0.13.0 (0.13.1 available)
   meta 1.18.3 (1.19.0 available)
@@ -71,17 +73,17 @@ Downloading packages...
   vector_math 2.4.0 (2.4.4 available)
   xml 7.0.1 (7.4.0 available)
 Got dependencies!
-13 packages have newer versions incompatible with dependency constraints.
+14 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 Running Gradle task 'assembleRelease'...                        
 Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 25992 bytes (98.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 Caught exception: Already watching path: /home/runner/work/Rewynd-source/Rewynd-source/mobile/android
-Running Gradle task 'assembleRelease'...                          201.6s
-✓ Built build/app/outputs/flutter-apk/app-release.apk (28.4MB)
--rw-r--r-- 1 runner runner  28445394 Dec 26 04:48 /home/runner/work/_temp/app.apk
--rw-r--r-- 1 runner runner 100815773 Dec 26 04:45 /home/runner/work/_temp/test.apk
+Running Gradle task 'assembleRelease'...                          308.2s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (28.6MB)
+-rw-r--r-- 1 runner runner  28576466 Dec 28 04:36 /home/runner/work/_temp/app.apk
+-rw-r--r-- 1 runner runner 100816145 Dec 28 04:31 /home/runner/work/_temp/test.apk
 
 Welcome to Gradle 9.3.1!
 
@@ -94,28 +96,28 @@ For more details see https://docs.gradle.org/9.3.1/release-notes.html
 
 Stopping Daemon(s)
 1 Daemon stopped
-Filesystem            Size  Used Avail Use% Mounted on
-/dev/mapper/cow-root  145G   50G   96G  35% /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   53G   92G  37% /
                total        used        free      shared  buff/cache   available
-Mem:              15           0           9           0           5          14
+Mem:              15           1           9           0           5          14
 Swap:              2           0           2
 Performing Streamed Install
 Success
 Starting: Intent { cmp=com.qumrh.app/.MainActivity }
-    NotificationRecord(0x099ffc2a: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=2 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
-    NotificationRecord(0x0abfc7b8: pkg=android user=UserHandle{-1} id=55 tag=null importance=2 key=-1|android|55|null|1000: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
+    NotificationRecord(0x01939ba8: pkg=android user=UserHandle{-1} id=2147483647 tag=ranker_group importance=2 key=-1|android|2147483647|ranker_group|1000|ranker_group: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x702 color=0x00000000 groupKey=ranker_group vis=PRIVATE))
+    NotificationRecord(0x03cee543: pkg=android user=UserHandle{-1} id=55 tag=null importance=2 key=-1|android|55|null|1000: Notification(channel=DEVELOPER shortcut=null contentView=null vibrate=null sound=null tick defaults=0x0 flags=0x802 color=0x00000000 vis=PUBLIC))
                 android.title=String (Serial console enabled)
-    NotificationRecord(0x02d24991: pkg=android user=UserHandle{-1} id=19 tag=null importance=2 key=-1|android|19|null|1000: Notification(channel=PHYSICAL_KEYBOARD shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x810 color=0x00000000 vis=PRIVATE))
+    NotificationRecord(0x0dc437c0: pkg=android user=UserHandle{-1} id=19 tag=null importance=2 key=-1|android|19|null|1000: Notification(channel=PHYSICAL_KEYBOARD shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x810 color=0x00000000 vis=PRIVATE))
                 android.title=String (Configure AT Translated Set 2 keyboard)
-    NotificationRecord(0x0f85a764: pkg=com.qumrh.app user=UserHandle{0} id=-674744301 tag=null importance=2 key=0|com.qumrh.app|-674744301|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
+    NotificationRecord(0x0470929f: pkg=com.qumrh.app user=UserHandle{0} id=447522314 tag=null importance=2 key=0|com.qumrh.app|447522314|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
                 android.title=String (Your clip is up)
-    NotificationRecord(0x0344f193: pkg=com.qumrh.app user=UserHandle{0} id=127286880 tag=null importance=2 key=0|com.qumrh.app|127286880|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
+    NotificationRecord(0x0deb964a: pkg=com.qumrh.app user=UserHandle{0} id=-404813767 tag=null importance=2 key=0|com.qumrh.app|-404813767|null|10192: Notification(channel=background_downloader shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 groupKey=silent vis=PRIVATE))
                 android.title=String (Your clip is up)
-12-26 04:50:31.105  2868  2868 I flutter : RESULT small post in 423ms
-12-26 04:50:33.990  2868  2868 I flutter : RESULT big post in 1027ms
-12-26 04:51:06.102  2868  2868 I flutter : RESULT refused in 31602ms
-12-26 04:51:06.363  2868  2868 I flutter : RESULT again in 201ms
-12-26 04:51:08.690  2868  2868 I flutter : 00:42 +6: All tests passed!
+12-28 04:38:18.297  3525  3525 I flutter : RESULT small post in 669ms
+12-28 04:38:20.812  3525  3525 I flutter : RESULT big post in 612ms
+12-28 04:38:53.301  3525  3525 I flutter : RESULT refused in 31956ms
+12-28 04:38:53.983  3525  3525 I flutter : RESULT again in 403ms
+12-28 04:38:56.708  3525  3525 I flutter : 00:46 +6: All tests passed!
 Success
 ---- the finished app
 Performing Streamed Install
@@ -124,8 +126,8 @@ Starting: Intent { cmp=com.qumrh.app/.MainActivity }
 Status: ok
 LaunchState: COLD
 Activity: com.qumrh.app/.MainActivity
-TotalTime: 3268
-WaitTime: 3285
+TotalTime: 4798
+WaitTime: 4813
 Complete
 Starting: Intent { act=android.intent.action.VIEW dat=https://qumrh.com/... pkg=com.qumrh.app }
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
@@ -133,12 +135,12 @@ Status: ok
 LaunchState: UNKNOWN (0)
 Activity: com.qumrh.app/.MainActivity
 TotalTime: 0
-WaitTime: 139
+WaitTime: 6
 Complete
   com.qumrh.app:
-    ID: 5861552e-bd47-439d-8cb2-c77ab3b2492d
+    ID: 920152de-a689-4c2c-8bfe-3e95d3813355
     Signatures: [43:57:5C:93:A7:2F:C3:8C:98:23:AC:E4:46:68:7E:60:73:F9:1E:BA:E5:A0:21:8A:8A:F3:8A:57:26:0D:13:2A]
     Domain verification state:
       qumrh.com: verified
-alive: 5449
-           TOTAL PSS:   100579            TOTAL RSS:   196308       TOTAL SWAP PSS:      276
+alive: 5638
+           TOTAL PSS:   102856            TOTAL RSS:   202332       TOTAL SWAP PSS:      247

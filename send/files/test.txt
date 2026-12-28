@@ -1,14 +1,14 @@
 --------- beginning of main
-12-26 04:50:23.705  2868  3426 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
-12-26 04:50:24.382  2868  3497 I flutter : The Dart VM service is listening on http://127.0.0.1:34165/kO5oYdOxOTc=/
-12-26 04:50:25.864  2868  2868 I flutter : 00:00 +0: (setUpAll)
-12-26 04:50:28.041  2868  2868 I flutter : 00:02 +1: a post goes up by itself
-12-26 04:50:31.105  2868  2868 I flutter : RESULT small post in 423ms
-12-26 04:50:31.316  2868  2868 I flutter : 00:05 +2: a big one goes in pieces
-12-26 04:50:33.990  2868  2868 I flutter : RESULT big post in 1027ms
-12-26 04:50:34.163  2868  2868 I flutter : 00:08 +3: refused, then sent again
-12-26 04:51:06.102  2868  2868 I flutter : RESULT refused in 31602ms
-12-26 04:51:06.363  2868  2868 I flutter : RESULT again in 201ms
-12-26 04:51:06.403  2868  2868 I flutter : 00:40 +4: drafts
-12-26 04:51:08.662  2868  2868 I flutter : 00:42 +5: (tearDownAll)
-12-26 04:51:08.690  2868  2868 I flutter : 00:42 +6: All tests passed!
+12-28 04:38:08.503  3525  3835 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(104)] Using the Impeller rendering backend (OpenGLES).
+12-28 04:38:08.610  3525  3849 I flutter : The Dart VM service is listening on http://127.0.0.1:32899/nP7KI9VUgpo=/
+12-28 04:38:10.590  3525  3525 I flutter : 00:00 +0: (setUpAll)
+12-28 04:38:13.399  3525  3525 I flutter : 00:02 +1: a post goes up by itself
+12-28 04:38:18.297  3525  3525 I flutter : RESULT small post in 669ms
+12-28 04:38:18.588  3525  3525 I flutter : 00:08 +2: a big one goes in pieces
+12-28 04:38:20.812  3525  3525 I flutter : RESULT big post in 612ms
+12-28 04:38:20.933  3525  3525 I flutter : 00:10 +3: refused, then sent again
+12-28 04:38:53.301  3525  3525 I flutter : RESULT refused in 31956ms
+12-28 04:38:53.983  3525  3525 I flutter : RESULT again in 403ms
+12-28 04:38:54.032  3525  3525 I flutter : 00:43 +4: drafts
+12-28 04:38:56.643  3525  3525 I flutter : 00:46 +5: (tearDownAll)
+12-28 04:38:56.708  3525  3525 I flutter : 00:46 +6: All tests passed!
