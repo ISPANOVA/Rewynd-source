@@ -267,3 +267,4 @@ html[dir=rtl] :is(input, textarea)[dir=auto]:placeholder-shown { direction: rtl;
 /* a glowing name keeps its glow: it is cut only where it is really too long */
 .pf3-who h1 .pf-nm.nfx-glow, .me-menu .mm-who b, .dm-rt b { overflow: clip; overflow-clip-margin: 26px; } .dm-who2 .bdgs { flex-direction: row; align-items: center; gap: 4px; }
 .dm-who2 :is(.cm-av, .av-fr) { flex-direction: row; align-items: center; justify-content: center; }
+.nfx-glow, :is(span, b, i, small, p, h1, h2, h3, h4):is(:has(> .nfx-glow), :has(> * > .nfx-glow)) { overflow: clip !important; overflow-clip-margin: 26px; }
