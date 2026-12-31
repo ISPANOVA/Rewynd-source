@@ -931,7 +931,8 @@ async function needsAct(env, uid) {
 // what an account that is not activated can still do: activate, leave, link a sign-in, ask for help, delete its own things, use its own PC
 const ACT_FREE = /^\/api\/s\/(me\/mail|signout|link|password|recovery|push|crash|apple|google|pro\/|pc(\/|$)|report|tickets|upkey|yt\/|tiktok\/|posts\/[A-Za-z0-9]+\/view)/;
 // is the address somebody else's? (an account that never proved it does not hold it)
-const mailTaken = (env, mail, uid) => env.DB.prepare("SELECT 1 x FROM users WHERE lower(email) = ? AND id != ? AND (mail_ok > 0 OR id IN (SELECT uid FROM identities WHERE provider IN ('google', 'discord', 'apple'))) UNION SELECT 1 x FROM identities WHERE lower(email) = ? AND uid != ? AND provider IN ('google', 'discord', 'apple') UNION SELECT 1 x FROM bans WHERE lower(email) = ?").bind(mail, uid, mail, uid, mail).first();
+// Only an account's own e-mail counts: the address behind a second linked sign-in (its Discord, say) is free for another account
+const mailTaken = (env, mail, uid) => env.DB.prepare("SELECT 1 x FROM users WHERE lower(email) = ? AND id != ? AND (mail_ok > 0 OR id IN (SELECT uid FROM identities WHERE provider IN ('google', 'discord', 'apple'))) UNION SELECT 1 x FROM identities i JOIN users u ON u.id = i.uid WHERE lower(i.email) = ? AND i.uid != ? AND i.provider IN ('google', 'discord', 'apple') AND COALESCE(u.email, '') = '' UNION SELECT 1 x FROM bans WHERE lower(email) = ?").bind(mail, uid, mail, uid, mail).first();
 async function actDone(env, uid, mail) {
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET email = '' WHERE lower(email) = ? AND id != ? AND mail_ok = 0 AND provider = 'local' AND id NOT IN (SELECT uid FROM identities WHERE provider IN ('google', 'discord', 'apple'))").bind(mail.toLowerCase(), uid),
