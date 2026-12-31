@@ -264,3 +264,6 @@ html[data-mode=light] .dm-b.them .dm-bb { background: var(--surface); } html[dat
 .dcz-sizes button:hover:not(:disabled) { background: var(--surface-3); } .dcz-sizes button.on, .lq .dcz-sizes button.on { background: var(--surface-3); color: var(--text); box-shadow: var(--rim); }
 html[dir=rtl] :is(input, textarea)[dir=auto]:placeholder-shown { direction: rtl; }
 .pal-l, .pal-list, .pal-box * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
+/* a glowing name keeps its glow: it is cut only where it is really too long */
+.pf3-who h1 .pf-nm.nfx-glow, .me-menu .mm-who b, .dm-rt b { overflow: clip; overflow-clip-margin: 26px; } .dm-who2 .bdgs { flex-direction: row; align-items: center; gap: 4px; }
+.dm-who2 :is(.cm-av, .av-fr) { flex-direction: row; align-items: center; justify-content: center; }

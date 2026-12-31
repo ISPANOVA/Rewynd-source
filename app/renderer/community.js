@@ -8,7 +8,8 @@ const ago = (ms) => {
   return u ? u[0] + u[1] : new Date(ms).toLocaleDateString(ar ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
 };
 const nfmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(n || 0));
-const initials = (n) => String(n || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+// the first letters of a name; whole characters only, and an emoji is not a letter
+const initials = (n) => { const w = String(n || '?').trim().split(/\s+/), l = w.map((x) => (x.match(/[\p{L}\p{N}]/u) || [''])[0]).filter(Boolean); return (l.length ? l.slice(0, 2).join('') : [...w[0]][0] || '?').toUpperCase(); };
 // avatar frames: opened by level or trophy, or given by the owner (the ring is drawn around the picture; it only moves on big pictures)
 const FRAMES = { ember: { lv: 5 }, gold: { tr: 10 }, neon: { lv: 10 }, rewind: { tr: 50 }, aurora: { lv: 20 }, royal: { tr: 100 }, inferno: { lv: 35 }, legend: { tr: 500 }, staff: { team: 1 }, founder: { gift: 1 }, og: { gift: 1 } };
 function avatarHtml(u, size = 40) {
