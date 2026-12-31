@@ -846,7 +846,9 @@ async function newSession(env, uid) {
   return token;
 }
 // ---------------- confirming the e-mail of a new account (a 6-digit code, sent through Resend) ----------------
-const mailOn = (env) => !!env.RESEND_API_KEY;
+// only the key's own characters: a key piped in from a Windows window can carry an invisible mark in front, and then nothing is ever sent
+const mailKey = (env) => String(env.RESEND_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
+const mailOn = (env) => !!mailKey(env);
 const MAIL_FROM = 'Qumrh <account@qumrh.com>';
 // who has to activate: 'off' nobody, 'me' only the owner's account (to try it), 'all' everyone. The owner switches it in the control panel.
 let ACTM = { at: 0, v: 'off' };
@@ -908,8 +910,8 @@ async function sendCode(env, u, reset, opt = {}) {
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), key = reset ? '' : rnd(32);
   await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent, mail, link) VALUES (?, ?, ?, 0, ?, ?, ?)').bind(u.id, await codeHash(u.id, (reset ? 'reset' : '') + code), now() + 30 * 60e3, now(), to, key ? await codeHash(u.id, 'link' + key) : '').run();
   const m = codeDesign(env, { name: u.name || u.handle, handle: u.handle, code, lang: opt.lang || 'ar', reset, link: key ? `${siteOf(env)}/verify?u=${u.id}&k=${key}&lang=${opt.lang || 'ar'}` : '' });
-  const r = await fetch(env.MAIL_API || 'https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'user-agent': 'Qumrh/1.5' }, // without a name for the sender it is refused at the door (403, 1010)
-    body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [to], reply_to: SUPPORT_FROM, subject: m.subject, html: m.html, text: m.text }) }).catch(() => null);
+  const r = await fetch(env.MAIL_API || 'https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + mailKey(env), 'content-type': 'application/json', 'user-agent': 'Qumrh/1.5' }, // without a name for the sender it is refused at the door (403, 1010)
+    body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [to], reply_to: SUPPORT_FROM, subject: m.subject, html: m.html, text: m.text }) }).catch((e) => { console.log('mail', e && e.message); return null; });
   if (!r || !r.ok) {
     console.log('mail', r ? r.status : 'no answer', r ? (await r.text().catch(() => '')).slice(0, 200) : '');
     await env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id).run(); return { error: r && r.status === 429 ? 'mail full' : 'mail' };

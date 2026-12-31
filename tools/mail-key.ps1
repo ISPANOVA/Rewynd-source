@@ -29,6 +29,9 @@ try {
 Write-Host '  OK  The key works.'
 Push-Location $cloud
 $ErrorActionPreference = 'Continue'
+# (in a UTF-8 window PowerShell puts an invisible mark in front of what it hands over: plain text without it)
+try { [Console]::InputEncoding = New-Object Text.UTF8Encoding $false } catch {}
+$OutputEncoding = New-Object Text.UTF8Encoding $false
 $ok = $false
 try {
   for ($i = 1; $i -le 5 -and -not $ok; $i++) {
