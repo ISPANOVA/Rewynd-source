@@ -17,6 +17,7 @@ import 'core/live.dart';
 import 'core/outbox.dart';
 import 'core/phone.dart';
 import 'core/push.dart';
+import 'core/shop.dart';
 import 'screens/activate.dart';
 import 'screens/auth.dart';
 import 'screens/shell.dart';
@@ -103,6 +104,7 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
     unawaited(app.prefs.setBool('askedNotify', true));
     unawaited(outbox.check());
     unawaited(useInvite());
+    unawaited(shop.look());
   }
 
   /// A newer version is out: said once for each one, never in the way.

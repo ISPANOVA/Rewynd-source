@@ -9,6 +9,7 @@ import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut,
 export { warmGames };
 import { pcApi, pcPing, pcMedia, pcSchema, pcWipe } from './pc.js';
 import { tell as line, openLine, hangUp, nudge, flushNudges } from './hub.js';
+import { playOn, playVerify, playRecheck, playHealth, playSchema } from './play.js';
 import { phoneSchema, phoneWipe, pushOn, pushNotes, pushDm, push, quietFor, appleOn, appleNote, appleKeep } from './phone.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
@@ -327,7 +328,7 @@ async function dmOut(env, uid, pair, rows) {
 }
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.5.1-a-act'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.5.3-play'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -482,6 +483,7 @@ async function schema(env) {
   await env.DB.prepare("UPDATE users SET role = 'dev' WHERE id = 'X6t3gn9eXyfw' AND (role IS NULL OR role = '')").run().catch(() => {});
   await pcSchema(env); // 1.4.10: the PC library in the phone app
   await phoneSchema(env); // phone app 1.1.0
+  await playSchema(env);
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)").bind(SCHEMA_V).run();
   ready = true;
@@ -1235,11 +1237,14 @@ async function subBind(env, rid, uid, key, base) {
   return !!(r.meta && r.meta.changes);
 }
 /** Pro from the Store is over: what a gift or a code had given before stays. */
-async function subEnd(env, uid, base) {
+async function subEnd(env, uid, base, src = 'store') {
   const t = now(), left = Number(base || 0) > t;
-  await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ? AND pro_src = 'store'").bind(left ? Number(base) : t, left ? 'gift' : 'store', left ? 'gift' : '', uid).run();
+  await env.DB.prepare("UPDATE users SET pro_until = ?, pro_src = ?, pro_plan = ?, pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ? AND pro_src = ?").bind(left ? Number(base) : t, left ? 'gift' : src, left ? 'gift' : '', uid, src).run();
   await proSync(env, uid).catch(() => {});
 }
+// what the Google Play part needs from here
+const playDeps = (env) => ({ isPro, grant: (uid, until, src, plan) => proGrant(env, uid, until, src, plan), end: (uid, base) => subEnd(env, uid, base, 'play'), sync: (uid) => proSync(env, uid).catch(() => {}) });
+export const playAgain = (env, uid) => playRecheck(env, uid, playDeps(env));
 /** Ask Microsoft again about subscriptions not looked at for 20 hours: one account's (when its app says hello) or the oldest few (every 6 hours). */
 export async function subRecheck(env, uid) {
   if (!msOn(env)) return 0;
@@ -1380,7 +1385,7 @@ async function route(req, env, url, ctx) {
   // are the Store check's keys there, and does Microsoft take them? (yes / no only, asked at most every 10 minutes)
   if (p === '/api/s/pro/health' && M === 'GET') {
     if (msOn(env) && now() - MSOK.at > 600e3) MSOK = { at: now(), ok: !!(await msToken(env, 'https://onestore.microsoft.com')) };
-    return J({ keys: msOn(env), ok: msOn(env) && MSOK.ok });
+    return J({ keys: msOn(env), ok: msOn(env) && MSOK.ok, play: await playHealth(env) });
   }
   // 1.3.9 the app asks every ~30 s whether this account's Pro changed (one indexed row), so a gift, a code or a removal shows at once
   if (p === '/api/s/pro/ping' && M === 'GET') {
@@ -1400,7 +1405,7 @@ async function route(req, env, url, ctx) {
     const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_off FROM users WHERE id = ?').bind(uid).first();
     if (!u) return need();
     if (u.pro_off) return J({ error: 'pro blocked' }, 403);
-    if (u.pro_src === 'store' && isPro(u.pro_until)) return J({ error: 'store subscription active' }, 409);
+    if (['store', 'play'].includes(u.pro_src) && isPro(u.pro_until)) return J({ error: 'store subscription active' }, 409);
     const ins = await env.DB.prepare('INSERT OR IGNORE INTO pro_redeems (code, uid, created) VALUES (?, ?, ?)').bind(code, uid, now()).run();
     if (!ins.meta || !ins.meta.changes) return J({ error: 'already used' }, 409);
     const upd = await env.DB.prepare('UPDATE pro_codes SET used = used + 1 WHERE code = ? AND active = 1 AND (uses <= 0 OR used < uses)').bind(code).run();
@@ -1408,6 +1413,13 @@ async function route(req, env, url, ctx) {
     const until = Number(c.days) < 0 ? PRO_LIFE : Math.min(PRO_LIFE, Math.max(now(), Number(u.pro_until || 0)) + Math.round(Number(c.days) * 864e5));
     await proGrant(env, uid, until, 'code', 'code');
     return J({ ok: true, until, days: Number(c.days), life: until >= PRO_LIFE });
+  }
+  // bought in the phone app (Google Play): the token is checked with Google
+  if (p === '/api/s/pro/play' && M === 'POST') {
+    if (!uid) return need();
+    if (!playOn(env)) return J({ error: 'store check not set up' }, 503);
+    const b = await req.json().catch(() => ({})), r = await playVerify(env, uid, b.token, playDeps(env));
+    return J(r.error ? { error: r.error } : r, r.status || 200);
   }
   if (p === '/api/s/pro/verify' && M === 'POST') {
     if (!uid) return need();
@@ -1567,7 +1579,7 @@ async function route(req, env, url, ctx) {
   }
   if (p === '/api/s/me') {
     if (!uid) return need();
-    if (M === 'GET') { if (ctx && ctx.waitUntil) ctx.waitUntil(subRecheck(env, uid).catch(() => {})); return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: CAP / 1024 ** 3 }); }
+    if (M === 'GET') { if (ctx && ctx.waitUntil) ctx.waitUntil(Promise.all([subRecheck(env, uid).catch(() => {}), playAgain(env, uid).catch(() => {})])); return J({ me: await meFull(env, uid, origin), usedGB: +((await used(env)) / 1024 ** 3).toFixed(2), capGB: CAP / 1024 ** 3 }); }
     if (M === 'PATCH') {
       const b = await req.json().catch(() => ({}));
       const sets = [], args = [];
@@ -2530,7 +2542,7 @@ async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
     env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM act_in WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM blocks WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM saves WHERE uid = ?').bind(id),
-    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_play WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }
@@ -2853,6 +2865,7 @@ async function admin(req, env, url) {
       if (b.remove) { // 1.4.1: take Pro away (a gift or a code) — the player is a normal free account again: can buy it or use a code
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 0, pro_src = '', pro_plan = '', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
         await proSync(env, m[1]).catch(() => {});
+        await env.DB.prepare('DELETE FROM pro_play WHERE uid = ?').bind(m[1]).run();
         await env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(m[1]).run(); // its Store subscription may go to another account of theirs
         return J({ active: false, off: false, until: 0, removed: true });
       }
@@ -2875,7 +2888,7 @@ async function admin(req, env, url) {
     if (!isOwner) return no();
     if (M === 'GET') {
       const { results } = await env.DB.prepare('SELECT c.*, (SELECT MAX(r.created) FROM pro_redeems r WHERE r.code = c.code) last FROM pro_codes c ORDER BY c.created DESC LIMIT 500').all();
-      const pros = await env.DB.prepare("SELECT COUNT(*) n, SUM(CASE WHEN pro_src = 'store' THEN 1 ELSE 0 END) s, SUM(CASE WHEN pro_src = 'gift' THEN 1 ELSE 0 END) g, SUM(CASE WHEN pro_src = 'code' THEN 1 ELSE 0 END) c FROM users WHERE pro_until > ? AND COALESCE(pro_off, 0) = 0").bind(now()).first();
+      const pros = await env.DB.prepare("SELECT COUNT(*) n, SUM(CASE WHEN pro_src IN ('store', 'play') THEN 1 ELSE 0 END) s, SUM(CASE WHEN pro_src = 'gift' THEN 1 ELSE 0 END) g, SUM(CASE WHEN pro_src = 'code' THEN 1 ELSE 0 END) c FROM users WHERE pro_until > ? AND COALESCE(pro_off, 0) = 0").bind(now()).first();
       return J({ codes: results || [], pro: { all: pros.n || 0, store: pros.s || 0, gift: pros.g || 0, code: pros.c || 0 } });
     }
     if (M === 'POST') {

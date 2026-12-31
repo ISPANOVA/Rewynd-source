@@ -27,22 +27,25 @@ export async function phoneSchema(env) {
 }
 
 // ---------------- Firebase Cloud Messaging ----------------
-let KEY = null, TOK = { v: '', exp: 0 };
+let KEY = null; const TOKS = {};
 function key(env) {
   if (!env.FCM_KEY) return null;
   if (KEY && KEY.raw === env.FCM_KEY) return KEY;
   try { const k = JSON.parse(env.FCM_KEY); if (!k.private_key || !k.client_email || !k.project_id) return null; return (KEY = { raw: env.FCM_KEY, ...k }); } catch { return null; }
 }
 export const pushOn = (env) => !!key(env);
-async function access(env) {
-  if (TOK.v && TOK.exp > now() + 60e3) return TOK.v;
+export const keyMail = (env) => (key(env) || {}).client_email || '';
+const FCM = 'https://www.googleapis.com/auth/firebase.messaging';
+/** A Google pass for one of its services (notices, or Google Play's subscriptions), kept until it runs out. */
+export async function access(env, scope = FCM) {
+  const had = TOKS[scope]; if (had && had.exp > now() + 60e3) return had.v;
   const k = key(env), t = Math.floor(now() / 1000);
-  const head = `${b64u('{"alg":"RS256","typ":"JWT"}')}.${b64u(JSON.stringify({ iss: k.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: t, exp: t + 3600 }))}`;
+  const head = `${b64u('{"alg":"RS256","typ":"JWT"}')}.${b64u(JSON.stringify({ iss: k.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: t, exp: t + 3600 }))}`;
   const pk = await crypto.subtle.importKey('pkcs8', pem(k.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pk, enc.encode(head));
   const r = await fetch(env.FCM_TOKEN_URL || 'https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${b64u(sig)}` }) });
   const j = await r.json().catch(() => ({})); if (!j.access_token) throw new Error('fcm key refused');
-  TOK = { v: j.access_token, exp: now() + (Number(j.expires_in) || 3600) * 1000 }; return TOK.v;
+  TOKS[scope] = { v: j.access_token, exp: now() + (Number(j.expires_in) || 3600) * 1000 }; return j.access_token;
 }
 /** One notice to every phone of an account. [group]: dm, act (likes, comments…), fol, pc, team — each can be switched off on the phone. */
 export async function push(env, uid, group, m) {
@@ -61,7 +64,7 @@ export async function push(env, uid, group, m) {
     } }) }).catch(() => null);
     if (r && r.ok) { sent++; return; }
     if (r && (r.status === 404 || (r.status === 400 && /registration token/i.test(await r.text().catch(() => ''))))) await env.DB.prepare('DELETE FROM push WHERE token = ?').bind(d.token).run(); // the app was removed from that phone
-    if (r && r.status === 401) TOK = { v: '', exp: 0 };
+    if (r && r.status === 401) delete TOKS[FCM];
   }));
   return sent;
 }

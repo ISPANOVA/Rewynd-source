@@ -103,7 +103,7 @@ String friendly(Object e) {
     'bad name': L('لا يصلح هذا الاسم لملف. جرّب اسمًا آخر.', 'This name can’t be used for a file. Try another.'),
     'pc name': L('لا يصلح هذا الاسم لملف. جرّب اسمًا آخر.', 'This name can’t be used for a file. Try another.'),
     'google refused': L('لم يكتمل الدخول بحساب Google. حاول مرة أخرى.', 'Google sign-in did not finish. Try again.'),
-    'store subscription active': L('لديك اشتراك فعّال بالفعل.', 'You already have a running subscription.'),
+    'store subscription active': L('عندك اشتراك شغّال من قبل.', 'You already have a running subscription.'),
   };
   if (e.code.startsWith('bad link')) return L('أحد الروابط غير صحيح.', 'One of the links is not right.');
   return m[e.code] ?? L('حدث خطأ. حاول مرة أخرى.', 'Something went wrong. Try again.');

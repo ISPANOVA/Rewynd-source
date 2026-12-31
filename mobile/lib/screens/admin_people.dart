@@ -362,7 +362,7 @@ class _PermsScreenState extends State<PermsScreen> {
 Future<void> proSheet(User u, [Future<void> Function()? after]) async {
   J cur = {};
   if (!await attempt(() async => cur = await adm('users/${u.id}/pro'))) return;
-  final src = {'store': L('اشتراك من المتجر', 'Store subscription'), 'gift': L('هدية', 'gift'), 'code': L('كود', 'code')}['${cur['src']}'];
+  final src = {'store': L('اشتراك من الكمبيوتر', 'PC subscription'), 'play': L('اشتراك من Google Play', 'Google Play subscription'), 'gift': L('هدية', 'gift'), 'code': L('كود', 'code')}['${cur['src']}'];
   String until(Object? t) => n(t) >= DateTime.utc(9000).millisecondsSinceEpoch ? L('مدى الحياة', 'for life') : day(n(t));
   Future<void> give(BuildContext c, J b, String ok) async {
     Navigator.pop(c);
