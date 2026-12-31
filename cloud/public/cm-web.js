@@ -65,7 +65,10 @@ const pmark = (u) => { if (!u || !u.pro) return ''; const t = proTierOf(u); retu
 const FR = ['ember', 'gold', 'neon', 'rewind', 'aurora', 'royal', 'inferno', 'legend', 'staff', 'founder', 'og'];
 const av = (u) => (u && FR.includes(u.frame) ? `<span class="avf fr-${u.frame}">${av0(u)}</span>` : av0(u));
 const RX = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
-const av0 = (u) => `<div class="av">${u && u.avatar ? `<img src="${e(u.avatar)}" alt="" referrerpolicy="no-referrer">` : e(((u && u.name) || '?').trim()[0] || '?').toUpperCase()}</div>`;
+// the first letter of a name (an emoji is not a letter); it also stands in for a picture that is gone from where it was
+const ini = (u) => { const w = ((u && u.name) || '?').trim(); return ((w.match(/[\p{L}\p{N}]/u) || [])[0] || [...w][0] || '?').toUpperCase(); };
+const av0 = (u) => `<div class="av">${u && u.avatar ? `<img data-n="${e(ini(u))}" src="${e(u.avatar)}" alt="" referrerpolicy="no-referrer">` : e(ini(u))}</div>`;
+document.addEventListener('error', (ev) => { const i = ev.target; if (i && i.tagName === 'IMG' && i.dataset.n) i.replaceWith(i.dataset.n); }, true);
 const LK = { youtube: 'YouTube', twitch: 'Twitch', tiktok: 'TikTok', x: 'X', instagram: 'Instagram', kick: 'Kick', discord: 'Discord' };
 
 // ---------- the account (the same one the app uses) ----------
@@ -301,7 +304,7 @@ function dlg(html, cls) {
 }
 const moTxt = (m) => { const k = Math.floor(m); return k < 1 ? L('mo_lt') : lang === 'ar' ? (k === 1 ? 'شهر' : k === 2 ? 'شهرين' : k <= 10 ? `${k} أشهر` : `${k} شهر`) : `${k} month${k > 1 ? 's' : ''}`; };
 const moLbl = (m) => (m % 12 ? moTxt(m) : lang === 'ar' ? (m === 12 ? 'سنة' : m === 24 ? 'سنتين' : `${m / 12} سنوات`) : `${m / 12} year${m > 12 ? 's' : ''}`);
-const dFmt = (t) => new Date(t).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const dFmt = (t) => new Date(t).toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 function lvDlg(Lv) {
   const pct = Math.max(3, Math.min(100, Math.round(((Lv.xp - Lv.from) / Math.max(1, Lv.to - Lv.from)) * 100)));
   const ups = []; for (let l = (Math.floor(Lv.level / 10) + 1) * 10; l <= 999 && ups.length < 5; l += l < (Math.floor(Lv.level / 100) + 1) * 100 ? 10 : 100) ups.push(l);

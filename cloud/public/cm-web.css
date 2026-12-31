@@ -443,3 +443,5 @@ main{max-width:none;min-height:calc(100dvh - 76px - 90px);margin:0 var(--gap);pa
 /* the player's own colour on their page: the light behind the name, the ring, the button and the tab */
 main.is-prof{position:relative;isolation:isolate}main.is-prof::before{content:'';position:absolute;z-index:-1;inset:60px 0 auto;height:640px;border-radius:inherit;background:radial-gradient(54% 50% at 20% 48%,color-mix(in srgb,var(--pa) 28%,transparent),transparent 72%);pointer-events:none}html[dir=rtl] main.is-prof::before{background:radial-gradient(54% 50% at 80% 48%,color-mix(in srgb,var(--pa) 28%,transparent),transparent 72%)}
 main.is-prof .fol:not(.on),main.is-prof .ptabs button.on{background:var(--pa);color:var(--pa-on)}main.is-prof .tile:hover .th{box-shadow:0 0 0 2px var(--pa)}
+/* a name and its marks stay on one line; a long name is the one that gives way */
+@media(max-width:700px){.rl-who .rb.team{display:none}}.rl-who{min-width:0;max-width:100%}.rl-who b{min-width:0;white-space:nowrap}.rl-who b>:not(bdi){flex:none}.rl-who b>bdi{overflow:hidden;text-overflow:ellipsis}.rl-who b .rb{white-space:nowrap}
