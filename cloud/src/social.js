@@ -902,18 +902,20 @@ async function sendCode(env, u, reset, opt = {}) {
   if (row && now() - row.sent < 55e3 && (row.mail || to) === to) return { wait: Math.ceil((55e3 - (now() - row.sent)) / 1000) };
   const dk = 'mail:' + new Date().toISOString().slice(0, 10), day = await env.DB.prepare('SELECT n FROM login_fail WHERE k = ?').bind(dk).first();
   if (day && day.n >= (reset ? MAIL_DAY : MAIL_DAY_ACT)) return { error: 'mail full' };
-  if (await hit(env, 'mu:' + u.id, 8, 864e5)) return { error: 'too many' };
-  if (await hit(env, 'mt:' + to.toLowerCase(), 8, 864e5)) return { error: 'too many' };
+  // eight a day for one account and one address; only mails that really left count
+  const mine = ['ms:' + u.id, 'ma:' + to.toLowerCase()];
+  for (const k of mine) { const f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first(); if (f && now() - f.t < 864e5 && f.n >= 8) return { error: 'too many' }; }
   const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), key = reset ? '' : rnd(32);
   await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent, mail, link) VALUES (?, ?, ?, 0, ?, ?, ?)').bind(u.id, await codeHash(u.id, (reset ? 'reset' : '') + code), now() + 30 * 60e3, now(), to, key ? await codeHash(u.id, 'link' + key) : '').run();
   const m = codeDesign(env, { name: u.name || u.handle, handle: u.handle, code, lang: opt.lang || 'ar', reset, link: key ? `${siteOf(env)}/verify?u=${u.id}&k=${key}&lang=${opt.lang || 'ar'}` : '' });
-  const r = await fetch(env.MAIL_API || 'https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+  const r = await fetch(env.MAIL_API || 'https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json', 'user-agent': 'Qumrh/1.5' }, // without a name for the sender it is refused at the door (403, 1010)
     body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [to], reply_to: SUPPORT_FROM, subject: m.subject, html: m.html, text: m.text }) }).catch(() => null);
   if (!r || !r.ok) {
     console.log('mail', r ? r.status : 'no answer', r ? (await r.text().catch(() => '')).slice(0, 200) : '');
     await env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id).run(); return { error: r && r.status === 429 ? 'mail full' : 'mail' };
   }
   await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1, t = ?').bind(dk, now(), now()).run();
+  for (const k of mine) await hit(env, k, 1e9, 864e5);
   return { ok: true };
 }
 // ---------------- 1.5.2: every account has to be activated ----------------
@@ -2636,7 +2638,7 @@ async function mailOut(env, t, kind, body) {
     await env.SUPPORT_MAIL.send(new EmailMessage(SUPPORT_FROM, t.email, out.raw));
     return true;
   }
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_KEY}`, 'content-type': 'application/json' },
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_KEY}`, 'content-type': 'application/json', 'user-agent': 'Qumrh/1.5' },
     body: JSON.stringify({ from: `Qumrh Support <${SUPPORT_FROM}>`, to: [t.email], reply_to: SUPPORT_FROM, subject, html: m.html, text: m.text, ...(t.emsg ? { headers: { 'In-Reply-To': t.emsg, References: t.emsg } } : {}) }) });
   if (!r.ok) { console.log('resend', r.status, (await r.text()).slice(0, 200)); return false; }
   return true;
