@@ -96,7 +96,7 @@ class _AdminCommunityState extends State<AdminCommunity> {
               Text(L('التعليقات', 'Comments'), style: ts(15.5, w: 700)),
               Row(children: [
                 Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(L('إخفاء الكلام السيئ تلقائيًا في التعليقات والعناوين', 'Hide bad words by itself in comments and titles'), style: ts(13.5, c: C.text2, h: 1.5)))),
-                Switch(value: _on, onChanged: (v) async {
+                QSwitch(value: _on, onChanged: (v) async {
                   if (await attempt(() => adm('settings', 'POST', {'filter': v}))) await reload();
                 }),
               ]),
@@ -322,7 +322,7 @@ class _AdminUpdatesState extends State<AdminUpdates> {
             _f(_p, L('رابط التحديث الصغير (اختياري)', 'Small update link (optional)')),
             _f(_ar, L('ما الجديد (عربي)', 'What’s new (Arabic)'), ltr: false, lines: 3),
             _f(_en, L('ما الجديد (إنجليزي)', 'What’s new (English)'), lines: 3),
-            StatefulBuilder(builder: (_, set) => Row(children: [Expanded(child: Text(L('تحديث إجباري', 'Required update'), style: ts(14))), Switch(value: _must, onChanged: (v) => set(() => _must = v))])),
+            StatefulBuilder(builder: (_, set) => Row(children: [Expanded(child: Text(L('تحديث إجباري', 'Required update'), style: ts(14))), QSwitch(value: _must, onChanged: (v) => set(() => _must = v))])),
             const SizedBox(height: 8),
             Btn(L('نشر التحديث', 'Publish update'), wide: true, onTap: () async {
               if (!await ask(L('نشر الإصدار ${iso(_v.text)} للجميع؟', 'Publish ${_v.text} to everyone?'), sub: L('يحمّله كل من يستخدم نسخة الموقع.', 'Everyone on the website version downloads it.'), yes: L('نشر', 'Publish'))) return;
@@ -342,7 +342,7 @@ class _AdminUpdatesState extends State<AdminUpdates> {
             const SizedBox(height: 6),
             Row(children: [
               Expanded(child: Text(mv['live'] == true ? L('Qumrh متاح على المتجر', 'Qumrh is live on the Store') : L('Qumrh غير ظاهر على المتجر بعد', 'Qumrh is not on the Store yet'), style: ts(13, w: 600, c: mv['live'] == true ? C.ok : C.mute))),
-              Switch(value: mv['on'] == true, onChanged: (v) async {
+              QSwitch(value: mv['on'] == true, onChanged: (v) async {
                 if (v && !await ask(L('قفل نسخة الموقع لدى الجميع؟', 'Lock the website version for everyone?'), sub: L('يتوقف التسجيل عندهم حتى ينتقلوا إلى المتجر.', 'Recording stops for them until they move to the Store.'), yes: L('قفل', 'Lock'), danger: true)) return;
                 if (await attempt(() => adm('store/move', 'POST', {'on': v}))) await reload();
               }),
@@ -394,7 +394,7 @@ class _AdminLinksState extends State<AdminLinks> {
               const SizedBox(height: 12),
               for (final k in [('ttlDays', L('بقاء الرابط (أيام)', 'Link lifetime (days)')), ('maxMB', L('أقصى حجم (MB)', 'Max size (MB)')), ('capGB', L('أقصى مساحة (GB)', 'Total cap (GB)')), ('perIpDay', L('رفع لكل مستخدم يوميًا', 'Uploads per user per day'))])
                 Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: _c[k.$1], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: k.$2))),
-              StatefulBuilder(builder: (_, set) => Row(children: [Expanded(child: Text(L('السماح بالرفع على خادم Qumrh', 'Allow uploads to the Qumrh server'), style: ts(13.5))), Switch(value: _up, onChanged: (v) => set(() => _up = v))])),
+              StatefulBuilder(builder: (_, set) => Row(children: [Expanded(child: Text(L('السماح بالرفع على خادم Qumrh', 'Allow uploads to the Qumrh server'), style: ts(13.5))), QSwitch(value: _up, onChanged: (v) => set(() => _up = v))])),
               const SizedBox(height: 8),
               Btn(L('حفظ الحدود', 'Save limits'), wide: true, onTap: () async {
                 final b = {for (final e in _c.entries) e.key: num.tryParse(e.value.text)};

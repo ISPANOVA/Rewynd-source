@@ -26,7 +26,7 @@ class _ProfilePrivacyState extends State<ProfilePrivacy> {
 
   Widget _sw(IconData i, String t, String sub, String key) {
     final on = app.me?.j[key] == true, show = _busy == key ? !on : on;
-    return Tile(i, t, sub: sub, trailing: Switch(value: show, onChanged: (v) => _set(key, v)), onTap: () => _set(key, !on));
+    return Tile(i, t, sub: sub, trailing: QSwitch(value: show, onChanged: (v) => _set(key, v)), onTap: () => _set(key, !on));
   }
 
   Future<void> _label() async {

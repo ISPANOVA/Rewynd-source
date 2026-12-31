@@ -195,7 +195,7 @@ Future<void> banSheet(User u, Future<void> Function() after) async {
             Text(L('حظر @${iso(u.handle)}', 'Ban @${u.handle}'), style: ts(18, w: 700)),
             Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Text(L('يخرج فورًا من كل أجهزته، وتُحذف كل فيديوهاته من Qumrh نهائيًا ولا تعود حتى لو أُلغي الحظر. ولن يستطيع الدخول مرة أخرى بالحساب أو البريد نفسه. الملفات على أجهزته لا تُمس.', 'They are signed out of every device at once and all their videos are deleted from Qumrh for good, even if you unban later. They can’t sign in again with the same account or email. Files on their own devices are not touched.'), style: ts(13.5, c: C.text2, h: 1.6))),
             TextField(controller: t, maxLength: 200, decoration: InputDecoration(hintText: L('السبب (يظهر له عند محاولة الدخول)', 'Reason (shown when they try to sign in)'))),
-            Tile(Icons.delete_sweep_rounded, L('حذف تعليقاته وحسابه نفسه أيضًا', 'Also delete their comments and the account itself'), trailing: Switch(value: purge, onChanged: (v) => set(() => purge = v)), onTap: () => set(() => purge = !purge)),
+            Tile(Icons.delete_sweep_rounded, L('حذف تعليقاته وحسابه نفسه أيضًا', 'Also delete their comments and the account itself'), trailing: QSwitch(value: purge, onChanged: (v) => set(() => purge = v)), onTap: () => set(() => purge = !purge)),
             const SizedBox(height: 12),
             Btn(purge ? L('حظر وحذف كل شيء', 'Ban and delete everything') : L('حظر', 'Ban'), kind: 3, wide: true, onTap: () => Navigator.pop(c, true)),
           ]))));
@@ -276,7 +276,7 @@ class _EditUserState extends State<EditUser> {
                 if (d != null) setState(() => _made = DateTime(d.year, d.month, d.day, 12).millisecondsSinceEpoch);
               })),
         ],
-        if (can('verify_users')) Container(margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)), child: Tile(Icons.verified_rounded, L('حساب موثّق', 'Verified'), trailing: Switch(value: _v, onChanged: (v) => setState(() => _v = v)), onTap: () => setState(() => _v = !_v))),
+        if (can('verify_users')) Container(margin: const EdgeInsets.only(bottom: 14), decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)), child: Tile(Icons.verified_rounded, L('حساب موثّق', 'Verified'), trailing: QSwitch(value: _v, onChanged: (v) => setState(() => _v = v)), onTap: () => setState(() => _v = !_v))),
         if (isOwner) ...[
           _f(L('الشارة', 'Badge'), Seg<String>(value: _role, onChanged: (v) => setState(() => _role = v), items: [('', L('بدون', 'None')), ('team', L('فريق Qumrh', 'Qumrh team')), ('dev', L('المطوّر', 'Developer'))])),
           _f(
@@ -285,7 +285,7 @@ class _EditUserState extends State<EditUser> {
                 for (final f in frameNames.entries)
                   Tap(
                       onTap: () => setState(() => _fr.contains(f.key) ? _fr.remove(f.key) : _fr.add(f.key)),
-                      child: Container(width: 78, padding: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: _fr.contains(f.key) ? C.a : Colors.transparent, width: 1.6)), child: Column(children: [Avatar(u, size: 44, frame: f.key), const SizedBox(height: 5), Text(L(f.value[0], f.value[1]), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5))])))
+                      child: Container(width: 78, padding: const EdgeInsets.symmetric(vertical: 8), decoration: BoxDecoration(color: C.card, borderRadius: leaf(20), border: Border.all(color: _fr.contains(f.key) ? C.a : Colors.transparent, width: 1.6)), child: Column(children: [Avatar(u, size: 44, frame: f.key), const SizedBox(height: 5), Text(L(f.value[0], f.value[1]), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5))])))
               ])),
         ],
         if (can('edit_users'))
@@ -351,7 +351,7 @@ class _PermsScreenState extends State<PermsScreen> {
                     final key = '${p['key']}', from = role.contains(key), on = from || (_on?.contains(key) ?? false), t = _perm[key];
                     void flip() => setState(() => on ? _on!.remove(key) : _on!.add(key));
                     return Tile(on ? Icons.check_circle_rounded : Icons.circle_outlined, t == null ? key : L(t[0], t[1]),
-                        sub: from ? L('من رتبة فريق Qumrh', 'From the Qumrh Team rank') : t == null ? null : L(t[2], t[3]), trailing: Switch(value: on, onChanged: from ? null : (_) => flip()), onTap: from ? null : flip);
+                        sub: from ? L('من رتبة فريق Qumrh', 'From the Qumrh Team rank') : t == null ? null : L(t[2], t[3]), trailing: QSwitch(value: on, onChanged: from ? null : (_) => flip()), onTap: from ? null : flip);
                   }()
             ]),
         ];
@@ -415,7 +415,7 @@ class AdminPro extends StatelessWidget {
               child: Row(children: [
                 for (final (i, x) in [(L('الآن', 'Now'), p['all']), (L('المتجر', 'Store'), p['store']), (L('هدايا', 'Gifts'), p['gift']), (L('أكواد', 'Codes'), p['code'])].indexed) ...[
                   if (i > 0) const SizedBox(width: 8),
-                  Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 11), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)), child: Column(children: [Text('${n(x.$2)}', style: ts(18, w: 800)), Text(x.$1, style: ts(11.5, c: C.mute))])))
+                  Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 11), decoration: BoxDecoration(color: C.card, borderRadius: leaf(20)), child: Column(children: [Text('${n(x.$2)}', style: ts(18, w: 800)), Text(x.$1, style: ts(11.5, c: C.mute))])))
                 ]
               ])),
           Padding(
@@ -430,7 +430,7 @@ class AdminPro extends StatelessWidget {
           Group([
             Tile(Icons.auto_awesome_rounded, L('إطار «من الأوائل» للمشتركين الجدد', 'The “Early one” frame for new members'),
                 sub: L('كل من يبدأ Pro يحصل عليه ويبقى معه دائمًا', 'Anyone who starts Pro gets it and keeps it for good'),
-                trailing: Switch(value: r['early'] == true, onChanged: (v) async {
+                trailing: QSwitch(value: r['early'] == true, onChanged: (v) async {
                   if (await attempt(() => adm('pro/early', 'POST', {'on': v}))) await reload();
                 })),
           ]),
@@ -653,7 +653,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
         setState(f);
       },
       child: Container(
-          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? C.a : Colors.transparent, width: 1.6)),
+          decoration: BoxDecoration(color: C.card, borderRadius: leaf(20), border: Border.all(color: on ? C.a : Colors.transparent, width: 1.6)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [on ? pic : Locked(pic), const SizedBox(height: 5), Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, c: on ? C.text : C.mute)))])));
 
   @override

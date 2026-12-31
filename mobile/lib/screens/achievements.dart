@@ -187,7 +187,7 @@ Future<void> _sheet({required Widget medal, required bool got, required String n
         const SizedBox(height: 16),
         Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: C.card2, borderRadius: leaf(20)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(L('كيف تحصل عليه', 'How to get it'), style: ts(13.5, w: 700)), const SizedBox(height: 4), Text(how, style: ts(13.5, c: C.text2, h: 1.6))])),
       ],
       if (next != null) ...[const SizedBox(height: 16), next],
@@ -201,7 +201,7 @@ Widget _nextCard(Widget pic, String name, num have, num need, VoidCallback f) =>
     onTap: f,
     child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: C.card2, borderRadius: leaf(20)),
         child: Row(children: [
           Locked(pic),
           const SizedBox(width: 12),
@@ -310,7 +310,7 @@ class AchievementsScreen extends StatelessWidget {
                             Expanded(
                                 child: Container(
                                     padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                    decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)),
                                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [Text('${x.$1}', style: ts(24, w: 800, h: 1.1)), Text(' / ${x.$2}', style: ts(13, w: 600, c: C.mute)), const Spacer(), Text(x.$3, style: ts(12.5, c: C.text2))]),
                                       const SizedBox(height: 9),
@@ -328,7 +328,7 @@ class AchievementsScreen extends StatelessWidget {
                               onTap: () => show('${x['id']}', x),
                               child: Container(
                                   padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                  decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)),
                                   child: Row(children: [
                                     SvgPicture.asset(achAsset('${x['id']}'), width: 44),
                                     const SizedBox(width: 12),
@@ -347,7 +347,7 @@ class AchievementsScreen extends StatelessWidget {
                               onTap: () => challenge(x),
                               child: Container(
                                   padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                  decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)),
                                   child: Row(children: [
                                     Icon(x['done'] == true ? Icons.check_circle_rounded : Icons.bolt_rounded, color: x['done'] == true ? C.ok : C.gold, size: 26),
                                     const SizedBox(width: 12),
@@ -376,7 +376,7 @@ class AchievementsScreen extends StatelessWidget {
                                   how: _how('${season['id']}')),
                               child: Container(
                                   padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                                  decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)),
                                   child: Row(children: [
                                     SvgPicture.asset('assets/svg/ach_season.svg', width: 44),
                                     const SizedBox(width: 12),

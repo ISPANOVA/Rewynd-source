@@ -9,9 +9,9 @@ class Shade {
   final Color bg, card, card2, card3, line, line2, text, text2, mute, ok, bad, a, ink;
 }
 
-const _dark = Shade(Color(0xFF000000), Color(0xFF0F0F11), Color(0xFF18181B), Color(0xFF27272B), Color(0x14FFFFFF), Color(0x26FFFFFF), Color(0xFFF2F3F5), Color(0xFFBFC1C7), Color(0xFF8D8F96), Color(0xFF4ADE80), Color(0xFFFF5D64),
+const _dark = Shade(Color(0xFF000000), Color(0xFF131317), Color(0xFF1B1B20), Color(0xFF28282F), Color(0x12FFFFFF), Color(0x24FFFFFF), Color(0xFFF5F5F7), Color(0xFFBDBEC5), Color(0xFF8B8D96), Color(0xFF4ADE80), Color(0xFFFF5D64),
     Color(0xFFFFC93C), Color(0xFFFFC93C));
-const _light = Shade(Color(0xFFD9DADC), Color(0xFFEEEFF1), Color(0xFFE4E5E8), Color(0xFFC6C8CC), Color(0x1A1E2024), Color(0x2B1E2024), Color(0xFF2B2D31), Color(0xFF45474D), Color(0xFF5C5F66), Color(0xFF0B7A45), Color(0xFFB3161D),
+const _light = Shade(Color(0xFFE6E7EA), Color(0xFFF6F7F9), Color(0xFFD8DADE), Color(0xFFC3C6CC), Color(0x1A1E2024), Color(0x2B1E2024), Color(0xFF26282C), Color(0xFF43454B), Color(0xFF5A5D64), Color(0xFF0B7A45), Color(0xFFB3161D),
     Color(0xFFF5B81C), Color(0xFF6E4D00));
 
 class C {
@@ -90,24 +90,25 @@ ThemeData buildTheme() {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: v(18, 700),
+        titleTextStyle: v(21, 700),
+        toolbarHeight: 60,
         systemOverlayStyle: bars(!l)),
     bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: C.card,
         surfaceTintColor: Colors.transparent,
         modalBarrierColor: Colors.black.withValues(alpha: .6),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
-    dialogTheme: DialogThemeData(backgroundColor: C.card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32)))),
+    dialogTheme: DialogThemeData(backgroundColor: C.card, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28))),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: C.card2,
       hintStyle: v(14, 400).copyWith(color: C.mute),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       floatingLabelStyle: v(12, 500).copyWith(color: C.mute),
       counterStyle: v(11, 400).copyWith(color: C.mute),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: C.a, width: 1.4)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: C.a, width: 1.4)),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.onA : C.text2),
@@ -116,7 +117,7 @@ ThemeData buildTheme() {
     ),
     sliderTheme: SliderThemeData(activeTrackColor: C.a, thumbColor: l ? C.a : Colors.white, inactiveTrackColor: C.card3, overlayColor: C.a.withValues(alpha: .15), trackHeight: 3),
     snackBarTheme: SnackBarThemeData(
-        backgroundColor: C.card3, contentTextStyle: v(14, 500), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        backgroundColor: C.card3, contentTextStyle: v(14, 500), behavior: SnackBarBehavior.floating, elevation: 10, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20), bottomLeft: Radius.circular(20), bottomRight: Radius.circular(6)))),
     tabBarTheme: TabBarThemeData(
         dividerColor: C.line, indicatorColor: C.a, labelColor: C.text, unselectedLabelColor: C.mute, labelStyle: v(14, 600), unselectedLabelStyle: v(14, 500), indicatorSize: TabBarIndicatorSize.label),
     pageTransitionsTheme: appPages,

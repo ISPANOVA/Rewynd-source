@@ -79,30 +79,41 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
         bottom: false,
         child: Column(children: [
           Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
               child: Semantics(
                   button: true,
                   child: Tap(
                       onTap: () => push<void>(const SearchScreen()),
                       child: Container(
-                          height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(14)),
-                          child: Row(children: [Icon(Icons.search_rounded, color: C.text2), const SizedBox(width: 10), Expanded(child: Text(L('لاعب، لعبة، #هاشتاج', 'Player, game, #hashtag'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14.5, c: C.mute)))]))))),
+                          height: 56,
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          decoration: BoxDecoration(color: C.card2, borderRadius: leaf(28)),
+                          child: Row(children: [Icon(Icons.search_rounded, color: C.text2), const SizedBox(width: 10), Expanded(child: Text(L('لاعب، لعبة، #هاشتاج', 'Player, game, #hashtag'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15.5, c: C.mute)))]))))),
           Expanded(
               child: _x == null
                   ? (_e != null ? Failed(_e!, _load) : const Rewinding())
                   : Pull(
                       onRefresh: _load,
                       child: ListView(padding: EdgeInsets.only(bottom: 28 + MediaQuery.paddingOf(context).bottom), children: [
+                        if (_games.isNotEmpty) ...[
+                          Section(L('الألعاب', 'Games'), more: L('الكل', 'See all'), onMore: () => push<void>(GamesScreen(_games)), pad: 18, top: 10),
+                          SizedBox(
+                              height: 226,
+                              child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  itemCount: _games.length.clamp(0, 14),
+                                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                                  itemBuilder: (_, i) => SizedBox(width: 132, child: GameTile(_games[i])))),
+                        ],
                         Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 10),
+                            padding: const EdgeInsetsDirectional.fromSTEB(18, 26, 14, 12),
                             child: Row(children: [
-                              Expanded(child: Text(_g.isEmpty && top.isEmpty ? L('أحدث المقاطع', 'New clips') : L('رائج الآن', 'Trending now'), style: ts(19, w: 800))),
+                              Expanded(child: Text(_g.isEmpty && top.isEmpty ? L('أحدث المقاطع', 'New clips') : L('رائج الآن', 'Trending now'), style: ts(20, w: 700, h: 1.3))),
                               if (_games.isNotEmpty)
                                 Material(
                                     color: C.card2,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: leaf(16),
                                     clipBehavior: Clip.antiAlias,
                                     child: PressInk(
                                         onTap: () => menu([
@@ -119,29 +130,18 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                         if (hot == null)
                           const Padding(padding: EdgeInsets.all(40), child: Rewinding())
                         else if (hot.isEmpty)
-                          Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)), child: Text(L('لا توجد مقاطع هنا بعد.', 'No clips here yet.'), style: ts(14, c: C.text2))))
+                          Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: C.card, borderRadius: leaf(20)), child: Text(L('لا توجد مقاطع هنا بعد.', 'No clips here yet.'), style: ts(14, c: C.text2))))
                         else
                           Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: _Mosaic(hot)),
-                        if (_games.isNotEmpty) ...[
-                          Section(L('ألعاب شائعة', 'Popular games'), more: L('كل الألعاب', 'All games'), onMore: () => push<void>(GamesScreen(_games)), pad: 14),
-                          SizedBox(
-                              height: 196,
-                              child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  itemCount: _games.length.clamp(0, 14),
-                                  separatorBuilder: (_, _) => const SizedBox(width: 10),
-                                  itemBuilder: (_, i) => SizedBox(width: 118, child: GameTile(_games[i])))),
-                        ],
                         if (tags.isNotEmpty) ...[
-                          Section(L('هاشتاجات', 'Hashtags'), pad: 14),
+                          Section(L('هاشتاجات', 'Hashtags'), pad: 18),
                           Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                               child: Wrap(spacing: 8, runSpacing: 8, children: [
                                 for (final t in tags)
                                   Material(
                                       color: C.card2,
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: leaf(16),
                                       clipBehavior: Clip.antiAlias,
                                       child: PressInk(
                                           onTap: () => push<void>(TagScreen(tag: '${t['tag']}')),
@@ -151,7 +151,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
                               ])),
                         ],
                         if (_people.isNotEmpty) ...[
-                          Section(L('لاعبون قد تعرفهم', 'Players to follow'), pad: 14),
+                          Section(L('لاعبون قد تعرفهم', 'Players to follow'), pad: 18),
                           for (final u in _people.take(8)) UserRow(u),
                         ],
                       ]))),
@@ -200,12 +200,12 @@ class GameTile extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
             child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: leaf(20),
                 child: SizedBox.expand(
                     child: Pic(g.cover.isNotEmpty ? g.cover : '${g.raw['thumb'] ?? ''}',
                         cacheW: 360, fallback: Container(color: C.card2, alignment: Alignment.center, padding: const EdgeInsets.all(8), child: Text(iso(g.name), textAlign: TextAlign.center, maxLines: 3, style: ts(12.5, w: 700, c: C.text2))))))),
-        const SizedBox(height: 6),
-        Text(iso(g.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 600)),
+        const SizedBox(height: 8),
+        Text(iso(g.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13.5, w: 600)),
         if (g.n > 0) Text(clipsN(g.n), style: ts(11.5, c: C.mute)),
       ]));
 }

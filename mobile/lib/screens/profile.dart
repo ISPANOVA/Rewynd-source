@@ -196,7 +196,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               else ...[
                 SliverToBoxAdapter(
                     child: Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(16, 16, _tab == 0 && _posts.length > 3 ? 8 : 16, 10),
+                        padding: EdgeInsetsDirectional.fromSTEB(16, 24, _tab == 0 && _posts.length > 3 ? 8 : 16, 10),
                         child: Row(children: [
                           Expanded(
                               child: Seg<int>(
@@ -277,13 +277,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                     child: SizedBox(
                         width: 122,
                         child: ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: leaf(20),
                             child: Stack(fit: StackFit.expand, children: [
                               Pic(pic, cacheW: 360, fallback: ColoredBox(color: tint.top)),
                               DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tint.main.withValues(alpha: .18), const Color(0xC7000000)]))),
                               PositionedDirectional(start: 11, end: 10, bottom: 8, child: Text(iso(name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 700, c: Colors.white, h: 1.25))),
                               PositionedDirectional(top: 8, end: 8, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(9)), child: Text(nf((g['n'] as num?) ?? 0), style: ts(11.5, w: 700, c: Colors.white, h: 1.25)))),
-                              if (on) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: tint.ink, width: 2.5)))),
+                              if (on) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(borderRadius: leaf(20), border: Border.all(color: tint.ink, width: 2.5)))),
                             ])))));
           }));
 
@@ -332,12 +332,12 @@ class ProfileScreenState extends State<ProfileScreen> {
                                 ]))))
                 ]))),
             PositionedDirectional(top: 0, end: 6, child: SafeArea(child: me ? Row(children: [if (app.me?.staff ?? false) RoundBtn(Icons.shield_rounded, size: 46, color: Colors.white, tip: L('لوحة التحكم', 'Control panel'), onTap: () => push<void>(const AdminScreen())), RoundBtn(Icons.settings_rounded, size: 46, color: Colors.white, tip: L('الإعدادات', 'Settings'), onTap: () => push<void>(const SettingsScreen()))]) : RoundBtn(Icons.more_horiz_rounded, size: 46, color: Colors.white, tip: L('المزيد', 'More'), onTap: _more))),
-            Positioned(bottom: 0, left: 0, right: 0, child: Center(child: Tap(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
+            PositionedDirectional(bottom: 0, start: 18, child: Tap(onTap: me ? _edit : null, child: Stack(clipBehavior: Clip.none, children: [
               Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: tint.ink, width: 3)),
-                  child: Avatar(u, size: 92)),
-              if (me) PositionedDirectional(bottom: 4, end: 2, child: Container(width: 28, height: 28, decoration: BoxDecoration(color: C.a, shape: BoxShape.circle, border: Border.all(color: tint.top, width: 3)), child: const Icon(Icons.edit_rounded, size: 13, color: C.onA))),
+                  child: Avatar(u, size: 100)),
+              if (me) PositionedDirectional(bottom: 4, end: 2, child: Container(width: 30, height: 30, decoration: BoxDecoration(color: C.a, borderRadius: leaf(15), border: Border.all(color: tint.top, width: 3)), child: const Icon(Icons.edit_rounded, size: 13, color: C.onA))),
               // the level sits on the picture's edge, like a player card
               PositionedDirectional(
                   bottom: 1,
@@ -346,36 +346,30 @@ class ProfileScreenState extends State<ProfileScreen> {
                   child: Tap(
                       onTap: () => levelSheet(u),
                       label: L('المستوى', 'Level'),
-                      child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: tint.top, shape: BoxShape.circle), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 29)))),
-            ])))),
+                      child: Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: tint.top, shape: BoxShape.circle), child: LevelBadge((u.level['level'] as num?)?.toInt() ?? u.lv, size: 30)))),
+            ]))),
           ])),
       Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: Column(children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(child: NameText(u, size: 21, weight: 700)),
-              if (u.private) Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_rounded, size: 16, color: C.mute)),
-            ]),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(child: Tap(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(13.5, c: C.text2)))),
-              if (u.role == 'dev' || u.role == 'team') Text('  ·  ${u.role == 'dev' ? L('مطوّر Qumrh', 'Qumrh developer') : L('فريق Qumrh', 'Qumrh team')}', style: ts(13, w: 600, c: C.a)),
-            ]),
-            const SizedBox(height: 10),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
+              Flexible(child: NameText(u, size: 27, weight: 800)),
+              if (u.private) Padding(padding: EdgeInsetsDirectional.only(start: 8), child: Icon(Icons.lock_rounded, size: 18, color: C.mute)),
+            ]),
+            Row(children: [
+              Flexible(child: Tap(onTap: () => copy('@${u.handle}'), child: Text('@${u.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(14.5, c: C.text2)))),
+              if (u.role == 'dev' || u.role == 'team') Text('  ·  ${u.role == 'dev' ? L('مطوّر Qumrh', 'Qumrh developer') : L('فريق Qumrh', 'Qumrh team')}', style: ts(13.5, w: 600, c: C.a)),
+            ]),
+            if (u.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Rich(u.bio, style: ts(15, h: 1.6))),
+            const SizedBox(height: 16),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _stat(nf(u.posts > 0 ? u.posts : _posts.length), L('مقاطع', 'Clips'), null),
-              _line(tint),
-              if (me || u.followers != null || u.followersLabel.isNotEmpty) ...[
+              if (me || u.followers != null || u.followersLabel.isNotEmpty)
                 _stat(u.followersLabel.isNotEmpty && !me ? u.followersLabel : nf(u.followers ?? 0), L('متابعون', 'Followers'), u.followers == null ? null : () => push<void>(PeopleScreen(handle: u.handle, followers: true, mine: me)), hidden: me && (u.followersLabel.isNotEmpty || u.j['hideFollowers'] == true)),
-                _line(tint),
-              ],
-              if (!u.hidesFollowing) ...[
-                _stat(nf(u.following), L('يتابعهم', 'Following'), () => push<void>(PeopleScreen(handle: u.handle, followers: false)), hidden: me && u.j['hideFollowing'] == true),
-                _line(tint),
-              ],
+              if (!u.hidesFollowing) _stat(nf(u.following), L('يتابعهم', 'Following'), () => push<void>(PeopleScreen(handle: u.handle, followers: false)), hidden: me && u.j['hideFollowing'] == true),
               _stat(nf(u.views), L('مشاهدات', 'Views'), null),
             ]),
-            if (u.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Rich(u.bio, style: ts(14, h: 1.6))),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             if (me)
               Row(children: [
                 Expanded(child: Btn(L('تعديل الملف', 'Edit profile'), wide: true, bg: tint.piece, kind: 1, onTap: _edit)),
@@ -393,7 +387,8 @@ class ProfileScreenState extends State<ProfileScreen> {
             if (u.links.isNotEmpty || u.gids.isNotEmpty)
               SizedBox(
                   height: 58,
-                  child: Center(
+                  child: Align(
+                      alignment: AlignmentDirectional.centerStart,
                       child: ListView(shrinkWrap: true, scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(top: 14), children: [
                     for (final e in u.links.entries)
                       if (linkNames[e.key] != null) _chip(tint, linkIcons[e.key]!, linkNames[e.key]!, () => openUrl('${e.value}')),
@@ -405,12 +400,12 @@ class ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Material(
                       color: tint.piece,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: leaf(22),
                       clipBehavior: Clip.antiAlias,
                       child: PressInk(
                           onTap: () => push<void>(AchievementsScreen(user: u, mine: me)),
                           child: Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                              padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
                               child: Row(children: [
                                 for (final a in (sAch.isNotEmpty ? sAch : [for (final x in jList(u.ach['list']).take(3)) '${x['id']}'])) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: SvgPicture.asset(achAsset(a), width: 34, height: 34)),
                                 if (tr.isNotEmpty) TrophyIcon((tr.last['level'] as num).toInt(), size: 34),
@@ -428,11 +423,9 @@ class ProfileScreenState extends State<ProfileScreen> {
     await reload();
   }
 
-  Widget _line(Tint tint) => Container(width: 1, height: 22, color: tint.ink.withValues(alpha: .28));
-
-  Widget _chip(Tint tint, IconData i, String t, VoidCallback f) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Material(
+  Widget _chip(Tint tint, IconData i, String t, VoidCallback f) => Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Material(
       color: tint.piece,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: leaf(16),
       clipBehavior: Clip.antiAlias,
       child: PressInk(onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 16, color: C.text2), const SizedBox(width: 6), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: ts(12.5, w: 600)))])))));
 
@@ -441,7 +434,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       child: PressInk(
           borderRadius: BorderRadius.circular(12),
           onTap: f,
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [Text(n, maxLines: 1, style: ts(17, w: 700, h: 1.2)), Row(mainAxisAlignment: MainAxisAlignment.center, children: [if (hidden) Padding(padding: EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.visibility_off_rounded, size: 12, color: C.mute)), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute)))])]))));
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Num(n, from: '0', style: ts(23, w: 800, h: 1.25)), Row(children: [if (hidden) Padding(padding: EdgeInsetsDirectional.only(end: 3), child: Icon(Icons.visibility_off_rounded, size: 12, color: C.mute)), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, c: C.mute)))])]))));
 }
 
 /// The pinned clip, playing without sound on top of a profile. It stops when it is scrolled away or another page covers it.

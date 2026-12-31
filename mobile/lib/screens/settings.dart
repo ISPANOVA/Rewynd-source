@@ -36,7 +36,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: app,
-      builder: (context, _) => Scaffold(appBar: AppBar(title: Text(title())), body: ListView(padding: const EdgeInsets.only(top: 4, bottom: 40), children: rows(context))));
+      builder: (context, _) => Scaffold(appBar: AppBar(title: Text(title())), body: ListView(padding: const EdgeInsets.only(top: 6, bottom: 40), children: rows(context))));
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -44,7 +44,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _sw(IconData i, String t, String key, bool v, {String? sub, void Function(bool)? after}) => Tile(i, t,
       sub: sub,
-      trailing: Switch(
+      trailing: QSwitch(
           value: v,
           onChanged: (x) {
             app.set(key, x);
@@ -79,7 +79,7 @@ class SettingsScreen extends StatelessWidget {
     if (me == null) return [];
     return [
       Group([
-        Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: Switch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
+        Tile(Icons.lock_rounded, L('حساب خاص', 'Private account'), sub: L('لا يرى مقاطعك إلا من توافق عليه', 'Only people you accept see your clips'), trailing: QSwitch(value: me.private, onChanged: (v) => _private(v)), onTap: () => _private(!me.private)),
         if (me.private) Tile(Icons.person_add_rounded, L('طلبات المتابعة', 'Follow requests'), value: me.requests > 0 ? '${me.requests}' : null, onTap: () => push<void>(const RequestsScreen())),
         Tile(Icons.visibility_off_rounded, L('ما يظهر في ملفي', 'What my profile shows'), sub: L('أخفِ من تتابعهم وإعادات النشر وإنجازاتك', 'Hide who you follow, your reposts and achievements'), onTap: () => push<void>(const ProfilePrivacy())),
         Tile(Icons.block_rounded, L('المحظورون والمكتومون', 'Blocked and muted'), onTap: () => push<void>(const BlocksScreen())),
@@ -148,35 +148,35 @@ class SettingsScreen extends StatelessWidget {
         final me = app.me;
         if (me != null && !mine.known) unawaited(Future.microtask(mine.open));
         return Scaffold(
-            appBar: AppBar(title: Text(L('الإعدادات', 'Settings'))),
+            appBar: AppBar(title: Words(L('الإعدادات', 'Settings'), style: ts(26, w: 800, h: 1.3))),
             body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
               if (me != null) ...[
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
                     child: Material(
                         color: C.card,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: leaf(28),
                         clipBehavior: Clip.antiAlias,
                         child: PressInk(
                             onTap: () => push<void>(const EditProfileScreen()),
                             child: Padding(
-                                padding: const EdgeInsets.all(14),
+                                padding: const EdgeInsets.all(18),
                                 child: Row(children: [
-                                  Avatar(me, size: 54),
+                                  Avatar(me, size: 64),
                                   const SizedBox(width: 13),
-                                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(me, size: 16.5, weight: 700), Text(L('تعديل الملف', 'Edit profile'), style: ts(13, c: C.mute))])),
+                                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [NameText(me, size: 19, weight: 700), Text(L('تعديل الملف', 'Edit profile'), style: ts(13, c: C.mute))])),
                                   Icon(Icons.chevron_right_rounded, color: C.mute),
                                 ]))))),
                 if (me.staff)
                   Group([Tile(Icons.shield_rounded, me.owner ? L('لوحة التحكم', 'Control panel') : L('لوحة الإدارة', 'Staff panel'), sub: L('التذاكر والبلاغات والحسابات', 'Tickets, reports and accounts'), onTap: () => push<void>(const AdminScreen()))]),
-                if (me.staff) const SizedBox(height: 12),
+                if (me.staff) const SizedBox(height: 14),
                 Group([
                   ListenableBuilder(listenable: mine, builder: (_, _) => Tile(Icons.computer_rounded, L('كمبيوترك', 'Your PC'), value: mine.current == null ? L('غير مربوط', 'Not connected') : iso('${mine.current!['name']}'), onTap: () => mine.pcs.isEmpty ? push<void>(Scaffold(appBar: AppBar(title: Text(L('كمبيوترك', 'Your PC'))), body: const LibraryScreen())) : pcMenu())),
                   Tile(Icons.workspace_premium_rounded, 'Qumrh Pro', value: me.proOn ? L('مفعّل', 'On') : null, onTap: () => push<void>(const ProScreen())),
                   Tile(Icons.card_giftcard_rounded, L('ادعُ أصدقاءك', 'Invite friends'), sub: L('أسبوع Pro لك ولكل صديق', 'A Pro week for you and each friend'), onTap: () => push<void>(const InviteScreen())),
                   Tile(Icons.bookmark_rounded, L('المحفوظات', 'Saved'), onTap: () => push<void>(const SavedScreen())),
                 ]),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
               ],
               Group([
                 if (me != null) _to(Icons.person_rounded, () => L('الحساب والدخول', 'Account and sign-in'), _account),
@@ -185,7 +185,7 @@ class SettingsScreen extends StatelessWidget {
                 _to(Icons.palette_rounded, () => L('المظهر واللغة', 'Look and language'), _appearance, value: _lookName(app.look)),
                 _to(Icons.play_circle_rounded, () => L('التشغيل والبيانات', 'Playback and data'), _playback),
               ]),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Group([
                 Tile(Icons.support_agent_rounded, L('تواصل مع الفريق', 'Contact the team'), onTap: () {
                   if (needAccount()) push<void>(const SupportScreen());
@@ -193,7 +193,7 @@ class SettingsScreen extends StatelessWidget {
                 _to(Icons.info_rounded, () => L('حول Qumrh', 'About Qumrh'), _about),
               ]),
               if (me != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Group([
                   Tile(Icons.logout_rounded, L('تسجيل الخروج', 'Sign out'), color: C.bad, trailing: const SizedBox.shrink(), onTap: () async {
                     if (!await ask(L('تسجيل الخروج؟', 'Sign out?'), yes: L('خروج', 'Sign out'), danger: true)) return;
@@ -239,7 +239,7 @@ class _LookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = app.look == k;
     Widget half(bool l) {
-      final bg = l ? const Color(0xFFD9DADC) : const Color(0xFF000000), card = l ? const Color(0xFFEEEFF1) : const Color(0xFF1B1B1F), w = l ? const Color(0xFF2B2D31) : const Color(0xFFF2F3F5);
+      final bg = l ? const Color(0xFFE6E7EA) : const Color(0xFF000000), card = l ? const Color(0xFFF6F7F9) : const Color(0xFF1B1B1F), w = l ? const Color(0xFF2B2D31) : const Color(0xFFF2F3F5);
       Widget bar(double x, Color c, [double h = 5]) => Container(height: h, width: x, margin: const EdgeInsets.only(bottom: 5), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4)));
       return Container(
           color: bg,
@@ -267,8 +267,8 @@ class _LookCard extends StatelessWidget {
                   duration: const Duration(milliseconds: 160),
                   height: 118,
                   padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? C.a : C.line2, width: on ? 2.4 : 1)),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(11), child: k == 'auto' ? Row(children: [Expanded(child: half(false)), Expanded(child: half(true))]) : half(k == 'light'))),
+                  decoration: BoxDecoration(borderRadius: leaf(22), border: Border.all(color: on ? C.a : C.line2, width: on ? 2.4 : 1)),
+                  child: ClipRRect(borderRadius: leaf(18), child: k == 'auto' ? Row(children: [Expanded(child: half(false)), Expanded(child: half(true))]) : half(k == 'light'))),
               const SizedBox(height: 7),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (on) Padding(padding: const EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.check_circle_rounded, size: 15, color: C.ink)),
@@ -412,7 +412,7 @@ class _NoticeKindsState extends State<NoticeKinds> {
             ('pc', Icons.computer_rounded, L('مقطع جديد من الكمبيوتر', 'A new clip from my PC')),
             ('team', Icons.workspace_premium_rounded, L('الإنجازات ورد الفريق', 'Achievements and the team’s answers')),
           ])
-            Tile(g.$2, g.$3, trailing: Switch(value: !_off.contains(g.$1), onChanged: (v) {
+            Tile(g.$2, g.$3, trailing: QSwitch(value: !_off.contains(g.$1), onChanged: (v) {
               setState(() => v ? _off.remove(g.$1) : _off.add(g.$1));
               unawaited(app.prefs.setStringList('pushOff', _off.toList()).then((_) => Push.sync()));
             })),

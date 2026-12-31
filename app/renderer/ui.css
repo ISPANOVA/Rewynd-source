@@ -250,3 +250,5 @@ html[data-mode=light] .dm-b.them .dm-bb { background: var(--surface); } html[dat
 #rail .nav-item span { max-width: 88px; }
 /* ================= the owner's panel ================= */
 .ad-kpi::after, .ad-kpi::before { display: none; } .ad-side { border: 0; border-radius: 22px 22px 7px 22px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--rim); } .ad-nav button { border-radius: 13px; } .ad-nav button.on { background: var(--surface-3); color: var(--text); box-shadow: none; } .ad-nav button.on svg { color: var(--gold-ink); } .ad-nav button.on::before { display: none; } .ad-kpi, .ad-card { border: 0; border-radius: 20px 20px 6px 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--rim); } .ad-kpi b { font-size: 32px; font-weight: 700; letter-spacing: -.035em; }
+@layer force { .pal-q input, .pal-q input:focus, .pal-q input:focus-visible { outline: 0 !important; border: 0 !important; box-shadow: none !important; } }
+.cv-info { column-gap: 22px; }

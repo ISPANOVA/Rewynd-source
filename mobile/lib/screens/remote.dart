@@ -258,7 +258,7 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
                     : full
                         ? L('محفوظة كاملة وجاهزة', 'All of it is ready')
                         : L('في الذاكرة الآن ${iso(clock(held))}', '${clock(held)} in memory now');
-    Widget glass(Widget w, {double r = 20}) => ClipRRect(borderRadius: BorderRadius.circular(r), child: Material(color: Colors.white.withValues(alpha: .13), child: w));
+    Widget glass(Widget w) => ClipRRect(borderRadius: leaf(24), child: Material(color: Colors.white.withValues(alpha: .13), child: w));
     Widget act(IconData i, String t, String a, VoidCallback f, {Color c = Colors.white, Color? bg}) => Expanded(
         child: Opacity(
             opacity: can || (busy && _act == a) ? 1 : .45,
@@ -266,9 +266,9 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
                 onTap: can ? f : null,
                 label: t,
                 child: Container(
-                    height: 60,
+                    height: 62,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: bg ?? Colors.white.withValues(alpha: .13), borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: bg ?? Colors.white.withValues(alpha: .13), borderRadius: leaf(24)),
                     child: busy && _act == a
                         ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                         : Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 21, color: c), const SizedBox(width: 9), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, w: 700, c: Colors.white)))])))));
@@ -342,36 +342,24 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
                                                               builder: (_, f, _) => AnimatedBuilder(
                                                                   animation: _spin,
                                                                   builder: (_, _) => SizedBox.square(
-                                                                      dimension: math.min(math.min(282, box.maxWidth * .74), box.maxHeight * .4),
+                                                                      dimension: math.min(math.min(270, box.maxWidth * .7), box.maxHeight * .36),
                                                                       child: CustomPaint(painter: _DialPainter(Curves.easeInOutCubic.transform(_spin.value), f, busy && _act == 'save'))))))))),
                                           const SizedBox(height: 14),
-                                          Text(L('احفظ آخر ${_name(_len)}', 'Save the last ${_name(_len)}'), style: ts(23, w: 800, c: Colors.white)),
+                                          Text(L('احفظ آخر ${_name(_len)}', 'Save the last ${_name(_len)}'), style: ts(25, w: 800, c: Colors.white)),
                                           SizedBox(
                                               height: 40,
                                               child: Center(
                                                   child: Text(under, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(13.5, w: 500, c: _bad && _said.isNotEmpty ? const Color(0xFFFF8A8F) : Colors.white70).copyWith(fontFeatures: const [FontFeature.tabularFigures()])))),
                                           if (_on)
-                                            Container(
-                                                padding: const EdgeInsets.all(4),
-                                                decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(26)),
-                                                child: SingleChildScrollView(
-                                                    scrollDirection: Axis.horizontal,
-                                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                                      for (final s in lens)
-                                                        Tap(
-                                                            label: _name(s),
-                                                            onTap: () {
-                                                              app.tick();
-                                                              setState(() => _len = s);
-                                                              unawaited(app.prefs.setInt('remoteLen', s));
-                                                            },
-                                                            child: AnimatedContainer(
-                                                                duration: const Duration(milliseconds: 180),
-                                                                constraints: const BoxConstraints(minWidth: 62),
-                                                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                                                decoration: BoxDecoration(color: s == _len ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(22)),
-                                                                child: Text(_short(s), textAlign: TextAlign.center, style: ts(14, w: 700, c: s == _len ? Colors.black : Colors.white, h: 1.25))))
-                                                    ]))),
+                                            Tape(
+                                                lens: lens,
+                                                value: _len,
+                                                held: _replay ? held : 0,
+                                                name: _short,
+                                                onChanged: (s) {
+                                                  setState(() => _len = s);
+                                                  unawaited(app.prefs.setInt('remoteLen', s));
+                                                }),
                                         ])),
                                     // the rest
                                     Column(children: [
@@ -390,7 +378,7 @@ class _RemoteScreenState extends State<RemoteScreen> with TickerProviderStateMix
                                               Text(L('الحفظ الفوري', 'Instant replay'), style: ts(14.5, w: 700, c: Colors.white)),
                                               Text(L('يحتفظ بآخر لحظات لعبك', 'Keeps your last moments ready'), style: ts(12, c: Colors.white70)),
                                             ])),
-                                            Switch(value: _replay, onChanged: can ? (v) => _do(v ? 'on' : 'off') : null),
+                                            QSwitch(value: _replay, onChanged: can ? (v) => _do(v ? 'on' : 'off') : null),
                                           ]))),
                                     ]),
                                   ]))))))

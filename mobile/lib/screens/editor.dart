@@ -637,7 +637,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       'text' => _text(),
       _ => const SizedBox.shrink(),
     };
-    return Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(10, 0, 10, 4), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)), child: w);
+    return Container(width: double.infinity, margin: const EdgeInsets.fromLTRB(10, 0, 10, 4), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)), child: w);
   }
 
   void _swap(int d) {

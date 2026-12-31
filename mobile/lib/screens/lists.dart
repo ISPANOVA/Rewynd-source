@@ -139,11 +139,11 @@ class _GameScreenState extends State<GameScreen> {
                   Padding(
                       padding: const EdgeInsetsDirectional.only(start: 10),
                       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 104, height: 140, child: Pic(pic, cacheW: 340, fallback: ColoredBox(color: C.card2, child: Icon(Icons.sports_esports_rounded, size: 40, color: C.mute))))),
+                        ClipRRect(borderRadius: leaf(22), child: SizedBox(width: 112, height: 150, child: Pic(pic, cacheW: 340, fallback: ColoredBox(color: C.card2, child: Icon(Icons.sports_esports_rounded, size: 40, color: C.mute))))),
                         const SizedBox(width: 14),
                         Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(iso('${g['name']}'), style: ts(23, w: 800, h: 1.2, c: Colors.white), maxLines: 3, overflow: TextOverflow.ellipsis),
+                          Text(iso('${g['name']}'), style: ts(27, w: 800, h: 1.25, c: Colors.white), maxLines: 3, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 6),
                           Text(L(arN(s['followers'] as num, 'متابع واحد', 'متابعان', 'متابعين', 'متابعًا'), '${nf(s['followers'] as num)} ${s['followers'] == 1 ? 'follower' : 'followers'}'), style: ts(14, w: 600, c: Colors.white)),
                           const SizedBox(height: 2),
@@ -153,7 +153,7 @@ class _GameScreenState extends State<GameScreen> {
                 ]))),
       ]),
       Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
           child: StatefulBuilder(builder: (context, set) {
             final on = r['following'] == true;
             return Row(children: [

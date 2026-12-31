@@ -44,7 +44,7 @@ class SupportScreen extends StatelessWidget {
                       child: Container(
                           margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16)),
+                          decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(children: [Expanded(child: Text('${t['subject']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, w: 600))), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: _color('${t['status']}').withValues(alpha: .15), borderRadius: BorderRadius.circular(8)), child: Text(_status('${t['status']}'), style: ts(11.5, w: 600, c: _color('${t['status']}'))))]),
                             const SizedBox(height: 4),

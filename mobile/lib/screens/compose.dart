@@ -272,7 +272,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               offset: Offset.zero,
               child: Container(
                   clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: C.card, borderRadius: leaf(24)),
                   child: Material(
                       type: MaterialType.transparency,
                       child: Column(children: [

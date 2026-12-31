@@ -301,7 +301,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                       width: 82,
                                       margin: const EdgeInsetsDirectional.only(end: 8),
                                       padding: const EdgeInsets.symmetric(vertical: 8),
-                                      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _frame == f ? C.a : Colors.transparent, width: 1.6)),
+                                      decoration: BoxDecoration(color: C.card, borderRadius: leaf(22), border: Border.all(color: _frame == f ? C.a : Colors.transparent, width: 1.6)),
                                       child: Column(children: [
                                         Opacity(opacity: open ? 1 : .4, child: Avatar(me, size: 54, frame: f)),
                                         const SizedBox(height: 5),

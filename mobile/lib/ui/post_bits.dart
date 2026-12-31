@@ -82,6 +82,7 @@ class _FollowBtnState extends State<FollowBtn> {
         small: widget.small,
         wide: widget.wide,
         bg: widget.bg,
+        color: widget.small ? C.text : null, // in a list, many of them: white, so that yellow keeps meaning
         kind: u.followed || u.requested ? 1 : 0,
         onTap: () => followToggle(u, () {
               if (mounted) setState(() {});
@@ -172,7 +173,7 @@ Future<void> blockUser(String id, {VoidCallback? onDone}) async {
   if (await attempt(() => Api.post('/api/s/users/$id/block'), ok: L('تم الحظر', 'Blocked'))) onDone?.call();
 }
 
-/// A clip in the home list: the picture goes from edge to edge, who and what above and below it.
+/// A clip in the home list: a large picture in the shape of the mark, who and what above and below it.
 class PostCard extends StatelessWidget {
   const PostCard(this.p, this.feed, {super.key, required this.onOpen, required this.onTalk, this.onGone});
   final Post p;
@@ -182,19 +183,19 @@ class PostCard extends StatelessWidget {
   final VoidCallback? onGone;
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 30),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 4, 9),
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 8, 11),
             child: Row(children: [
-              Avatar(p.user, size: 40, onTap: () => push<void>(ProfileScreen(handle: p.user.handle))),
-              const SizedBox(width: 10),
+              Avatar(p.user, size: 44, onTap: () => push<void>(ProfileScreen(handle: p.user.handle))),
+              const SizedBox(width: 12),
               Expanded(
                   child: Tap(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => push<void>(ProfileScreen(handle: p.user.handle)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        NameText(p.user, size: 14.5),
+                        NameText(p.user, size: 15.5, weight: 700),
                         ListenableBuilder(
                             listenable: p,
                             builder: (_, _) => Row(children: [
@@ -206,13 +207,13 @@ class PostCard extends StatelessWidget {
               if (!p.user.followed && !p.user.requested && p.user.id != app.me?.id) FollowText(p.user),
               RoundBtn(Icons.more_horiz_rounded, size: 46, color: C.mute, tip: L('المزيد', 'More'), onTap: () => postMenu(p, onGone: onGone)),
             ])),
-        AspectRatio(aspectRatio: p.tall ? 4 / 5 : p.ratio.clamp(1.2, 2.0), child: InlineClip(p, feed, onOpen: onOpen)),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: ClipRRect(borderRadius: leaf(28), child: AspectRatio(aspectRatio: p.tall ? 4 / 5 : p.ratio.clamp(1.2, 2.0), child: InlineClip(p, feed, onOpen: onOpen)))),
         Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
             child: ListenableBuilder(
                 listenable: p,
                 builder: (_, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      if (p.title.isNotEmpty) Rich(p.title, style: ts(16.5, w: 700, h: 1.4), maxLines: 3),
+                      if (p.title.isNotEmpty) Rich(p.title, style: ts(18, w: 700, h: 1.4), maxLines: 3),
                       const SizedBox(height: 8),
                       Row(children: [
                         if (p.game.isNotEmpty) Flexible(child: GameChip(p.game)),
@@ -264,7 +265,7 @@ class TallTile extends StatelessWidget {
           onTap: onTap,
           scale: .965,
           child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: leaf(big ? 22 : 18),
               child: Stack(fit: StackFit.expand, children: [
                 Pic(p.thumb, cacheW: big ? 720 : 560, fallback: ColoredBox(color: C.card2)),
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Colors.transparent, Color(0xE6000000)]))),
@@ -289,20 +290,80 @@ class TallTile extends StatelessWidget {
               ]))));
 }
 
-/// The best clips of the week, one tall picture after another.
-class TopRow extends StatelessWidget {
-  const TopRow(this.posts, {super.key, this.ranks = true});
+/// The best clips, one wide picture at a time: the next one looks in from the side, and each grows as it takes the middle.
+class TopRow extends StatefulWidget {
+  const TopRow(this.posts, {super.key, this.ranks = true, this.title = ''});
   final List<Post> posts;
   final bool ranks;
+  final String title;
   @override
-  Widget build(BuildContext context) => SizedBox(
-      height: 214,
-      child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          itemCount: posts.length.clamp(0, 10),
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (_, i) => SizedBox(width: 148, child: TallTile(posts[i], rank: ranks ? i + 1 : 0, onTap: () => push<void>(ReelsScreen(posts: posts, start: i))))));
+  State<TopRow> createState() => _TopRowState();
+}
+
+class _TopRowState extends State<TopRow> {
+  final _c = PageController(viewportFraction: .88);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.posts.take(10).toList(), w = MediaQuery.sizeOf(context).width;
+    return SizedBox(
+        height: (w * .88 * .74).clamp(200, 400),
+        child: PageView.builder(
+            controller: _c,
+            itemCount: l.length,
+            itemBuilder: (_, i) => AnimatedBuilder(
+                animation: _c,
+                builder: (_, child) {
+                  final at = _c.hasClients && _c.position.haveDimensions ? _c.page! : 0.0;
+                  return Transform.scale(scale: app.calm ? 1 : 1 - .06 * (at - i).abs().clamp(0, 1), child: child);
+                },
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: _card(l, i)))));
+  }
+
+  Widget _card(List<Post> l, int i) {
+    final p = l[i];
+    return Semantics(
+        button: true,
+        label: p.title.isEmpty ? p.game : p.title,
+        child: Tap(
+            scale: .97,
+            onTap: () => push<void>(ReelsScreen(posts: widget.posts, start: i)),
+            child: ClipRRect(
+                borderRadius: leaf(30),
+                child: Stack(fit: StackFit.expand, children: [
+                  Pic(p.thumb, cacheW: 900, fallback: ColoredBox(color: C.card2)),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .3, .45, 1], colors: [Color(0x73000000), Color(0x00000000), Color(0x00000000), Color(0xE0000000)]))),
+                  if (widget.title.isNotEmpty) PositionedDirectional(top: 17, start: 20, child: Text(widget.title, style: ts(14, w: 700, c: Colors.white))),
+                  if (widget.ranks)
+                    PositionedDirectional(
+                        top: 14,
+                        end: 14,
+                        child: Container(
+                            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: i == 0 ? C.sun : const Color(0x99000000), borderRadius: leaf(19)),
+                            child: Text('${i + 1}', textAlign: TextAlign.center, style: ts(17, w: 800, c: i == 0 ? C.onA : Colors.white, h: 1.1)))),
+                  PositionedDirectional(
+                      start: 20,
+                      end: 20,
+                      bottom: 18,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p.title.isEmpty ? iso(p.game) : tidy(p.title), maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(20, w: 700, c: Colors.white, h: 1.35)),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          Avatar(p.user, size: 24, frame: ''),
+                          const SizedBox(width: 8),
+                          Flexible(child: Text(iso(p.user.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: 600, c: Colors.white))),
+                          if (p.game.isNotEmpty && p.title.isNotEmpty) Flexible(child: Text('  ·  ${iso(p.game)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, c: Colors.white70))),
+                        ]),
+                      ])),
+                ]))));
+  }
 }
 
 class GameChip extends StatelessWidget {
@@ -313,8 +374,8 @@ class GameChip extends StatelessWidget {
   Widget build(BuildContext context) => Tap(
       onTap: () => push<void>(GameScreen(name: name)),
       child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(color: dark ? Colors.black45 : C.card2, borderRadius: BorderRadius.circular(9)),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(color: dark ? Colors.black45 : C.card2, borderRadius: leaf(13)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.sports_esports_rounded, size: 15, color: dark ? Colors.white : C.text2),
             const SizedBox(width: 6),
@@ -335,7 +396,7 @@ class PostActions extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-              child: Row(children: [Pop(on: on, child: Icon(i, size: 23, color: c ?? C.text2)), if (t.isNotEmpty) ...[const SizedBox(width: 6), Text(t, style: ts(13, w: 600, c: c ?? C.text2))]]))));
+              child: Row(children: [Pop(on: on, child: Icon(i, size: 25, color: c ?? C.text2)), if (t.isNotEmpty) ...[const SizedBox(width: 6), Num(t, style: ts(13.5, w: 600, c: c ?? C.text2))]]))));
   @override
   Widget build(BuildContext context) {
     final rx = p.rx.values.fold(0, (a, b) => a + b);
@@ -358,7 +419,7 @@ class PostActions extends StatelessWidget {
                       : Row(children: [
                           Text(p.rx.keys.map((k) => reactEmoji[k] ?? '').join(), style: const TextStyle(fontSize: 15, height: 1.3)),
                           const SizedBox(width: 5),
-                          Text(nf(rx), style: ts(13, w: 600, c: p.myRx.isEmpty ? C.text2 : C.a)),
+                          Num(nf(rx), style: ts(13.5, w: 600, c: p.myRx.isEmpty ? C.text2 : C.a)),
                         ]))),
           const Spacer(),
           _b(p.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, '', () {
@@ -388,7 +449,7 @@ class PostThumb extends StatelessWidget {
             AspectRatio(
                 aspectRatio: 16 / 10,
                 child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: leaf(18),
                     child: Stack(fit: StackFit.expand, children: [
                       Pic(p.thumb, cacheW: 480, fallback: Container(color: C.card2, child: Icon(Icons.movie_rounded, color: C.mute))),
                       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54]))),
@@ -428,7 +489,7 @@ class PostGrid extends StatelessWidget {
       ? SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 6, crossAxisSpacing: 6, childAspectRatio: .86),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 7, crossAxisSpacing: 7, childAspectRatio: .78),
               itemCount: posts.length,
               itemBuilder: (_, i) => _square(posts[i], i)))
       : SliverPadding(
@@ -446,7 +507,7 @@ class PostGrid extends StatelessWidget {
           onLongPress: () => _menu(i),
           child: ListenableBuilder(
               listenable: p,
-              builder: (_, _) => ClipRRect(borderRadius: BorderRadius.circular(12), child: Stack(fit: StackFit.expand, children: [
+              builder: (_, _) => ClipRRect(borderRadius: leaf(18), child: Stack(fit: StackFit.expand, children: [
                     Pic(p.thumb, cacheW: 420, fallback: ColoredBox(color: C.card2)),
                     const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.black54]))),
                     PositionedDirectional(bottom: 6, start: 6, child: Row(children: [const Icon(Icons.play_arrow_rounded, size: 15, color: Colors.white), Text(nf(p.views), style: ts(12, w: 600, c: Colors.white, h: 1.2))])),

@@ -72,7 +72,7 @@ class Box extends StatelessWidget {
       child: Press(
           on: onTap != null,
           scale: .975,
-          child: Material(color: C.card, borderRadius: BorderRadius.circular(16), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, child: Padding(padding: EdgeInsets.all(pad), child: SizedBox(width: double.infinity, child: child))))));
+          child: Material(color: C.card, borderRadius: leaf(22), clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, child: Padding(padding: EdgeInsets.all(pad), child: SizedBox(width: double.infinity, child: child))))));
 }
 
 class Chip2 extends StatelessWidget {
@@ -191,7 +191,7 @@ class _Numbers extends StatelessWidget {
         Widget k(String a, Object? b, String c) => Expanded(
             child: Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: C.card, borderRadius: leaf(20)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, c: C.mute)), Text(nf(n(b)), style: ts(21, w: 800, h: 1.35)), Text(c, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11.5, c: C.text2))])));
         return Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -204,7 +204,7 @@ class _Numbers extends StatelessWidget {
                   scale: .975,
                   child: Material(
                       color: C.card,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: leaf(20),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                           onTap: () => push<void>(const AdminOverview()),
@@ -518,7 +518,7 @@ class _StaffTicketState extends State<StaffTicket> {
                   else ...[
                     const Spacer(),
                     Text(L('أغلقها بعد الرد', 'Close after replying'), style: ts(12.5, c: C.text2)),
-                    Switch(value: _close, onChanged: (v) => setState(() => _close = v)),
+                    QSwitch(value: _close, onChanged: (v) => setState(() => _close = v)),
                   ],
                 ]),
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [

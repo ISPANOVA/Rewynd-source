@@ -51,7 +51,7 @@ class ProScreen extends StatelessWidget {
                     child: Text(i['life'] == true ? L('مدى الحياة', 'For life') : L('حتى ${day((i['until'] as num).toInt())}', 'Until ${day((i['until'] as num).toInt())}'), textAlign: TextAlign.center, style: ts(14, c: C.text2))),
               if (on) ...[
                 const SizedBox(height: 16),
-                Tap(onTap: () => proSheet(me), scale: .98, child: Container(padding: const EdgeInsets.fromLTRB(16, 13, 16, 13), decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)), child: Column(children: [
+                Tap(onTap: () => proSheet(me), scale: .98, child: Container(padding: const EdgeInsets.fromLTRB(16, 13, 16, 13), decoration: BoxDecoration(color: C.card, borderRadius: leaf(24)), child: Column(children: [
                   Row(children: [Expanded(child: Text(L('علامتك الآن: ${tierName(me!.proTier)}', 'Your mark: ${tierName(me.proTier)}'), style: ts(14.5, w: 600))), Icon(Icons.chevron_right_rounded, color: C.mute)]),
                   const SizedBox(height: 10),
                   ProProgress(me).bar(),
@@ -59,7 +59,7 @@ class ProScreen extends StatelessWidget {
               ],
               const SizedBox(height: 20),
               Container(
-                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: C.card, borderRadius: leaf(24)),
                   child: Column(children: [
                     for (final p in perks)
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [Icon(p.$1, color: C.ink, size: 26), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.$2, style: ts(15, w: 600)), Text(p.$3, style: ts(13, c: C.text2))]))]))

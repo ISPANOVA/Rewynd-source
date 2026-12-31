@@ -361,7 +361,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
         child: Scaffold(
             backgroundColor: C.bg,
             body: Stack(children: [
-              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.1, colors: [Color(0xFF191813), C.bg])))),
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.1, colors: [C.light ? const Color(0xFFF6EFD9) : const Color(0xFF191813), C.bg])))),
               // the card
               if (_small)
                 Positioned.fill(
@@ -434,7 +434,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
                             AnimatedBuilder(
                                 animation: _pull,
                                 builder: (_, _) => Text(_pull.value > .005 ? '-00:00:${(_pull.value * 59).round().toString().padLeft(2, '0')}' : '00:00:00',
-                                    textDirection: TextDirection.ltr, style: ts(14, w: 700, c: _held ? const Color(0xFFFFDD7A) : Colors.white30).copyWith(letterSpacing: 2.4, fontFeatures: const [FontFeature.tabularFigures()]))),
+                                    textDirection: TextDirection.ltr, style: ts(14, w: 700, c: _held ? C.ink : C.mute.withValues(alpha: .6)).copyWith(letterSpacing: 2.4, fontFeatures: const [FontFeature.tabularFigures()]))),
                             const SizedBox(height: 14),
                             Row(mainAxisAlignment: MainAxisAlignment.center, textDirection: TextDirection.ltr, children: [
                               Flexible(child: Text(L('اسحب السهمين للخلف ثم اتركهما', 'Pull the arrows back, then let go'), textAlign: TextAlign.center, style: ts(15.5, w: 600, c: Colors.white70))),
@@ -484,7 +484,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   /// The card's pieces come in one after another.
   Widget _card(List<Widget> l) => Container(
       padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
-      decoration: BoxDecoration(color: const Color(0xF2121214), borderRadius: BorderRadius.circular(26), border: Border.all(color: C.line)),
+      decoration: BoxDecoration(color: C.card, borderRadius: leaf(30), border: Border.all(color: C.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, w) in l.indexed) Pieces(t: _pieces, i: i, dx: app.ar ? -30 : 30, child: w)]));
 
   Widget _form() => _card([

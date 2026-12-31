@@ -201,28 +201,27 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     }
   }
 
-  /// The three tabs: the whole height answers to the finger, and the line under them moves with the page.
-  Widget _tabs() => SizedBox(
-      height: 46,
-      child: LayoutBuilder(
-          builder: (_, box) => AnimatedBuilder(
-              animation: _pages,
-              builder: (_, _) {
-                final at = _pages.hasClients && _pages.position.haveDimensions ? _pages.page! : _names.indexOf(tab).toDouble(), w = box.maxWidth / 3;
-                return Stack(children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final (i, n) in [L('الجديد', 'New'), L('أتابعهم', 'Following'), L('الأفضل', 'Top')].indexed)
-                      Expanded(
-                          child: Semantics(
-                              button: true,
-                              selected: tab == _names[i],
-                              child: Tap(
-                                  onTap: () => _pick(_names[i]),
-                                  child: Center(child: Text(n, style: ts(14.5, w: tab == _names[i] ? 700 : 500, c: Color.lerp(C.text, C.mute, (at - i).abs().clamp(0, 1).toDouble()))))))),
-                  ]),
-                  PositionedDirectional(start: (at + .5) * w - 14, bottom: 0, width: 28, height: 3, child: DecoratedBox(decoration: BoxDecoration(color: C.a, borderRadius: BorderRadius.vertical(top: Radius.circular(3))))),
-                ]);
-              })));
+  /// The three places, as words: the open one is large, and they grow and shrink with the page under the finger.
+  Widget _tabs() => AnimatedBuilder(
+      animation: _pages,
+      builder: (_, _) {
+        final at = _pages.hasClients && _pages.position.haveDimensions ? _pages.page! : _names.indexOf(tab).toDouble();
+        return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(children: [
+              for (final (i, n) in [L('الجديد', 'New'), L('أتابعهم', 'Following'), L('الأفضل', 'Top')].indexed)
+                () {
+                  final k = Curves.easeOut.transform(1 - (at - i).abs().clamp(0, 1).toDouble());
+                  return Semantics(
+                      button: true,
+                      selected: tab == _names[i],
+                      child: Tap(
+                          onTap: () => _pick(_names[i]),
+                          child: SizedBox(height: 58, child: Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(n, style: ts(16.5 + 9.5 * k, w: k > .5 ? 800 : 600, c: Color.lerp(C.mute, C.text, k), h: 1.3)))))));
+                }()
+            ]));
+      });
 
   Widget _page(String t) {
     final l = _l[t], e = _err[t];
@@ -243,7 +242,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
             child: ListView.builder(
                 controller: _scs[t],
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.only(top: 12, bottom: 20 + MediaQuery.paddingOf(context).bottom),
+                padding: EdgeInsets.only(top: 6, bottom: 20 + MediaQuery.paddingOf(context).bottom),
                 addAutomaticKeepAlives: false,
                 scrollCacheExtent: const ScrollCacheExtent.pixels(700),
                 itemCount: l == null || l.isEmpty ? 2 : l.length + 2,
@@ -270,43 +269,22 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
         child: Column(children: [
           ListenableBuilder(
               listenable: app,
-              builder: (_, _) => SizedBox(
-                  height: 50,
-                  width: double.infinity,
-                  child: Stack(alignment: Alignment.center, children: [
-                    Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [const Logo(size: 26), const SizedBox(width: 8), Text('Qumrh', style: ts(20, w: 800))]),
-                    PositionedDirectional(
-                        end: 6,
-                        child: app.signedIn
-                            ? Row(children: [
-                                RoundBtn(Icons.chat_bubble_outline_rounded, size: 46, tip: L('الرسائل', 'Messages'), badge: app.unreadDm, onTap: () => _away(const MessagesScreen())),
-                                RoundBtn(Icons.notifications_none_rounded, size: 46, tip: L('الإشعارات', 'Notifications'), badge: app.unreadNotes, onTap: () => _away(const NotificationsScreen())),
-                              ])
-                            : Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Btn(L('دخول', 'Sign in'), small: true, onTap: needAccount))),
+              builder: (_, _) => Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 6, 0),
+                  child: Row(children: [
+                    Expanded(child: _tabs()),
+                    if (app.signedIn) ...[
+                      RoundBtn(Icons.chat_bubble_outline_rounded, size: 46, tip: L('الرسائل', 'Messages'), badge: app.unreadDm, onTap: () => _away(const MessagesScreen())),
+                      RoundBtn(Icons.notifications_none_rounded, size: 46, tip: L('الإشعارات', 'Notifications'), badge: app.unreadNotes, onTap: () => _away(const NotificationsScreen())),
+                    ] else
+                      Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: Btn(L('دخول', 'Sign in'), small: true, onTap: needAccount)),
                   ]))),
-          _tabs(),
-          Divider(height: 1, color: C.line),
           Expanded(child: PageView.builder(controller: _pages, itemCount: 3, onPageChanged: _turned, itemBuilder: (_, i) => _Kept(key: ValueKey(i), child: _page(_names[i])))),
         ]));
   }
 
   /// The week's best, above the newest clips.
-  Widget _week() {
-    if (_best.length < 3) return const SizedBox.shrink();
-    return Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 4, 4),
-              child: Row(children: [
-                Icon(Icons.emoji_events_rounded, color: C.ink, size: 20),
-                const SizedBox(width: 7),
-                Expanded(child: Text(L('أفضل مقاطع الأسبوع', 'Best of the week'), style: ts(15.5, w: 700))),
-                TextButton(onPressed: () => _pick('top'), child: Text(L('الكل', 'See all'), style: ts(13, w: 600, c: C.a))),
-              ])),
-          TopRow(_best),
-        ]));
-  }
+  Widget _week() => _best.length < 3 ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 26), child: TopRow(_best, title: L('أفضل مقاطع الأسبوع', 'Best of the week')));
 
   Future<void> _away(Widget w) async {
     feed.pause();
@@ -321,9 +299,9 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     final t = '${a['text'] ?? ''}', id = '${a['id'] ?? ''}', link = '${a['link'] ?? ''}';
     if (t.isEmpty || app.prefs.getString('annSeen') == id) return const SizedBox.shrink();
     return Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 4, 6),
-        decoration: BoxDecoration(color: C.a.withValues(alpha: .14), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: C.a.withValues(alpha: .14), borderRadius: leaf(20)),
         child: Row(children: [
           Icon(Icons.campaign_rounded, color: C.ink),
           const SizedBox(width: 10),

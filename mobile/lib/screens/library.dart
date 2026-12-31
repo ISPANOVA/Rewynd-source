@@ -43,7 +43,7 @@ class LibraryScreenState extends State<LibraryScreen> with AutomaticKeepAliveCli
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return SafeArea(bottom: false, child: MyClips(many: true, head: Text(L('مكتبتي', 'My library'), style: ts(22, w: 800)), onPick: (c) => openClip(c)));
+    return SafeArea(bottom: false, child: MyClips(many: true, head: Words(L('مكتبتي', 'My library'), style: ts(29, w: 800, h: 1.3)), onPick: (c) => openClip(c)));
   }
 }
 
@@ -110,7 +110,13 @@ class _MyClipsState extends State<MyClips> {
     final l = _list(), rows = <Object>[];
     // everything from the PC stands as it was played: one card for each time a game was open
     if (widget.many && _q.isEmpty && (_f == 'all' || _f == 'fav' || _f.startsWith('g:'))) {
-      _rows = playsOf(l, mine.plays);
+      var day = '';
+      for (final p in playsOf(l, mine.plays)) {
+        final d = dayWord(p.at);
+        if (d != day) rows.add(_Day(p.at, day = d));
+        rows.add(p);
+      }
+      _rows = rows;
       return;
     }
     var last = '';
@@ -146,9 +152,9 @@ class _MyClipsState extends State<MyClips> {
             _pickHead(pick)
           else if (widget.head != null)
             Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 6, 4),
+                padding: const EdgeInsetsDirectional.fromSTEB(18, 8, 8, 2),
                 child: SizedBox(
-                    height: 48,
+                    height: 52,
                     child: Row(children: [
                       Expanded(
                           child: _find
@@ -164,6 +170,7 @@ class _MyClipsState extends State<MyClips> {
                             })),
                       if (widget.many && _f != 'draft' && _rows.isNotEmpty) RoundBtn(Icons.checklist_rounded, size: 46, tip: L('تحديد مقاطع', 'Select clips'), onTap: () => mine.pickMode(true)),
                     ]))),
+          if (widget.many && pick == null && !_find && mine.all.isNotEmpty) _totals(games.length),
           ?widget.top,
           if (app.signedIn && mine.linked && pick == null) _device(),
           if (any)
@@ -205,6 +212,7 @@ class _MyClipsState extends State<MyClips> {
                             itemCount: _rows.length,
                             itemBuilder: (_, i) {
                               final r = _rows[i];
+                              if (r is _Day) return _DayHead(r, first: i == 0);
                               if (r is Play) return _PlayCard(r, key: ValueKey('${r.from}${r.game}'), pick: pick, onPick: widget.onPick);
                               if (r is String) return Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text(r, style: ts(14, w: 700, c: C.text2)));
                               final l = r as List<MyClip>;
@@ -232,6 +240,21 @@ class _MyClipsState extends State<MyClips> {
           if (pick != null) _pickBar([for (final c in mine.all) if (pick.contains(c.key)) c]),
         ]);
       });
+
+  /// How much there is, in one line under the name of the page.
+  Widget _totals(int games) {
+    final st = ts(14, w: 500, c: C.mute), b = ts(14, w: 700, c: C.text), n = mine.all.length;
+    // one and two are words of their own in Arabic
+    List<Widget> part(int n, String one, String two, String few, String many, String en, String ens) => app.ar && n < 3
+        ? [Text(n == 1 ? one : two, style: b)]
+        : [Num('$n', style: b, from: '0'), Text(' ${L(n % 100 >= 3 && n % 100 <= 10 ? few : many, n == 1 ? en : ens)}', style: st)];
+    return Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 18, 14),
+        child: Row(children: [
+          ...part(n, 'مقطع واحد', 'مقطعان', 'مقاطع', 'مقطعًا', 'clip', 'clips'),
+          if (games > 0) ...[Text('   ·   ', style: st), ...part(games, 'لعبة واحدة', 'لعبتان', 'ألعاب', 'لعبة', 'game', 'games')],
+        ]));
+  }
 
   Widget _pickHead(Set<String> p) {
     final shown = {for (final r in _rows) for (final c in r is Play ? r.clips : r is List<MyClip> ? r : const <MyClip>[]) c.key}, all = shown.isNotEmpty && p.containsAll(shown);
@@ -263,7 +286,7 @@ class _MyClipsState extends State<MyClips> {
                     child: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i, size: 24, color: c ?? C.text), const SizedBox(height: 4), Text(t, maxLines: 1, style: ts(12, w: 600, c: c))]))))));
     return Container(
         margin: EdgeInsets.fromLTRB(14, 0, 14, MediaQuery.paddingOf(context).bottom - 8 > 0 ? MediaQuery.paddingOf(context).bottom - 8 : 0),
-        decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: C.card2, borderRadius: leaf(26)),
         child: Row(children: [
           b(Icons.download_rounded, L('حفظ في الهاتف', 'Save'), l.any((c) => c.from != From.phone || !kIsWeb) ? () => saveMany(l) : null),
           b(Icons.edit_rounded, L('تغيير الاسم', 'Rename'), one ? () => renameClip(l.first) : null),
@@ -275,21 +298,21 @@ class _MyClipsState extends State<MyClips> {
     final p = mine.current;
     if (p == null) return const SizedBox.shrink();
     return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
         child: Material(
             color: C.card,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: leaf(24),
             clipBehavior: Clip.antiAlias,
             child: PressInk(
                 onTap: pcMenu,
                 child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 12),
                     child: Row(children: [
-                      Icon(Icons.computer_rounded, size: 22, color: mine.online ? C.a : C.mute),
-                      const SizedBox(width: 11),
+                      Container(width: 44, height: 44, decoration: BoxDecoration(color: mine.online ? C.a : C.card3, borderRadius: leaf(22)), child: Icon(Icons.computer_rounded, size: 21, color: mine.online ? C.onA : C.mute)),
+                      const SizedBox(width: 13),
                       Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(iso('${p['name']}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, w: 700)),
+                        Text(iso('${p['name']}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15.5, w: 700)),
                         Row(children: [
                           Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: mine.online ? C.ok : C.mute)),
                           const SizedBox(width: 6),
@@ -315,7 +338,7 @@ class _MyClipsState extends State<MyClips> {
                     AspectRatio(
                         aspectRatio: 16 / 9.4,
                         child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: leaf(18),
                             child: Stack(fit: StackFit.expand, children: [
                               // the picture changes under the same name, so it is keyed by the time it was saved
                               Image.file(File(d.pic), key: ValueKey(d.at), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: C.card2, child: Icon(Icons.movie_rounded, color: C.mute))),
@@ -338,7 +361,7 @@ class _MyClipsState extends State<MyClips> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
         child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: C.card, borderRadius: leaf(22)),
             child: Column(children: [
               Row(children: [
                 Icon(Icons.cloud_rounded, color: C.ink, size: 22),
@@ -348,6 +371,38 @@ class _MyClipsState extends State<MyClips> {
               ]),
               const SizedBox(height: 10),
               ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 6, value: (mine.used / mine.quota).clamp(0, 1).toDouble(), color: C.a, backgroundColor: C.card3)),
+            ])));
+  }
+}
+
+/// A day in the library: its number large, the word for it and the month beside it.
+class _Day {
+  const _Day(this.at, this.word);
+  final int at;
+  final String word;
+}
+
+class _DayHead extends StatelessWidget {
+  const _DayHead(this.d, {required this.first});
+  final _Day d;
+  final bool first;
+  static const _w = [('الاثنين', 'Monday'), ('الثلاثاء', 'Tuesday'), ('الأربعاء', 'Wednesday'), ('الخميس', 'Thursday'), ('الجمعة', 'Friday'), ('السبت', 'Saturday'), ('الأحد', 'Sunday')];
+  static const _m = [('يناير', 'January'), ('فبراير', 'February'), ('مارس', 'March'), ('أبريل', 'April'), ('مايو', 'May'), ('يونيو', 'June'), ('يوليو', 'July'), ('أغسطس', 'August'), ('سبتمبر', 'September'), ('أكتوبر', 'October'), ('نوفمبر', 'November'), ('ديسمبر', 'December')];
+  @override
+  Widget build(BuildContext context) {
+    final t = DateTime.fromMillisecondsSinceEpoch(d.at), w = _w[t.weekday - 1], m = _m[t.month - 1], day = L(w.$1, w.$2), near = !d.word.contains(RegExp(r'\d')); // today or yesterday
+    return Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(18, first ? 12 : 30, 18, 6),
+        child: Semantics(
+            header: true,
+            child: Row(children: [
+              Text('${t.day}', style: ts(40, w: 800, h: 1.1)),
+              const SizedBox(width: 11),
+              Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(near ? d.word : day, style: ts(15, w: 700, c: near ? C.a : C.text, h: 1.35)),
+                Text('${L(m.$1, m.$2)}${t.year == DateTime.now().year ? '' : ' ${t.year}'}', style: ts(12.5, c: C.mute, h: 1.35)),
+              ])),
             ])));
   }
 }
@@ -386,7 +441,7 @@ class _PlayCard extends StatelessWidget {
             : first.from == From.phone
                 ? L('من الهاتف', 'Made on this phone')
                 : L('سطح المكتب', 'Desktop');
-    final when = '${dayWord(first.at)} · ${iso(hm(first.at))}';
+    final when = iso(hm(first.at)), full = '${dayWord(first.at)} · $when';
     void open() {
       if (pick != null) {
         app.tick();
@@ -394,7 +449,7 @@ class _PlayCard extends StatelessWidget {
           if (pick!.contains(c.key) == all) mine.pickClip(c);
         }
       } else {
-        one ? onPick(first) : unawaited(push<void>(PlayScreen(p, title: name, sub: _sub(when, playing), onPick: onPick)));
+        one ? onPick(first) : unawaited(push<void>(PlayScreen(p, title: name, sub: _sub(full, playing), onPick: onPick)));
       }
     }
 
@@ -404,7 +459,7 @@ class _PlayCard extends StatelessWidget {
     }
 
     return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Tap(
               scale: .975,
@@ -412,19 +467,19 @@ class _PlayCard extends StatelessWidget {
               onTap: open,
               onLongPress: () => hold(first),
               child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: leaf(28),
                   child: SizedBox(
-                      height: one ? 168 : 146,
+                      height: one ? 196 : 176,
                       width: double.infinity,
                       child: Stack(fit: StackFit.expand, children: [
                         clipPic(first, w: 900),
                         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.2, 1], colors: [Color(0x14000000), Color(0xD1000000)]))),
                         PositionedDirectional(
-                            start: 16,
-                            end: 16,
-                            bottom: 13,
+                            start: 20,
+                            end: 20,
+                            bottom: 16,
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(21, w: 800, c: Colors.white, h: 1.3)),
+                              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(24, w: 800, c: Colors.white, h: 1.3)),
                               const SizedBox(height: 1),
                               Text(one && p.game.isNotEmpty && first.title.isNotEmpty ? '${iso(tidy(first.title))} · $when' : _sub(when, playing), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12.5, w: 500, c: Colors.white.withValues(alpha: .85))),
                             ])),
@@ -443,7 +498,7 @@ class _PlayCard extends StatelessWidget {
             Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: SizedBox(
-                    height: 80,
+                    height: 88,
                     child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: l.length,
@@ -482,9 +537,9 @@ class _Mini extends StatelessWidget {
       onTap: onTap,
       onLongPress: onHold,
       child: SizedBox(
-          width: 134,
+          width: 148,
           child: ClipRRect(
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: leaf(18),
               child: Stack(fit: StackFit.expand, children: [
                 clipPic(c, w: 380),
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xB3000000)]))),
@@ -498,7 +553,7 @@ class _Mini extends StatelessWidget {
                       if (c.dur > 0) ...[const SizedBox(width: 6), Text(clock(c.dur), style: ts(11, w: 700, c: Colors.white, h: 1.25))],
                     ])),
                 if (picked != null) ...[
-                  if (picked!) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: C.a, width: 3)))),
+                  if (picked!) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(borderRadius: leaf(18), border: Border.all(color: C.a, width: 3)))),
                   PositionedDirectional(top: 6, end: 6, child: _check(picked!)),
                 ],
               ]))));
@@ -586,7 +641,7 @@ class _ConnectState extends State<_Connect> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       child: Container(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: C.card, borderRadius: leaf(30)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [Icon(Icons.computer_rounded, size: 40, color: C.text), SizedBox(width: 10), Icon(Icons.sync_alt_rounded, size: 24, color: C.ink), SizedBox(width: 10), Icon(Icons.smartphone_rounded, size: 36, color: C.text)]),
             const SizedBox(height: 18),
@@ -642,7 +697,7 @@ class ClipTile extends StatelessWidget {
               AspectRatio(
                   aspectRatio: 16 / 9.4,
                   child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: leaf(18),
                       child: Stack(fit: StackFit.expand, children: [
                         if (c.from == From.phone && !kIsWeb) Image.file(File(c.pic), fit: BoxFit.cover, cacheWidth: 480, errorBuilder: (_, _, _) => none) else Pic(c.pic, cacheW: 480, fallback: none),
                         PositionedDirectional(
@@ -655,7 +710,7 @@ class ClipTile extends StatelessWidget {
                             ])),
                         if (c.dur > 0) PositionedDirectional(bottom: 6, end: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .72), borderRadius: BorderRadius.circular(6)), child: Text(clock(c.dur), style: ts(11.5, w: 600, c: Colors.white, h: 1.15)))),
                         if (picked != null) ...[
-                          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: picked! ? const Color(0x40000000) : null, borderRadius: BorderRadius.circular(12), border: picked! ? Border.all(color: C.a, width: 3) : null))),
+                          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: picked! ? const Color(0x40000000) : null, borderRadius: leaf(18), border: picked! ? Border.all(color: C.a, width: 3) : null))),
                           PositionedDirectional(
                               top: 7,
                               end: 7,

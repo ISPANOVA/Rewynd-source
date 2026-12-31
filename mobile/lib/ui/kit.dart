@@ -9,10 +9,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/models.dart';
+import 'flow.dart';
 import 'motion.dart';
 import 'pro_mark.dart';
 import 'theme.dart';
 
+export 'flow.dart';
 export 'motion.dart';
 
 final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
@@ -27,8 +29,8 @@ void toast(String s, {bool bad = false}) {
   m.showSnackBar(SnackBar(
       duration: Duration(milliseconds: bad ? 3600 : 2200),
       content: Row(children: [
-        Icon(bad ? Icons.error_outline_rounded : Icons.check_circle_rounded, size: 20, color: bad ? C.bad : C.ok),
-        const SizedBox(width: 10),
+        Container(width: 28, height: 28, decoration: BoxDecoration(color: bad ? C.bad : C.a, borderRadius: leaf(14)), child: Icon(bad ? Icons.priority_high_rounded : Icons.check_rounded, size: 17, color: bad ? Colors.white : C.onA)),
+        const SizedBox(width: 12),
         Expanded(child: Text(s)),
       ])));
 }
@@ -400,7 +402,7 @@ class Btn extends StatelessWidget {
         on: on,
         child: Material(
         color: on || busy ? bg : bg.withValues(alpha: kind == 0 ? .35 : .5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(small ? 11 : 14), side: kind == 2 ? BorderSide(color: C.line2) : BorderSide.none),
+        shape: RoundedRectangleBorder(borderRadius: kind == 0 ? leaf(small ? 13 : 18) : BorderRadius.circular(small ? 13 : 18), side: kind == 2 ? BorderSide(color: C.line2) : BorderSide.none),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
             onTap: on
@@ -410,7 +412,7 @@ class Btn extends StatelessWidget {
                   }
                 : null,
             child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: small ? 38 : 50),
+                constraints: BoxConstraints(minHeight: small ? 40 : 54),
                 child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: small ? 14 : 20),
                     child: Row(mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -487,16 +489,16 @@ class Failed extends StatelessWidget {
 }
 
 class Section extends StatelessWidget {
-  const Section(this.title, {super.key, this.more, this.onMore, this.pad = 16});
+  const Section(this.title, {super.key, this.more, this.onMore, this.pad = 16, this.top = 28});
   final String title;
   final String? more;
   final VoidCallback? onMore;
-  final double pad;
+  final double pad, top;
   @override
   Widget build(BuildContext context) => Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(pad, 20, pad - 6, 8),
+      padding: EdgeInsetsDirectional.fromSTEB(pad, top, pad - 6, 10),
       child: Row(children: [
-        Expanded(child: Text(title, style: ts(17, w: 700))),
+        Expanded(child: Text(title, style: ts(20, w: 700, h: 1.3))),
         if (more != null) TextButton(onPressed: onMore, child: Text(more!, style: ts(13, w: 600, c: C.a))),
       ]));
 }
@@ -522,13 +524,13 @@ class Tile extends StatelessWidget {
               onTap!();
             },
       child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
           child: Row(children: [
             Icon(icon, size: 22, color: color ?? C.text2),
             const SizedBox(width: 14),
             Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: ts(15, w: 500, c: color)),
+              Text(title, style: ts(15.5, w: 600, c: color)),
               if (sub != null) Text(sub!, style: ts(12.5, c: C.mute, h: 1.45)),
             ])),
             if (value != null) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: Text(value!, style: ts(13, c: C.mute))),
@@ -542,15 +544,15 @@ class Group extends StatelessWidget {
   final String? title;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (title != null) Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 8), child: Text(title!, style: ts(13, w: 600, c: C.mute))),
+        if (title != null) Padding(padding: const EdgeInsets.fromLTRB(20, 26, 20, 10), child: Text(title!, style: ts(14, w: 600, c: C.text2))),
         Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
+            margin: const EdgeInsets.symmetric(horizontal: 14),
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: C.card, borderRadius: leaf(24)),
             child: Material(
                 type: MaterialType.transparency,
                 child: Column(children: [
-                  for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(height: 1, thickness: 1, indent: 52, color: C.line), children[i]]
+                  for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(height: 1, thickness: 1, indent: 54, color: C.line), children[i]]
                 ]))),
       ]);
 }
@@ -565,6 +567,7 @@ class Seg<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final row = [
+      if (scroll)
       for (final it in items)
         Tap(
             onTap: () {
@@ -572,16 +575,46 @@ class Seg<T> extends StatelessWidget {
               onChanged(it.$1);
             },
             child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                margin: scroll ? const EdgeInsetsDirectional.only(end: 8) : EdgeInsets.zero,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                duration: const Duration(milliseconds: 200),
+                curve: Ease.out,
+                margin: const EdgeInsetsDirectional.only(end: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: it.$1 == value ? (scroll ? C.text : bg ?? C.card3) : (scroll ? C.card2 : Colors.transparent), borderRadius: BorderRadius.circular(scroll ? 20 : 11)),
-                child: Text(it.$2, maxLines: 1, style: ts(13, w: 600, c: it.$1 == value ? (scroll ? C.bg : C.text) : C.text2, h: 1.2))))
+                decoration: BoxDecoration(color: it.$1 == value ? C.text : C.card2, borderRadius: BorderRadius.circular(22)),
+                child: Text(it.$2, maxLines: 1, style: ts(13, w: 600, c: it.$1 == value ? C.bg : C.text2, h: 1.2))))
     ];
-    if (scroll) return SizedBox(height: 38, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: row));
+    if (scroll) return SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: row));
+    // one mark slides under the words
+    final at = items.indexWhere((x) => x.$1 == value);
     return Container(
-        padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: bg ?? C.card2, borderRadius: BorderRadius.circular(14)), child: Row(children: [for (final w in row) Expanded(child: w)]));
+        height: 48,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: bg ?? C.card2, borderRadius: BorderRadius.circular(17)),
+        child: LayoutBuilder(builder: (_, box) {
+          final w = box.maxWidth / items.length;
+          return Stack(children: [
+            if (at >= 0)
+              AnimatedPositionedDirectional(
+                  duration: Duration(milliseconds: app.calm ? 0 : 460),
+                  curve: Ease.spring,
+                  start: w * at,
+                  top: 0,
+                  bottom: 0,
+                  width: w,
+                  child: DecoratedBox(decoration: BoxDecoration(color: bg == null ? C.card3 : Color.alphaBlend(C.text.withValues(alpha: .14), bg!), borderRadius: leaf(13)))),
+            Row(children: [
+              for (final it in items)
+                Expanded(
+                    child: Tap(
+                        label: it.$2,
+                        onTap: () {
+                          app.tick();
+                          onChanged(it.$1);
+                        },
+                        child: Center(child: AnimatedDefaultTextStyle(duration: const Duration(milliseconds: 180), style: ts(13.5, w: 600, c: it.$1 == value ? C.text : C.text2, h: 1.2).copyWith(fontFamily: 'Alexandria'), child: Text(it.$2, maxLines: 1, overflow: TextOverflow.ellipsis))))),
+            ]),
+          ]);
+        }));
   }
 }
 
