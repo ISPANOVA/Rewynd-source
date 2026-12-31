@@ -15,6 +15,10 @@ class PhoneInfo extends ChangeNotifier {
   String get latest => '${_j['latest'] ?? ''}';
   String get store => '${_j[!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android'] ?? ''}';
 
+  /// The owner's own words for the update (empty = the usual ones), and the number of this message: each one is said once.
+  String text(bool ar) => '${_j[ar ? 'ar' : 'en'] ?? ''}'.isNotEmpty ? '${_j[ar ? 'ar' : 'en']}' : '${_j[ar ? 'en' : 'ar'] ?? ''}';
+  String get said => '${_j['id'] ?? ''}'.isNotEmpty ? '${_j['id']}' : latest;
+
   /// This version was stopped (a problem in it, or it no longer fits the server).
   bool get stopped => version.isNotEmpty && older(version, '${_j['min'] ?? ''}');
   bool get newer => version.isNotEmpty && older(version, latest);

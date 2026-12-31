@@ -422,36 +422,30 @@ class _NoticeKindsState extends State<NoticeKinds> {
       ]));
 }
 
-/// An invite link was opened before: once there is an account young enough to use it, it asks and uses it.
+/// A friend's code: the one typed on the "new account" card (or the one of the link the app was opened with) is used right away.
+/// Nobody is asked again after signing up: the box is always in Settings, Invite friends.
 Future<void> useInvite() async {
   final c = app.prefs.getString('invite') ?? '', typed = app.prefs.getBool('inviteTyped') ?? false, me = app.me;
   if (!app.signedIn || me == null) return;
   await app.prefs.remove('invite');
   await app.prefs.remove('inviteTyped');
-  if (typed && c.isNotEmpty) {
-    // written on the "new account" card: used right away
+  if (c.isEmpty) return;
+  final fresh = DateTime.now().millisecondsSinceEpoch - me.created < 3600000;
+  if (typed || fresh) {
+    try {
+      if (!typed && (await Api.get('/api/s/me/invite'))['canEnter'] != true) return;
+    } catch (_) {
+      return;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 2600)); // after the welcome
     await _useCode(c);
     return;
   }
-  if (c.isEmpty) {
-    // a new account made with Google or Discord never saw that card: it is asked once
-    final k = 'invAsked:${me.id}';
-    if (DateTime.now().millisecondsSinceEpoch - me.created > 3600000 || app.prefs.getBool(k) == true) return;
-    await app.prefs.setBool(k, true);
-    try {
-      if ((await Api.get('/api/s/me/invite'))['canEnter'] != true) return;
-      await Future<void>.delayed(const Duration(milliseconds: 3200));
-      final t = await askText(L('هل دعاك صديق؟', 'Did a friend invite you?'), sub: L('اكتب كوده ليحصل كل منكما على أسبوع Pro. وتجد هذه الخانة لاحقًا في الإعدادات، ادعُ أصدقاءك.', 'Type their code and you both get a Pro week. You can also do it later in Settings, Invite friends.'), max: 12, ltr: true, yes: L('استخدام الكود', 'Use the code'));
-      if (t != null) await _useCode(t);
-    } catch (_) {}
-    return;
-  }
   try {
+    // an account that was already here opened a friend's link
     final r = await Api.get('/api/s/me/invite');
     if (r['canEnter'] != true || r['code'] == c) return;
     final u = await Api.get('/api/s/invite/$c');
-    await Future<void>.delayed(const Duration(milliseconds: 2800)); // after the welcome
     if (!await ask(L('دعاك ${iso('${u['name']}')} إلى Qumrh', '${u['name']} invited you to Qumrh'), sub: L('استخدم كوده ليحصل كل منكما على أسبوع Pro.', 'Use the code and you both get a Pro week.'), yes: L('استخدام الكود', 'Use the code'))) return;
     await _useCode(c);
   } catch (_) {}

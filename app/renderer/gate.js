@@ -279,18 +279,11 @@ function gateSwap(g, tab) {
 }
 
 const invErr = (m) => (/no such/.test(m) ? AL('هذا الكود غير موجود', 'That code doesn’t exist') : /own/.test(m) ? AL('هذا كودك أنت', 'That’s your own code') : /already|too late/.test(m) ? AL('لا يمكن استخدام كود دعوة لهذا الحساب.', 'This account can’t use an invite code.') : friendly(m));
-/** A friend's invite code: the one typed on the card is used now; a new account made with Google or Discord is asked once. */
+/** A friend's invite code: the one typed on the card is used now. Nobody is asked again later: the box is always in Settings. */
 async function gateInvite() {
   const code = GT.invite, me = CM.me; GT.invite = ''; if (!me) return;
   const use = async (c) => { const r = await call('cm:api', 'POST', '/api/s/me/invite', { code: c }); flash(t('g_inv_ok').replace('{n}', (r.from && r.from.name) || ''), 5000); cmLoadMe().catch(() => {}); };
   if (code) { try { await use(code); } catch (e) { flash(invErr(e.message), 4500, { kind: 'err' }); } return; }
-  const k = 'invAsked:' + me.id; if (!me.created || Date.now() - me.created > 3600e3 || localStorage.getItem(k)) return; localStorage.setItem(k, '1');
-  try { if (!(await call('cm:api', 'GET', '/api/s/me/invite')).canEnter) return; } catch { return; }
-  for (let i = 0; i < 600 && document.querySelector('#modal-root .modal-bg'); i++) await new Promise((r) => setTimeout(r, 1000)); // after the first setup
-  if (!CM.me || CM.me.id !== me.id) return;
-  const m = modal(`<h3>${t('g_inv_h')}</h3><p class="hint">${t('g_inv_q')}</p><input id="gi-c" maxlength="12" dir="ltr" spellcheck="false" style="text-transform:uppercase;width:100%"><p class="gt-err" id="gi-e"></p><div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn ghost" data-close>${t('g_inv_no')}</button><button class="btn brass" id="gi-ok">${t('g_inv_use')}</button></div>`, { small: true });
-  $('#gi-ok', m.el).onclick = async () => { const c = $('#gi-c', m.el).value.trim().toUpperCase(); if (!c) return m.close(); try { await use(c); m.close(); } catch (e) { $('#gi-e', m.el).textContent = invErr(e.message); } };
-  $('#gi-c', m.el).focus();
 }
 async function gateDone(local) {
   const g = $('#gate');

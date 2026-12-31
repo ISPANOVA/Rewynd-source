@@ -107,13 +107,21 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
     unawaited(shop.look());
   }
 
-  /// A newer version is out: said once for each one, never in the way.
+  bool _was = false;
+
+  /// A newer version is out: the owner's message is said once for each one, or (when the update is a must) nothing else opens.
   void _gate() {
-    if (phone.stopped) return setState(() {});
-    if (!phone.newer || phone.store.isEmpty || app.prefs.getString('saidNew') == phone.latest) return;
-    unawaited(app.prefs.setString('saidNew', phone.latest));
-    Future<void>.delayed(const Duration(seconds: 4), () async {
-      if (mounted && await ask(L('يتوفر إصدار جديد من Qumrh', 'A new Qumrh is out'), sub: L('الإصدار ${phone.latest} جاهز للتحميل.', 'Version ${phone.latest} is ready to download.'), yes: L('تحديث', 'Update'))) await openUrl(phone.store);
+    if (phone.stopped) {
+      _was = true;
+      navKey.currentState?.popUntil((r) => r.isFirst);
+      return setState(() {});
+    }
+    if (_was) setState(() {}); // the update is no longer a must
+    _was = false;
+    if (!phone.newer || phone.store.isEmpty || app.prefs.getString('saidNew') == phone.said) return;
+    unawaited(app.prefs.setString('saidNew', phone.said));
+    Future<void>.delayed(const Duration(milliseconds: 1600), () async {
+      if (mounted && await updateNote(version: phone.latest, text: phone.text(app.ar))) await openUrl(phone.store);
     });
   }
 

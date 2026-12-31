@@ -61,7 +61,7 @@ class Shop extends ChangeNotifier {
   Future<void> load() async {
     if (!here || loading) return;
     if (_demo) {
-      plans = [Plan('yearly', r'$13.99', 7), Plan('monthly', r'$1.19', 7)];
+      plans = [Plan('yearly', r'$13.99', 0), Plan('monthly', r'$1.19', 0)];
       return notifyListeners();
     }
     loading = true;

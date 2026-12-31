@@ -10,6 +10,7 @@ import '../ui/rich.dart' show openUrl;
 import '../ui/theme.dart';
 import 'admin.dart';
 import 'profile.dart';
+import 'update.dart';
 
 /// The owner's own requests (updates and share links): only the owner's pages call these.
 Future<J> _own(String path, [String method = 'GET', J? body]) => switch (method) { 'POST' => Api.post('/api/admin/$path', body ?? {}), 'DELETE' => Api.del('/api/admin/$path'), _ => Api.get('/api/admin/$path') };
@@ -23,10 +24,11 @@ class AdminCommunity extends StatefulWidget {
 
 class _AdminCommunityState extends State<AdminCommunity> {
   final _t = TextEditingController(), _l = TextEditingController(), _n = TextEditingController();
-  final _ph = {for (final k in ['min', 'latest', 'android', 'ios']) k: TextEditingController()};
+  final _ph = {for (final k in ['ar', 'en', 'latest', 'android', 'ios']) k: TextEditingController()};
   J _flags = {};
   String _k = 'info';
-  bool _on = true, _live = false, _ready = false;
+  bool get _upd => '${(_flags['phone'] as Map?)?['latest'] ?? ''}'.isNotEmpty;
+  bool _on = true, _live = false, _ready = false, _must = false, _links = false;
 
   @override
   void dispose() {
@@ -45,6 +47,7 @@ class _AdminCommunityState extends State<AdminCommunity> {
           _l.text = '${a?['link'] ?? ''}';
           _k = '${a?['kind'] ?? 'info'}';
           _n.text = '${r['perMinute'] ?? 5}';
+          _must = '${(r['phone'] as Map?)?['min'] ?? ''}'.isNotEmpty;
         }
         _on = r['filter'] == true;
         _live = a != null;
@@ -52,6 +55,7 @@ class _AdminCommunityState extends State<AdminCommunity> {
         final ph = Map<String, dynamic>.from(r['phone'] as Map? ?? {});
         for (final e in _ph.entries) {
           if (e.value.text.isEmpty) e.value.text = '${ph[e.key] ?? ''}';
+          if (e.key == 'android' && e.value.text.isEmpty) e.value.text = 'https://play.google.com/store/apps/details?id=com.qumrh.app';
         }
         return r;
       }, builder: (_, _, reload) => [
@@ -79,17 +83,44 @@ class _AdminCommunityState extends State<AdminCommunity> {
             ])),
             if (app.me?.owner ?? false)
               Box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(L('إصدار تطبيق الهاتف', 'Phone app version'), style: ts(15.5, w: 700)),
+                Row(children: [Expanded(child: Text(L('رسالة تحديث تطبيق الهاتف', 'Phone app update message'), style: ts(15.5, w: 700))), if (_upd) Chip2(L('منشورة الآن', 'Live now'), c: C.ok)]),
                 const SizedBox(height: 4),
-                Text(L('أقل من «أقدم إصدار يعمل» يتوقف ويطلب التحديث. و«أحدث إصدار» يُنبّه مرة واحدة فقط. اترك الخانة فارغة لإيقافها.', 'Anything below “oldest that works” stops and asks for an update. “Newest” is only a one-time notice. Leave a box empty to switch it off.'), style: ts(12.5, c: C.mute, h: 1.6)),
+                Text(L('تظهر عند فتح التطبيق لكل من معه إصدار أقدم من الإصدار الجديد.', 'Shows when the app opens, to everyone on a version older than the new one.'), style: ts(12.5, c: C.mute, h: 1.5)),
                 const SizedBox(height: 12),
-                for (final (k, h) in [('min', L('أقدم إصدار يعمل، مثل 1.0.0', 'Oldest that works, like 1.0.0')), ('latest', L('أحدث إصدار', 'Newest version')), ('android', L('رابط التحميل لأندرويد', 'Android download link')), ('ios', L('رابط التحميل للآيفون', 'iPhone download link'))])
-                  Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: _ph[k], textDirection: TextDirection.ltr, autocorrect: false, decoration: InputDecoration(labelText: h, isDense: true))),
-                Btn(L('حفظ', 'Save'), wide: true, onTap: () async {
-                  final min = _ph['min']!.text.trim();
-                  if (min.isNotEmpty && !await ask(L('إيقاف كل إصدار أقدم من $min؟', 'Stop every version older than $min?'), sub: L('لن يعمل التطبيق عند أصحابه حتى يحدّثوه.', 'The app won’t work for them until they update.'), yes: L('حفظ', 'Save'), danger: true)) return;
-                  if (await attempt(() => adm('settings', 'POST', {'phone': {for (final e in _ph.entries) e.key: e.value.text.trim()}}), ok: L('تم الحفظ', 'Saved'))) await reload();
-                }),
+                TextField(controller: _ph['latest'], textDirection: TextDirection.ltr, autocorrect: false, keyboardType: TextInputType.text, decoration: InputDecoration(labelText: L('الإصدار الجديد، مثل 1.0.2', 'The new version, like 1.0.2'), isDense: true)),
+                const SizedBox(height: 10),
+                Seg<bool>(value: _must, onChanged: (v) => setState(() => _must = v), items: [(false, L('اختياري', 'Optional')), (true, L('إجباري', 'Required'))]),
+                Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 10), child: Text(_must ? L('التطبيق لا يفتح عند أصحاب الإصدارات القديمة حتى يحدّثوه.', 'Older versions don’t open until they are updated.') : L('تظهر مرة واحدة فقط، ومعها زر «لاحقًا».', 'Shows only once, with a “Later” button.'), style: ts(12.5, c: _must ? C.bad : C.text2, h: 1.5))),
+                TextField(controller: _ph['ar'], maxLength: 400, minLines: 2, maxLines: 6, textDirection: TextDirection.rtl, decoration: InputDecoration(labelText: L('الرسالة بالعربي (اختياري)', 'The message in Arabic (optional)'), alignLabelWithHint: true)),
+                TextField(controller: _ph['en'], maxLength: 400, minLines: 2, maxLines: 6, textDirection: TextDirection.ltr, decoration: InputDecoration(labelText: L('الرسالة بالإنجليزي (اختياري)', 'The message in English (optional)'), alignLabelWithHint: true)),
+                if (_links)
+                  for (final (k, h) in [('android', L('رابط التحميل لأندرويد', 'Android download link')), ('ios', L('رابط التحميل للآيفون', 'iPhone download link'))])
+                    Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: _ph[k], textDirection: TextDirection.ltr, autocorrect: false, decoration: InputDecoration(labelText: h, isDense: true)))
+                else
+                  Align(alignment: AlignmentDirectional.centerStart, child: Btn(L('روابط التحميل', 'Download links'), small: true, kind: 1, icon: Icons.link_rounded, onTap: () => setState(() => _links = true))),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: Btn(L('معاينة', 'Preview'), wide: true, kind: 1, onTap: () {
+                    final v = _ph['latest']!.text.trim(), a = _ph[app.ar ? 'ar' : 'en']!.text.trim(), b = _ph[app.ar ? 'en' : 'ar']!.text.trim();
+                    unawaited(updateNote(version: v.isEmpty ? '1.0.2' : v, text: a.isNotEmpty ? a : b));
+                  })),
+                  const SizedBox(width: 8),
+                  Expanded(child: Btn(L('نشر', 'Publish'), wide: true, onTap: () async {
+                    final v = _ph['latest']!.text.trim();
+                    if (!RegExp(r'^\d{1,3}(\.\d{1,3}){1,3}$').hasMatch(v)) return toast(L('اكتب رقم الإصدار الجديد، مثل 1.0.2', 'Type the new version number, like 1.0.2'), bad: true);
+                    if (!await ask(_must ? L('إجبار الجميع على الإصدار $v؟', 'Make everyone update to $v?') : L('نشر رسالة التحديث؟', 'Publish the update message?'), sub: _must ? L('تأكد أن الإصدار متوفر في المتجر أولًا، لأن التطبيق لن يفتح بدونه.', 'Make sure it is in the store first: the app won’t open without it.') : L('تظهر مرة واحدة لكل من معه إصدار أقدم من $v.', 'Shows once to everyone on a version older than $v.'), yes: L('نشر', 'Publish'), danger: _must)) return;
+                    if (await attempt(() => adm('settings', 'POST', {'phone': {for (final e in _ph.entries) e.key: e.value.text.trim(), 'must': _must}}), ok: L('نُشرت الرسالة', 'Published'))) await reload();
+                  })),
+                ]),
+                if (_upd) Padding(padding: const EdgeInsets.only(top: 8), child: Btn(L('إيقاف الرسالة', 'Stop the message'), kind: 3, wide: true, onTap: () async {
+                  if (await attempt(() => adm('settings', 'POST', {'phone': {'android': _ph['android']!.text.trim(), 'ios': _ph['ios']!.text.trim()}}), ok: L('توقفت الرسالة', 'Stopped'))) {
+                    for (final k in ['latest', 'ar', 'en']) {
+                      _ph[k]!.clear();
+                    }
+                    _must = false;
+                    await reload();
+                  }
+                })),
                 Padding(padding: const EdgeInsets.only(top: 10), child: Text([for (final (k, n) in [('pushOn', L('الإشعارات الفورية', 'Push notices')), ('appleOn', L('الدخول بحساب Apple', 'Apple sign-in')), ('mailOn', L('الإرسال بالبريد', 'E-mail'))]) '${_flags[k] == true ? '✓' : '✕'} $n'].join('   '), style: ts(12.5, c: C.text2))),
               ])),
             if ((app.me?.owner ?? false) && _flags['activation'] != null)

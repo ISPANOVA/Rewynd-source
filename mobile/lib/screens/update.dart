@@ -19,10 +19,31 @@ class UpdateScreen extends StatelessWidget {
                 const SizedBox(height: 26),
                 Text(L('حدّث Qumrh للمتابعة', 'Update Qumrh to go on'), textAlign: TextAlign.center, style: ts(24, w: 700)),
                 const SizedBox(height: 8),
-                Text(L('هذا الإصدار لم يعد يعمل. حسابك ومقاطعك كما هي.', 'This version no longer works. Your account and clips are as you left them.'), textAlign: TextAlign.center, style: ts(15, c: C.text2, h: 1.6)),
+                Text(phone.text(app.ar).isNotEmpty ? phone.text(app.ar) : L('هذا الإصدار توقف. حسابك ومقاطعك كما هي.', 'This version has stopped. Your account and clips are as you left them.'), textAlign: TextAlign.center, style: ts(15, c: C.text2, h: 1.6)),
                 const SizedBox(height: 26),
                 if (phone.store.isNotEmpty) Btn(L('تحديث الآن', 'Update now'), wide: true, icon: Icons.download_rounded, onTap: () => openUrl(phone.store)),
                 const SizedBox(height: 10),
                 Btn(L('فحص مرة أخرى', 'Check again'), wide: true, kind: 1, onTap: phone.load),
               ]))));
 }
+
+/// The update message over whatever is open: once for each one. True = take me to the store.
+Future<bool> updateNote({required String version, required String text}) async =>
+    await sheet<bool>((c) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Center(child: Logo(size: 66)),
+          const SizedBox(height: 16),
+          Text(L('تحديث جديد لـ Qumrh', 'A new Qumrh update'), textAlign: TextAlign.center, style: ts(21, w: 700)),
+          const SizedBox(height: 4),
+          Text(L('الإصدار ${iso(version)}', 'Version $version'), textAlign: TextAlign.center, style: ts(13, c: C.mute)),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: SingleChildScrollView(child: Text(text.isNotEmpty ? text : L('حدّث التطبيق لتحصل على آخر المزايا والإصلاحات.', 'Update to get the newest features and fixes.'), textAlign: TextAlign.center, style: ts(15, c: C.text2, h: 1.65)))),
+          const SizedBox(height: 20),
+          Btn(L('تحديث الآن', 'Update now'), wide: true, icon: Icons.download_rounded, onTap: () => Navigator.pop(c, true)),
+          const SizedBox(height: 8),
+          Btn(L('لاحقًا', 'Later'), wide: true, kind: 1, onTap: () => Navigator.pop(c, false)),
+        ]))) ??
+    false;

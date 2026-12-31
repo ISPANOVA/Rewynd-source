@@ -1339,7 +1339,7 @@ async function route(req, env, url, ctx) {
   if (p === '/api/s/forgot' && M === 'POST') return forgot(env, req);
   if (p === '/api/s/reset' && M === 'POST') return resetPass(env, req, origin);
   // the phone app asks this when it opens: does this version still work, is there a newer one, what is switched on
-  if (p === '/api/s/phone') { const f = (await sget(env)).phone || {}; return J({ min: f.min || '', latest: f.latest || '', android: f.android || '', ios: f.ios || '', push: pushOn(env), apple: appleOn(env), mail: mailOn(env) }); }
+  if (p === '/api/s/phone') { const f = (await sget(env)).phone || {}; return J({ min: f.min || '', latest: f.latest || '', android: f.android || 'https://play.google.com/store/apps/details?id=com.qumrh.app', ios: f.ios || '', id: f.id || '', ar: f.ar || '', en: f.en || '', push: pushOn(env), apple: appleOn(env), mail: mailOn(env) }); }
   if (p === '/api/s/providers') return J({ googleApp: env.GOOGLE_CLIENT_ID || '', google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET) });
 
   // 1.3.12 «storeMove»: the website version is locked and must move to the Microsoft Store. Older website copies are told the
@@ -3113,7 +3113,13 @@ async function admin(req, env, url) {
       if (b.perMinute !== undefined) patch.perMinute = Math.max(1, Math.min(60, Math.round(Number(b.perMinute) || 5)));
       if (b.announce !== undefined) patch.announce = b.announce && clean(b.announce.text, 400) ? { id: rnd(8), text: clean(b.announce.text, 400), kind: ['info', 'update', 'event', 'warn'].includes(b.announce.kind) ? b.announce.kind : 'info', link: /^https:\/\//.test(b.announce.link || '') ? clean(b.announce.link, 300) : '', created: now() } : null;
       // the phone app: the oldest version that still works, the newest one, and where to get it (the owner only)
-      if (b.phone !== undefined && isOwner) { const f = b.phone || {}, v = (x) => (/^\d{1,3}(\.\d{1,3}){1,3}$/.test(String(x || '').trim()) ? String(x).trim() : ''), l = (x) => (/^https:\/\/[^\s"<>]{4,300}$/.test(String(x || '').trim()) ? String(x).trim() : ''); patch.phone = { min: v(f.min), latest: v(f.latest), android: l(f.android), ios: l(f.ios) }; }
+      if (b.phone !== undefined && isOwner) {
+        const f = b.phone || {}, v = (x) => (/^\d{1,3}(\.\d{1,3}){1,3}$/.test(String(x || '').trim()) ? String(x).trim() : ''), l = (x) => (/^https:\/\/[^\s"<>]{4,300}$/.test(String(x || '').trim()) ? String(x).trim() : '');
+        const tx = (x) => String(x || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 400);
+        // the update message: everyone below [latest] sees it once, or (must) cannot go on without the update. A new id = said again
+        if (f.must !== undefined && !v(f.latest)) return J({ error: 'version' }, 400);
+        patch.phone = { min: f.must !== undefined ? (f.must ? v(f.latest) : '') : v(f.min), latest: v(f.latest), android: l(f.android), ios: l(f.ios), ar: tx(f.ar), en: tx(f.en), id: v(f.latest) ? rnd(8) : '' };
+      }
       if (['off', 'me', 'all'].includes(b.activation) && isOwner) { patch.activation = b.activation; ACTM = { at: 0, v: 'off' }; ACTIVE.clear(); }
       return J(await sput(env, patch));
     }
