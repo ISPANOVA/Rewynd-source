@@ -491,9 +491,11 @@ function renderHome(full) {
         ${s.hotkeys.map((h) => `<button class="tape-p" style="--at:${at(h.seconds)}%" data-save="${h.seconds}" ${st.running ? '' : 'disabled'} title="${esc(HL('احفظ آخر ', 'Save the last ') + durTxt(h.seconds))}"><i></i><span><b>${esc(durTxt(h.seconds))}${h.monitor !== undefined && h.monitor !== 'all' ? ` · ${t('screen_n')} ${Number(h.monitor) + 1}` : ''}</b>${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</span></button>`).join('')}
       </div>
     </section>`;
-  // pins that would sit on each other step down one line
-  { const tp = $('#tape', home), P = $$('.tape-p', tp); let end = [-1e9, -1e9]; const rtl = document.dir === 'rtl', box = tp.getBoundingClientRect();
-    P.map((p) => ({ p, r: $('span', p).getBoundingClientRect() })).map((o) => ({ ...o, a: rtl ? box.right - o.r.right : o.r.left - box.left })).sort((x, y) => x.a - y.a).forEach((o) => { const l = o.a < end[0] + 8 ? 1 : 0; o.p.classList.toggle('low', !!l); end[l] = o.a + o.r.width; }); tp.classList.toggle('two', P.some((p) => p.classList.contains('low'))); }
+  // pins that would sit on each other step down one line; measured whenever the tape gets a new width (also when the page was hidden while it was drawn)
+  { const tp = $('#tape', home); let w = 0;
+    const lay = () => { const box = tp.getBoundingClientRect(); if (!box.width || box.width === w) return; w = box.width; const P = $$('.tape-p', tp), end = [-1e9, -1e9], rtl = document.dir === 'rtl';
+      P.map((p) => ({ p, r: $('span', p).getBoundingClientRect() })).map((o) => ({ ...o, a: rtl ? box.right - o.r.right : o.r.left - box.left })).sort((x, y) => x.a - y.a).forEach((o) => { const l = o.a < end[0] + 8 ? 1 : 0; o.p.classList.toggle('low', !!l); end[l] = o.a + o.r.width; }); tp.classList.toggle('two', P.some((p) => p.classList.contains('low'))); };
+    lay(); if (S._tapeRO) S._tapeRO.disconnect(); (S._tapeRO = new ResizeObserver(lay)).observe(tp); }
   $$('.tape-p', home).forEach((p) => { p.onmouseenter = p.onfocus = () => { $('#tape').style.setProperty('--sel', p.style.getPropertyValue('--at')); $('#tape').classList.add('sel'); }; p.onmouseleave = p.onblur = () => $('#tape') && $('#tape').classList.remove('sel'); });
   const heldNow = () => { const c = $('#h-clock'), tp = $('#tape'); if (!c || !tp) return clearInterval(S._heldT); const n2 = S.status || {}; if (!n2.running && !n2.recording) return clearInterval(S._heldT);
     if (document.hidden || document.documentElement.classList.contains('idle')) return; // you are playing: nothing here is redrawn
