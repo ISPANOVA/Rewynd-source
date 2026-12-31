@@ -3023,7 +3023,12 @@ async function admin(req, env, url) {
       if (!isOwner) { delete b.role; delete b.frames; delete b.frame; }
       if (!can('view_emails')) delete b.email;
       if (b.name !== undefined) { sets.push('name = ?'); args.push(clean(b.name, 40) || 'Player'); }
-      if (b.email !== undefined) { sets.push('email = ?'); args.push(clean(b.email, 120)); }
+      if (b.email !== undefined) {
+        const mail = clean(b.email, 120).toLowerCase(), old = isOwner && emailOk(mail) ? await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(id).first() : null;
+        sets.push('email = ?'); args.push(old ? mail : clean(b.email, 120));
+        // an address the owner writes in by hand counts as proven: the account is activated without a code
+        if (old && String(old.email || '').toLowerCase() !== mail) { if (await mailTaken(env, mail, id)) return J({ error: 'email taken' }, 409); sets.push('email_ok = 1', 'mail_ok = ?'); args.push(now()); }
+      }
       if (b.bio !== undefined) { sets.push('bio = ?'); args.push(clean(b.bio, 160)); }
       if (b.verified !== undefined) { sets.push('verified = ?'); args.push(b.verified ? 1 : 0); }
       if (b.created !== undefined) { const c = Number(b.created); if (!Number.isFinite(c) || Math.abs(c) > 8.64e15) return J({ error: 'bad date' }, 400); sets.push('created = ?'); args.push(Math.round(c)); }
