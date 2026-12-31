@@ -252,3 +252,9 @@ html[data-mode=light] .dm-b.them .dm-bb { background: var(--surface); } html[dat
 .ad-kpi::after, .ad-kpi::before { display: none; } .ad-side { border: 0; border-radius: 22px 22px 7px 22px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--rim); } .ad-nav button { border-radius: 13px; } .ad-nav button.on { background: var(--surface-3); color: var(--text); box-shadow: none; } .ad-nav button.on svg { color: var(--gold-ink); } .ad-nav button.on::before { display: none; } .ad-kpi, .ad-card { border: 0; border-radius: 20px 20px 6px 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--rim); } .ad-kpi b { font-size: 32px; font-weight: 700; letter-spacing: -.035em; }
 @layer force { .pal-q input, .pal-q input:focus, .pal-q input:focus-visible { outline: 0 !important; border: 0 !important; box-shadow: none !important; } }
 .cv-info { column-gap: 22px; }
+/* the choices in "share": the same shape as every other choice */
+.dcz-sizes, .lq .dcz-sizes { padding: 4px; gap: 2px; border: 0; border-radius: 14px; overflow: visible; background: var(--surface-2); box-shadow: var(--rim); }
+.dcz-sizes button, .lq .dcz-sizes button { height: 34px; border: 0; border-radius: 11px 11px 4px 11px; background: none; color: var(--text-2); transition: color .18s, background .18s; }
+.dcz-sizes button:hover:not(:disabled) { background: var(--surface-3); } .dcz-sizes button.on, .lq .dcz-sizes button.on { background: var(--surface-3); color: var(--text); box-shadow: var(--rim); }
+html[lang=ar] .pal-q input:placeholder-shown, html[dir=rtl] .pal-q input:placeholder-shown { direction: rtl; }
+.pal-l, .pal-list, .pal-box * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }

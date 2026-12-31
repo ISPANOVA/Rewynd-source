@@ -1,4 +1,6 @@
 # Rewynd - apply local changes: fonts, website redeploy, rebuild installer, reinstall on this PC. No questions asked.
+# -Local: only builds the app and installs it on this PC; the website is left as it is.
+param([switch]$Local)
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -112,9 +114,11 @@ Pop-Location
 if (Test-Path (Join-Path $App 'node_modules\onnxruntime-node')) { Ok 'onnxruntime ready' } else { Warn 'onnxruntime missing' }
 
 Write-Host "[2] Website (Cloudflare)" -ForegroundColor Yellow
+if ($Local) { Ok 'left as it is' } else {
 Push-Location $Cloud
 & npx wrangler deploy 2>&1 | Out-Host
 Pop-Location
+}
 
 Write-Host "[3] Installer" -ForegroundColor Yellow
 # built in a work folder outside the project; only the finished files are put in dist (no extra folders there)
