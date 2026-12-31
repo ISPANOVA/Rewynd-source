@@ -194,8 +194,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '3.47.5', channel: stable, cache: true }
-      # signed for Google Play afterwards, away from here: that key is never in this repository
       - name: Build
+        env: { QUMRH_STORE: '1' }
         run: |
           set -o pipefail
           flutter pub get
