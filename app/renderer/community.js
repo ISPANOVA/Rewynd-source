@@ -13,11 +13,16 @@ const initials = (n) => String(n || '?').trim().split(/\s+/).map((w) => w[0]).sl
 const FRAMES = { ember: { lv: 5 }, gold: { tr: 10 }, neon: { lv: 10 }, rewind: { tr: 50 }, aurora: { lv: 20 }, royal: { tr: 100 }, inferno: { lv: 35 }, legend: { tr: 500 }, staff: { team: 1 }, founder: { gift: 1 }, og: { gift: 1 } };
 function avatarHtml(u, size = 40) {
   const st = `--sz:${size}px`;
-  const inner = u && u.avatar ? `<span class="cm-av" style="${st}"><img src="${esc(u.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
+  const inner = u && u.avatar ? `<span class="cm-av" style="${st}"><img data-n="${esc(initials(u.name || u.handle))}" src="${esc(u.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
     : `<span class="cm-av ph" style="${st}"><b>${esc(initials(u && (u.name || u.handle)))}</b></span>`;
   const f = u && u.frame && FRAMES[u.frame] ? u.frame : '';
   return f ? `<span class="av-fr fr-${f} ${size >= 56 ? 'big' : ''}" style="${st}">${inner}</span>` : inner;
 }
+// a picture that is gone from where it was: the letters stand in for it
+document.addEventListener('error', (e) => {
+  const i = e.target; if (!i || i.tagName !== 'IMG' || i.dataset.n == null || !i.parentElement) return;
+  const x = document.createElement('b'); x.textContent = i.dataset.n; i.parentElement.classList.add('ph'); i.replaceWith(x);
+}, true);
 const REACT = { fire: '🔥', lol: '😂', wow: '😮', skull: '💀' };
 // 1.3.11 the level badge: a ring in the colour of its tens (1–9 steel, 10s red … 90s pink) and a new shape every hundred
 const LV_COL = ['#9aa3b2', '#ff5b3a', '#ff9b3a', '#ffc93c', '#8fe04a', '#2fd6b5', '#38c8ff', '#6f86ff', '#b06bff', '#ff4fb8'];
