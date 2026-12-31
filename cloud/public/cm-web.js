@@ -43,7 +43,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n = (x) => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : String(x || 0);
 const dur = (s) => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const ago = (t) => { const s = (Date.now() - t) / 1000; if (s < 60) return L('ago_s'); if (s < 3600) return Math.floor(s / 60) + L('ago_m'); if (s < 86400) return Math.floor(s / 3600) + L('ago_h'); if (s < 86400 * 30) return Math.floor(s / 86400) + L('ago_d'); return new Date(t).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const ago = (t) => { const s = (Date.now() - t) / 1000; if (s < 60) return L('ago_s'); if (s < 3600) return Math.floor(s / 60) + L('ago_m'); if (s < 86400) return Math.floor(s / 3600) + L('ago_h'); if (s < 86400 * 30) return Math.floor(s / 86400) + L('ago_d'); return new Date(t).toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }); };
 const LOGO = '<svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>';
 const I = {
   heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8 3 4 6.9 4c2.1 0 3.6 1.1 5.1 3 1.5-1.9 3-3 5.1-3C21 4 23.1 8 21.6 11.6 19.5 16.4 12 21 12 21z"/></svg>',
