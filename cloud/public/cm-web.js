@@ -15,28 +15,28 @@ const T = {
     nf_h: 'This clip is not available', nf_u: 'This player was not found', nf_s: 'It may have been removed, or it is private.', nf_s2: 'If it is for followers only, sign in to see it.',
     promo_b: 'Clip your games with Qumrh', promo_p: 'Free for Windows. Save the last minutes with a shortcut or a word, then post them here.', dl: 'Download free',
     slow: 'Slow down a little.', dup: 'You already said that.', ago_s: 'now', ago_m: 'm', ago_h: 'h', ago_d: 'd' },
-  ar: { gid_copied: 'نُسخ:', explore: 'استكشف', ex_h: 'أفضل مقاطع <b>الأسبوع</b>', ex_none: 'لا توجد مقاطع منشورة هذا الأسبوع بعد. ارجع قريبًا.', ex_sub: 'أكثر مقاطع Qumrh مشاهدة وإعجابًا، والهاشتاجات التي يستخدمها اللاعبون.', ex_tags: 'هاشتاجات رائجة', ex_games: 'الألعاب', pinned_c: 'مثبّت', hashtag: 'هاشتاج', tag_n: '{n} مقطع', tag_none: 'لا توجد مقاطع بهذا الهاشتاج بعد', save: 'حفظ', saved: 'محفوظ', saved_ok: 'حُفظ', unsaved: 'أُزيل من المحفوظات', t_clips: 'المقاطع', t_saved: 'المحفوظات', no_saved: 'لم تحفظ مقاطع بعد', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
-    pv_h: 'هذا الحساب خاص', pv_s: 'تابعه لترى لقطاته بعد أن يوافق.', pv_s2: 'أرسلت طلب متابعة. سترى اللقطات عندما يوافق.', pv_ask: 'تم الطلب', pv_sent: 'أُرسل طلب المتابعة', pv_tag: 'خاص',
-    block_q: 'تحظر هذا الحساب؟ لن يرى ملفك أو مقاطعك، ولن يستطيع التعليق أو التفاعل أو متابعتك.', blocked_h: 'حظرت هذا الحساب', muted: 'مكتوم', lv: 'المستوى', lv_left: 'بقي {n} نقطة على المستوى {l}',
+  ar: { gid_copied: 'تم نسخ:', explore: 'استكشف', ex_h: 'أفضل لقطات <b>الأسبوع</b>', ex_none: 'لا توجد لقطات هذا الأسبوع. ارجع لنا قريبًا.', ex_sub: 'أكثر لقطات Qumrh مشاهدة وإعجابًا، وأشهر الهاشتاجات.', ex_tags: 'هاشتاجات منتشرة', ex_games: 'الألعاب', pinned_c: 'مثبّت', hashtag: 'هاشتاج', tag_n: '{n} لقطة', tag_none: 'لا توجد لقطات بهذا الهاشتاج', save: 'حفظ', saved: 'محفوظ', saved_ok: 'تم الحفظ', unsaved: 'تمت الإزالة من المحفوظات', t_clips: 'اللقطات', t_saved: 'المحفوظات', no_saved: 'لم تحفظ أي لقطة', block: 'حظر', unblock: 'إلغاء الحظر', mute: 'كتم', unmute: 'إلغاء الكتم', more: 'المزيد',
+    pv_h: 'هذا الحساب خاص', pv_s: 'تابعه، وتظهر لك لقطاته بعد الموافقة.', pv_s2: 'أرسلت طلب متابعة، وتظهر لك اللقطات بعد الموافقة.', pv_ask: 'تم إرسال الطلب', pv_sent: 'تم إرسال طلب المتابعة', pv_tag: 'خاص',
+    block_q: 'تريد حظر هذا الحساب؟ لن يقدر يشوف ملفك أو لقطاتك، ولا يعلّق أو يتابعك.', blocked_h: 'أنت حظرت هذا الحساب', muted: 'مكتوم', lv: 'المستوى', lv_left: 'باقي {n} نقطة للمستوى {l}',
     get: 'حمّل Qumrh مجانًا', privacy: 'الخصوصية', terms: 'الشروط', signin: 'تسجيل الدخول', signout: 'تسجيل الخروج', myprof: 'ملفي الشخصي',
-    si_h: 'سجّل الدخول إلى Qumrh', si_s: 'استخدم الحساب نفسه الذي تستخدمه في برنامج Qumrh.', with_dc: 'المتابعة باستخدام Discord', with_g: 'المتابعة باستخدام Google', or: 'أو',
-    user: 'اسم المستخدم', pass: 'كلمة المرور', go: 'دخول', code_h: 'افحص بريدك', code_s: 'اكتب الرمز المكوّن من 6 أرقام الذي أرسلناه إلى', code: 'الرمز', confirm: 'تأكيد', resend: 'إرسال رمز جديد',
-    no_acc: 'ليس لديك حساب؟ ادخل بـ Discord أو Google، أو', get_app: 'حمّل البرنامج المجاني', waiting: 'أكمل تسجيل الدخول في النافذة التي فُتحت…',
-    e_wrong: 'اسم المستخدم أو كلمة المرور غير صحيحة.', e_many: 'محاولات كثيرة. انتظر بضع دقائق.', e_banned: 'هذا الحساب محظور.', e_code: 'الرمز غير صحيح.', e_exp: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.', e_net: 'تعذّر الاتصال. حاول مرة أخرى.', e_popup: 'اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى.',
-    like: 'إعجاب', share: 'نسخ الرابط', copied: 'تم نسخ الرابط', follow: 'متابعة', following: 'تتابعه', comments: 'التعليقات', c_ph: 'اكتب تعليقًا…', send: 'إرسال', reply: 'رد', del: 'حذف', replying: 'رد على', signin_c: 'سجّل الدخول لتعلّق وتعجب باللقطة',
-    no_c: 'لا توجد تعليقات بعد. كن أول من يعلّق!', views: 'مشاهدة', likes: 'إعجاب', clips: 'اللقطات', followers: 'المتابِعون', following2: 'يتابع', likes2: 'الإعجابات', views2: 'المشاهدات', more: 'المزيد من', no_clips: 'لا توجد لقطات بعد',
-    link_only: 'لا يرى هذه اللقطة إلا من معه الرابط', only_fol: 'للمتابعين فقط', only_me: 'هذه اللقطة تظهر لك أنت فقط',
-    nf_h: 'هذه اللقطة غير متاحة', nf_u: 'لم نجد هذا اللاعب', nf_s: 'ربما حُذفت، أو أنها خاصة.', nf_s2: 'إذا كانت للمتابعين فقط، سجّل الدخول لتراها.',
-    promo_b: 'سجّل لقطات ألعابك مع Qumrh', promo_p: 'مجاني على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة، ثم انشرها هنا.', dl: 'حمّل مجانًا',
-    slow: 'تمهّل قليلًا.', dup: 'كتبت هذا التعليق بالفعل.', ago_s: 'الآن', ago_m: 'د', ago_h: 'س', ago_d: 'ي' },
+    si_h: 'سجّل الدخول إلى Qumrh', si_s: 'ادخل بنفس حسابك في برنامج Qumrh.', with_dc: 'الدخول بحساب Discord', with_g: 'الدخول بحساب Google', or: 'أو',
+    user: 'اسم المستخدم', pass: 'كلمة المرور', go: 'دخول', code_h: 'افتح بريدك', code_s: 'اكتب الرمز المكوّن من 6 أرقام المرسل إلى', code: 'الرمز', confirm: 'تأكيد', resend: 'إرسال رمز جديد',
+    no_acc: 'ما عندك حساب؟ ادخل بـ Discord أو Google، أو', get_app: 'حمّل البرنامج المجاني', waiting: 'أكمل تسجيل الدخول في النافذة المفتوحة…',
+    e_wrong: 'اسم المستخدم أو كلمة المرور غير صحيحة.', e_many: 'محاولات كثيرة. انتظر دقائق وحاول مرة ثانية.', e_banned: 'هذا الحساب محظور.', e_code: 'الرمز غير صحيح.', e_exp: 'انتهى وقت الرمز. اطلب رمزًا جديدًا.', e_net: 'لا يوجد اتصال. حاول مرة ثانية.', e_popup: 'اسمح بالنوافذ المنبثقة لهذا الموقع وحاول مرة ثانية.',
+    like: 'إعجاب', share: 'نسخ الرابط', copied: 'تم نسخ الرابط', follow: 'متابعة', following: 'تتابعه', comments: 'التعليقات', c_ph: 'اكتب تعليقًا…', send: 'إرسال', reply: 'رد', del: 'حذف', replying: 'رد على', signin_c: 'سجّل الدخول للتعليق والإعجاب',
+    no_c: 'لا توجد تعليقات. اكتب أول تعليق!', views: 'مشاهدة', likes: 'إعجاب', clips: 'اللقطات', followers: 'المتابعين', following2: 'يتابع', likes2: 'الإعجابات', views2: 'المشاهدات', more: 'المزيد من', no_clips: 'لا توجد لقطات',
+    link_only: 'هذه اللقطة تظهر فقط لمن معه الرابط', only_fol: 'للمتابعين فقط', only_me: 'هذه اللقطة تظهر لك أنت فقط',
+    nf_h: 'هذه اللقطة غير متوفرة', nf_u: 'هذا اللاعب غير موجود', nf_s: 'ممكن تكون محذوفة أو خاصة.', nf_s2: 'لو كانت للمتابعين فقط، سجّل الدخول وتظهر لك.',
+    promo_b: 'سجّل لقطاتك مع Qumrh', promo_p: 'مجاني على ويندوز. احفظ آخر دقائق من لعبك بزر أو بصوتك، وانشرها هنا.', dl: 'حمّل مجانًا',
+    slow: 'انتظر قليلًا وحاول مرة ثانية.', dup: 'كتبت نفس التعليق من قبل.', ago_s: 'الآن', ago_m: 'د', ago_h: 'س', ago_d: 'ي' },
 };
 // 1.3.11: Explore (every clip, reels or a grid, by game), the level badge, the Pro mark
 Object.assign(T.en, { m_home: 'Home', m_ex: 'Explore clips', ex_all: 'Every clip', ex_allg: 'All', ex_reels: 'Reels', ex_grid: 'Grid', ex_none2: 'No clips here yet.', ex_sound: 'Sound', ex_open: 'Open', ex_keys: 'Scroll, or use ↑ ↓', ex_tip: 'Pick a game, or scroll the reels',
   lv_h: 'Level {n}', lv_how: 'How to earn points', lv_up: 'Looks still to come', lv_top: 'The highest level!', pts: 'pts', xp_post: 'Posting a clip', xp_like: 'A like on your clip', xp_comment: 'A comment on your clip', xp_react: 'A reaction on your clip', xp_out: 'Writing a comment',
   pro_since: 'Pro since {d} · {m}', pro_next: '{m} to {t}', pro_top: 'This is the highest mark', pro_day1: 'From day one', pro_after: 'After {m}', pro_left: '{m} left', pro_get: 'Get Qumrh — free', mo_lt: 'under a month' });
-Object.assign(T.ar, { m_home: 'الرئيسية', m_ex: 'استكشف المقاطع', ex_all: 'كل المقاطع', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد مقاطع هنا بعد.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'مرّر بالفأرة أو ↑ ↓', ex_tip: 'اختر لعبة، أو تصفّح الريلز',
-  lv_h: 'مستوى {n}', lv_how: 'كيف تجمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'تنشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'تكتب تعليقًا',
-  pro_since: 'مشترك منذ {d} · {m}', pro_next: 'بقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'بقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
+Object.assign(T.ar, { m_home: 'الرئيسية', m_ex: 'استكشف اللقطات', ex_all: 'كل اللقطات', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد لقطات هنا.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'انزل بالماوس أو ↑ ↓', ex_tip: 'اختر لعبة أو تصفّح الريلز',
+  lv_h: 'مستوى {n}', lv_how: 'طريقة جمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'نشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'كتابة تعليق',
+  pro_since: 'مشترك من {d} · {m}', pro_next: 'باقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'باقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
 let lang = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') return q; const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
 const L = (k) => T[lang][k] || T.en[k] || k;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -238,15 +238,15 @@ const trN = (lv) => (TR[lv] ? TR[lv][lang === 'ar' ? 0 : 1] : String(lv));
 const trIc = (lv, lk, sz = 40) => trophyIcon(lv, sz, lk); // the lens (same as the app)
 const trW = (k) => (lang === 'ar' ? `${k} ${k === 1 ? 'لقطة' : k === 2 ? 'لقطتين' : k <= 10 ? 'لقطات' : 'لقطة'}` : `${k} clip${k === 1 ? '' : 's'}`);
 // the badge next to the name: the highest trophy (on your own page, a greyed one so you can open the list)
-const trBadge = (u) => { const t = u.trophies; if (!t || !t.list) return ''; const got = t.list.filter((x) => x.got), top = got[got.length - 1]; if (!top && !u.isMe) return ''; const lv = top ? top.level : t.list[0].level; return `<button class="trb" id="trb" type="button" title="${e(top ? trN(lv) : lang === 'ar' ? 'التروفيهات' : 'Trophies')}">${trIc(lv, !top, 24)}</button>`; };
+const trBadge = (u) => { const t = u.trophies; if (!t || !t.list) return ''; const got = t.list.filter((x) => x.got), top = got[got.length - 1]; if (!top && !u.isMe) return ''; const lv = top ? top.level : t.list[0].level; return `<button class="trb" id="trb" type="button" title="${e(top ? trN(lv) : lang === 'ar' ? 'الجوائز' : 'Trophies')}">${trIc(lv, !top, 24)}</button>`; };
 function trList(u) {
   const t = u.trophies, ar = lang === 'ar', got = t.list.filter((x) => x.got), next = t.list.find((x) => !x.got), top = got[got.length - 1];
   const prev = top ? top.level : 0, pct = next ? Math.max(3, Math.round(((t.clips - prev) / (next.level - prev)) * 100)) : 100;
   const d = document.createElement('div'); d.className = 'dlg';
   d.innerHTML = `<div role="dialog" aria-modal="true" class="trm"><button class="x" type="button" aria-label="✕">✕</button>
-    <div class="trm-h">${trIc(top ? top.level : t.list[0].level, !top, 72)}<div><b>${top ? e(trN(top.level)) : ar ? 'لا يوجد تروفي بعد' : 'No trophy yet'}</b><span>${ar ? `نشر ${trW(t.clips)}` : `${trW(t.clips)} posted`} · ${got.length}/${t.list.length}</span></div></div>
-    ${next ? `<div class="trm-n"><div class="trm-b"><i style="width:${pct}%"></i></div><span>${ar ? `بقي ${trW(next.level - t.clips)} على <b>«${e(trN(next.level))}»</b>` : `${trW(next.level - t.clips)} left for <b>${e(trN(next.level))}</b>`}</span></div>` : `<div class="trm-n"><span>${ar ? 'جمع كل التروفيهات!' : 'Every trophy earned!'}</span></div>`}
-    <div class="trm-l">${t.list.map((x) => `<div class="trm-r ${x.got ? 'got' : ''}">${trIc(x.level, !x.got, 38)}<div><b>${e(trN(x.level))}</b><span>${ar ? `انشر ${trW(x.level)}` : `Post ${trW(x.level)}`}</span></div><em>${x.got ? '<i>✓</i>' : ar ? `بقي ${trW(x.level - t.clips)}` : `${trW(x.level - t.clips)} left`}</em></div>`).join('')}</div></div>`;
+    <div class="trm-h">${trIc(top ? top.level : t.list[0].level, !top, 72)}<div><b>${top ? e(trN(top.level)) : ar ? 'لا توجد جوائز' : 'No trophy yet'}</b><span>${ar ? `نشر ${trW(t.clips)}` : `${trW(t.clips)} posted`} · ${got.length}/${t.list.length}</span></div></div>
+    ${next ? `<div class="trm-n"><div class="trm-b"><i style="width:${pct}%"></i></div><span>${ar ? `باقي ${trW(next.level - t.clips)} على <b>«${e(trN(next.level))}»</b>` : `${trW(next.level - t.clips)} left for <b>${e(trN(next.level))}</b>`}</span></div>` : `<div class="trm-n"><span>${ar ? 'جمع كل الجوائز!' : 'Every trophy earned!'}</span></div>`}
+    <div class="trm-l">${t.list.map((x) => `<div class="trm-r ${x.got ? 'got' : ''}">${trIc(x.level, !x.got, 38)}<div><b>${e(trN(x.level))}</b><span>${ar ? `انشر ${trW(x.level)}` : `Post ${trW(x.level)}`}</span></div><em>${x.got ? '<i>✓</i>' : ar ? `باقي ${trW(x.level - t.clips)}` : `${trW(x.level - t.clips)} left`}</em></div>`).join('')}</div></div>`;
   document.body.appendChild(d);
   const close = () => d.remove(); $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); };
   document.addEventListener('keydown', function k(ev) { if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
@@ -395,7 +395,7 @@ async function exBody() {
   const reel = (p) => `<section class="reel" data-id="${e(p.id)}"><div class="rl-bg" style="${p.thumb ? `background-image:url('${e(p.thumb)}')` : ''}"></div>
     <video playsinline loop preload="none" poster="${e(p.thumb || '')}" data-src="${e(p.video)}" ${EX.muted ? 'muted' : ''}></video>
     <div class="rl-ov"><a class="rl-who" href="/u/${encodeURIComponent(p.user.handle)}">${av(p.user)}<b>${nm(p.user)}</b></a>${p.title ? `<p dir="auto">${tagL(e(p.title))}</p>` : ''}${p.game ? `<button type="button" class="rl-game" data-rg="${e(p.game)}">${I.pad}<bdi>${e(p.game)}</bdi></button>` : ''}</div>
-    <div class="rl-act"><button type="button" class="rl-b rl-like ${p.liked ? 'on' : ''}" data-like="${e(p.id)}">${I.heart}<span>${n(p.likes)}</span></button><button type="button" class="rl-b rl-cmb" data-cm="${e(p.id)}" aria-label="${e(L('comments'))}">${IX.chat}<span>${n(p.comments)}</span></button><button type="button" class="rl-b" data-cp="${e(p.id)}">${I.link}<span>${L('share')}</span></button><button type="button" class="rl-b rl-snd" data-snd>${EX.muted ? IX.mute : IX.snd}<span>${L('ex_sound')}</span></button></div>
+    <div class="rl-act"><button type="button" class="rl-b rl-like ${p.liked ? 'on' : ''}" data-like="${e(p.id)}">${I.heart}<span>${n(p.likes)}</span></button><button type="button" class="rl-b rl-cmb" data-cm="${e(p.id)}" aria-label="${e(L('comments'))}">${IX.chat}<span>${n(p.comments)}</span></button><button type="button" class="rl-b" data-cp="${e(p.id)}" aria-label="${e(L('share'))}" title="${e(L('share'))}">${I.link}<span>${L('share')}</span></button><button type="button" class="rl-b rl-snd" data-snd aria-label="${e(L('ex_sound'))}" title="${e(L('ex_sound'))}">${EX.muted ? IX.mute : IX.snd}<span>${L('ex_sound')}</span></button></div>
     <div class="rl-pause">${IX.reels}</div>
     <div class="rl-sk" data-sk dir="ltr"><div class="rl-tr"><i></i></div><span class="rl-tm"></span></div></section>`;
   const add = (l) => { box.insertAdjacentHTML('beforeend', l.map(reel).join('')); $$('.reel:not([data-b])', box).forEach((r) => { r.dataset.b = 1; EX.io.observe(r); }); };
@@ -430,7 +430,8 @@ async function exBody() {
   // ---- seek bar: drag or click anywhere on it; the line moves smoothly while the clip plays ----
   const tmTxt = (v) => `${dur(v.currentTime)} / ${dur(v.duration)}`;
   const paintSk = (r) => { const v = $('video', r), sk = $('[data-sk]', r); if (!v || !sk) return; const d = v.duration; $('i', sk).style.transform = `scaleX(${isFinite(d) && d > 0 ? Math.min(1, v.currentTime / d) : 0})`; if (sk.classList.contains('drag') || sk.matches(':hover')) $('.rl-tm', sk).textContent = isFinite(d) ? tmTxt(v) : ''; };
-  const tick = () => { if (EX.curR) paintSk(EX.curR); EX.raf = requestAnimationFrame(tick); };
+  let lp = 0; const slow = document.documentElement.classList.contains('lite'), tick = (t) => { if (EX.curR && (!slow || t - lp > 400)) { lp = t; paintSk(EX.curR); } EX.raf = slow ? 0 : requestAnimationFrame(tick); };
+  if (slow) { const each = setInterval(() => { if (!box.isConnected) return clearInterval(each); tick(performance.now()); }, 500); } // drawn on the processor: twice a second is enough
   cancelAnimationFrame(EX.raf); EX.raf = requestAnimationFrame(tick);
   // mouse/pen use pointer events; a finger uses touch events (so the page never takes the drag for a scroll)
   const skStart = (sk, x0, onMove, onEnd) => {

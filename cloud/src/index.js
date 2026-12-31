@@ -121,10 +121,10 @@ main{margin:0 clamp(8px,1vw,16px) clamp(8px,1vw,16px);min-height:calc(100dvh - 9
 const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recorded with Qumrh</b><p data-t="pp">Free game clipping for Windows. Save the last minutes with a shortcut or a word.</p></div><a class="cta" href="/#download" data-t="dl">Download free</a></div>`;
 
 // the page speaks the visitor's language (the same choice the rest of the site remembers)
-const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'ينتهي الرابط',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة.',dl:'حمّل مجانًا',gone:'انتهت صلاحية هذا الرابط',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. المقطع ما زال على جهاز صاحبه.',home:'الصفحة الرئيسية'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home page'}};
+const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'الرابط ينتهي',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر دقائق من لعبك بزر أو بصوتك.',dl:'حمّل مجانًا',gone:'هذا الرابط انتهى',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. اللقطة نفسها موجودة على جهاز صاحبها.',home:'الصفحة الرئيسية'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home page'}};
 var l;try{l=localStorage.getItem('lang')}catch(e){}if(l!=='ar'&&l!=='en')l=/^ar/i.test(navigator.language||'')?'ar':'en';
 function paint(){var d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});var b=document.getElementById('lang');if(b)b.textContent=l==='ar'?'English':'العربية'}
-var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=2"></script>`;
+var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=3"></script>`;
 
 
 // ---------------- router ----------------
@@ -162,7 +162,7 @@ export default {
 // ---- 1.4.2 search engines: one address per language (/ar, /en), what each page is about, a sitemap ----
 const SEO = {
   ar: { title: 'Qumrh — برنامج تصوير الألعاب وتسجيل الشاشة مجانًا للكمبيوتر',
-    desc: 'Qumrh برنامج مجاني لتصوير الألعاب وتسجيل الشاشة على ويندوز: يحفظ آخر لحظات لعبك بزر واحد، مع محرر سريع ومشاركة برابط. بالعربية وبلا إعلانات.' },
+    desc: 'Qumrh برنامج مجاني لتصوير الألعاب وتسجيل الشاشة على ويندوز: احفظ آخر دقائق من لعبك بزر واحد، وعدّلها وشاركها برابط. بالعربي وبدون إعلانات.' },
   en: { title: 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC',
     desc: 'Free game clipping and screen recorder for Windows: press a key to save the last moments of your game, trim it and share it with one link. No ads.' },
 };

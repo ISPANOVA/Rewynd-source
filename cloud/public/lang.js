@@ -4,6 +4,7 @@
   var busy = false, d = document, de = d.documentElement, EASE = 'cubic-bezier(.65,0,.2,1)', MS = 820;
   addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#lang, #lang2, #lg'); if (!b || busy) return;
+    if (de.classList.contains('lite')) return; // drawn on the processor: the words just change
     e.stopImmediatePropagation(); e.preventDefault(); busy = true;
     var change = function () { try { b.click(); } catch (x) {} return Promise.race([Promise.resolve(window.__langDone), new Promise(function (r) { setTimeout(r, 900); })]); };
     var end = function () { busy = false; };

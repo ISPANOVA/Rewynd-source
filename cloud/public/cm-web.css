@@ -470,3 +470,9 @@ main.is-prof .fol:not(.on),main.is-prof .ptabs button.on{background:var(--pa);co
   .promo{margin-top:34px;padding:22px 18px;border-radius:24px 24px 8px 24px;gap:14px}.promo p{font-size:14.5px}
 }
 @media(max-width:340px){.top .brand span{display:none!important}}
+/* the computer: the same calm. The buttons on a clip say what they are by their picture (their name is in their label) */
+.rl-b[data-cp] span,.rl-snd span{display:none}
+@media(min-width:701px){.gids,.lks{display:inline-flex}}
+/* drawn on the processor (hardware acceleration off): still, flat and quick */
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;filter:none!important;text-shadow:none!important}
+.lite .rl-bg{display:none}.lite .reel{background:#0b0b0d}.lite .ban{-webkit-mask:none;mask:none}.lite main.is-prof::before{display:none}.lite .dlg>div,.lite .rl-cm,.lite .menu,.lite .um{box-shadow:0 0 0 1px var(--ln2)}

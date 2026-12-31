@@ -1,0 +1,19 @@
+// A browser with hardware acceleration turned off draws everything on the processor, and few people know theirs is off. Such a page must
+// not play, blur or slide anything by itself. Decided here before the first drawing, once for the whole visit; html.lite does the rest.
+(function () {
+  var de = document.documentElement, KEY = 'lite2', was = null;
+  function go(v) { try { sessionStorage.setItem(KEY, v ? '1' : '0'); } catch (e) {} if (v && !de.classList.contains('lite')) { de.classList.add('lite'); var s = document.createElement('style'); s.textContent = '@view-transition{navigation:none}'; document.head.appendChild(s); try { dispatchEvent(new Event('lite')); } catch (e) {} } }
+  window.goLite = function () { go(true); };
+  try { var q = /[?&]lite=([01])/.exec(location.search); was = q ? q[1] : sessionStorage.getItem(KEY); } catch (e) {}
+  if (was !== null) return go(was === '1');
+  var soft = true;
+  try {
+    var c = document.createElement('canvas'), gl = c.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+    if (gl) { var d = gl.getExtension('WEBGL_debug_renderer_info'), r = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r); var l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); }
+  } catch (e) {}
+  go(soft); if (soft) return;
+  // a card that is there but cannot keep up: the frames are counted once, after the page has settled
+  addEventListener('load', function () { setTimeout(function () {
+    var n = 0, t0 = 0; requestAnimationFrame(function f(t) { if (document.hidden) return; if (!t0) t0 = t; n++; if (t - t0 < 1600) requestAnimationFrame(f); else if (n / ((t - t0) / 1000) < 28) go(true); });
+  }, 1800); });
+})();

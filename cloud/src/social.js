@@ -2231,7 +2231,7 @@ async function invitePage(env, url, code) {
   await schema(env);
   const u = await env.DB.prepare('SELECT name, handle, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
   const name = u ? u.name : 'Qumrh', av = u && u.avatar ? media(url.origin, u.avatar) : `${url.origin}/icon.png`;
-  const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أجمل لحظاتك في الألعاب مجانًا. أنشئ حسابًا في البرنامج وأدخل هذا الكود خلال أسبوع، وسيحصل كل منكما على أسبوع مجاني من Qumrh Pro ونقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← أدخل الكود'],
+  const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أحلى لقطاتك في الألعاب مجانًا. اعمل حسابًا في البرنامج واكتب هذا الكود خلال أسبوع، ولكل واحد منكم أسبوع Qumrh Pro مجاني ونقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← اكتب الكود'],
     en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get a free week of Qumrh Pro, points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
 <meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/lang.css?v=2">
@@ -2245,7 +2245,7 @@ async function invitePage(env, url, code) {
 function paint(){document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';['t0','t1','t2','t3','t6'].forEach(function(k){document.getElementById(k).textContent=T[L][Number(k.slice(1))]});document.getElementById('cp').textContent=T[L][4];document.getElementById('lg').textContent=L==='ar'?'English':'العربية'}
 document.getElementById('lg').onclick=function(){L=L==='ar'?'en':'ar';try{localStorage.setItem('lang',L)}catch(e){}paint()};
 document.getElementById('cp').onclick=function(){try{navigator.clipboard.writeText(${JSON.stringify(code)});this.textContent=T[L][5]}catch(e){}};
-try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint();</script><script src="/lang.js?v=2"></script></body></html>`;
+try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint();</script><script src="/lang.js?v=3"></script></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
