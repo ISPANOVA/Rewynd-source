@@ -2,7 +2,7 @@ import { HOME } from './home-text.js';
 import { pcCleanup } from './pc.js';
 export { Hub } from './hub.js';
 import { wellKnown, phoneCleanup, pushNotes } from './phone.js';
-import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive, subRecheck, acctSweep } from './social.js';
+import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive, subRecheck, acctSweep, orphanSweep } from './social.js';
 // Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
 //   • video files  /f/<id>.mp4 (R2, range ok)    • update feed  /api/update  (read by the app)
@@ -155,7 +155,7 @@ export default {
     const at = new Date((ev && ev.scheduledTime) || Date.now()), big = !ev || !ev.cron || (at.getUTCHours() % 6 === 0 && at.getUTCMinutes() < 15);
     ctx.waitUntil((async () => { await acctSweep(env).catch((e) => console.log('sweep', e && e.message)); if (!big) await pushNotes(env).catch(() => {}); })());
     if (!big) return;
-    ctx.waitUntil((async () => { await subRecheck(env).catch(() => {}); await cleanup(env); await pcCleanup(env).catch(() => {}); await phoneCleanup(env).catch(() => {}); })()); ctx.waitUntil(warmGames(env, 40).catch(() => {}));
+    ctx.waitUntil((async () => { await orphanSweep(env).catch(() => {}); await subRecheck(env).catch(() => {}); await cleanup(env); await pcCleanup(env).catch(() => {}); await phoneCleanup(env).catch(() => {}); })()); ctx.waitUntil(warmGames(env, 40).catch(() => {}));
   },
 };
 

@@ -2500,6 +2500,14 @@ export async function acctSweep(env) {
   await flushNudges(env);
 }
 
+// what else belongs to an account and nobody misses: its reactions, trophies, achievements, challenges, days played, used codes
+const GONE_TOO = ['reactions', 'trophies', 'ach', 'acts', 'chal', 'dm_hidden', 'pro_redeems'];
+/** what accounts deleted before 1.5.2 left behind (four times a day; nothing to do once it is clean) */
+export async function orphanSweep(env) {
+  await schema(env);
+  await env.DB.batch([...GONE_TOO.map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE uid NOT IN (SELECT id FROM users)`)),
+    env.DB.prepare('DELETE FROM dms WHERE sender NOT IN (SELECT id FROM users) OR recip NOT IN (SELECT id FROM users)')]);
+}
 async function deleteUser(env, id) {
   await env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id).run(); await hangUp(env, id, { t: 'out' }); // out of every device first, then everything goes
   await phoneWipe(env, id).catch(() => {});
@@ -2507,11 +2515,12 @@ async function deleteUser(env, id) {
   for (let i = 0; i < 40 && (await wipeClips(env, id)); i++);
   const { results: ms } = await env.DB.prepare('SELECT key FROM media WHERE uid = ?').bind(id).all();
   for (const m of ms || []) if (env.CLIPS) await env.CLIPS.delete(m.key).catch(() => {});
-  const cm = await env.DB.prepare('SELECT pid, COUNT(*) n FROM comments WHERE uid = ? GROUP BY pid').bind(id).all();
-  const lk = await env.DB.prepare('SELECT pid FROM likes WHERE uid = ?').bind(id).all();
-  const st = [];
-  for (const c of cm.results || []) st.push(env.DB.prepare('UPDATE posts SET comments = MAX(0, comments - ?) WHERE id = ?').bind(c.n, c.pid));
-  for (const l of lk.results || []) st.push(env.DB.prepare('UPDATE posts SET likes = MAX(0, likes - 1) WHERE id = ?').bind(l.pid));
+  // the counts under other people's clips go down with it, in two steps however much it liked and wrote
+  const st = [env.DB.prepare('UPDATE posts SET comments = MAX(0, comments - (SELECT COUNT(*) FROM comments c WHERE c.pid = posts.id AND c.uid = ?1)) WHERE id IN (SELECT pid FROM comments WHERE uid = ?1)').bind(id),
+    env.DB.prepare('UPDATE posts SET likes = MAX(0, likes - 1) WHERE id IN (SELECT pid FROM likes WHERE uid = ?)').bind(id)];
+  for (const t of GONE_TOO) st.push(env.DB.prepare(`DELETE FROM ${t} WHERE uid = ?`).bind(id));
+  // its messages too: a talk with an account that is gone can't be opened by the other side either
+  st.push(env.DB.prepare('DELETE FROM dms WHERE sender = ?1 OR recip = ?1').bind(id), env.DB.prepare('DELETE FROM auth_states WHERE link_uid = ?').bind(id), env.DB.prepare("UPDATE crashes SET uid = '', ip = '' WHERE uid = ?").bind(id));
   st.push(env.DB.prepare('DELETE FROM comments WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM likes WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM follow_req WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM game_follows WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
