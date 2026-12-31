@@ -327,7 +327,7 @@ async function dmOut(env, uid, pair, rows) {
 }
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.5.1-a'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.5.1-a-act'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -369,6 +369,9 @@ async function schema(env) {
   ];
   await env.DB.batch(q.map((s) => env.DB.prepare(s)));
   await env.DB.prepare('ALTER TABLE users ADD COLUMN email_ok INTEGER DEFAULT 1').run().catch(() => {}); // accounts made before 1.2.4 count as confirmed
+  await env.DB.prepare('ALTER TABLE users ADD COLUMN mail_ok INTEGER DEFAULT 0').run().catch(() => {}); // 1.5.2: when this account's e-mail was really proven (0 = never)
+  for (const c of ["mail TEXT DEFAULT ''", "link TEXT DEFAULT ''"]) await env.DB.prepare(`ALTER TABLE email_codes ADD COLUMN ${c}`).run().catch(() => {});
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS act_in (code TEXT PRIMARY KEY, uid TEXT, exp INTEGER)').run().catch(() => {}); // activation by a mail the player sends us
   for (const c of ['email TEXT DEFAULT \'\'', 'verified INTEGER DEFAULT 0', 'handle_changed INTEGER DEFAULT 0', 'banned INTEGER DEFAULT 0', 'ban_reason TEXT DEFAULT \'\'', 'role TEXT DEFAULT \'\'', 'links TEXT DEFAULT \'\'', 'pinned TEXT DEFAULT \'\''])
     await env.DB.prepare(`ALTER TABLE users ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare('ALTER TABLE auth_states ADD COLUMN link_uid TEXT').run().catch(() => {});
@@ -699,7 +702,7 @@ async function meFull(env, uid, origin) {
   const u = await meOf(env, uid); const ids = await env.DB.prepare('SELECT provider, email FROM identities WHERE uid = ?').bind(uid).all();
   const pm = await permsOf(env, uid), panel = PANEL_PERMS.some((k) => pm.has(k));
   const rq = u.private ? await env.DB.prepare('SELECT COUNT(*) n FROM follow_req WHERE b = ?').bind(uid).first() : null;
-  return { ...userOut(u, origin), private: !!u.private, requests: rq ? rq.n : 0, nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until, u.role), sig: await sigOf(env, uid), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0), since: proSinceOf(u), life: Number(u.pro_until || 0) >= PRO_LIFE }, level: lvObj(uid, u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
+  return { ...userOut(u, origin), activate: await needsAct(env, uid), private: !!u.private, requests: rq ? rq.n : 0, nfx: nfxOk(u.nfx, u.xp, uid, u.pro_until, u.role), sig: await sigOf(env, uid), proInfo: { active: !u.pro_off && isPro(u.pro_until), until: Number(u.pro_until || 0), src: u.pro_src || '', plan: u.pro_plan || '', off: !!u.pro_off, rev: Number(u.pro_rev || 0), since: proSinceOf(u), life: Number(u.pro_until || 0) >= PRO_LIFE }, level: lvObj(uid, u.xp), framesOpen: await framesOf(env, uid), hideFollowers: !!u.hide_fol, followersLabel: u.fol_label || '', hideFollowing: !!u.hide_fwg, hideReposts: !!u.hide_rep, hideAch: !!u.hide_ach, owner: uid === OWNER_ID, staff: uid === OWNER_ID ? 'owner' : panel ? 'team' : '', perms: [...pm], identities: (ids.results || []).map((x) => ({ provider: x.provider, email: x.email || '' })) };
 }
 function userOut(u, origin) {
   return u && { id: u.id, handle: u.handle, name: u.name, bio: u.bio || '', avatar: media(origin, u.avatar), banner: media(origin, u.banner), accent: u.accent || '', created: u.created, verified: !!u.verified, handleChanged: u.handle_changed || 0, role: u.role || '', links: parseLinks(u.links), gids: gidsParse(u.gids), pinned: u.pinned || '', hero: u.hero === 'cover' ? 'cover' : '', frame: FRAMES[u.frame] ? u.frame : '', lv: obLv(u.id, u.xp), pro: isPro(u.pro_until), ...proBadge(u) };
@@ -843,27 +846,145 @@ async function newSession(env, uid) {
   return token;
 }
 // ---------------- confirming the e-mail of a new account (a 6-digit code, sent through Resend) ----------------
-const mailOn = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM);
+const mailOn = (env) => !!env.RESEND_API_KEY;
+const MAIL_FROM = 'Qumrh <account@qumrh.com>';
+// who has to activate: 'off' nobody, 'me' only the owner's account (to try it), 'all' everyone. The owner switches it in the control panel.
+let ACTM = { at: 0, v: 'off' };
+async function actMode(env) {
+  if (now() - ACTM.at > 20e3) { const v = (await sget(env)).activation; ACTM = { at: now(), v: ['off', 'me', 'all'].includes(v) ? v : mailOn(env) ? 'me' : 'off' }; }
+  return ACTM.v;
+}
+// 1.5.2 and later (and the site) say who they are; older apps have no activation page and keep the way they know
+const newApp = (req) => !!req.headers.get('x-qumrh');
 const emailOk = (e) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(e || '');
 const maskMail = (e) => { const [a, d] = String(e).split('@'); return (a.length <= 2 ? a[0] + '*' : a.slice(0, 2) + '*'.repeat(Math.min(6, a.length - 2))) + '@' + d; };
 async function codeHash(uid, code) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uid + ':' + code + ':qumrh')); return b64(new Uint8Array(d)); }
-async function sendCode(env, u, reset) {
-  const row = await env.DB.prepare('SELECT sent FROM email_codes WHERE uid = ?').bind(u.id).first();
-  if (row && now() - row.sent < 55e3) return { wait: Math.ceil((55e3 - (now() - row.sent)) / 1000) };
-  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent) VALUES (?, ?, ?, 0, ?)').bind(u.id, await codeHash(u.id, (reset ? 'reset' : '') + code), now() + 30 * 60e3, now()).run();
-  const name = u.name || u.handle;
-  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0c10;padding:32px;color:#eceef2"><div style="max-width:460px;margin:0 auto;background:#15161c;border:1px solid #2a2b33;border-radius:18px;padding:28px">
-    <div style="font-weight:800;font-size:20px;color:#ffc93c;margin-bottom:18px">◀◀ Qumrh</div>
-    <div dir="rtl" style="text-align:right;font-size:15px;line-height:1.7">أهلًا ${esc(name)}، ${reset ? 'هذا كود تغيير كلمة المرور' : 'هذا كود تفعيل حسابك'} في Qumrh:</div>
-    <div style="font-size:15px;line-height:1.7;margin-top:6px">Hi ${esc(name)}, here is the code to ${reset ? 'set a new Qumrh password' : 'confirm your Qumrh account'}:</div>
-    <div style="font:800 34px Consolas,monospace;letter-spacing:10px;text-align:center;margin:22px 0;padding:16px;border-radius:12px;background:#0b0c10;color:#fff">${code}</div>
-    <div dir="rtl" style="text-align:right;color:#9aa0ab;font-size:13px;line-height:1.7">ينتهي الكود بعد 30 دقيقة. إذا لم تطلب هذا فتجاهل الرسالة.</div>
-    <div style="color:#9aa0ab;font-size:13px;line-height:1.7">The code works for 30 minutes. If you didn’t ask for it, ignore this e-mail.</div></div></div>`;
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [u.email], subject: `${code} — كود Qumrh · Qumrh code`, html, text: `Qumrh: ${code}\n\n${reset ? 'كود تغيير كلمة المرور · Your password code' : 'كود تفعيل حسابك · Your account code'} (30 min).` }) }).catch(() => null);
-  if (!r || !r.ok) { await env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id).run(); return { error: 'mail' }; }
+// the language of a mail: what the app said, else the letters of the name, else where the request comes from
+const ARAB = new Set('EG SA AE KW QA BH OM YE JO LB SY IQ PS LY TN DZ MA SD MR SO DJ KM'.split(' '));
+const mailLang = (req, b, name) => (b && (b.lang === 'ar' || b.lang === 'en') ? b.lang : /[؀-ۿ]/.test(name || '') || ARAB.has((req && req.cf && req.cf.country) || '') ? 'ar' : 'en');
+const CODE_MAILS = {
+  ar: { act: { subj: 'رمز تفعيل حسابك في Qumrh', title: 'فعّل حسابك', lead: 'اكتب هذا الرمز في Qumrh لتفعيل حسابك:', or: 'أو اضغط هنا بدون كتابة الرمز:', btn: 'تفعيل الحساب' }, done: { subj: 'تم تفعيل حسابك في Qumrh', title: 'تم تفعيل حسابك', lead: 'حسابك جاهز. ارجع إلى Qumrh وانشر لقطاتك وتابع اللاعبين.', btn: 'افتح Qumrh' }, taken: { subj: 'لم يتم تفعيل الحساب', title: 'هذا البريد مستخدم', lead: 'هذا البريد مرتبط بحساب ثاني في Qumrh. ارجع إلى صفحة التفعيل وأرسل الرسالة من بريد مختلف.' }, old: { subj: 'لم يتم تفعيل الحساب', title: 'انتهت صلاحية الرسالة', lead: 'ارجع إلى صفحة التفعيل في Qumrh وافتح رسالة جديدة، ثم أرسلها.' }, reset: { subj: 'رمز تغيير كلمة المرور في Qumrh', title: 'كلمة مرور جديدة', lead: 'اكتب هذا الرمز في Qumrh لاختيار كلمة مرور جديدة:' },
+    hi: 'مرحبًا', after: 'الرمز صالح لمدة 30 دقيقة، ولا تشاركه مع أي شخص. فريق Qumrh لن يطلبه منك أبدًا.', ign: 'لم تطلب هذا الرمز؟ تجاهل الرسالة، ولن يتغير شيء.', acc: 'الحساب', team: 'فريق Qumrh', tag: 'الحسابات' },
+  en: { act: { subj: 'is your Qumrh activation code', title: 'Activate your account', lead: 'Type this code in Qumrh to activate your account:', or: 'Or press here, no typing:', btn: 'Activate account' }, done: { subj: 'Your Qumrh account is active', title: 'Your account is active', lead: 'You’re all set. Go back to Qumrh to post your clips and follow players.', btn: 'Open Qumrh' }, taken: { subj: 'Account not activated', title: 'This e-mail is already used', lead: 'This address belongs to another Qumrh account. Go back to the activation page and send the message from a different one.' }, old: { subj: 'Account not activated', title: 'This message is too old', lead: 'Go back to the activation page in Qumrh, open a new message and send it.' }, reset: { subj: 'is your Qumrh password code', title: 'A new password', lead: 'Type this code in Qumrh to choose a new password:' },
+    hi: 'Hi', after: 'The code works for 30 minutes. Don’t share it with anyone: the Qumrh team will never ask you for it.', ign: 'Didn’t ask for this code? Ignore this e-mail and nothing will change.', acc: 'Account', team: 'The Qumrh team', tag: 'Accounts' },
+};
+/** the same light design as the support mails (tables and inline styles only, so every mail app shows it) */
+function codeDesign(env, { name, handle, code, link, lang, reset, kind }) {
+  const T = CODE_MAILS[lang], W = kind ? T[kind] : reset ? T.reset : T.act, rtl = lang === 'ar', dir = rtl ? 'rtl' : 'ltr', al = rtl ? 'right' : 'left';
+  const font = rtl ? "Tahoma,'Segoe UI',Arial,sans-serif" : "'Segoe UI',Helvetica,Arial,sans-serif", P = `font:15px/1.75 ${font};color:#3a3d44`;
+  if (kind === 'done') link = siteOf(env);
+  const subject = code ? `${code} ${W.subj}` : W.subj;
+  const html = `<!DOCTYPE html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${hEsc(W.title)}</title></head>
+<body style="margin:0;padding:0;background:#eef0f3" dir="${dir}"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${hEsc(W.lead)} ${code || ''}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f3"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;text-align:${al}" dir="${dir}">
+<tr><td style="background:#1e1f23;padding:22px 32px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-${rtl ? 'left' : 'right'}:12px"><img src="${siteOf(env)}/icon.png" width="36" height="36" alt="Qumrh" style="display:block;border-radius:9px"></td>
+<td style="font:700 18px ${font};color:#ffffff">Qumrh <span style="font-weight:400;color:#ffc93c">${T.tag}</span></td></tr></table></td></tr>
+<tr><td style="height:4px;background:#ffc93c;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:30px 32px 6px;font:700 24px/1.4 ${font};color:#15161a">${W.title}</td></tr>
+<tr><td style="padding:6px 32px 0;${P}">${T.hi}${name ? ` <bdi>${hEsc(name)}</bdi>` : ''}${rtl ? '،' : ','}</td></tr>
+<tr><td style="padding:4px 32px 0;${P}">${W.lead}</td></tr>
+${code ? `<tr><td style="padding:20px 32px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" dir="ltr" style="background:#1e1f23;border-radius:14px;padding:20px 8px;font:700 38px/1.2 Consolas,'Courier New',monospace;letter-spacing:10px;text-indent:10px;color:#ffc93c">${code}</td></tr></table></td></tr>` : ''}
+${link ? `${W.or ? `<tr><td align="center" style="padding:16px 32px 0;font:14px/1.7 ${font};color:#6b6f77">${W.or}</td></tr>` : ''}
+<tr><td align="center" style="padding:${W.or ? 10 : 22}px 32px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#ffc93c;border-radius:12px"><a href="${hEsc(link)}" style="display:inline-block;padding:14px 34px;font:700 16px ${font};color:#1e1f23;text-decoration:none">${W.btn}</a></td></tr></table></td></tr>` : ''}
+${code ? `<tr><td style="padding:20px 32px 4px;font:13px/1.8 ${font};color:#6b6f77">${T.after}</td></tr>
+<tr><td style="padding:0 32px 28px;font:13px/1.8 ${font};color:#6b6f77">${T.ign}</td></tr>` : '<tr><td style="height:28px;font-size:0;line-height:0">&nbsp;</td></tr>'}
+<tr><td style="padding:18px 32px;background:#f6f7f9;border-top:1px solid #e6e8ec;font:12px/1.8 ${font};color:#8a8d93">${handle ? `${T.acc}: <span dir="ltr" style="unicode-bidi:isolate">@${hEsc(handle)}</span><br>` : ''}<span dir="${dir}" style="unicode-bidi:isolate">${T.team}</span>${rtl ? '&#8207;' : ''} · <a href="mailto:${SUPPORT_FROM}" style="color:#8a8d93">${SUPPORT_FROM}</a>${rtl ? '&#8207;' : ''} · <a href="${siteOf(env)}" style="color:#8a8d93">qumrh.com</a></td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [W.title, '', `${T.hi}${name ? ' ' + name : ''}${rtl ? '،' : ','}`, W.lead, ...(code ? ['', code] : []), ...(link ? ['', ...(W.or ? [W.or] : []), link] : []), ...(code ? ['', T.after, T.ign] : []), '', `— ${T.team}`, SUPPORT_FROM].join('\n');
+  return { subject, html, text };
+}
+// The free mail plan sends 100 a day: activation stops a little earlier, so a lost password can always be recovered that day.
+const MAIL_DAY = 98, MAIL_DAY_ACT = 85;
+/** A 6-digit code to `opt.mail` (or the account's own e-mail). → { ok } | { wait } | { error: 'mail' | 'mail full' | 'too many' } */
+async function sendCode(env, u, reset, opt = {}) {
+  const to = opt.mail || u.email, row = await env.DB.prepare('SELECT sent, mail FROM email_codes WHERE uid = ?').bind(u.id).first();
+  if (row && now() - row.sent < 55e3 && (row.mail || to) === to) return { wait: Math.ceil((55e3 - (now() - row.sent)) / 1000) };
+  const dk = 'mail:' + new Date().toISOString().slice(0, 10), day = await env.DB.prepare('SELECT n FROM login_fail WHERE k = ?').bind(dk).first();
+  if (day && day.n >= (reset ? MAIL_DAY : MAIL_DAY_ACT)) return { error: 'mail full' };
+  if (await hit(env, 'mu:' + u.id, 8, 864e5)) return { error: 'too many' };
+  if (await hit(env, 'mt:' + to.toLowerCase(), 8, 864e5)) return { error: 'too many' };
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), key = reset ? '' : rnd(32);
+  await env.DB.prepare('INSERT OR REPLACE INTO email_codes (uid, hash, exp, tries, sent, mail, link) VALUES (?, ?, ?, 0, ?, ?, ?)').bind(u.id, await codeHash(u.id, (reset ? 'reset' : '') + code), now() + 30 * 60e3, now(), to, key ? await codeHash(u.id, 'link' + key) : '').run();
+  const m = codeDesign(env, { name: u.name || u.handle, handle: u.handle, code, lang: opt.lang || 'ar', reset, link: key ? `${siteOf(env)}/verify?u=${u.id}&k=${key}&lang=${opt.lang || 'ar'}` : '' });
+  const r = await fetch(env.MAIL_API || 'https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [to], reply_to: SUPPORT_FROM, subject: m.subject, html: m.html, text: m.text }) }).catch(() => null);
+  if (!r || !r.ok) {
+    console.log('mail', r ? r.status : 'no answer', r ? (await r.text().catch(() => '')).slice(0, 200) : '');
+    await env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id).run(); return { error: r && r.status === 429 ? 'mail full' : 'mail' };
+  }
+  await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1, t = ?').bind(dk, now(), now()).run();
   return { ok: true };
+}
+// ---------------- 1.5.2: every account has to be activated ----------------
+// Activated = its e-mail was proven with a code or the button in the mail, or it signs in with Google, Discord or Apple (they proved it).
+// Known activated accounts are remembered, so this costs one read per account and server.
+const ACTIVE = new Set();
+async function needsAct(env, uid) {
+  if (!uid || ACTIVE.has(uid)) return false;
+  const mode = await actMode(env); if (mode === 'off' || (mode === 'me' && uid !== OWNER_ID)) return false;
+  const u = await env.DB.prepare("SELECT mail_ok, (SELECT COUNT(*) FROM identities i WHERE i.uid = users.id AND i.provider IN ('google', 'discord', 'apple')) ids FROM users WHERE id = ?").bind(uid).first();
+  if (!u) return false;
+  if (u.mail_ok || u.ids) { if (ACTIVE.size > 20000) ACTIVE.clear(); ACTIVE.add(uid); return false; }
+  return true;
+}
+// what an account that is not activated can still do: activate, leave, link a sign-in, ask for help, delete its own things, use its own PC
+const ACT_FREE = /^\/api\/s\/(me\/mail|signout|link|password|recovery|push|crash|apple|google|pro\/|pc(\/|$)|report|tickets|upkey|yt\/|tiktok\/|posts\/[A-Za-z0-9]+\/view)/;
+// is the address somebody else's? (an account that never proved it does not hold it)
+const mailTaken = (env, mail, uid) => env.DB.prepare("SELECT 1 x FROM users WHERE lower(email) = ? AND id != ? AND (mail_ok > 0 OR id IN (SELECT uid FROM identities WHERE provider IN ('google', 'discord', 'apple'))) UNION SELECT 1 x FROM identities WHERE lower(email) = ? AND uid != ? AND provider IN ('google', 'discord', 'apple') UNION SELECT 1 x FROM bans WHERE lower(email) = ?").bind(mail, uid, mail, uid, mail).first();
+async function actDone(env, uid, mail) {
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET email = '' WHERE lower(email) = ? AND id != ? AND mail_ok = 0 AND provider = 'local' AND id NOT IN (SELECT uid FROM identities WHERE provider IN ('google', 'discord', 'apple'))").bind(mail.toLowerCase(), uid),
+    env.DB.prepare('UPDATE users SET email = ?, email_ok = 1, mail_ok = ? WHERE id = ?').bind(mail, now(), uid),
+    env.DB.prepare("UPDATE identities SET email = ? WHERE uid = ? AND provider = 'local'").bind(mail, uid),
+    env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(uid),
+  ]);
+  ACTIVE.add(uid); nudge(uid, { t: 'me' });
+}
+/** the right code? → '' (yes, with the address it proves) or what is wrong */
+async function codeCheck(env, uid, code, own) {
+  const c = await env.DB.prepare('SELECT hash, exp, tries, mail FROM email_codes WHERE uid = ?').bind(uid).first();
+  if (!c || c.exp < now()) return { error: 'code expired', status: 410 };
+  if (c.tries >= 6) return { error: 'too many', status: 429 };
+  if ((await codeHash(uid, String(code || '').replace(/\D/g, ''))) !== c.hash) { await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE uid = ?').bind(uid).run(); return { error: 'code', status: 400 }; }
+  return { mail: c.mail || own || '' };
+}
+/** the signed-in side: GET = how it stands, POST {email} = send a code, POST /confirm {code} */
+async function meMail(env, req, uid, p, M, origin) {
+  const u = await env.DB.prepare('SELECT id, handle, name, email FROM users WHERE id = ?').bind(uid).first(); if (!u) return J({ error: 'sign in first' }, 401);
+  if (M === 'GET') { const c = await env.DB.prepare('SELECT mail, sent FROM email_codes WHERE uid = ? AND exp > ?').bind(uid, now()).first(); return J({ need: await needsAct(env, uid), codes: mailOn(env), email: u.email || '', sentTo: c && c.mail ? maskMail(c.mail) : '', wait: c ? Math.max(0, Math.ceil((55e3 - (now() - c.sent)) / 1000)) : 0 }); }
+  if (!(await needsAct(env, uid))) return J({ ok: true, already: true, me: await meFull(env, uid, origin) });
+  const b = await req.json().catch(() => ({}));
+  if (p === '/api/s/me/mail/confirm') {
+    const c = await codeCheck(env, uid, b.code, u.email); if (c.error) return J({ error: c.error }, c.status);
+    if (await mailTaken(env, c.mail.toLowerCase(), uid)) return J({ error: 'email taken' }, 409);
+    await actDone(env, uid, c.mail); logIt(env, req, uid, 'activate', uid, 'code');
+    return J({ ok: true, me: await meFull(env, uid, origin) });
+  }
+  // the other way: a ready mail the player sends us from their own address (free, no daily limit)
+  if (p === '/api/s/me/mail/self') {
+    let c = await env.DB.prepare('SELECT code FROM act_in WHERE uid = ? AND exp > ?').bind(uid, now() + 6 * 3600e3).first();
+    if (!c) { c = { code: rnd(10).toUpperCase() }; await env.DB.batch([env.DB.prepare('DELETE FROM act_in WHERE uid = ? OR exp < ?').bind(uid, now()), env.DB.prepare('INSERT INTO act_in (code, uid, exp) VALUES (?, ?, ?)').bind(c.code, uid, now() + 2 * 864e5)]); }
+    const ar = mailLang(req, b, u.name) === 'ar';
+    return J({ to: SUPPORT_FROM, subject: `${ar ? 'تفعيل حساب Qumrh' : 'Activate my Qumrh account'} QM-${c.code}`, body: ar ? `أرسل هذه الرسالة كما هي لتفعيل حسابك @${u.handle}.` : `Send this message as it is to activate your account @${u.handle}.` });
+  }
+  if (!mailOn(env)) return J({ error: 'mail full' }, 503);
+  const mail = String(b.email || '').trim().toLowerCase().slice(0, 254); if (!emailOk(mail)) return J({ error: 'email' }, 400);
+  if (await hit(env, 'mi:' + (req.headers.get('cf-connecting-ip') || ''), 20, 3600e3)) return J({ error: 'too many' }, 429);
+  if (await mailTaken(env, mail, uid)) return J({ error: 'email taken' }, 409);
+  const s0 = await sendCode(env, u, false, { mail, lang: mailLang(req, b, u.name) });
+  if (s0.error) return J({ error: s0.error }, s0.error === 'too many' ? 429 : 503);
+  return J({ ok: true, sentTo: maskMail(mail), wait: s0.wait || 55 });
+}
+/** the button in the mail (the page asks for one press, so a mail scanner that opens every link activates nothing) */
+async function mailLinkGo(env, req) {
+  const b = await req.json().catch(() => ({})), uid = String(b.u || '').slice(0, 40), k = String(b.k || '').slice(0, 80);
+  if (await hit(env, 'ml:' + (req.headers.get('cf-connecting-ip') || ''), 30, 3600e3)) return J({ error: 'too many' }, 429);
+  const u = await env.DB.prepare('SELECT id, handle, name, email, mail_ok, banned FROM users WHERE id = ?').bind(uid).first(), c = u && await env.DB.prepare('SELECT link, exp, mail FROM email_codes WHERE uid = ?').bind(uid).first();
+  if (!u || !c || !c.link || c.exp < now() || (await codeHash(uid, 'link' + k)) !== c.link) return J({ error: u && u.mail_ok && !c ? 'done' : 'code expired' }, u && u.mail_ok && !c ? 409 : 410);
+  const mail = (c.mail || u.email || '').toLowerCase(); if (await mailTaken(env, mail, uid)) return J({ error: 'email taken' }, 409);
+  await actDone(env, uid, mail); logIt(env, req, uid, 'activate', uid, 'link');
+  return J({ ok: true, name: u.name || u.handle });
 }
 async function register(env, req, origin) {
   const b = await req.json().catch(() => ({}));
@@ -871,28 +992,37 @@ async function register(env, req, origin) {
   const email = String(b.email || '').trim().toLowerCase().slice(0, 254);
   if (!/^[a-z0-9_.]{3,20}$/.test(handle)) return J({ error: 'handle' }, 400);
   if (!pwOk(pass)) return J({ error: 'password' }, 400);
-  if (mailOn(env)) {
+  // new apps make the account at once and their activation page asks for the e-mail; older ones ask for it here
+  const actAll = (await actMode(env)) === 'all', late = actAll && newApp(req), verify = actAll && !late && mailOn(env);
+  if (verify) {
     if (!emailOk(email)) return J({ error: 'email' }, 400);
-    if (await env.DB.prepare('SELECT 1 x FROM users WHERE lower(email) = ?').bind(email).first()) return J({ error: 'email taken' }, 409);
+    if (await mailTaken(env, email, '')) return J({ error: 'email taken' }, 409);
+    // the same person again before activating (a mistyped address): same name and password, so only the address changes
+    const w = await env.DB.prepare('SELECT u.id, u.handle, u.name, p.hash, p.salt FROM users u JOIN passwords p ON p.uid = u.id WHERE lower(u.handle) = ? AND u.email_ok = 0').bind(handle).first();
+    if (w && !(await hit(env, 'rg:' + handle, 12, 3600e3)) && (await pwHash(pass, w.salt)) === w.hash) {
+      await env.DB.prepare('UPDATE users SET email = ? WHERE id = ?').bind(email, w.id).run();
+      const s1 = await sendCode(env, { ...w, email }, false, { mail: email, lang: mailLang(req, b, w.name) });
+      return J({ verify: true, handle, email: maskMail(email), mailError: !!s1.error });
+    }
   }
   if (filterText(handle).hits || (name && filterText(name).hits)) return J({ error: 'bad words' }, 400);
   // a name held by an account that was never confirmed (over a day old) becomes free again
-  const stale = await env.DB.prepare('SELECT id FROM users WHERE (lower(handle) = ? OR (? != \'\' AND lower(email) = ?)) AND email_ok = 0 AND created < ?').bind(handle, email, email, now() - 864e5).all();
-  for (const x of stale.results || []) await env.DB.batch(['users', 'passwords', 'identities', 'email_codes'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE ${tb === 'users' ? 'id' : 'uid'} = ?`).bind(x.id)));
+  const stale = await env.DB.prepare('SELECT id FROM users WHERE (lower(handle) = ? OR (? != \'\' AND lower(email) = ?)) AND email_ok = 0 AND mail_ok = 0 AND created < (CASE WHEN email = \'\' THEN ? ELSE ? END) AND id NOT IN (SELECT uid FROM identities WHERE provider != \'local\')').bind(handle, email, email, now() - 14 * 864e5, now() - 864e5).all();
+  for (const x of stale.results || []) await env.DB.batch(['users', 'passwords', 'identities', 'email_codes', 'sessions', 'recovery', 'act_in'].map((tb) => env.DB.prepare(`DELETE FROM ${tb} WHERE ${tb === 'users' ? 'id' : 'uid'} = ?`).bind(x.id)));
   if (await env.DB.prepare('SELECT 1 x FROM users WHERE lower(handle) = ?').bind(handle).first()) return J({ error: 'handle taken' }, 409);
   const ip = req.headers.get('cf-connecting-ip') || '';
   const k = 'reg:' + ip, f = await env.DB.prepare('SELECT n, t FROM login_fail WHERE k = ?').bind(k).first();
   if (f && now() - f.t < 3600e3 && f.n >= 10) return J({ error: 'too many' }, 429);
   await env.DB.prepare('INSERT INTO login_fail (k, n, t) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN ? - t > 3600000 THEN 1 ELSE n + 1 END, t = CASE WHEN ? - t > 3600000 THEN ? ELSE t END').bind(k, now(), now(), now(), now()).run();
-  const id = rnd(12), salt = rnd(24), hash = await pwHash(pass, salt), verify = mailOn(env), mail = verify ? email : '';
+  const id = rnd(12), salt = rnd(24), hash = await pwHash(pass, salt), mail = verify ? email : '';
   logIt(env, req, id, 'signup', id, 'password @' + handle);
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email, email_ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, 'local', id, handle, name || handle, '', now(), mail, verify ? 0 : 1),
+    env.DB.prepare('INSERT INTO users (id, provider, pid, handle, name, avatar, created, email, email_ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, 'local', id, handle, name || handle, '', now(), mail, verify || late ? 0 : 1),
     env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind('local', id, id, mail, now()),
     env.DB.prepare('INSERT INTO passwords (uid, hash, salt, created) VALUES (?, ?, ?, ?)').bind(id, hash, salt, now()),
   ]);
   // the account works only once its e-mail is confirmed with the code we send
-  if (verify) { const s0 = await sendCode(env, { id, email: mail, name: name || handle, handle }); return J({ verify: true, handle, email: maskMail(mail), mailError: !!s0.error }); }
+  if (verify) { const s0 = await sendCode(env, { id, email: mail, name: name || handle, handle }, false, { lang: mailLang(req, b, name) }); return J({ verify: true, handle, email: maskMail(mail), mailError: !!s0.error }); }
   return J({ token: await newSession(env, id), me: await meFull(env, id, origin), recovery: await backMake(env, id, 'own', 0) });
 }
 async function verifyEmail(env, req, origin, resend) {
@@ -901,12 +1031,10 @@ async function verifyEmail(env, req, origin, resend) {
   const u = await env.DB.prepare('SELECT id, handle, name, email, email_ok, banned FROM users WHERE lower(handle) = ? AND provider = ?').bind(handle, 'local').first();
   if (!u || !u.email) return J({ error: 'not found' }, 404);
   if (u.email_ok) return J({ error: 'already' }, 409);
-  if (resend) { const r = await sendCode(env, u); return r.error ? J({ error: 'mail' }, 502) : J({ ok: true, wait: r.wait || 0, email: maskMail(u.email) }); }
-  const c = await env.DB.prepare('SELECT hash, exp, tries FROM email_codes WHERE uid = ?').bind(u.id).first();
-  if (!c || c.exp < now()) return J({ error: 'code expired' }, 410);
-  if (c.tries >= 6) return J({ error: 'too many' }, 429);
-  if ((await codeHash(u.id, String(b.code || '').replace(/\D/g, ''))) !== c.hash) { await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE uid = ?').bind(u.id).run(); return J({ error: 'code' }, 400); }
-  await env.DB.batch([env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ?').bind(u.id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id)]);
+  if (resend) { const r = await sendCode(env, u, false, { lang: mailLang(req, b, u.name) }); return r.error ? J({ error: r.error === 'too many' ? 'too many' : 'mail' }, r.error === 'too many' ? 429 : 502) : J({ ok: true, wait: r.wait || 0, email: maskMail(u.email) }); }
+  const c = await codeCheck(env, u.id, b.code, u.email); if (c.error) return J({ error: c.error }, c.status);
+  if (await mailTaken(env, c.mail.toLowerCase(), u.id)) return J({ error: 'email taken' }, 409);
+  await actDone(env, u.id, c.mail); logIt(env, req, u.id, 'activate', u.id, 'code');
   if (u.banned) return J({ error: 'banned' }, 403);
   return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin), recovery: await backMake(env, u.id, 'own', 0) });
 }
@@ -932,7 +1060,7 @@ async function forgot(env, req) {
   if (await hit(env, 'fg:' + ip, 8, 3600e3)) return J({ error: 'too many' }, 429);
   const u = who0 && (await env.DB.prepare('SELECT id, handle, name, email, banned FROM users WHERE lower(handle) = ? OR lower(email) = ?').bind(who0, who0).first());
   // the same answer whether the account exists or not
-  if (u && u.email && !u.banned) await sendCode(env, u, true);
+  if (u && u.email && !u.banned) await sendCode(env, u, true, { lang: mailLang(req, b, u.name) });
   return J({ ok: true });
 }
 async function resetPass(env, req, origin) {
@@ -957,7 +1085,7 @@ async function resetPass(env, req, origin) {
     env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(u.id), // whoever was signed in has to sign in again
     env.DB.prepare('DELETE FROM recovery WHERE uid = ?').bind(u.id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(u.id),
     env.DB.prepare('DELETE FROM login_fail WHERE k IN (?, ?)').bind('in:' + u.handle.toLowerCase(), 'rs:' + handle),
-    ...(ok === 'mail' ? [env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ?').bind(u.id)] : []),
+    ...(ok === 'mail' ? [env.DB.prepare('UPDATE users SET email_ok = 1, mail_ok = ? WHERE id = ?').bind(now(), u.id)] : []),
   ]);
   logIt(env, req, u.id, 'reset', u.id, ok);
   await hangUp(env, u.id, { t: 'out' });
@@ -980,7 +1108,7 @@ async function login(env, req, origin) {
   await env.DB.prepare('DELETE FROM login_fail WHERE k = ?').bind(k).run();
   logIt(env, req, u.id, 'login', u.id, 'password');
   // e-mail not confirmed yet: no session; a fresh code is sent and the app asks for it
-  if (!u.email_ok && u.email) { const r = mailOn(env) ? await sendCode(env, u) : {}; return J({ verify: true, handle: u.handle, email: maskMail(u.email), mailError: !!r.error }); }
+  if (!u.email_ok && u.email && !newApp(req) && (await actMode(env)) === 'all' && !(await env.DB.prepare("SELECT 1 x FROM identities WHERE uid = ? AND provider != 'local'").bind(u.id).first())) { const r = mailOn(env) ? await sendCode(env, u, false, { lang: mailLang(req, b, u.name) }) : {}; return J({ verify: true, handle: u.handle, email: maskMail(u.email), mailError: !!r.error }); }
   return J({ token: await newSession(env, u.id), me: await meFull(env, u.id, origin) });
 }
 
@@ -1195,7 +1323,8 @@ async function route(req, env, url, ctx) {
   if (p === '/api/s/register' && M === 'POST') return register(env, req, origin);
   if (p === '/api/s/verify' && M === 'POST') return verifyEmail(env, req, origin, false);
   if (p === '/api/s/verify/resend' && M === 'POST') return verifyEmail(env, req, origin, true);
-  if (p === '/api/s/mailon') return J({ on: mailOn(env) });
+  if (p === '/api/s/mailon') return J({ on: newApp(req) ? mailOn(env) : mailOn(env) && (await actMode(env)) === 'all' });
+  if (p === '/api/s/mail/link' && M === 'POST') return mailLinkGo(env, req);
   if (p === '/api/s/login' && M === 'POST') return login(env, req, origin);
   if (p === '/api/s/forgot' && M === 'POST') return forgot(env, req);
   if (p === '/api/s/reset' && M === 'POST') return resetPass(env, req, origin);
@@ -1218,6 +1347,9 @@ async function route(req, env, url, ctx) {
   if (p.startsWith('/api/s/admin/')) return admin(req, env, url);
   const uid = await who(env, req);
   const need = () => J({ error: 'sign in first' }, 401);
+  if (/^\/api\/s\/me\/mail(\/(confirm|self))?$/.test(p)) return uid ? meMail(env, req, uid, p, M, origin) : need();
+  // an account that is not activated can look around, nothing more. Apps from before 1.5.2 have no page for it and are left alone until ACT_ALL is set
+  if (uid && M !== 'GET' && M !== 'HEAD' && M !== 'DELETE' && (newApp(req) || env.ACT_ALL) && !ACT_FREE.test(p) && (await needsAct(env, uid))) return J({ error: 'activate' }, 403);
   // 1.5.0 the open line of a phone, a PC or the site (see hub.js). A browser can't send the key as a header: it comes as the second protocol
   if (p === '/api/s/live' && M === 'GET') {
     if (!env.HUB) return J({ error: 'off' }, 503);
@@ -2226,6 +2358,23 @@ async function route(req, env, url, ctx) {
   return J({ error: 'not found' }, 404);
 }
 
+// qumrh.com/verify: the button in the activation mail. One press activates (opening the link alone does nothing)
+function verifyPage(url) {
+  const q = (k, re) => ((url.searchParams.get(k) || '').match(re) || [''])[0], T = { ar: { h: 'فعّل حسابك', p: 'اضغط الزر وحسابك جاهز.', b: 'تفعيل الحساب', ok: 'تم تفعيل حسابك', okp: 'ارجع إلى Qumrh، كل شيء جاهز.', home: 'افتح Qumrh', bad: 'انتهت صلاحية الرابط', badp: 'ارجع إلى Qumrh واطلب رمزًا جديدًا.', used: 'هذا البريد مستخدم', usedp: 'هذا البريد مرتبط بحساب ثاني. اختر بريدًا مختلفًا في صفحة التفعيل.', net: 'لا يوجد اتصال. حاول مرة ثانية.', o: 'English' },
+    en: { h: 'Activate your account', p: 'Press the button and your account is ready.', b: 'Activate account', ok: 'Your account is active', okp: 'Go back to Qumrh, everything is ready.', home: 'Open Qumrh', bad: 'This link has expired', badp: 'Go back to Qumrh and ask for a new code.', used: 'This e-mail is already used', usedp: 'It belongs to another account. Pick a different one on the activation page.', net: 'No connection. Try again.', o: 'العربية' } };
+  const L = q('lang', /^(ar|en)$/) || 'ar', A = { u: q('u', /^[A-Za-z0-9]{1,40}$/), k: q('k', /^[A-Za-z0-9]{1,80}$/) };
+  return new Response(`<!DOCTYPE html><html lang="${L}" dir="${L === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Qumrh</title><link rel="icon" href="/icon.png">
+<style>@font-face{font-family:Rw;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f5f5f7;font:16px/1.75 Rw,system-ui,sans-serif;padding:76px 14px 30px}
+.c{width:min(460px,100%);text-align:center;padding:44px 28px 34px;border-radius:40px 40px 12px 40px;background:#131317}.i{width:92px;height:92px;margin:0 auto;border-radius:50% 50% 14px 50%;display:grid;place-items:center;background:#28282f;color:#ffc93c;transition:background .35s,color .35s}.i svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ok .i{background:#ffc93c;color:#17120a}
+h1{font-weight:800;font-size:clamp(25px,6vw,32px);line-height:1.4;margin:22px 0 8px}p{color:#bdbec5;margin:0 0 26px}.b{display:flex;align-items:center;justify-content:center;width:100%;height:58px;border:0;border-radius:20px 20px 7px 20px;background:#ffc93c;color:#17120a;font:700 17px Rw,sans-serif;text-decoration:none;cursor:pointer}.b:hover{background:#ffd765}.b:disabled{opacity:.55}.b:focus-visible{outline:2px solid #fff;outline-offset:3px}.e{color:#ff8086;min-height:28px;margin:12px 0 0;font-size:14.5px}
+#lg{position:fixed;top:16px;inset-inline-end:16px;height:44px;padding:0 18px;border:0;border-radius:15px 15px 5px 15px;background:#1b1b20;color:#fff;font:600 14.5px Rw,sans-serif;cursor:pointer}</style></head>
+<body><button id="lg" type="button"></button><main class="c" id="c"><div class="i"><svg viewBox="0 0 24 24" id="ic"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></div><h1 id="h" aria-live="polite"></h1><p id="p"></p><button class="b" id="b" type="button"></button><a class="b" id="a" href="/" hidden></a><div class="e" id="e" role="alert"></div></main>
+<script>(function(){var T=${JSON.stringify(T)},L=${JSON.stringify(L)},A=${JSON.stringify(A)},s=A.u&&A.k?'':'bad',$=function(i){return document.getElementById(i)};
+function paint(){var t=T[L],k=s==='ok'?['ok','okp']:s==='bad'?['bad','badp']:s==='used'?['used','usedp']:['h','p'];document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';document.title=t[k[0]]+' · Qumrh';$('h').textContent=t[k[0]];$('p').textContent=t[k[1]];$('b').textContent=t.b;$('b').style.display=s?'none':'';$('a').textContent=t.home;$('a').hidden=!s;$('a').style.display=s?'':'none';$('lg').textContent=t.o;$('c').className='c'+(s==='ok'?' ok':'');if(s)$('ic').innerHTML=s==='ok'?'<path d="m5 12.5 4.5 4.5L19 7.5"/>':'<path d="M12 6v7M12 17.5v.1"/>'}
+$('lg').onclick=function(){L=L==='ar'?'en':'ar';$('e').textContent='';paint()};
+$('b').onclick=function(){var b=this;b.disabled=true;$('e').textContent='';fetch('/api/s/mail/link',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(A)}).then(function(r){return r.json()}).then(function(j){s=j.ok||j.error==='done'?'ok':j.error==='email taken'?'used':'bad';paint()},function(){b.disabled=false;$('e').textContent=T[L].net})};paint()})();</script></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
+
 // qumrh.com/i/<code>: "<name> invited you" — download Qumrh, make an account, enter the code (both get points and a badge)
 async function invitePage(env, url, code) {
   await schema(env);
@@ -2277,6 +2426,7 @@ export async function socialPage(req, env, url) {
       thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-9.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
+  if (p === '/verify' && req.method === 'GET') return verifyPage(url);
   if ((m = /^\/i\/([A-Za-z0-9]{4,12})$/.exec(p)) && req.method === 'GET') return invitePage(env, url, m[1].toUpperCase());
   if (p === '/explore') m = ['', 'x', 'explore'];
   else if ((m = /^\/@([^/]{1,120})$/.exec(p))) m = ['', 'u', m[1]]; // qumrh.com/@handle: a player's page, the short way
@@ -2364,7 +2514,7 @@ async function deleteUser(env, id) {
   st.push(env.DB.prepare('DELETE FROM comments WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM likes WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM follows WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM follow_req WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM sessions WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM game_follows WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
-    env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
+    env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM act_in WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM blocks WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM saves WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
@@ -2481,6 +2631,30 @@ async function mailOut(env, t, kind, body) {
   if (!r.ok) { console.log('resend', r.status, (await r.text()).slice(0, 200)); return false; }
   return true;
 }
+// Is the From address really the sender's? Only the first Authentication-Results field counts: Cloudflare puts its own on top,
+// anything below it could be written by the sender. DMARC = the From domain itself vouches for this mail.
+const latin1Head = (u8) => { let s = ''; for (let i = 0; i < Math.min(u8.length, 65536); i++) s += String.fromCharCode(u8[i]); return s.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/); };
+export function mailProven(lines) {
+  const a = lines.find((l) => /^authentication-results:/i.test(l)); if (!a || lines.filter((l) => /^from:/i.test(l)).length !== 1) return false;
+  const v = a.slice(a.indexOf(':') + 1).replace(/\([^)]*\)/g, ' ').split(';').map((x) => x.trim());
+  return /^mx\.cloudflare\.net(\s|$)/i.test(v[0]) && v.slice(1).some((x) => /^dmarc=pass(\s|$)/i.test(x));
+}
+async function mailInAct(message, env, mm, addr, code, head) {
+  if (!mailProven(head)) { console.log('activation mail not proven'); return; }
+  const c = await env.DB.prepare('SELECT uid FROM act_in WHERE code = ? AND exp > ?').bind(code, now()).first();
+  const u = c && await env.DB.prepare('SELECT id, handle, name, banned FROM users WHERE id = ?').bind(c.uid).first();
+  let kind = 'old';
+  if (u && !u.banned) {
+    if (await mailTaken(env, addr, u.id)) kind = 'taken';
+    else { await actDone(env, u.id, addr); await env.DB.prepare('DELETE FROM act_in WHERE uid = ?').bind(u.id).run(); logIt(env, new Request('https://qumrh.com/'), u.id, 'activate', u.id, 'mail'); kind = 'done'; }
+  }
+  const lang = /[؀-ۿ]/.test(mm.subject + mm.text) ? 'ar' : 'en', m = codeDesign(env, { name: (u && u.name) || mm.from.name || '', handle: u ? u.handle : '', lang, kind });
+  try {
+    const { EmailMessage } = await import('cloudflare:email');
+    const out = buildMail({ from: SUPPORT_FROM, to: addr, subject: m.subject, text: m.text, html: m.html, inReplyTo: mm.msgid, refs: mm.refs, auto: true });
+    await message.reply(new EmailMessage(SUPPORT_FROM, addr, out.raw));
+  } catch (e) { console.log('activation answer', e && e.message); }
+}
 export async function inboundEmail(message, env) {
   await schema(env);
   const buf = new Uint8Array(await new Response(message.raw).arrayBuffer());
@@ -2488,6 +2662,9 @@ export async function inboundEmail(message, env) {
   const addr = (mm.from.addr || String(message.from || '')).toLowerCase().trim().slice(0, 200);
   // no loops with robots: bounces, no-reply senders and other automatic answers are dropped
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr) || /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounce)/i.test(addr) || mm.auto || addr === SUPPORT_FROM) return;
+  // a ready activation mail: never a ticket
+  const am = /\bQM-([A-Z0-9]{10})\b/i.exec(mm.subject) || /\bQM-([A-Z0-9]{10})\b/i.exec((mm.text || '').slice(0, 2000));
+  if (am) return mailInAct(message, env, mm, addr, am[1].toUpperCase(), latin1Head(buf));
   const body = (stripQuoted(mm.text) || mm.text || '').trim().slice(0, 4000) || '—';
   const subject = clean(mm.subject.replace(/^((re|fwd?|aw|رد)\s*:\s*)+/i, '').replace(/\s*\[#[A-Za-z0-9]+\]\s*/g, ' ').trim(), 100) || (/[؀-ۿ]/.test(body) ? 'رسالة بالبريد' : 'E-mail message');
   const name = clean(mm.from.name, 60);
@@ -2897,7 +3074,7 @@ async function admin(req, env, url) {
     return J({ ok: true });
   }
   if (p === 'settings') {
-    if (M === 'GET') return J({ ...(await sget(env)), pushOn: pushOn(env), mailOn: mailOn(env), appleOn: appleOn(env) });
+    if (M === 'GET') return J({ ...(await sget(env)), pushOn: pushOn(env), mailOn: mailOn(env), appleOn: appleOn(env), activation: await actMode(env) });
     if (M === 'POST') {
       const b = await req.json().catch(() => ({})); const patch = {};
       if (b.filter !== undefined) patch.filter = !!b.filter;
@@ -2905,6 +3082,7 @@ async function admin(req, env, url) {
       if (b.announce !== undefined) patch.announce = b.announce && clean(b.announce.text, 400) ? { id: rnd(8), text: clean(b.announce.text, 400), kind: ['info', 'update', 'event', 'warn'].includes(b.announce.kind) ? b.announce.kind : 'info', link: /^https:\/\//.test(b.announce.link || '') ? clean(b.announce.link, 300) : '', created: now() } : null;
       // the phone app: the oldest version that still works, the newest one, and where to get it (the owner only)
       if (b.phone !== undefined && isOwner) { const f = b.phone || {}, v = (x) => (/^\d{1,3}(\.\d{1,3}){1,3}$/.test(String(x || '').trim()) ? String(x).trim() : ''), l = (x) => (/^https:\/\/[^\s"<>]{4,300}$/.test(String(x || '').trim()) ? String(x).trim() : ''); patch.phone = { min: v(f.min), latest: v(f.latest), android: l(f.android), ios: l(f.ios) }; }
+      if (['off', 'me', 'all'].includes(b.activation) && isOwner) { patch.activation = b.activation; ACTM = { at: 0, v: 'off' }; ACTIVE.clear(); }
       return J(await sput(env, patch));
     }
   }

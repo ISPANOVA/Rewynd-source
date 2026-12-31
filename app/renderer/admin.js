@@ -470,7 +470,7 @@ async function adVerify(el) {
 }
 
 // ---------- the log ----------
-const LOG_N = () => ({ 'verify.ask': A('طلب توثيق', 'Asked for verification'), 'admin.comment.delete': A('حذف تعليق (إشراف)', 'Deleted a comment (moderation)'), login: A('دخول', 'Signed in'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
+const LOG_N = () => ({ 'verify.ask': A('طلب توثيق', 'Asked for verification'), 'admin.comment.delete': A('حذف تعليق (إشراف)', 'Deleted a comment (moderation)'), login: A('دخول', 'Signed in'), activate: A('تفعيل الحساب', 'Activated the account'), 'login.fail': A('محاولة دخول فاشلة', 'Failed sign-in'), signup: A('حساب جديد', 'New account'), post: A('نشر فيديو', 'Posted a clip'), handle: A('غيّر اسم المستخدم', 'Changed username'),
   'account.delete': A('حذف حسابه', 'Deleted own account'), 'admin.post': A('إجراء من اللوحة', 'Panel action'), 'admin.patch': A('تعديل من اللوحة', 'Panel edit'), 'admin.put': A('تعديل من اللوحة', 'Panel change'), 'admin.delete': A('حذف من اللوحة', 'Panel removal') });
 // 1.3.7: crash reports players agreed to send — the same problem grouped, with how many people hit it
 async function adCrashes(el) {
@@ -628,13 +628,18 @@ async function adCommunity(el) {
     <div class="ad-card"><h3>${A('التعليقات', 'Comments')}</h3>
       <label class="ad-opt"><input type="checkbox" id="mf-on" ${st.filter ? 'checked' : ''}><span>${A('إخفاء الكلام السيئ تلقائيًا (عربي وإنجليزي) في التعليقات وعناوين الفيديوهات', 'Hide bad words automatically (Arabic and English) in comments and clip titles')}</span></label>
       <div class="ad-form" style="margin-top:6px"><label class="cm-fl"><span>${A('أقصى عدد تعليقات للشخص في الدقيقة', 'Most comments per person per minute')}</span><input type="number" id="mf-n" min="1" max="60" value="${st.perMinute}"></label></div>
-      <div class="row" style="margin-top:14px"><button class="btn brass" id="mf-go">${A('حفظ', 'Save')}</button></div></div>`;
+      <div class="row" style="margin-top:14px"><button class="btn brass" id="mf-go">${A('حفظ', 'Save')}</button></div></div>
+    ${adOwner() && st.activation ? `<div class="ad-card"><h3>${A('تفعيل الحسابات', 'Account activation')}</h3>
+      <p class="ad-note" style="margin:0 0 12px">${A('كل حساب بكلمة مرور يؤكد بريده قبل النشر والتعليق. حسابات Google وDiscord مفعّلة دائمًا.', 'Every password account confirms its e-mail before posting or commenting. Google and Discord accounts are always active.')}</p>
+      <div class="ad-form"><label class="cm-fl"><span>${A('من يحتاج التفعيل', 'Who has to activate')}</span><select id="ac-md" class="ad-in">${[['off', A('لا أحد', 'Nobody')], ['me', A('حسابي فقط (تجربة)', 'Only my account (trial)')], ['all', A('كل الحسابات', 'Every account')]].map(([k, v]) => `<option value="${k}" ${st.activation === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+      <p class="ad-note" style="margin:10px 0 0">${st.mailOn ? A('إرسال الرموز شغّال.', 'Sending codes is on.') : A('مفتاح البريد غير موجود: التفعيل من بريد المستخدم فقط.', 'No mail key yet: people can only activate from their own e-mail.')}</p></div>` : ''}`;
   $('#an-go', el).onclick = async () => {
     const text = $('#an-t', el).value.trim(); if (!text) return flash(A('اكتب نص الإعلان', 'Type the announcement'));
     const link = $('#an-l', el).value.trim(); if (link && !/^https:\/\//.test(link)) return flash(A('الرابط يجب أن يبدأ بـ https://', 'The link must start with https://'));
     await sapi('settings', 'POST', { announce: { text, kind: $('#an-k', el).value, link } }); flash(A('نُشر الإعلان', 'Announcement published')); saveSettings({ annSeen: '' }, true); setTimeout(cmAnnounce, 300); adShow();
   };
   if ($('#an-x', el)) $('#an-x', el).onclick = async () => { await sapi('settings', 'POST', { announce: null }); $('#ann')?.remove(); flash(A('أُزيل الإعلان', 'Removed')); adShow(); };
+  if ($('#ac-md', el)) $('#ac-md', el).onchange = async (e) => { const v = e.target.value; try { await sapi('settings', 'POST', { activation: v }); flash(A('تم الحفظ', 'Saved')); adMeChanged(); } catch (x) { e.target.value = st.activation; flash(friendly(x.message), 3500, { kind: 'err' }); } };
   $('#mf-go', el).onclick = async () => { await sapi('settings', 'POST', { filter: $('#mf-on', el).checked, perMinute: +$('#mf-n', el).value }); flash(A('حُفظ', 'Saved')); };
 }
 

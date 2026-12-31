@@ -27,6 +27,7 @@ const DURATIONS = [15, 30, 60, 120, 180, 300, 600, 900, 1200];
 
 function friendly(msg) {
   msg = String(msg || '');
+  if (/(^|: )activate$/.test(msg)) { setTimeout(actShow, 0); return t('ac_need'); } // the account has to be activated first
   if (/UPLOAD_HOSTS_DOWN/.test(msg)) return t('err_hosts');
   if (/FILE_BUSY/.test(msg)) return t('err_busy');
   if (/<html|<!doctype/i.test(msg)) return t('err_hosts');

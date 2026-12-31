@@ -17,6 +17,7 @@ import '../core/outbox.dart';
 import '../ui/kit.dart';
 import '../ui/post_bits.dart';
 import '../ui/theme.dart';
+import 'activate.dart';
 import 'auth.dart';
 import 'editor.dart';
 import 'post_screen.dart';
@@ -127,7 +128,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   Future<void> _post() async {
-    if (!needAccount() || _busy) return;
+    if (!needAccount() || _busy || !isActive()) return;
     if (_ms > _max) {
       toast(friendly(ApiError('video too long', 400)), bad: true);
       return;

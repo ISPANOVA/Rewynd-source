@@ -53,6 +53,7 @@ String friendly(Object e) {
     'password': L('كلمة المرور من 8 أحرف على الأقل.', 'The password needs at least 8 characters.'),
     'email': L('اكتب بريدًا إلكترونيًا صحيحًا.', 'Enter a valid e-mail.'),
     'email taken': L('هذا البريد مستخدم في حساب آخر.', 'That e-mail is used by another account.'),
+    'activate': L('فعّل حسابك أولًا.', 'Activate your account first.'),
     'mail': L('تعذّر إرسال البريد. حاول بعد قليل.', 'The e-mail could not be sent. Try again soon.'),
     'bad words': L('اختر كلمات أخرى.', 'Please choose other words.'),
     'slow down': L('تمهّل قليلًا.', 'Slow down a little.'),

@@ -4809,3 +4809,11 @@ canvas.cap-live { position: absolute; z-index: 6; pointer-events: none; display:
 
 /* 1.4.11: the recovery code */
 .rc-code { margin: 14px 0 2px; padding: 16px; border-radius: 14px; background: rgba(255,201,60,.1); border: 1px dashed rgba(255,201,60,.45); color: var(--gold); font-size: 22px; font-weight: 800; letter-spacing: 2px; text-align: center; user-select: text; }
+
+/* 1.5.2: activating the account */
+.act-m { width: min(450px, calc(100vw - 40px)) !important; } .act-w { text-align: center; padding: 8px 4px 2px; } .act-w h3 { margin: 0 0 6px; font-size: 23px; } .act-s { text-wrap: balance; margin: 0 0 18px; color: var(--muted); line-height: 1.75; } .act-s b { color: var(--text); unicode-bidi: isolate; }
+.act-w .gt-form { text-align: start; } .act-w .gt-vf { margin: 0; } .act-w .gt-or { margin: 18px 0 12px; } .act-w .gt-code input:focus { box-shadow: inset 0 0 0 2px var(--gold); }
+.act-l { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .act-l .cm-sso { width: 100%; margin: 0; }
+.act-w .gt-link { min-height: 34px; font-size: 13.5px; } .act-alt { display: block; margin: 12px auto 0; } .act-sp { display: block; text-align: center; margin-top: 8px; } .act-w .gt-vrow { margin-top: 8px; }
+.act-o { display: grid; gap: 8px; } .act-o .btn { width: 100%; height: 48px; justify-content: center; }
+.act-wt { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 0; color: var(--muted); } .act-wt[hidden] { display: none; } .act-wt i { width: 9px; height: 9px; border-radius: 50% 50% 2px 50%; background: var(--gold); animation: act-p 1.1s ease-in-out infinite alternate; } @keyframes act-p { to { opacity: .25; transform: scale(.7); } }

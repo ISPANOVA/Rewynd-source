@@ -107,7 +107,7 @@ class Outbox extends ChangeNotifier {
           if (e.offline) rethrow;
         }
       }
-      final key = '${(await Api.post('/api/s/upkey', {'once': x.id}))['key']}', head = {'authorization': 'Bearer $key'}, name = x.title.isEmpty ? 'Qumrh' : x.title;
+      final key = '${(await Api.post('/api/s/upkey', {'once': x.id}))['key']}', head = {'authorization': 'Bearer $key', 'x-qumrh': 'phone'}, name = x.title.isEmpty ? 'Qumrh' : x.title;
       final qs = Uri(queryParameters: {for (final e in q.entries) if (e.value != null) e.key: '${e.value}'}).query;
       bd.UploadTask task(String tid, String url, {String method = 'POST', String range = '', String group = _group}) => bd.UploadTask(
           taskId: tid,

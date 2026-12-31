@@ -17,6 +17,7 @@ import 'core/live.dart';
 import 'core/outbox.dart';
 import 'core/phone.dart';
 import 'core/push.dart';
+import 'screens/activate.dart';
 import 'screens/auth.dart';
 import 'screens/shell.dart';
 import 'screens/create.dart';
@@ -66,6 +67,7 @@ class _QumrhAppState extends State<QumrhApp> with WidgetsBindingObserver {
       if (banned && !kIsWeb) unawaited(outbox.drop());
     };
     app.proTurned = (on) => toast(on ? L('فُعّل Qumrh Pro على حسابك ✨', 'Qumrh Pro is on for your account ✨') : L('انتهى Qumrh Pro على حسابك', 'Qumrh Pro is off for your account'));
+    Activation.start();
     phone.addListener(_gate);
     await phone.load();
     await Background.start();

@@ -79,6 +79,9 @@ class Me extends User {
   int get handleChanged => _i(j['handleChanged']);
   bool get owner => _b(j['owner']);
 
+  /// The e-mail still has to be confirmed (or Google, Discord or Apple linked).
+  bool get needsActivation => _b(j['activate']);
+
   /// Has a page of the control panel to open; the server checks every request too.
   bool get staff => owner || _s(j['staff']).isNotEmpty;
   bool can(String k) => owner || (j['perms'] as List? ?? []).contains(k);

@@ -71,10 +71,9 @@ function showGate(redraw) {
 /** The card's content (sign in or create account); swapping only redraws this, never the whole screen. */
 function gateCard(g) {
   const card = $('.gt-card', g); if (!card) return;
-  if (GT.verify) return gateVerify(g, card);
   if (GT.forgot) return gateForgot(g, card);
   const reg = GT.tab === 'up';
-  if (GT.mailOn === undefined) { GT.mailOn = null; call('cm:api', 'GET', '/api/s/mailon').then((r) => { GT.mailOn = !!r.on; if (GT.tab === 'up' && GT.mailOn && !$('#gt-mail', g)) gateCard(g); }).catch(() => { GT.mailOn = false; }); }
+  if (GT.mailOn === undefined) { GT.mailOn = null; call('cm:api', 'GET', '/api/s/mailon').then((r) => { GT.mailOn = !!r.on; }).catch(() => { GT.mailOn = false; }); }
   card.innerHTML = `
       <h1>${t(reg ? 'g_h_up' : 'g_h_in')}</h1>
       <p class="gt-sub">${t('g_sub')}</p>
@@ -86,7 +85,6 @@ function gateCard(g) {
         ${reg ? `<label><span>${t('g_name')}</span><input id="gt-name" maxlength="40" dir="auto" placeholder="${t('g_name_ph')}"></label>` : ''}
         <label><span>${t('g_user')}</span><input id="gt-user" maxlength="21" dir="ltr" spellcheck="false" placeholder="${reg ? 'player_one' : ''}"></label>
         ${reg ? `<em class="gt-hint">${t('g_user_d')}</em>` : ''}
-        ${reg && GT.mailOn ? `<label><span>${t('g_mail')}</span><input id="gt-mail" type="email" maxlength="254" dir="ltr" spellcheck="false" placeholder="name@example.com"></label><em class="gt-hint">${t('g_mail_d')}</em>` : ''}
         <label><span>${t('g_pass')}</span><span class="gt-pw"><input id="gt-pass" type="password" maxlength="128" dir="ltr"><button type="button" id="gt-eye" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
         ${reg ? `<em class="gt-hint">${t('g_pass_d')}</em>
         <label><span>${t('g_inv')}</span><input id="gt-inv" maxlength="12" dir="ltr" spellcheck="false" style="text-transform:uppercase" value="${esc(GT.invite || '')}"></label><em class="gt-hint">${t('g_inv_d')}</em>` : ''}
@@ -112,12 +110,9 @@ function gateCard(g) {
     if (reg && !/^[a-z0-9_.]{3,20}$/.test(handle)) { err.textContent = t('g_e_handle'); return; }
     if (!handle || !password) { err.textContent = t('g_e_fill'); return; }
     if (reg && password.length < 8) { err.textContent = t('g_e_pass'); return; }
-    const email = reg && $('#gt-mail', card) ? $('#gt-mail', card).value.trim() : '';
-    if (reg && $('#gt-mail', card) && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { err.textContent = t('g_e_mail'); return; }
     GT.busy = true; go.disabled = true; go.classList.add('wait');
     try {
-      const r = await call('cm:local', reg ? 'register' : 'login', reg ? { handle, password, email, name: $('#gt-name', card).value.trim() } : { handle, password });
-      if (r && r.verify) { GT.verify = { handle: r.handle || handle, email: r.email, sentAt: Date.now(), mailError: r.mailError }; GT.busy = false; return gateSwapTo(g, () => gateCard(g)); }
+      const r = await call('cm:local', reg ? 'register' : 'login', reg ? { handle, password, lang: S.settings.language, name: $('#gt-name', card).value.trim() } : { handle, password });
       CM.me = r;
       await gateDone(true); recoveryShow(r && r.recovery);
     } catch (x) { err.textContent = gateErr(x); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
@@ -125,48 +120,6 @@ function gateCard(g) {
   };
 }
 
-/** "Confirm your e-mail": six boxes for the code we sent, send it again, or go back. */
-function gateVerify(g, card) {
-  const v = GT.verify;
-  card.innerHTML = `
-    <div class="gt-mailic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></div>
-    <h1>${t('g_v_h')}</h1>
-    <p class="gt-sub">${t('g_v_sub').replace('{e}', `<b dir="ltr">${esc(v.email || '')}</b>`)}</p>
-    <form class="gt-form gt-vf" id="gt-vf" autocomplete="one-time-code">
-      <div class="gt-code" dir="ltr">${Array.from({ length: 6 }, (_, i) => `<input inputmode="numeric" maxlength="1" data-c="${i}" aria-label="${i + 1}">`).join('')}</div>
-      <p class="gt-err" id="gt-err">${v.mailError ? t('g_e_send') : ''}</p>
-      <button class="btn brass gt-go" id="gt-go" type="submit">${t('g_v_go')}</button>
-      <div class="gt-vrow"><button type="button" class="gt-link" id="gt-resend"></button><button type="button" class="gt-link" id="gt-vback">${t('g_v_back')}</button></div>
-      <em class="gt-hint" style="text-align:center">${t('g_v_spam')}</em>
-    </form>`;
-  [...card.children].forEach((el, i) => el.style.setProperty('--i', i));
-  const boxes = $$('[data-c]', card), err = $('#gt-err', card), rs = $('#gt-resend', card);
-  const code = () => boxes.map((b) => b.value).join('');
-  boxes.forEach((b, i) => {
-    b.oninput = () => { b.value = b.value.replace(/\D/g, '').slice(-1); if (b.value && boxes[i + 1]) boxes[i + 1].focus(); if (code().length === 6) $('#gt-vf', card).requestSubmit(); };
-    b.onkeydown = (e) => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].focus(); boxes[i - 1].value = ''; } };
-    b.onpaste = (e) => { const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (!d) return; e.preventDefault(); d.split('').forEach((c, k) => { if (boxes[k]) boxes[k].value = c; }); (boxes[d.length] || boxes[5]).focus(); if (d.length === 6) $('#gt-vf', card).requestSubmit(); };
-  });
-  setTimeout(() => boxes[0].focus({ preventScroll: true }), 350);
-  let tick = 0;
-  const timer = () => { clearInterval(tick); const left = () => Math.max(0, 55 - Math.round((Date.now() - (v.sentAt || 0)) / 1000));
-    const draw = () => { const n = left(); rs.disabled = n > 0; rs.textContent = n > 0 ? t('g_v_wait').replace('{n}', n) : t('g_v_resend'); if (!n) clearInterval(tick); };
-    draw(); tick = setInterval(() => { if (!rs.isConnected) return clearInterval(tick); draw(); }, 1000); };
-  timer();
-  rs.onclick = async () => {
-    rs.disabled = true; err.textContent = '';
-    try { const r = await call('cm:local', 'resend', { handle: v.handle }); v.sentAt = Date.now() - (r.wait ? (55 - r.wait) * 1000 : 0); flash(t('g_v_sent')); timer(); }
-    catch (x) { if (/^already/.test(x.message)) { GT.verify = null; GT.tab = 'in'; return gateCard(g); } err.textContent = gateErr(x); rs.disabled = false; }
-  };
-  $('#gt-vback', card).onclick = () => { GT.verify = null; gateSwapTo(g, () => gateCard(g)); };
-  $('#gt-vf', card).onsubmit = async (e) => {
-    e.preventDefault(); if (GT.busy) return; const c = code(); if (c.length !== 6) { err.textContent = t('g_e_code'); return; }
-    const go = $('#gt-go', card); GT.busy = true; go.disabled = true; go.classList.add('wait'); err.textContent = '';
-    try { CM.me = await call('cm:local', 'verify', { handle: v.handle, code: c }); GT.verify = null; const rc = CM.me && CM.me.recovery; await gateDone(true); recoveryShow(rc); }
-    catch (x) { err.textContent = gateErr(x); boxes.forEach((b) => (b.value = '')); boxes[0].focus(); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
-    finally { GT.busy = false; go.disabled = false; go.classList.remove('wait'); }
-  };
-}
 /** A lost password: the username, the recovery code (or the one sent by e-mail) and a new password. */
 function gateForgot(g, card) {
   card.innerHTML = `
@@ -340,7 +293,7 @@ async function gateInvite() {
   $('#gi-c', m.el).focus();
 }
 async function gateDone(local) {
-  const g = $('#gate'); GT.verify = null;
+  const g = $('#gate');
   await cmLoadMe().catch(() => {});
   if (!CM.me) return;
   if (g && !g.classList.contains('out')) await gateEnter(g);
@@ -359,7 +312,7 @@ async function gateCheck() {
 window.smrh.on('need-signin', () => showGate());
 // 1.5.0: the server ended the sign-in while Qumrh was open: everything open is closed, and the way in says why
 window.smrh.on('signed-out', (why) => {
-  const banned = !!(why && why.banned); CM.me = null; CM.pending = false; GT.verify = null; GT.forgot = null; GT.tab = 'in'; GT.lit = true;
+  const banned = !!(why && why.banned); CM.me = null; CM.pending = false; GT.forgot = null; GT.tab = 'in'; GT.lit = true;
   GT.note = banned ? t('g_e_banned') + (why.reason ? ` (${why.reason})` : '') : t('g_out');
   document.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
   $$('#modal-root .modal-bg').forEach((x) => x.remove()); document.querySelectorAll('.dm-pop').forEach((x) => x.remove());

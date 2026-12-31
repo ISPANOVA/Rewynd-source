@@ -28,7 +28,7 @@ function request(urlStr, { method = 'GET', headers = {}, body = null, stream = n
     if (cancelled && stream) return reject(new Error('CANCELLED'));
     const u = new URL(urlStr);
     const req = https.request({ method, hostname: u.hostname, path: u.pathname + u.search, port: u.port || 443,
-      headers: { 'user-agent': 'Qumrh', ...headers, ...(size ? { 'content-length': size } : {}) } }, (res) => {
+      headers: { 'user-agent': 'Qumrh', ...(urlStr.startsWith(cloud() + '/') ? { 'x-qumrh': 'pc' } : {}), ...headers, ...(size ? { 'content-length': size } : {}) } }, (res) => {
       let data = ''; res.setEncoding('utf8');
       res.on('data', (d) => (data += d));
       res.on('end', () => resolve({ status: res.statusCode, text: data, json: () => { try { return JSON.parse(data); } catch { return null; } } }));

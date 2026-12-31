@@ -92,6 +92,17 @@ class _AdminCommunityState extends State<AdminCommunity> {
                 }),
                 Padding(padding: const EdgeInsets.only(top: 10), child: Text([for (final (k, n) in [('pushOn', L('الإشعارات الفورية', 'Push notices')), ('appleOn', L('الدخول بحساب Apple', 'Apple sign-in')), ('mailOn', L('الإرسال بالبريد', 'E-mail'))]) '${_flags[k] == true ? '✓' : '✕'} $n'].join('   '), style: ts(12.5, c: C.text2))),
               ])),
+            if ((app.me?.owner ?? false) && _flags['activation'] != null)
+              Box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(L('تفعيل الحسابات', 'Account activation'), style: ts(15.5, w: 700)),
+                const SizedBox(height: 4),
+                Text(L('كل حساب بكلمة مرور يؤكد بريده قبل النشر والتعليق. حسابات Google وDiscord مفعّلة دائمًا.', 'Every password account confirms its e-mail before posting or commenting. Google and Discord accounts are always active.'), style: ts(13, c: C.text2, h: 1.6)),
+                const SizedBox(height: 12),
+                Seg<String>(value: '${_flags['activation']}', onChanged: (v) async {
+                  if (v == 'all' && !await ask(L('تشغيل التفعيل لكل الحسابات؟', 'Turn activation on for every account?'), yes: L('تشغيل', 'Turn on'))) return;
+                  if (await attempt(() => adm('settings', 'POST', {'activation': v}), ok: L('تم الحفظ', 'Saved'))) await reload();
+                }, items: [('off', L('لا أحد', 'Nobody')), ('me', L('حسابي فقط', 'Only me')), ('all', L('الكل', 'Everyone'))]),
+              ])),
             Box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(L('التعليقات', 'Comments'), style: ts(15.5, w: 700)),
               Row(children: [
@@ -121,6 +132,7 @@ String _act(String a) => switch (a) {
       'post' => L('نشر فيديو', 'Posted a clip'),
       'handle' => L('غيّر اسم المستخدم', 'Changed username'),
       'private' => L('غيّر خصوصية الحساب', 'Changed account privacy'),
+      'activate' => L('تفعيل الحساب', 'Activated the account'),
       'account.delete' => L('حذف حسابه', 'Deleted own account'),
       'admin.post' => L('إجراء من اللوحة', 'Panel action'),
       'admin.patch' || 'admin.put' => L('تعديل من اللوحة', 'Panel change'),

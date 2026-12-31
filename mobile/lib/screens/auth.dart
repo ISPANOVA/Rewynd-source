@@ -120,16 +120,14 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMixin {
   bool _new = false, _busy = false, _show = false, _mail = true, _goog = true, _discord = true, _agree = false;
   String _wait = '', _err = '';
-  J? _verify;
   bool _lost = false; // the card for a forgotten password
-  bool get _deep => _verify != null || _lost;
+  bool get _deep => _lost;
   void _up() => _change(() {
-        _verify = null;
         _lost = false;
       });
   Timer? _tick;
   int _left = 0;
-  final _h = TextEditingController(), _p = TextEditingController(), _e = TextEditingController(), _n = TextEditingController(), _c = TextEditingController();
+  final _h = TextEditingController(), _p = TextEditingController(), _n = TextEditingController(), _c = TextEditingController();
   late final _inv = TextEditingController(text: app.prefs.getString('invite'));
 
   // ---- the stage ----
@@ -240,7 +238,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   @override
   void dispose() {
     _tick?.cancel();
-    for (final x in [_h, _p, _e, _n, _c, _inv]) {
+    for (final x in [_h, _p, _n, _c, _inv]) {
       x.dispose();
     }
     for (final x in [_pull, _call, _rw, _place, _pieces, _swap, _bye, _shake]) {
@@ -271,11 +269,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
     });
     try {
       final r = await f();
-      if (r['verify'] == true) {
-        _change(() => _verify = r);
-        _countdown(55);
-        if (r['mailError'] == true) _err = friendly(ApiError('mail', 502));
-      } else if (r['token'] != null) {
+      if (r['token'] != null) {
         await _done('${r['token']}', recovery: '${r['recovery'] ?? ''}');
         return;
       }
@@ -380,7 +374,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
                         child: SingleChildScrollView(
                             controller: _sc,
                             padding: EdgeInsets.fromLTRB(20, topY + 74, 20, 24 + pad.bottom),
-                            child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: AutofillGroup(child: _verify != null ? _code() : _lost ? _reset() : _form())))))),
+                            child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: AutofillGroup(child: _lost ? _reset() : _form())))))),
               // the logo
               AnimatedBuilder(
                   animation: _stage,
@@ -505,10 +499,6 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
           const SizedBox(height: 10),
         ],
         TextField(controller: _h, autocorrect: false, enableSuggestions: false, textDirection: TextDirection.ltr, autofillHints: const [AutofillHints.username], decoration: InputDecoration(hintText: L('اسم المستخدم', 'Username')), textInputAction: TextInputAction.next),
-        if (_new && _mail) ...[
-          const SizedBox(height: 10),
-          TextField(controller: _e, textDirection: TextDirection.ltr, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: InputDecoration(hintText: L('البريد الإلكتروني', 'E-mail')), textInputAction: TextInputAction.next),
-        ],
         const SizedBox(height: 10),
         TextField(
             controller: _p,
@@ -563,7 +553,7 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
   void _submit() {
     if (_busy) return;
     unawaited(_go(() => _new
-        ? Api.post('/api/s/register', {'handle': _h.text.trim().toLowerCase(), 'password': _p.text, 'name': _n.text.trim(), if (_mail) 'email': _e.text.trim()})
+        ? Api.post('/api/s/register', {'handle': _h.text.trim().toLowerCase(), 'password': _p.text, 'name': _n.text.trim(), 'lang': app.lang})
         : Api.post('/api/s/login', {'handle': _h.text.trim(), 'password': _p.text})));
   }
 
@@ -600,44 +590,6 @@ class _SignInScreenState extends State<SignInScreen> with TickerProviderStateMix
             padding: const EdgeInsets.only(top: 14, bottom: 4),
             child: Text(L('ليس معك الكود؟ ارجع وادخل بحساب Google أو Discord إن كان مربوطًا، ثم غيّر كلمة المرور من الإعدادات. وإلا فراسلنا على support@qumrh.com', 'No code? Go back and sign in with Google or Discord if they are linked, then change the password in the settings. Otherwise write to support@qumrh.com'), textAlign: TextAlign.center, style: ts(12.5, c: C.mute, h: 1.7))),
       ]);
-
-  Widget _code() => _card([
-        Icon(Icons.mark_email_read_rounded, size: 46, color: C.ink),
-        const SizedBox(height: 12),
-        Text(L('افحص بريدك', 'Check your e-mail'), textAlign: TextAlign.center, style: ts(23, w: 700)),
-        const SizedBox(height: 6),
-        Text(L('أرسلنا رمزًا من 6 أرقام إلى\n${_verify!['email']}', 'We sent a 6-digit code to\n${_verify!['email']}'), textAlign: TextAlign.center, style: ts(14, c: C.text2, h: 1.6)),
-        const SizedBox(height: 22),
-        TextField(
-            controller: _c,
-            autofocus: true,
-            maxLength: 6,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.ltr,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            style: ts(28, w: 700).copyWith(letterSpacing: 10),
-            buildCounter: _noCount,
-            onChanged: (v) {
-              if (v.length == 6) _confirm();
-            }),
-        if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_err, textAlign: TextAlign.center, style: ts(13.5, w: 500, c: C.bad))),
-        const SizedBox(height: 16),
-        Btn(L('تأكيد', 'Confirm'), wide: true, busy: _busy, onTap: _confirm),
-        TextButton(
-            onPressed: _left > 0
-                ? null
-                : () => attempt(() async {
-                      await Api.post('/api/s/verify/resend', {'handle': _verify!['handle']});
-                      _countdown(55);
-                    }, ok: L('أُرسل رمز جديد', 'A new code was sent')),
-            child: Text(_left > 0 ? L('إرسال رمز جديد بعد $_left ث', 'Send a new code in $_left s') : L('إرسال رمز جديد', 'Send a new code'), style: ts(14, w: 600, c: _left > 0 ? C.mute : C.a))),
-      ]);
-
-  void _confirm() {
-    if (_busy || _c.text.length != 6) return;
-    unawaited(_go(() => Api.post('/api/s/verify', {'handle': _verify!['handle'], 'code': _c.text})));
-  }
 }
 
 Widget? _noCount(BuildContext c, {required int currentLength, required bool isFocused, required int? maxLength}) => null;

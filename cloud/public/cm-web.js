@@ -37,6 +37,11 @@ Object.assign(T.en, { m_home: 'Home', m_ex: 'Explore clips', ex_all: 'Every clip
 Object.assign(T.ar, { m_home: 'الرئيسية', m_ex: 'استكشف اللقطات', ex_all: 'كل اللقطات', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد لقطات هنا.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'انزل بالماوس أو ↑ ↓', ex_tip: 'اختر لعبة أو تصفّح الريلز',
   lv_h: 'مستوى {n}', lv_how: 'طريقة جمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'نشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'كتابة تعليق',
   pro_since: 'مشترك من {d} · {m}', pro_next: 'باقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'باقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
+// 1.5.2: activating an account
+Object.assign(T.en, { ac_h: 'Activate your account', ac_s: 'One step, then you can post, comment and follow.', ac_mail: 'Your e-mail', ac_send: 'Send the code', ac_or: 'or activate right away with', ac_g: 'Link Google', ac_d: 'Link Discord', ac_self: 'Activate from your own e-mail', ac_c: 'We sent a 6-digit code to', ac_go: 'Activate', ac_wait: 'New code in {n}s', ac_other: 'Change e-mail', ac_spam: 'Can’t find it? Look in Spam.',
+  ac_sh: 'Activate by e-mail', ac_ss: 'Open the ready message and press send. Your account is active within a minute.', ac_full: 'Codes are used up for today. Activate from your own e-mail now: open the ready message and press send.', ac_app: 'Another e-mail app', ac_w8: 'Waiting for your message…', ac_back: 'Back', ac_ok: 'Your account is active', ac_bar: 'Your account is not activated yet', ac_b: 'Activate account', e_mail: 'Type a valid e-mail.', e_taken: 'This e-mail is used by another account.', e_send: 'The code could not be sent. Try again, or activate from your own e-mail.', e_link: 'That did not work. Try again.' });
+Object.assign(T.ar, { ac_h: 'فعّل حسابك', ac_s: 'خطوة واحدة، وبعدها تقدر تنشر وتعلّق وتتابع.', ac_mail: 'بريدك الإلكتروني', ac_send: 'إرسال الرمز', ac_or: 'أو فعّله مباشرة عن طريق', ac_g: 'ربط Google', ac_d: 'ربط Discord', ac_self: 'التفعيل من بريدك بدون رمز', ac_c: 'أرسلنا رمزًا من 6 أرقام إلى', ac_go: 'تفعيل', ac_wait: 'رمز جديد بعد {n} ث', ac_other: 'تغيير البريد', ac_spam: 'لم يصل؟ افتح مجلد الرسائل غير المرغوبة (Spam).',
+  ac_sh: 'التفعيل من بريدك', ac_ss: 'افتح الرسالة الجاهزة واضغط إرسال، ويتفعّل حسابك خلال دقيقة.', ac_full: 'انتهت رموز اليوم. فعّل حسابك الآن من بريدك: افتح الرسالة الجاهزة واضغط إرسال.', ac_app: 'تطبيق بريد آخر', ac_w8: 'في انتظار رسالتك…', ac_back: 'رجوع', ac_ok: 'تم تفعيل حسابك', ac_bar: 'حسابك غير مفعّل', ac_b: 'تفعيل الحساب', e_mail: 'اكتب بريدًا صحيحًا.', e_taken: 'هذا البريد مستخدم في حساب آخر.', e_send: 'لم نقدر نرسل الرمز. حاول مرة ثانية أو فعّل من بريدك.', e_link: 'لم يكتمل الربط. حاول مرة ثانية.' });
 let lang = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') return q; const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
 const L = (k) => T[lang][k] || T.en[k] || k;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -75,15 +80,16 @@ const LK = { youtube: 'YouTube', twitch: 'Twitch', tiktok: 'TikTok', x: 'X', ins
 let token = ''; try { token = localStorage.getItem('qtok') || ''; } catch (x) {}
 let me = null, after = null;
 async function api(method, path, body) {
-  const h = {}; if (token) h.authorization = 'Bearer ' + token; if (body) h['content-type'] = 'application/json';
+  const h = { 'x-qumrh': 'web' }; if (token) h.authorization = 'Bearer ' + token; if (body) h['content-type'] = 'application/json';
   const r = await fetch(path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && token && path !== '/api/s/login') { setToken(''); me = null; drawAcct(); if (j.error === 'banned') toast((lang === 'ar' ? 'هذا الحساب محظور.' : 'This account is banned.') + (j.reason ? ' ' + j.reason : '')); }
+  if (r.status === 403 && j.error === 'activate') { toast.off = Date.now() + 600; if (me) me.activate = true; activate(); }
   if (!r.ok) { const er = new Error(j.error || 'HTTP ' + r.status); er.status = r.status; er.body = j; throw er; }
   return j;
 }
 function setToken(t) { token = t || ''; try { if (token) localStorage.setItem('qtok', token); else localStorage.removeItem('qtok'); } catch (x) {} }
-const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => (t.hidden = true), 2600); };
+const toast = (msg) => { if (Date.now() < toast.off) return; const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => (t.hidden = true), 2600); };
 // the phone's menu: where you can go from here (never the page you are on), then your account
 function drawSheet() {
   const s = $('#sheet'); if (!s) return; const ic = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
@@ -96,7 +102,8 @@ function drawAcct() {
   drawSheet(); document.body.classList.toggle('in-ex', kind === 'explore');
   const a = $('#acct');
   if (!me) { a.innerHTML = `<button class="ghost" id="si-b" type="button">${L('signin')}</button>`; $('#si-b').onclick = () => signIn(); return; }
-  a.innerHTML = `<button class="me-b" id="me-b" type="button">${av(me)}<b dir="auto">${e(me.name || me.handle)}</b></button><div class="menu" id="me-m" hidden><a href="/u/${encodeURIComponent(me.handle)}">${L('myprof')}</a><button class="red" id="so" type="button">${L('signout')}</button></div>`;
+  a.innerHTML = `<button class="me-b" id="me-b" type="button">${av(me)}<b dir="auto">${e(me.name || me.handle)}</b></button><div class="menu" id="me-m" hidden><a href="/u/${encodeURIComponent(me.handle)}">${L('myprof')}</a>${me.activate ? `<button class="act-now" id="ac-now" type="button">${L('ac_b')}</button>` : ''}<button class="red" id="so" type="button">${L('signout')}</button></div>`;
+  if ($('#ac-now')) $('#ac-now').onclick = () => { $('#me-m').hidden = true; activate(); };
   $('#me-b').onclick = (ev) => { ev.stopPropagation(); $('#me-m').hidden = !$('#me-m').hidden; };
   $('#so').onclick = async () => { try { await api('POST', '/api/s/signout'); } catch (x) {} setToken(''); me = null; drawAcct(); route(); };
 }
@@ -114,7 +121,7 @@ function signIn(then) {
   const close = () => { clearInterval(poll); d.remove(); };
   $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); };
   document.addEventListener('keydown', function k(ev) { if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
-  const done = async (j) => { setToken(j.token); me = null; await loadMe(); close(); drawAcct(); const f = after; after = null; await route(); if (f) f(); };
+  const done = async (j) => { setToken(j.token); me = null; await loadMe(); close(); drawAcct(); const f = after; after = null; await route(); if (me && me.activate) return activate(); if (f) f(); };
   const err = (x) => { const m = { wrong: 'e_wrong', 'too many': 'e_many', banned: 'e_banned', code: 'e_code', 'code expired': 'e_exp' }; $('#si-err', d).textContent = L(m[x && x.message] || 'e_net'); };
   const form = async () => {
     const pv = await api('GET', '/api/s/providers').catch(() => ({}));
@@ -148,6 +155,67 @@ function signIn(then) {
     $('#cd-f input', d).focus();
   };
   form();
+}
+
+/** The activation page: a code by e-mail, or link Google / Discord, or a ready message sent from one's own e-mail. */
+let actOn = null;
+async function activate() {
+  if (actOn || !me) return; const d = actOn = document.createElement('div'); d.className = 'dlg act-d';
+  d.innerHTML = `<div role="dialog" aria-modal="true" aria-label="${e(L('ac_h'))}"><button class="x" type="button" aria-label="✕">✕</button><span class="lg">${LOGO}</span><h2></h2><p class="sub"></p><div id="ac-b"></div></div>`;
+  document.body.appendChild(d);
+  let tick = 0, poll = 0, st = {};
+  const stop = () => { clearInterval(tick); clearInterval(poll); };
+  const key = (ev) => { if (ev.key === 'Escape') close(); };
+  const close = () => { stop(); document.removeEventListener('keydown', key); d.remove(); actOn = null; };
+  document.addEventListener('keydown', key); $('.x', d).onclick = close; d.onclick = (ev) => { if (ev.target === d) close(); };
+  const done = async (m) => { close(); toast.off = 0; if (m) me = m; else await loadMe(); drawAcct(); toast(L('ac_ok')); };
+  const say = (x) => { const m = { email: 'e_mail', 'email taken': 'e_taken', code: 'e_code', 'code expired': 'e_exp', 'too many': 'e_many', mail: 'e_send' }; $('#ac-e', d).textContent = L(m[x && x.message] || 'e_net'); };
+  const head = (h, s) => { stop(); $('h2', d).textContent = h; $('.sub', d).innerHTML = s; };
+  const watch = (ms) => { poll = setInterval(async () => { if (document.hidden) return; try { const r = await api('GET', '/api/s/me/mail'); if (!r.need) done(); } catch (x) {} }, ms); };
+  const first = () => {
+    if (!st.codes) return self(false, true);
+    head(L('ac_h'), e(L('ac_s')));
+    $('#ac-b', d).innerHTML = `<form id="ac-f" novalidate><label class="fld"><span>${L('ac_mail')}</span><input name="m" type="email" autocomplete="email" maxlength="254" dir="ltr" placeholder="name@example.com" value="${e(st.mail || st.email || '')}"></label><button class="cta" type="submit">${L('ac_send')}</button><p class="err" id="ac-e" role="alert"></p></form>
+      <div class="or">${L('ac_or')}</div><div class="ac-l">${links()}</div><p class="note"><a href="#" id="ac-s">${L('ac_self')}</a></p>`;
+    $('#ac-f', d).onsubmit = async (ev) => {
+      ev.preventDefault(); const m = ev.target.m.value.trim(), b = $('.cta', d); st.mail = m; $('#ac-e', d).textContent = ''; b.disabled = true;
+      try { const r = await api('POST', '/api/s/me/mail', { email: m, lang }); if (r.already) return done(r.me); st.sentTo = m; code(r.wait); }
+      catch (x) { if (x.message === 'mail full') return self(true); say(x); } finally { b.disabled = false; }
+    };
+    $('#ac-s', d).onclick = (ev) => { ev.preventDefault(); self(false); }; bindLinks(); if (matchMedia('(hover:hover)').matches) $('#ac-f input', d).focus();
+  };
+  const links = () => `${st.pv.google ? `<button class="prov" data-l="google" type="button">${I.g}${L('ac_g')}</button>` : ''}${st.pv.discord ? `<button class="prov dc" data-l="discord" type="button">${I.dc}${L('ac_d')}</button>` : ''}`;
+  const bindLinks = () => $$('[data-l]', d).forEach((b) => (b.onclick = async () => {
+    const w = window.open('', 'qlink', 'width=520,height=720'); if (!w) { $('#ac-e', d).textContent = L('e_popup'); return; }
+    try {
+      const r = await api('POST', '/api/s/link', { provider: b.dataset.l }); w.location = r.url; $('#ac-e', d).textContent = L('waiting'); clearInterval(poll);
+      poll = setInterval(async () => { try { const j = await fetch('/auth/poll?s=' + r.state).then((x) => x.json()); if (j.linked) { clearInterval(poll); try { w.close(); } catch (x) {} done(); } else if (w.closed || j.error) { clearInterval(poll); const r2 = await api('GET', '/api/s/me/mail'); if (!r2.need) done(); else $('#ac-e', d).textContent = L('e_link'); } } catch (x) {} }, 1500);
+    } catch (x) { w.close(); $('#ac-e', d).textContent = L('e_link'); }
+  }));
+  const code = (wait) => {
+    head(L('ac_h'), `${e(L('ac_c'))} <bdi dir="ltr">${e(st.sentTo || '')}</bdi>`);
+    $('#ac-b', d).innerHTML = `<form id="ac-c"><input class="ac-code" name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" aria-label="${L('code')}" placeholder="••••••"><button class="cta" type="submit">${L('ac_go')}</button><p class="err" id="ac-e" role="alert"></p></form>
+      <div class="ac-r"><button type="button" id="ac-re"></button><button type="button" id="ac-o">${L('ac_other')}</button></div><p class="note">${L('ac_spam')}<br><a href="#" id="ac-s">${L('ac_self')}</a></p>`;
+    const f = $('#ac-c', d), re = $('#ac-re', d); let busy = false;
+    const count = (n) => { clearInterval(tick); const end = Date.now() + n * 1000, draw = () => { const k = Math.ceil((end - Date.now()) / 1000); re.disabled = k > 0; re.textContent = k > 0 ? L('ac_wait').replace('{n}', k) : L('resend'); if (k <= 0) clearInterval(tick); }; draw(); tick = setInterval(draw, 1000); };
+    count(wait || 0); watch(6000);
+    f.c.oninput = () => { f.c.value = f.c.value.replace(/[٠-٩]/g, (x) => x.charCodeAt(0) - 1632).replace(/\D/g, '').slice(0, 6); if (f.c.value.length === 6) f.requestSubmit(); };
+    f.onsubmit = async (ev) => { ev.preventDefault(); if (busy || f.c.value.length !== 6) return; busy = true; $('#ac-e', d).textContent = ''; try { const r = await api('POST', '/api/s/me/mail/confirm', { code: f.c.value }); done(r.me); } catch (x) { say(x); f.c.value = ''; f.c.focus(); } finally { busy = false; } };
+    re.onclick = async () => { if (!st.mail) return first(); re.disabled = true; try { const r = await api('POST', '/api/s/me/mail', { email: st.mail, lang }); $('#ac-e', d).textContent = ''; count(r.wait || 55); } catch (x) { if (x.message === 'mail full') return self(true); say(x); re.disabled = false; } };
+    $('#ac-o', d).onclick = first; $('#ac-s', d).onclick = (ev) => { ev.preventDefault(); self(false); }; f.c.focus();
+  };
+  const self = async (full, only) => {
+    head(L('ac_sh'), e(L(full ? 'ac_full' : 'ac_ss')));
+    $('#ac-b', d).innerHTML = `<div class="ac-l col"><a class="cta" id="ac-gm" target="_blank" rel="noopener">Gmail</a><a class="prov" id="ac-ol" target="_blank" rel="noopener">Outlook</a><a class="prov" id="ac-mt">${L('ac_app')}</a></div><p class="ac-w"><i></i>${L('ac_w8')}</p><p class="err" id="ac-e" role="alert"></p>${only ? `<div class="or">${L('ac_or')}</div><div class="ac-l">${links()}</div>` : `<p class="note"><a href="#" id="ac-k">${L('ac_back')}</a></p>`}`;
+    if (only) bindLinks(); else $('#ac-k', d).onclick = (ev) => { ev.preventDefault(); first(); };
+    try {
+      const m = await api('POST', '/api/s/me/mail/self', { lang }); if (m.already) return done(m.me); const q = encodeURIComponent; if (!$('#ac-gm', d)) return;
+      $('#ac-gm', d).href = `https://mail.google.com/mail/?view=cm&fs=1&to=${q(m.to)}&su=${q(m.subject)}&body=${q(m.body)}`; $('#ac-ol', d).href = `https://outlook.live.com/mail/0/deeplink/compose?to=${q(m.to)}&subject=${q(m.subject)}&body=${q(m.body)}`; $('#ac-mt', d).href = `mailto:${m.to}?subject=${q(m.subject)}&body=${q(m.body)}`;
+      if (!poll) watch(5000);
+    } catch (x) { say(x); }
+  };
+  try { const [a, pv] = await Promise.all([api('GET', '/api/s/me/mail'), api('GET', '/api/s/providers').catch(() => ({}))]); if (actOn !== d) return; if (!a.need) return done(); st = { ...a, pv }; } catch (x) { return close(); }
+  if (st.codes && st.sentTo) code(st.wait); else first();
 }
 
 // ---------- pages ----------
@@ -510,4 +578,7 @@ async function pageTag() {
   catch (x) { $('#tgg').innerHTML = `<p class="empty">${L('tag_none')}</p>`; }
 }
 $('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (x) {} paintChrome(); window.__langDone = route(); };
-(async () => { paintChrome(); await loadMe(); drawAcct(); await route(); })();
+(async () => {
+  paintChrome(); await loadMe(); drawAcct(); await route();
+  if (me && me.activate) { let k = ''; try { k = sessionStorage.getItem('actq'); sessionStorage.setItem('actq', '1'); } catch (x) {} if (!k) activate(); }
+})();

@@ -146,6 +146,7 @@ async function cmLoadMe() {
   cmTb(); if (typeof cmNote === 'function') cmNote('cmLoadMe done me=' + !!CM.me + ' pending=' + !!CM.pending);
   // the account arrived late (the PC had just started and the internet wasn't ready): fill in what was drawn without it
   if (!had && CM.me && CM.ready && S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
+  if (CM.me && CM.me.activate) actCheck();
   return CM.me;
 }
 // still signed in but the server couldn't be reached: try again by itself (3 s, 6 s, … up to a minute), and at once when
@@ -1163,6 +1164,7 @@ function gamePicker(host, { value = '', detected = '' } = {}) {
 
 async function cmPublish(c, reply) {
   if (!CM.me) { await cmLoadMe(); if (!CM.me) return cmSignInModal(() => cmPublish(c, reply)); }
+  if (CM.me.activate) { flash(t('ac_need')); return actShow(); }
   const PMAX = (CM.me && (CM.me.perms || []).includes('long_clips')) ? 180 : 60; // the owner can allow longer clips
   const long = (c.duration || 0) > PMAX + 0.5, L = (k) => t(k);
   const notGame = (x) => !x || /^(desktop|screenshots|imported)$/i.test(x);
@@ -1350,9 +1352,10 @@ function cmLinksBox(me) {
     return `<div class="cm-id ${pv}">${ICO[pv]}<div><b>${pv === 'google' ? 'Google' : 'Discord'}</b><span>${x ? (x.email ? `<bdi dir="ltr">${esc(x.email)}</bdi>` : cmT('linked')) : cmT('not_linked')}</span></div>
       ${x ? (ids.length > 1 ? `<button class="btn sm ghost" data-unlink="${pv}">${cmT('unlink')}</button>` : `<span class="cm-id-ok">✓</span>`) : `<button class="btn sm" data-link="${pv}">${cmT('link')}</button>`}</div>`; }).join('')}
     ${(() => { const has = ids.some((i) => i.provider === 'local'); return `<div class="cm-id local"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><div><b>${t('g_pw_row')}</b><span>${has ? `<bdi dir="ltr">@${esc(me.handle)}</bdi>` : cmT('not_linked')}</span></div>
-      <button class="btn sm ${has ? 'ghost' : ''}" data-setpw="${has ? 1 : ''}">${t(has ? 'g_pw_change' : 'g_pw_set')}</button>${has ? `<button class="btn sm ghost" data-newrc>${t('g_r_new')}</button>` : ''}</div>`; })()}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
+      ${me.activate ? `<button class="btn sm brass" data-actnow>${t('g_v_go')}</button>` : ''}<button class="btn sm ${has ? 'ghost' : ''}" data-setpw="${has ? 1 : ''}">${t(has ? 'g_pw_change' : 'g_pw_set')}</button>${has ? `<button class="btn sm ghost" data-newrc>${t('g_r_new')}</button>` : ''}</div>`; })()}</div><em class="cm-hint">${cmT('link_d')}</em></div>`;
 }
 function cmBindLinks(el, reopen) {
+  $$('[data-actnow]', el).forEach((b) => (b.onclick = () => actShow()));
   $$('[data-link]', el).forEach((b) => (b.onclick = async () => {
     b.disabled = true; b.textContent = cmT('gate_wait');
     try { CM.me = await call('cm:link', b.dataset.link); flash(cmT('linked_ok'), 3500); reopen(); }

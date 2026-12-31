@@ -31,10 +31,14 @@ class Api {
     receiveTimeout: const Duration(seconds: 30),
     validateStatus: (_) => true,
     responseType: ResponseType.plain,
+    headers: {'x-qumrh': 'phone'},
   ));
   static String token = '';
   /// The server no longer knows this sign-in; [why] is its answer (error 'banned' with the reason, when that is what happened).
   static void Function(J why)? onSignedOut;
+
+  /// The server wants the account activated before this.
+  static void Function()? onActivate;
 
   static Map<String, String> get _auth => token.isEmpty ? {} : {'authorization': 'Bearer $token'};
 
@@ -51,6 +55,7 @@ class Api {
     if (s == 401 && token.isNotEmpty && r.requestOptions.headers['authorization'] == 'Bearer $token' && !path.startsWith('/api/s/login') && !path.startsWith('/api/s/password')) {
       onSignedOut?.call(j);
     }
+    if (s == 403 && j['error'] == 'activate') onActivate?.call();
     if (s < 200 || s >= 300) throw ApiError('${j['error'] ?? 'HTTP $s'}', s, j);
     return j;
   }

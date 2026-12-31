@@ -18,6 +18,7 @@ import '../ui/kit.dart';
 import '../ui/rich.dart';
 import '../ui/theme.dart';
 import 'admin.dart';
+import 'activate.dart';
 import 'auth.dart';
 import 'copyright.dart';
 import 'edit_profile.dart';
@@ -64,6 +65,7 @@ class SettingsScreen extends StatelessWidget {
     final me = app.me;
     if (me == null) return [];
     return [
+      if (me.needsActivation) Padding(padding: const EdgeInsets.only(bottom: 14), child: Group([Tile(Icons.mail_rounded, L('تفعيل الحساب', 'Activate account'), sub: L('حتى تقدر تنشر وتعلّق وتتابع', 'To post, comment and follow'), color: C.a, onTap: () => unawaited(Activation.show()))])),
       Group([
         Tile(Icons.key_rounded, L('كلمة المرور', 'Password'), onTap: () => push<void>(const PasswordScreen())),
         Tile(Icons.link_rounded, L('طرق الدخول', 'Ways to sign in'), value: [for (final i in me.identities) if (i['provider'] != 'local') '${i['provider']}'[0].toUpperCase() + '${i['provider']}'.substring(1)].join(L('، ', ', ')), onTap: () => push<void>(const LinksScreen())),

@@ -476,3 +476,11 @@ main.is-prof .fol:not(.on),main.is-prof .ptabs button.on{background:var(--pa);co
 /* drawn on the processor (hardware acceleration off): still, flat and quick */
 .lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;backdrop-filter:none!important;filter:none!important;text-shadow:none!important}
 .lite .rl-bg{display:none}.lite .reel{background:#0b0b0d}.lite .ban{-webkit-mask:none;mask:none}.lite main.is-prof::before{display:none}.lite .dlg>div,.lite .rl-cm,.lite .menu,.lite .um{box-shadow:0 0 0 1px var(--ln2)}
+
+/* 1.5.2: activating an account */
+.ac-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.ac-l .prov{margin:0;text-decoration:none;color:var(--tx)}.ac-l .prov.dc{color:#fff}.ac-l.col{grid-template-columns:1fr}.ac-l .cta{text-decoration:none;height:54px}
+.ac-code{width:100%;height:68px;border:0;border-radius:18px 18px 6px 18px;background:var(--s2);color:var(--a);font:700 32px/1 Consolas,ui-monospace,monospace;letter-spacing:.34em;text-indent:.34em;text-align:center;outline:none;margin-bottom:12px}.ac-code:focus{box-shadow:inset 0 0 0 2px var(--a)}.ac-code::placeholder{color:var(--ln2);opacity:1}
+.ac-r{display:flex;justify-content:space-between;gap:10px;margin-top:10px}.ac-r button{min-height:44px;padding:0 4px;border:0;background:none;color:var(--a);font:600 14px 'Rw',sans-serif;cursor:pointer}.ac-r button:disabled{color:var(--mu);cursor:default}
+.ac-w{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 0;color:var(--t2);font-size:14.5px}.ac-w i{width:9px;height:9px;border-radius:50% 50% 2px 50%;background:var(--a);animation:acw 1.1s ease-in-out infinite alternate}@keyframes acw{to{opacity:.25;transform:scale(.7)}}
+.act-d .sub{text-wrap:balance}.act-d .err:empty{min-height:8px}.act-d .note a{display:inline-block;padding:8px 6px}
+.um .act-now,.menu .act-now{color:var(--a)}
