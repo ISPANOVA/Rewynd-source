@@ -6,7 +6,8 @@ let actOpen = null, actAsked = false;
 /** once each time the window opens, after anything else that is open */
 async function actCheck() {
   if (actAsked || !CM.me || !CM.me.activate) return; actAsked = true;
-  for (let i = 0; i < 1200 && (document.querySelector('#modal-root .modal-bg') || document.querySelector('#gate') || document.hidden); i++) await new Promise((r) => setTimeout(r, 1000));
+  // after the first setup and the tour too: the way has to be clear for two seconds (one hands over to the other)
+  for (let i = 0, clear = 0; i < 3600 && clear < 2; i++) { await new Promise((r) => setTimeout(r, 1000)); clear = document.hidden || document.querySelector('#modal-root .modal-bg, #gate, #welcome, #tour') ? 0 : clear + 1; }
   if (CM.me && CM.me.activate) actShow();
 }
 function actShow() {

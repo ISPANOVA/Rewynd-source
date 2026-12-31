@@ -146,7 +146,7 @@ async function cmLoadMe() {
   cmTb(); if (typeof cmNote === 'function') cmNote('cmLoadMe done me=' + !!CM.me + ' pending=' + !!CM.pending);
   // the account arrived late (the PC had just started and the internet wasn't ready): fill in what was drawn without it
   if (!had && CM.me && CM.ready && S.view === 'home' && typeof renderCommunity === 'function') renderCommunity();
-  if (CM.me && CM.me.activate) actCheck();
+  if (CM.me && CM.me.activate) whenLoaded(() => actCheck()); // (the account can arrive before the last script of the page)
   return CM.me;
 }
 // still signed in but the server couldn't be reached: try again by itself (3 s, 6 s, … up to a minute), and at once when
