@@ -498,5 +498,5 @@ async function pageTag() {
   try { const r = await api('GET', '/api/s/tags/' + encodeURIComponent(tag)); if (r.total != null) $('#tgn').textContent = L('tag_n').replace('{n}', n(r.total)); $('#tgg').innerHTML = r.posts.map(tile).join('') || `<p class="empty">${L('tag_none')}</p>`; }
   catch (x) { $('#tgg').innerHTML = `<p class="empty">${L('tag_none')}</p>`; }
 }
-$('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (x) {} paintChrome(); route(); };
+$('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (x) {} paintChrome(); window.__langDone = route(); };
 (async () => { paintChrome(); await loadMe(); drawAcct(); await route(); })();

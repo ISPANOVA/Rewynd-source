@@ -1,0 +1,9 @@
+/* the language switch, the same on every page: two sides, the lit one is the language you are reading */
+.lsw{position:relative;flex:none;width:90px;height:44px;padding:0;border:0;border-radius:15px 15px 5px 15px;background:#1b1b20;color:transparent!important;font-size:0!important;direction:ltr;cursor:pointer;overflow:hidden;transition:background .2s;-webkit-tap-highlight-color:transparent}.lsw:hover{background:#28282f}
+.lsw::before,.lsw::after{position:absolute;top:4px;bottom:4px;width:41px;display:grid;place-items:center;font:700 14px/1 'Rw','Segoe UI',sans-serif;text-align:center}
+.lsw::before{content:'EN';left:4px;z-index:1;border-radius:11px 11px 4px 11px;background:#f5f5f7;color:#0b0b0d;transition:transform .5s cubic-bezier(.22,1,.36,1)}.lsw::after{content:'ع';right:4px;color:#bdbec5;font-size:17px;padding-bottom:4px}
+html[lang=ar] .lsw::before{content:'ع';transform:translateX(41px);font-size:17px;padding-bottom:4px}html[lang=ar] .lsw::after{content:'EN';right:auto;left:4px;font-size:14px;padding:0}.lsw:active::before{scale:.93}
+.lang-head{position:fixed;inset:0;z-index:999;background:#ffc93c;pointer-events:none;view-transition-name:lang-head}
+.langing::view-transition-old(root),.langing::view-transition-new(root){animation:none;mix-blend-mode:normal}.langing::view-transition-new(root){z-index:1}
+::view-transition-group(lang-head){animation:none;z-index:2}::view-transition-old(lang-head),::view-transition-new(lang-head){animation:none;height:100%;width:100%}::view-transition-old(lang-head){display:none}
+@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.26s}

@@ -3,24 +3,24 @@
 window.__h = 1; // the page script runs (index.html shows everything after a while if it did not)
 const T = {
   ar: {
-    skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_dl: 'تحميل',
+    skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_ex2: 'استكشف اللقطات', n_how: 'كيف يعمل', n_lang: 'اللغة', menu: 'القائمة', n_dl: 'تحميل',
     pill: 'برنامج تصوير الألعاب مجانًا لويندوز', shot_alt: 'مكتبة لقطات Qumrh مرتبة حسب اللعبة', h1a: 'الدقيقة الماضية؟', h1b: 'ما زالت معك.',
     lead: 'يسجّل Qumrh في الخلفية طوال لعبك. حدث شيء يستحق؟ اضغط Alt+F10 أو قل «ريويند»، وتُحفظ آخر دقيقة فورًا.',
     dl: 'تحميل للويندوز', how: 'شاهد كيف', k_save: 'احفظ آخر دقيقة', t_now: 'الآن', t_tape: 'كم ترجع إلى الوراء', t_stop: 'إيقاف الحركة', t_play: 'تشغيل الحركة', cp: 'نسخ الرابط', cpd: 'نُسخ الرابط', soon: 'الرابط قريبًا',
-    s_t: 'حدث شيء؟<br><em>اضغط، وحُفظ.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'Canyon Run · 1:00',
+    s_t: 'حدث شيء؟ <em>اضغط، وحُفظ.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'Canyon Run · 1:00',
     w1_b: 'اختصار', w1_s: 'Alt+F10 لآخر دقيقة، ويمكنك تغييره إلى أي زر.', w2_b: 'كلمة تقولها', w2_s: 'قل «ريويند» بأي نبرة، حتى أثناء الكلام. بدون إنترنت.', w3_b: 'من هاتفك', w3_s: 'افتح صفحة Qumrh على هاتفك واضغط حفظ.',
-    e_t: 'كل صوت<br><em>في مساره.</em>', ln1: 'اللعبة', ln3: 'الميكروفون', ln4: 'المتصفح', lv: 'الفيديو', 
-    sh_t: 'أرسلها<br><em>في ثانية.</em>', sh_p: 'رابط يعمل كفيديو في Discord وواتساب وأي مكان. أو انشرها في مجتمع Qumrh، واختر من يشاهد كل لقطة.',
+    e_t: 'كل صوت <em>في مساره.</em>', ln1: 'اللعبة', ln3: 'الميكروفون', ln4: 'المتصفح', lv: 'الفيديو', 
+    sh_t: 'أرسلها <em>في ثانية.</em>', sh_p: 'رابط يعمل كفيديو في Discord وواتساب وأي مكان. أو انشرها في مجتمع Qumrh، واختر من يشاهد كل لقطة.',
     v_pub: 'للجميع', v_link: 'من معه الرابط', v_fol: 'المتابعون', v_me: 'أنا فقط', c_who: 'من يشاهد اللقطة', 
-    vt_t: 'طولي<br><em>بضغطة واحدة.</em>', vt_p: 'حوّل أي لقطة إلى فيديو 1080×1920: وجهك في الأعلى واللعبة في الأسفل، أو اللعبة كاملة بخلفية ضبابية، مع ترجمة لكلامك تُكتب على جهازك.',
+    vt_t: 'طولي <em>بضغطة واحدة.</em>', vt_p: 'حوّل أي لقطة إلى فيديو 1080×1920: وجهك في الأعلى واللعبة في الأسفل، أو اللعبة كاملة بخلفية ضبابية، مع ترجمة لكلامك تُكتب على جهازك.',
     vt1: 'ثلاثة أشكال جاهزة', vt2: 'ترجمة عربية وإنجليزية', vt3: 'منسوخ وجاهز للرفع', pw1: 'لا', pw2: 'أصدق', pw3: 'ما', pw4: 'حدث',
-    g_t: 'أي لعبة<br><em>تلعبها.</em>',
+    g_t: 'أي لعبة <em>تلعبها.</em>',
     mo1_s: '«ريويند»', 
     mo2_p: 'صوت أصدقائك في Discord في مسار، واللعبة في مسار، والميكروفون في مسار. ارفع واخفض ما تريد.',
     mo3_b: 'حفظ', 
-    lb_t: 'مكتبتك<br><em>مرتبة تلقائيًا.</em>', lb_p: 'كل لقطة مرتبة حسب اللعبة واليوم، ومعها لقطات الشاشة. افتح أي لقطة لتعدّلها أو تنشرها.',
+    lb_t: 'مكتبتك <em>مرتبة تلقائيًا.</em>', lb_p: 'كل لقطة مرتبة حسب اللعبة واليوم، ومعها لقطات الشاشة. افتح أي لقطة لتعدّلها أو تنشرها.',
     u_s: 'ث', sp1: 'بضغطة واحدة', sp2: 'مسارات صوت', sp3: 'نشر مجاني', sp4: 'إعلانات',
-    faq_t: 'لديك<br><em>سؤال؟</em>', d_t: 'آخر دقيقة من لعبك<br><em>بانتظارك.</em>', d_c: 'مجاني · بلا إعلانات · Qumrh Pro اختياري', dl_ms: 'حمّله من Microsoft Store', ms_v: 'على Microsoft Store',
+    faq_t: 'لديك <em>سؤال؟</em>', d_t: 'آخر دقيقة من لعبك <em>بانتظارك.</em>', d_c: 'مجاني · بلا إعلانات · Qumrh Pro اختياري', dl_ms: 'حمّله من Microsoft Store', ms_v: 'على Microsoft Store',
     foot: 'مجاني للويندوز', f_priv: 'الخصوصية', f_terms: 'شروط الاستخدام',
     faq: [
       ['هل هو مجاني فعلًا؟', 'نعم. كل ما في هذه الصفحة مجاني وبلا إعلانات. وهناك Qumrh Pro اختياري إن أردت: بدون علامة Qumrh على الفيديوهات التي ترسلها، وسحابة خاصة تبقى فيها لقطاتك حتى تحذفها، وآخر ساعة كاملة، وعلامة PRO.'],
@@ -34,24 +34,24 @@ const T = {
     ],
   },
   en: {
-    skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_dl: 'Download',
+    skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_ex2: 'Explore clips', n_how: 'How it works', n_lang: 'Language', menu: 'Menu', n_dl: 'Download',
     pill: 'Free game clipping & screen recorder for Windows', shot_alt: 'The Qumrh clip library, sorted by game', h1a: 'Missed that minute?', h1b: 'You still have it.',
     lead: 'Qumrh records in the background while you play. Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
     dl: 'Download for Windows', how: 'See how', k_save: 'Save the last minute', t_now: 'Now', t_tape: 'How far back', t_stop: 'Pause the motion', t_play: 'Play the motion', cp: 'Copy link', cpd: 'Link copied', soon: 'Link coming soon',
-    s_t: 'Something happened?<br><em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'Canyon Run · 1:00',
+    s_t: 'Something happened? <em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'Canyon Run · 1:00',
     w1_b: 'A shortcut', w1_s: 'Alt+F10 for the last minute. Set it to any key.', w2_b: 'A word you say', w2_s: 'Say “Rewind” in any voice, even mid-sentence. Offline.', w3_b: 'Your phone', w3_s: 'Open the Qumrh page on your phone and tap save.',
-    e_t: 'Every sound<br><em>on its own track.</em>', ln1: 'Game', ln3: 'Mic', ln4: 'Browser', lv: 'Video', 
-    sh_t: 'Send it<br><em>in a second.</em>', sh_p: 'A link that plays as a video in Discord, WhatsApp and anywhere. Or post it to the Qumrh community and choose who sees each clip.',
+    e_t: 'Every sound <em>on its own track.</em>', ln1: 'Game', ln3: 'Mic', ln4: 'Browser', lv: 'Video', 
+    sh_t: 'Send it <em>in a second.</em>', sh_p: 'A link that plays as a video in Discord, WhatsApp and anywhere. Or post it to the Qumrh community and choose who sees each clip.',
     v_pub: 'Public', v_link: 'Anyone with the link', v_fol: 'Followers', v_me: 'Only me', c_who: 'Who can see the clip', 
-    vt_t: 'Vertical<br><em>in one click.</em>', vt_p: 'Turn any clip into 1080×1920: your face on top and the game below, or the whole game on a blurred background, with captions of what you say written on your PC.',
+    vt_t: 'Vertical <em>in one click.</em>', vt_p: 'Turn any clip into 1080×1920: your face on top and the game below, or the whole game on a blurred background, with captions of what you say written on your PC.',
     vt1: 'Three ready layouts', vt2: 'Arabic and English captions', vt3: 'Copied, ready to upload', pw1: 'I', pw2: 'can’t', pw3: 'believe', pw4: 'that',
-    g_t: 'Any game<br><em>you play.</em>',
+    g_t: 'Any game <em>you play.</em>',
     mo1_s: '“Rewind”', 
     mo2_p: 'Your friends on Discord on one track, the game on another, your mic on a third. Turn up or down whatever you want.',
     mo3_b: 'Save', 
-    lb_t: 'Your library<br><em>sorts itself.</em>', lb_p: 'Every clip sorted by game and day, with your screenshots. Open any clip to edit it or post it.',
+    lb_t: 'Your library <em>sorts itself.</em>', lb_p: 'Every clip sorted by game and day, with your screenshots. Open any clip to edit it or post it.',
     u_s: 's', sp1: 'in one press', sp2: 'sound tracks', sp3: 'free posting', sp4: 'ads',
-    faq_t: 'Got a<br><em>question?</em>', d_t: 'The last minute of your game<br><em>is waiting.</em>', d_c: 'Free · no ads · Qumrh Pro optional', dl_ms: 'Get it from Microsoft Store', ms_v: 'on the Microsoft Store',
+    faq_t: 'Got a <em>question?</em>', d_t: 'The last minute of your game <em>is waiting.</em>', d_c: 'Free · no ads · Qumrh Pro optional', dl_ms: 'Get it from Microsoft Store', ms_v: 'on the Microsoft Store',
     foot: 'Free for Windows', f_priv: 'Privacy', f_terms: 'Terms of use',
     faq: [
       ['Is it really free?', 'Yes. Everything on this page is free, with no ads. There is an optional Qumrh Pro too: no Qumrh mark on the videos you send, a private cloud that keeps your clips until you delete them, the last full hour, and a PRO badge.'],
@@ -88,20 +88,37 @@ function render() {
   document.title = lang === 'ar' ? 'Qumrh — برنامج تصوير الألعاب وتسجيل الشاشة مجانًا للكمبيوتر' : 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC';
   $$('[data-t]').forEach((el) => { const v = L(el.dataset.t); if (v) el.textContent = v; });
   $$('[data-th]').forEach((el) => { el.innerHTML = L(el.dataset.th); });
-  $$('#lang, #lang2').forEach((b) => (b.textContent = lang === 'ar' ? 'English' : 'العربية'));
+  $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية'; $('#burger').setAttribute('aria-label', L('menu'));
   $$('[data-shot]').forEach((i) => { i.src = `/shots/${i.dataset.shot}-${lang}.webp?v=8`; i.alt = L('shot_alt'); });
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}#${lang}`));
   $('#faqs').innerHTML = L('faq').map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
   $('#tape').setAttribute('aria-label', L('t_tape')); $('#link').setAttribute('aria-label', L('cp')); $('#vis').setAttribute('aria-label', L('c_who') || 'Qumrh'); Tape.label();
-  bindFaq(); showVersion(); requestAnimationFrame(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); inkTo($('#links'), $('#links .on')); onScroll(); });
+  bindFaq(); showVersion(); requestAnimationFrame(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); onScroll(); });
 }
-const flip = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (e) {} if (/^\/(ar|en)$/.test(location.pathname)) { location.href = '/' + lang + location.hash; return; } render(); setNav(false); }; // on /ar or /en the other address
-$('#lang').onclick = flip; $('#lang2').onclick = flip;
+// the words change where you are standing: the same part of the page stays under your eyes, and the address follows
+const flip = () => {
+  lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (e) {}
+  const mark = $$('main > section').find((x) => x.getBoundingClientRect().bottom > innerHeight * 0.35), r = mark && mark.getBoundingClientRect(), part = r ? (innerHeight * 0.35 - r.top) / Math.max(1, r.height) : 0, top = scrollY < 4;
+  if (/^\/(ar|en)$/.test(location.pathname)) history.replaceState(null, '', '/' + lang + location.hash);
+  render(); if (mark && !top) { const n = mark.getBoundingClientRect(); scrollTo(0, scrollY + n.top + part * n.height - innerHeight * 0.35); } onScroll();
+};
+$('#lang').onclick = flip;
 
-const nav = $('#nav'), setNav = (on) => { nav.classList.toggle('open', on); $('#sheet').classList.toggle('open', on); $('#burger').setAttribute('aria-expanded', String(on)); document.body.style.overflow = on ? 'hidden' : ''; };
-$('#burger').onclick = () => setNav(!nav.classList.contains('open'));
-$$('#sheet a').forEach((a) => (a.onclick = () => setNav(false)));
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setNav(false); $('#burger').focus(); } });
+// the menu grows out of its button and goes back into it
+const nav = $('#nav'), sheet = $('#sheet'), burger = $('#burger');
+const setNav = (on) => { if (on === nav.classList.contains('open')) return; nav.classList.toggle('open', on); sheet.classList.toggle('open', on); $('#veil').classList.toggle('on', on); sheet.inert = !on; burger.setAttribute('aria-expanded', String(on)); };
+sheet.inert = true; burger.onclick = () => setNav(!nav.classList.contains('open')); $('#veil').onclick = () => setNav(false);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setNav(false); burger.focus(); } });
+addEventListener('scroll', () => { if (nav.classList.contains('open') && Math.abs(scrollY - (setNav.y || 0)) > 60) setNav(false); }, { passive: true }); burger.addEventListener('click', () => (setNav.y = scrollY));
+// going to a part of the page is a ride there, slow at both ends; the wheel, a finger or a key takes over at once
+let ride = 0;
+function rideTo(el) {
+  cancelAnimationFrame(ride); const from = scrollY, goal = () => Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, el.id === 'top' || el.id === 'main' ? 0 : el.getBoundingClientRect().top + scrollY - (innerWidth > 860 ? 40 : 10) + Math.min(parseFloat(getComputedStyle(el).paddingTop) || 0, innerHeight * 0.3) - 76)), far = Math.abs(goal() - from), ms = clamp(520 + far * 0.2, 620, 1500); let t0 = 0;
+  const stop = () => { cancelAnimationFrame(ride); for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) removeEventListener(n, stop); };
+  const step = (t) => { if (!t0) t0 = t; const k = clamp((t - t0) / ms); scrollTo(0, from + (goal() - from) * ease(k)); if (k < 1) ride = requestAnimationFrame(step); else stop(); };
+  for (const n of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(n, stop, { passive: true }); ride = requestAnimationFrame(step);
+}
+document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; const el = document.getElementById(a.getAttribute('href').slice(1)); if (!el) return; e.preventDefault(); setNav(false); history.replaceState(null, '', el.id === 'top' ? location.pathname : '#' + el.id); rideTo(el); if (a.classList.contains('skip')) { el.tabIndex = -1; el.focus({ preventScroll: true }); } });
 // the mark that slides under the chosen word
 function inkTo(box, el) { const i = $('.ink', box); if (!el) { i.classList.remove('on'); return; } i.style.setProperty('--x', el.offsetLeft + 'px'); i.style.width = el.offsetWidth + 'px'; i.classList.add('on'); }
 
@@ -120,7 +137,9 @@ function bindFaq() {
   $$('#faqs details').forEach((d) => { $('summary', d).onclick = (e) => { e.preventDefault(); const on = !d.classList.contains('on'); if (on) d.open = true; requestAnimationFrame(() => d.classList.toggle('on', on)); if (!on) setTimeout(() => (d.open = false), 340); }; });
 }
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, thrift = !!(navigator.connection && navigator.connection.saveData);
+// Windows with its window animations turned off (many players do it for speed) also says "less motion". So the page moves, and its own
+// stop button, always in sight on the film, stills everything that moves by itself; the choice is remembered.
+const calm = (() => { try { return localStorage.getItem('still') === '1'; } catch (e) { return false; } })(), thrift = !!(navigator.connection && navigator.connection.saveData);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), mss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 /** Tells when an element comes into view and when it leaves. */
 const seen = (el, f, o) => new IntersectionObserver((es) => f(es[es.length - 1].isIntersecting), o || { threshold: 0.2 }).observe(el);
@@ -162,7 +181,8 @@ const Tape = (() => {
   for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { drag = false; let_(); });
   el.addEventListener('keydown', (e) => { const d = { ArrowLeft: lang === 'ar' ? 1 : -1, ArrowRight: lang === 'ar' ? -1 : 1, ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); hold(clamp(back + d / 20)); let_(); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); hold(e.key === 'End' ? 1 : 0); let_(); } });
   keys.onclick = save; addEventListener('keydown', (e) => { if (e.altKey && e.key === 'F10') { e.preventDefault(); if (on) save(); } });
-  pp.onclick = () => { off = !off; label(); if (off) { v.pause(); if (mode === 'play') set(0); } else { load(); if (mode === 'play') play(); go(); } };
+  const still = (x) => document.documentElement.classList.toggle('still', x); still(calm);
+  pp.onclick = () => { off = !off; still(off); try { localStorage.setItem('still', off ? '1' : ''); } catch (e) {} label(); if (off) { v.pause(); if (mode === 'play') set(0); } else { load(); if (mode === 'play') play(); go(); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else if (on && !off) { if (mode === 'play') play(); go(); } });
   seen($('.hero'), (x) => { on = x; if (x && !off) { load(); if (mode === 'play' && v.classList.contains('go')) play(); go(); } else v.pause(); }, { threshold: 0.12 });
   set(0); return { label };
@@ -216,16 +236,13 @@ const Tape = (() => {
   let did = false; seen(box, (x) => { if (!x || did) return; did = true; $$('dd', box).forEach((d) => $$('.dg i', d).forEach((i, k) => { i.style.transform = `translateY(${-10 * Number(d.dataset.n[k])}%)`; })); }, { threshold: 0.3 });
 })();
 
-// ---- names of games, lit one after another as they pass
-$('#names').innerHTML = GAMES.map((g, i) => `<span>${esc(g)}${i < GAMES.length - 1 ? '<svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg>' : ''}</span>`).join('<wbr>');
-const nm = $$('#names > span'), tall = $('.tall'), morph = $('.tall-s'), namesEl = $('#names'), secs = $$('#links a').map((a) => [a, $(a.getAttribute('href'))]);
-let onA = null;
+// ---- games: big outlined names passing in two rows, our mark between them
+{ const mk = '<svg viewBox="0 0 256 256"><use href="#qlogo" fill="currentColor"/></svg>', row = (l) => { const h = l.map((g) => `<span>${esc(g)}</span>${mk}`).join(''); return h + h; };
+  $('#tk1').innerHTML = row(GAMES.slice(0, 10)); $('#tk2').innerHTML = row(GAMES.slice(10)); seen($('#games'), (x) => $('#games').classList.toggle('on', x), { threshold: 0 }); }
+const tall = $('.tall'), morph = $('.tall-s');
 function onScroll() {
   const vh = innerHeight, max = document.documentElement.scrollHeight - vh; nav.style.setProperty('--s', clamp(scrollY / Math.max(1, max)).toFixed(4));
   const r = tall.getBoundingClientRect(); if (r.top < vh && r.bottom > 0) morph.style.setProperty('--q', ease(clamp((-r.top - vh * 0.12) / Math.max(1, (r.height - vh) * 0.7))).toFixed(4));
-  const g = namesEl.getBoundingClientRect(); if (g.top < vh && g.bottom > 0) { const p = clamp((vh * 0.82 - g.top) / (g.height + vh * 0.34)); nm.forEach((x, i) => x.classList.toggle('on', i / nm.length < p)); }
-  let cur = null; for (const [a, s] of secs) { const b = s.getBoundingClientRect(); if (b.top < vh * 0.45 && b.bottom > vh * 0.3) cur = a; }
-  if (cur !== onA) { onA = cur; secs.forEach(([a]) => a.classList.toggle('on', a === cur)); inkTo($('#links'), cur); }
 }
 let tick = false; addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(() => { tick = false; onScroll(); }); } }, { passive: true });
 addEventListener('resize', () => { onScroll(); inkTo($('#vis'), $('#vis [aria-checked=true]')); });
@@ -233,6 +250,6 @@ addEventListener('resize', () => { onScroll(); inkTo($('#vis'), $('#vis [aria-ch
 // the words of the tall clip light up as they are said
 (function words() { const ws = $$('.cap span'); let i = 0, h = 0; seen(tall, (x) => { clearInterval(h); if (x && !calm) h = setInterval(() => { ws.forEach((w, k) => w.classList.toggle('on', k === i % 5)); i++; }, 480); }, { threshold: 0 }); })();
 seen($('.tape.full'), (x) => { if (x) $('.tape.full').classList.add('in'); }, { threshold: 0.6 });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); inkTo($('#links'), onA); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); });
 
 render(); onScroll(); download();

@@ -88,7 +88,7 @@ function sharePage(c, origin) {
 <meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-9.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<style>${PAGE_CSS}
+<link rel="stylesheet" href="/lang.css?v=1"><style>${PAGE_CSS}
 .frame{border-radius:30px 30px 10px 30px;overflow:hidden;background:#000}
 video{display:block;width:100%;max-height:76vh;background:#000}
 h1{font:800 clamp(25px,3vw,44px)/1.3 'Rw',sans-serif;margin:24px 0 12px;letter-spacing:-.02em;word-break:break-word;text-wrap:balance}
@@ -96,7 +96,7 @@ html[lang=ar] h1{line-height:1.45;letter-spacing:0}
 .meta{display:flex;flex-wrap:wrap;gap:9px;color:var(--t2);font-size:14.5px}
 .meta span{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 13px;border-radius:12px 12px 4px 12px;background:var(--s2)}.meta b{color:var(--tx)}
 </style></head><body>
-<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="ghost" id="lang" type="button">العربية</button><a class="cta hd" href="/#download" data-t="get">Get Qumrh — free</a></header>
+<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="lsw" id="lang" type="button">العربية</button><a class="cta hd" href="/#download" data-t="get">Get Qumrh — free</a></header>
 <main><div class="frame"><video src="${esc(src)}"${c.thumb ? ` poster="${origin}/t/${c.id}.jpg"` : ''} controls autoplay playsinline preload="metadata"></video></div>
 <h1 dir="auto">${esc(title)}</h1><div class="meta">${mm ? `<span class="tcx">${mm}</span>` : ''}<span><b>${c.views || 0}</b> <i data-t="views">views</i></span>${c.keep ? '' : `<span><i data-t="exp">Link expires</i> <bdi>${exp}</bdi></span>`}</div>
 ${promoHtml(logo)}
@@ -116,8 +116,7 @@ main{margin:0 clamp(8px,1vw,16px) clamp(8px,1vw,16px);min-height:calc(100dvh - 9
 .promo{display:flex;align-items:center;gap:22px;margin-top:clamp(48px,7vw,90px);padding:clamp(24px,3vw,38px);border-radius:32px 32px 10px 32px;background:var(--y);color:#17120a}
 .promo>svg{width:46px;height:46px;flex:none}.promo b{display:block;font:800 clamp(21px,2.3vw,30px)/1.35 'Rw',sans-serif}.promo p{margin:4px 0 0;color:#4a3a10;font-size:16px}
 .promo .cta{flex:none;height:54px;padding:0 26px;font-size:16px;margin-inline-start:auto;border-radius:19px 19px 6px 19px;background:#17120a;color:#fff}.promo .cta:hover{background:#000;border-radius:19px}
-@media(max-width:700px){.top{height:66px;padding:0 14px}.top .hd{display:none}main{padding:14px 14px 40px}.promo{flex-wrap:wrap;padding:26px 22px}.promo .cta{width:100%}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}`;
+@media(max-width:700px){.top{height:66px;padding:0 14px}.top .hd{display:none}main{padding:14px 14px 40px}.promo{flex-wrap:wrap;padding:26px 22px}.promo .cta{width:100%}}`;
 
 const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recorded with Qumrh</b><p data-t="pp">Free game clipping for Windows. Save the last minutes with a shortcut or a word.</p></div><a class="cta" href="/#download" data-t="dl">Download free</a></div>`;
 
@@ -125,7 +124,7 @@ const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recor
 const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'ينتهي الرابط',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة.',dl:'حمّل مجانًا',gone:'انتهت صلاحية هذا الرابط',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. المقطع ما زال على جهاز صاحبه.',home:'الصفحة الرئيسية'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home page'}};
 var l;try{l=localStorage.getItem('lang')}catch(e){}if(l!=='ar'&&l!=='en')l=/^ar/i.test(navigator.language||'')?'ar':'en';
 function paint(){var d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});var b=document.getElementById('lang');if(b)b.textContent=l==='ar'?'English':'العربية'}
-var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script>`;
+var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=1"></script>`;
 
 
 // ---------------- router ----------------
@@ -203,7 +202,7 @@ async function homePage(req, env, url, l, own) {
     .on('[data-t]', { element(e) { const v = t[e.getAttribute('data-t')]; if (v) e.setInnerContent(v); } })
     .on('[data-th]', { element(e) { const v = t[e.getAttribute('data-th')]; if (v) e.setInnerContent(v, { html: true }); } })
     .on('[data-shot]', { element(e) { e.setAttribute('src', `/shots/${e.getAttribute('data-shot')}-${l}.webp?v=8`); e.setAttribute('alt', t.shot_alt || ''); } })
-    .on('#lang, #lang2', { element(e) { e.setInnerContent(l === 'ar' ? 'English' : 'العربية'); } })
+    .on('#lang', { element(e) { e.setInnerContent(l === 'ar' ? 'English' : 'العربية'); } })
     .on('#faqs', { element(e) { if (faq) e.setInnerContent(faq, { html: true }); } })
     .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': own ? 'public, max-age=300' : 'private, max-age=300', 'content-language': l, ...(own ? {} : { vary: 'accept-language' }) } }));
 }
@@ -524,13 +523,13 @@ async function patchIn(setupUrl, env) {
 async function notFound(env, req) {
   const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<style>${PAGE_CSS}
+<link rel="stylesheet" href="/lang.css?v=1"><style>${PAGE_CSS}
 .gone{display:grid;justify-items:center;text-align:center;gap:10px;padding:11vh 0 4vh}
 .gone>svg{width:104px;height:104px;color:var(--s2);margin-bottom:18px}
 .gone h1{margin:0;max-width:16ch;font:800 clamp(34px,5.6vw,72px)/1.15 'Rw',sans-serif;letter-spacing:-.035em;text-wrap:balance}html[lang=ar] .gone h1{line-height:1.38;letter-spacing:0}
 .gone p{margin:8px 0 26px;color:var(--t2);max-width:460px;font-size:17px}.gone .cta{height:56px;padding:0 28px;font-size:16.5px;border-radius:19px 19px 6px 19px}
 </style></head><body>
-<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="ghost" id="lang" type="button">العربية</button></header>
+<header class="top"><a href="/" class="brand">${logo}<span>Qumrh</span></a><span class="grow"></span><a class="ghost ex" href="/explore" data-t="ex">Explore</a><button class="lsw" id="lang" type="button">العربية</button></header>
 <main><div class="gone">${logo}<h1 data-t="gone">This clip link has expired</h1><p data-t="gone_p">Share links are temporary and expire after a few days. The clip still lives on its owner’s PC.</p><a class="cta" href="/" data-t="home">Home page</a></div>
 ${promoHtml(logo)}</main>${LANG_JS}</body></html>`;
 }

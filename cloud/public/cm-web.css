@@ -110,7 +110,7 @@ main{max-width:1280px;margin:0 auto;padding:10px 22px 60px}
 .note{margin:14px 0 0;text-align:center;color:var(--mu);font-size:12.5px}.note a{color:var(--a)}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:10px;background:var(--s3);border:1px solid var(--ln2);box-shadow:0 12px 30px rgba(0,0,0,.4);font-size:14px}
 @media(max-width:980px){.pg{grid-template-columns:1fr}.side{position:static}.cs{max-height:none}}
-@media(max-width:700px){.top .cta,.top #lang{display:none}.pi{flex-direction:column;align-items:flex-start}.nm{padding-top:0}.pi .fol{margin-top:0}.promo{flex-wrap:wrap}.ban{height:150px}main{padding:6px 14px 50px}}
+@media(max-width:700px){.top .cta{display:none}.pi{flex-direction:column;align-items:flex-start}.nm{padding-top:0}.pi .fol{margin-top:0}.promo{flex-wrap:wrap}.ban{height:150px}main{padding:6px 14px 50px}}
 .pi h1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .trb{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:transparent;cursor:pointer;transition:background .15s}
 .trb:hover{background:var(--s2)}.trb .tr:not(.lk){filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
@@ -131,7 +131,7 @@ main{max-width:1280px;margin:0 auto;padding:10px 22px 60px}
 .pi>.avf::before{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5.4px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5.4px));animation:frs 6s linear infinite}
 .pi>.avf.fr-rewind::before{animation-direction:reverse;animation-duration:3.2s}
 @keyframes frs{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.avf::before{animation:none!important}}
+
 .fr-ember{--fr:conic-gradient(#ff8a3d,#ffd36b,#ff5a2a,#ffb45c,#ff8a3d)}.fr-gold{--fr:conic-gradient(#ffe08a,#b8862b,#fff3c4,#c99a2e,#ffe08a)}.fr-neon{--fr:conic-gradient(#00e5ff,#a96bff,#ff4fd8,#00e5ff)}
 .fr-rewind{--fr:repeating-conic-gradient(#ffc93c 0 22deg,rgba(255,201,60,.12) 22deg 36deg)}.fr-aurora{--fr:conic-gradient(#3ef0a5,#3ab8ff,#8b6bff,#3ef0a5)}.fr-royal{--fr:conic-gradient(#8a4dff,#ffd36b,#5a2fd1,#ffd36b,#8a4dff)}
 .fr-inferno{--fr:conic-gradient(#ff2e2e,#ff8a00,#ffd000,#ff5a00,#ff2e2e)}.fr-legend{--fr:conic-gradient(#ff5b5b,#ffc93c,#63f5a0,#4cc3ff,#b07bff,#ff5b5b)}.fr-staff{--fr:conic-gradient(#ffc93c,#d9dadc,#ffc93c,#d9dadc,#ffc93c)}
@@ -230,7 +230,7 @@ html[lang=ar] .exh h1{line-height:1.25;letter-spacing:0}
 .toast{border-radius:999px;background:rgba(28,29,33,.96);padding:11px 20px}
 @media(max-width:700px){.top{height:62px;padding:0 16px}main{padding:16px 16px 50px}.exh{padding:34px 0 18px}.promo{padding:24px 20px}.promo .cta{width:100%;justify-content:center}.pi{padding:0}}
 @media(max-width:600px){.nav-ex{display:inline-flex;width:40px;padding:0;justify-content:center;font-size:0;gap:0}.nav-ex::before{width:17px;height:17px}}
-@media(prefers-reduced-motion:reduce){body::before{animation:none}.tile .th{transition:none}}
+
 html[lang=ar] .exh em{font-family:'Rw',sans-serif;font-size:12.5px;direction:rtl}
 
 /* 1.3.7: achievements and the featured clip on a player's page */
@@ -363,7 +363,7 @@ html[dir=rtl] .rl-ov{padding:60px 20px 20px 90px}
   .rl-cm{position:fixed;inset-inline:0;bottom:0;height:min(60dvh,600px);z-index:60;border-radius:20px 20px 0 0;border-bottom:0;box-shadow:0 -20px 60px rgba(0,0,0,.55);animation:rlcUp .22s cubic-bezier(.2,.8,.2,1)}
 }
 @keyframes rlcUp{from{transform:translateY(40px);opacity:0}}
-@media(prefers-reduced-motion:reduce){.rl-cm{animation:none}}
+
 }
 /* ================= 1.5.2: the look of the app. The window is black, the page is a sheet on it, and the shape of the mark (round, one
    square corner) is the shape of everything. What stands above is in a layer of its own, so every rule here wins over it. ================= */
@@ -439,9 +439,10 @@ main{max-width:none;min-height:calc(100dvh - 76px - 90px);margin:0 var(--gap);pa
   .frame{margin:0 -4px;border-radius:22px 22px 7px 22px}.promo{padding:26px 22px}.promo .cta{width:100%}.pi{align-items:flex-start;gap:14px;margin-top:-66px}.pi .fol{width:100%;margin:2px 0 0}.umw{margin-top:-4px}.st{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:18px 34px}.act,.rx{height:44px;padding:0 13px}
   .nav-ex{width:auto;padding:0 10px;font-size:14.5px;gap:6px}.exg{width:82px}.exg-c,.exg.all .exg-c{width:82px;height:108px;border-radius:17px 17px 5px 17px}.exh2 h1{font-size:27px}.exm button{height:40px;padding:0 15px}
   .reels{height:calc(100dvh - 96px);min-height:440px;border-radius:24px 24px 8px 24px}.rl-b svg{width:48px;height:48px;padding:12px}.exw.m-reels{display:flex;flex-direction:column}.m-reels #exb{order:-1}.m-reels .exh2{order:0;margin-top:12px}.tgh{gap:15px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+
 /* the player's own colour on their page: the light behind the name, the ring, the button and the tab */
 main.is-prof{position:relative;isolation:isolate}main.is-prof::before{content:'';position:absolute;z-index:-1;inset:60px 0 auto;height:640px;border-radius:inherit;background:radial-gradient(54% 50% at 20% 48%,color-mix(in srgb,var(--pa) 28%,transparent),transparent 72%);pointer-events:none}html[dir=rtl] main.is-prof::before{background:radial-gradient(54% 50% at 80% 48%,color-mix(in srgb,var(--pa) 28%,transparent),transparent 72%)}
 main.is-prof .fol:not(.on),main.is-prof .ptabs button.on{background:var(--pa);color:var(--pa-on)}main.is-prof .tile:hover .th{box-shadow:0 0 0 2px var(--pa)}
 /* a name and its marks stay on one line; a long name is the one that gives way */
-@media(max-width:700px){.rl-who .rb.team{display:none}}.rl-who{min-width:0;max-width:100%}.rl-who b{min-width:0;white-space:nowrap}.rl-who b>:not(bdi){flex:none}.rl-who b>bdi{overflow:hidden;text-overflow:ellipsis}.rl-who b .rb{white-space:nowrap}
+@media(max-width:700px){.rl-who .rb.team{display:none}}.rl-who{min-width:0;max-width:100%}.rl-who b{min-width:0;white-space:nowrap}.rl-who b>:not(bdi){flex:none}.rl-who b>bdi{overflow:clip;overflow-clip-margin:24px;text-overflow:ellipsis}.rl-who b .rb{white-space:nowrap}
+@media(max-width:700px){.top{gap:7px}.top .nav-ex{width:44px;padding:0;justify-content:center;font-size:0;background:var(--s2);border-radius:15px 15px 5px 15px}.top .nav-ex svg,.top .nav-ex::before{margin:0!important}.top #acct .ghost{padding:0 10px}}@media(max-width:430px){.top .brand span{display:none}}
