@@ -1,4 +1,4 @@
-// Qumrh home: Arabic / English text, the jog wheel, the pinned chapters, the download link and the FAQ.
+// Qumrh home: Arabic / English text, the tape that winds the game back, the parts that answer the hand, the download link and the FAQ.
 'use strict';
 window.__h = 1; // the page script runs (index.html shows everything after a while if it did not)
 const T = {
@@ -6,21 +6,21 @@ const T = {
     skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_dl: 'تحميل',
     pill: 'برنامج تصوير الألعاب مجانًا لويندوز', shot_alt: 'مكتبة لقطات Qumrh مرتبة حسب اللعبة', h1a: 'الدقيقة الماضية؟', h1b: 'ما زالت معك.',
     lead: 'يسجّل Qumrh في الخلفية طوال لعبك. حدث شيء يستحق؟ اضغط Alt+F10 أو قل «ريويند»، وتُحفظ آخر دقيقة فورًا.',
-    dl: 'تحميل للويندوز', how: 'شاهد كيف', hf1: 'بلا إعلانات', hf2: 'بالعربية بالكامل', hf3: 'خفيف على الجهاز', jog: 'أدر العجلة إلى الوراء', soon: 'الرابط قريبًا',
-    c1: 'الحفظ', s_t: 'حدث شيء؟<br><em>اضغط، وحُفظ.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'VALORANT · 1:00',
+    dl: 'تحميل للويندوز', how: 'شاهد كيف', k_save: 'احفظ آخر دقيقة', t_now: 'الآن', t_tape: 'كم ترجع إلى الوراء', t_stop: 'إيقاف الحركة', t_play: 'تشغيل الحركة', cp: 'نسخ الرابط', cpd: 'نُسخ الرابط', soon: 'الرابط قريبًا',
+    s_t: 'حدث شيء؟<br><em>اضغط، وحُفظ.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'Canyon Run · 1:00',
     w1_b: 'اختصار', w1_s: 'Alt+F10 لآخر دقيقة، ويمكنك تغييره إلى أي زر.', w2_b: 'كلمة تقولها', w2_s: 'قل «ريويند» بأي نبرة، حتى أثناء الكلام. بدون إنترنت.', w3_b: 'من هاتفك', w3_s: 'افتح صفحة Qumrh على هاتفك واضغط حفظ.',
-    c2: 'المحرّر', e_t: 'كل صوت<br><em>في مساره.</em>', ed_name: 'لقطة VALORANT', ed_save: 'حفظ الفيديو', ed_cap: 'ريويند!!', ed_s1: 'الأصوات', ln1: 'اللعبة', ln3: 'الميكروفون', ln4: 'المتصفح', lv: 'الفيديو', muted: 'مكتوم',
-    c3: 'المشاركة', sh_t: 'أرسلها<br><em>في ثانية.</em>', sh_p: 'رابط يعمل كفيديو في Discord وواتساب وأي مكان. أو انشرها في مجتمع Qumrh، واختر من يشاهد كل لقطة.',
-    v_pub: 'للجميع', v_link: 'من معه الرابط', v_fol: 'المتابعون', v_me: 'أنا فقط', m1: 'هل صوّر أحد ما حدث الآن؟؟', m3: 'مستحيل 😂 أعدها مرة أخرى', uf_t: 'آخر ثانية في الراوند',
-    vt_l: 'تيك توك · ريلز · شورتس', vt_t: 'طولي<br><em>بضغطة واحدة.</em>', vt_p: 'حوّل أي لقطة إلى فيديو 1080×1920: وجهك في الأعلى واللعبة في الأسفل، أو اللعبة كاملة بخلفية ضبابية، مع ترجمة لكلامك تُكتب على جهازك.',
+    e_t: 'كل صوت<br><em>في مساره.</em>', ln1: 'اللعبة', ln3: 'الميكروفون', ln4: 'المتصفح', lv: 'الفيديو', 
+    sh_t: 'أرسلها<br><em>في ثانية.</em>', sh_p: 'رابط يعمل كفيديو في Discord وواتساب وأي مكان. أو انشرها في مجتمع Qumrh، واختر من يشاهد كل لقطة.',
+    v_pub: 'للجميع', v_link: 'من معه الرابط', v_fol: 'المتابعون', v_me: 'أنا فقط', c_who: 'من يشاهد اللقطة', 
+    vt_t: 'طولي<br><em>بضغطة واحدة.</em>', vt_p: 'حوّل أي لقطة إلى فيديو 1080×1920: وجهك في الأعلى واللعبة في الأسفل، أو اللعبة كاملة بخلفية ضبابية، مع ترجمة لكلامك تُكتب على جهازك.',
     vt1: 'ثلاثة أشكال جاهزة', vt2: 'ترجمة عربية وإنجليزية', vt3: 'منسوخ وجاهز للرفع', pw1: 'لا', pw2: 'أصدق', pw3: 'ما', pw4: 'حدث',
     g_t: 'أي لعبة<br><em>تلعبها.</em>',
-    mo1_s: '«ريويند»', mo1_t: 'قلها بصوتك', mo1_p: 'يدك على الفأرة؟ قل «ريويند» وتُحفظ اللقطة. يفهم العربية والإنجليزية وبدون إنترنت.',
-    mo2_t: 'صوت كل مصدر وحده', mo2_p: 'صوت أصدقائك في Discord في مسار، واللعبة في مسار، والميكروفون في مسار. ارفع واخفض ما تريد.',
-    mo3_t: 'هاتفك جهاز تحكم', mo3_b: 'حفظ', mo3_p: 'افتح صفحة Qumrh على هاتفك في شبكة الواي فاي نفسها، واحفظ دون أن تترك اللعبة.',
-    c5: 'المكتبة', lb_t: 'مكتبتك<br><em>مرتبة تلقائيًا.</em>', lb_p: 'كل لقطة مرتبة حسب اللعبة واليوم، ومعها لقطات الشاشة. افتح أي لقطة لتعدّلها أو تنشرها.',
+    mo1_s: '«ريويند»', 
+    mo2_p: 'صوت أصدقائك في Discord في مسار، واللعبة في مسار، والميكروفون في مسار. ارفع واخفض ما تريد.',
+    mo3_b: 'حفظ', 
+    lb_t: 'مكتبتك<br><em>مرتبة تلقائيًا.</em>', lb_p: 'كل لقطة مرتبة حسب اللعبة واليوم، ومعها لقطات الشاشة. افتح أي لقطة لتعدّلها أو تنشرها.',
     u_s: 'ث', sp1: 'بضغطة واحدة', sp2: 'مسارات صوت', sp3: 'نشر مجاني', sp4: 'إعلانات',
-    c6: 'أسئلة', faq_t: 'لديك<br><em>سؤال؟</em>', d_t: 'آخر دقيقة من لعبك<br><em>بانتظارك.</em>', d_c: 'مجاني · بلا إعلانات · Qumrh Pro اختياري', dl_ms: 'حمّله من Microsoft Store', ms_v: 'على Microsoft Store',
+    faq_t: 'لديك<br><em>سؤال؟</em>', d_t: 'آخر دقيقة من لعبك<br><em>بانتظارك.</em>', d_c: 'مجاني · بلا إعلانات · Qumrh Pro اختياري', dl_ms: 'حمّله من Microsoft Store', ms_v: 'على Microsoft Store',
     foot: 'مجاني للويندوز', f_priv: 'الخصوصية', f_terms: 'شروط الاستخدام',
     faq: [
       ['هل هو مجاني فعلًا؟', 'نعم. كل ما في هذه الصفحة مجاني وبلا إعلانات. وهناك Qumrh Pro اختياري إن أردت: بدون علامة Qumrh على الفيديوهات التي ترسلها، وسحابة خاصة تبقى فيها لقطاتك حتى تحذفها، وآخر ساعة كاملة، وعلامة PRO.'],
@@ -37,21 +37,21 @@ const T = {
     skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_dl: 'Download',
     pill: 'Free game clipping & screen recorder for Windows', shot_alt: 'The Qumrh clip library, sorted by game', h1a: 'Missed that minute?', h1b: 'You still have it.',
     lead: 'Qumrh records in the background while you play. Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
-    dl: 'Download for Windows', how: 'See how', hf1: 'No ads', hf2: 'Fully in Arabic too', hf3: 'Light on your PC', jog: 'Turn the wheel back', soon: 'Link coming soon',
-    c1: 'Saving', s_t: 'Something happened?<br><em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'VALORANT · 1:00',
+    dl: 'Download for Windows', how: 'See how', k_save: 'Save the last minute', t_now: 'Now', t_tape: 'How far back', t_stop: 'Pause the motion', t_play: 'Play the motion', cp: 'Copy link', cpd: 'Link copied', soon: 'Link coming soon',
+    s_t: 'Something happened?<br><em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'Canyon Run · 1:00',
     w1_b: 'A shortcut', w1_s: 'Alt+F10 for the last minute. Set it to any key.', w2_b: 'A word you say', w2_s: 'Say “Rewind” in any voice, even mid-sentence. Offline.', w3_b: 'Your phone', w3_s: 'Open the Qumrh page on your phone and tap save.',
-    c2: 'Editor', e_t: 'Every sound<br><em>on its own track.</em>', ed_name: 'VALORANT clip', ed_save: 'Save video', ed_cap: 'Rewind!!', ed_s1: 'Sound', ln1: 'Game', ln3: 'Mic', ln4: 'Browser', lv: 'Video', muted: 'Muted',
-    c3: 'Sharing', sh_t: 'Send it<br><em>in a second.</em>', sh_p: 'A link that plays as a video in Discord, WhatsApp and anywhere. Or post it to the Qumrh community and choose who sees each clip.',
-    v_pub: 'Public', v_link: 'Anyone with the link', v_fol: 'Followers', v_me: 'Only me', m1: 'did anyone get that??', m3: 'no way 😂 play it again', uf_t: 'Last second of the round',
-    vt_l: 'TikTok · Reels · Shorts', vt_t: 'Vertical<br><em>in one click.</em>', vt_p: 'Turn any clip into 1080×1920: your face on top and the game below, or the whole game on a blurred background, with captions of what you say written on your PC.',
+    e_t: 'Every sound<br><em>on its own track.</em>', ln1: 'Game', ln3: 'Mic', ln4: 'Browser', lv: 'Video', 
+    sh_t: 'Send it<br><em>in a second.</em>', sh_p: 'A link that plays as a video in Discord, WhatsApp and anywhere. Or post it to the Qumrh community and choose who sees each clip.',
+    v_pub: 'Public', v_link: 'Anyone with the link', v_fol: 'Followers', v_me: 'Only me', c_who: 'Who can see the clip', 
+    vt_t: 'Vertical<br><em>in one click.</em>', vt_p: 'Turn any clip into 1080×1920: your face on top and the game below, or the whole game on a blurred background, with captions of what you say written on your PC.',
     vt1: 'Three ready layouts', vt2: 'Arabic and English captions', vt3: 'Copied, ready to upload', pw1: 'I', pw2: 'can’t', pw3: 'believe', pw4: 'that',
     g_t: 'Any game<br><em>you play.</em>',
-    mo1_s: '“Rewind”', mo1_t: 'Say it out loud', mo1_p: 'Hands busy? Say “Rewind” and the clip is saved. Works in Arabic and English, offline.',
-    mo2_t: 'Everyone on their own track', mo2_p: 'Your friends on Discord on one track, the game on another, your mic on a third. Turn up or down whatever you want.',
-    mo3_t: 'Your phone is a remote', mo3_b: 'Save', mo3_p: 'Open the Qumrh page on your phone on the same Wi-Fi and save without leaving the game.',
-    c5: 'Library', lb_t: 'Your library<br><em>sorts itself.</em>', lb_p: 'Every clip sorted by game and day, with your screenshots. Open any clip to edit it or post it.',
+    mo1_s: '“Rewind”', 
+    mo2_p: 'Your friends on Discord on one track, the game on another, your mic on a third. Turn up or down whatever you want.',
+    mo3_b: 'Save', 
+    lb_t: 'Your library<br><em>sorts itself.</em>', lb_p: 'Every clip sorted by game and day, with your screenshots. Open any clip to edit it or post it.',
     u_s: 's', sp1: 'in one press', sp2: 'sound tracks', sp3: 'free posting', sp4: 'ads',
-    c6: 'FAQ', faq_t: 'Got a<br><em>question?</em>', d_t: 'The last minute of your game<br><em>is waiting.</em>', d_c: 'Free · no ads · Qumrh Pro optional', dl_ms: 'Get it from Microsoft Store', ms_v: 'on the Microsoft Store',
+    faq_t: 'Got a<br><em>question?</em>', d_t: 'The last minute of your game<br><em>is waiting.</em>', d_c: 'Free · no ads · Qumrh Pro optional', dl_ms: 'Get it from Microsoft Store', ms_v: 'on the Microsoft Store',
     foot: 'Free for Windows', f_priv: 'Privacy', f_terms: 'Terms of use',
     faq: [
       ['Is it really free?', 'Yes. Everything on this page is free, with no ads. There is an optional Qumrh Pro too: no Qumrh mark on the videos you send, a private cloud that keeps your clips until you delete them, the last full hour, and a PRO badge.'],
@@ -89,17 +89,21 @@ function render() {
   $$('[data-t]').forEach((el) => { const v = L(el.dataset.t); if (v) el.textContent = v; });
   $$('[data-th]').forEach((el) => { el.innerHTML = L(el.dataset.th); });
   $$('#lang, #lang2').forEach((b) => (b.textContent = lang === 'ar' ? 'English' : 'العربية'));
-  $$('[data-shot]').forEach((i) => { i.src = `/shots/${i.dataset.shot}-${lang}.webp?v=7`; i.alt = L('shot_alt'); });
+  $$('[data-shot]').forEach((i) => { i.src = `/shots/${i.dataset.shot}-${lang}.webp?v=8`; i.alt = L('shot_alt'); });
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}#${lang}`));
   $('#faqs').innerHTML = L('faq').map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
-  bindFaq(); showVersion();
+  $('#tape').setAttribute('aria-label', L('t_tape')); $('#link').setAttribute('aria-label', L('cp')); $('#vis').setAttribute('aria-label', L('c_who') || 'Qumrh'); Tape.label();
+  bindFaq(); showVersion(); requestAnimationFrame(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); inkTo($('#links'), $('#links .on')); onScroll(); });
 }
 const flip = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (e) {} if (/^\/(ar|en)$/.test(location.pathname)) { location.href = '/' + lang + location.hash; return; } render(); setNav(false); }; // on /ar or /en the other address
 $('#lang').onclick = flip; $('#lang2').onclick = flip;
 
-const nav = $('#nav'), setNav = (on) => { nav.classList.toggle('open', on); $('#burger').setAttribute('aria-expanded', String(on)); document.body.style.overflow = on ? 'hidden' : ''; };
+const nav = $('#nav'), setNav = (on) => { nav.classList.toggle('open', on); $('#sheet').classList.toggle('open', on); $('#burger').setAttribute('aria-expanded', String(on)); document.body.style.overflow = on ? 'hidden' : ''; };
 $('#burger').onclick = () => setNav(!nav.classList.contains('open'));
 $$('#sheet a').forEach((a) => (a.onclick = () => setNav(false)));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setNav(false); $('#burger').focus(); } });
+// the mark that slides under the chosen word
+function inkTo(box, el) { const i = $('.ink', box); if (!el) { i.classList.remove('on'); return; } i.style.setProperty('--x', el.offsetLeft + 'px'); i.style.width = el.offsetWidth + 'px'; i.classList.add('on'); }
 
 async function download() { try { latest = await (await fetch('/api/latest')).json(); } catch (e) { latest = {}; } showVersion(); }
 function showVersion() {
@@ -116,99 +120,119 @@ function bindFaq() {
   $$('#faqs details').forEach((d) => { $('summary', d).onclick = (e) => { e.preventDefault(); const on = !d.classList.contains('on'); if (on) d.open = true; requestAnimationFrame(() => d.classList.toggle('on', on)); if (!on) setTimeout(() => (d.open = false), 340); }; });
 }
 
-// the jog wheel: it plays forward by itself; turn it back (drag, or the wheel) and the tape rewinds
-(function jog() {
-  const el = $('#jog'), g = $('#ticks'), osdL = $('#osd-l'), osdT = $('#osd-tc');
-  let html = ''; for (let i = 0; i < 72; i++) html += `<line x1="200" y1="${i % 6 ? 14 : 6}" x2="200" y2="30" transform="rotate(${i * 5} 200 200)"${i % 6 ? '' : ' class="m"'}/>`;
-  g.innerHTML = html;
-  let a = 0, v = 0.25, tc = 1 * 3600 + 47 * 60 + 12, drag = null, last = performance.now(), idle = 0;
-  const set = () => { el.style.setProperty('--a', a.toFixed(2)); osdT.textContent = tcode(tc); };
-  const angle = (e) => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
-  el.addEventListener('pointerdown', (e) => { drag = angle(e); el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', (e) => { if (drag == null) return; let d = angle(e) - drag; if (d > 180) d -= 360; if (d < -180) d += 360; drag = angle(e); a += d; tc += d * 0.6; v = d; idle = 0; });
-  const end = () => { drag = null; }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  el.addEventListener('wheel', (e) => { e.preventDefault(); a -= e.deltaY * 0.15; tc -= e.deltaY * 0.1; v = -e.deltaY * 0.15; idle = 0; }, { passive: false });
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, thrift = !!(navigator.connection && navigator.connection.saveData);
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), mss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+/** Tells when an element comes into view and when it leaves. */
+const seen = (el, f, o) => new IntersectionObserver((es) => f(es[es.length - 1].isIntersecting), o || { threshold: 0.2 }).observe(el);
+
+// ---- the tape: the game plays, the keys are pressed, and its last minute winds back and is kept. The hand can wind it too.
+const Tape = (() => {
+  const el = $('#tape'), v = $('#film'), clock = $('#clock'), keys = $('#keys'), card = $('#saved'), pp = $('#pp'), START = 3.4;
+  let back = 0, held = 6 * 60 + 54, mode = 'play', on = false, off = calm || thrift || lite, loaded = false, t0 = 0, from = 0, last = 0, raf = 0, wait = 0, secs = '';
+  const dur = () => v.duration || 6.95;
+  const size = () => el.style.setProperty('--w', el.clientWidth + 'px'); size(); addEventListener('resize', size);
+  const say = (s) => { if (s !== secs) clock.textContent = secs = s; };
+  const set = (b) => { back = clamp(b); el.style.setProperty('--v', back.toFixed(4)); el.classList.toggle('has', back > 0.09); el.setAttribute('aria-valuenow', Math.round(back * 60)); el.setAttribute('aria-valuetext', mss(back * 60)); say(back > 0.012 ? '-' + mss(back * 60) : mss(held)); };
+  const load = () => { if (loaded) return; loaded = true; // taken whole: then every moment of it can be reached at once, backwards too
+    fetch(innerWidth * Math.min(2, devicePixelRatio || 1) > 1100 ? '/m/run-1600.mp4' : '/m/run-960.mp4').then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => { v.src = URL.createObjectURL(b); v.load(); }).catch(() => {}); v.addEventListener('loadeddata', () => { v.currentTime = mode === 'play' ? START : (1 - back) * dur(); }, { once: true }); v.addEventListener('seeked', () => { v.classList.add('go'); if (on && !off && (mode === 'play' || mode === 'clear')) play(); }, { once: true }); };
+  const play = () => { v.play().catch(() => {}); };
+  const seek = (t) => { if (!v.seeking && v.readyState > 1) v.currentTime = clamp(t, 0, dur() - 0.05); };
+  const label = () => { pp.setAttribute('aria-label', L(off ? 't_play' : 't_stop')); pp.setAttribute('aria-pressed', String(off)); };
+  const go = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }; // from standing still
+  function save() { // the keys: down, then the minute winds back
+    if (mode === 'wind') return; load(); keys.classList.add('down'); setTimeout(() => keys.classList.remove('down'), 260); mode = 'wind'; t0 = 0; from = v.currentTime || dur(); v.pause(); card.classList.remove('on'); go();
+  }
   function loop(t) {
-    const dt = Math.min(0.05, (t - last) / 1000); last = t; idle += dt;
-    if (drag == null) {
-      // after a while on its own it rewinds a little, then plays again
-      const phase = idle % 7;
-      const target = phase > 5 && phase < 6.2 ? -9 : 0.25;
-      v += (target - v) * Math.min(1, dt * 4); a += v; tc += v * 0.6 + (v > 0 ? dt : 0);
-    }
-    const back = v < -0.5; osdL.textContent = back ? '◀◀ REWIND' : '▶ PLAY'; osdL.classList.toggle('rw', back);
-    set(); requestAnimationFrame(loop);
+    raf = 0; const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; let more = on && !off;
+    if (mode === 'wind') {
+      if (!t0) t0 = t; const k = clamp((t - t0 - 160) / 1250), e = ease(k); set(back + (1 - back) * (k >= 1 ? 1 : e)); seek(from * (1 - e)); more = true;
+      if (k >= 1) { mode = 'kept'; t0 = t; card.classList.add('on'); }
+    } else if (mode === 'kept') { more = true; if (t - t0 > 1500) { mode = 'clear'; t0 = t; from = back; if (on && !off) play(); } }
+    else if (mode === 'clear') { const k = clamp((t - t0) / 700); set(from * (1 - ease(k))); more = true; if (k >= 1) { mode = 'play'; setTimeout(() => { if (mode !== 'kept') card.classList.remove('on'); }, 1500); if (on && !off && v.paused) play(); } }
+    else if (mode === 'play' && more) { held += dt; if (held > 599) held = 60; set(0); if (v.classList.contains('go') && v.currentTime > dur() - 0.12) save(); }
+    if (more && !document.hidden && !raf) raf = requestAnimationFrame(loop);
   }
-  requestAnimationFrame(loop);
+  // the hand
+  const at = (e) => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; return clamp(lang === 'ar' ? 1 - x : x); };
+  const hold = (b) => { load(); mode = 'hand'; clearTimeout(wait); v.pause(); card.classList.remove('on'); set(b); seek((1 - b) * dur()); };
+  const let_ = () => { if (mode !== 'hand') return; wait = setTimeout(() => { seek((1 - back) * dur()); mode = 'clear'; t0 = performance.now(); from = back; if (on && !off) play(); go(); }, 1100); };
+  let drag = false;
+  el.addEventListener('pointerdown', (e) => { drag = true; el.setPointerCapture(e.pointerId); hold(at(e)); });
+  el.addEventListener('pointermove', (e) => { if (drag) hold(at(e)); });
+  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { drag = false; let_(); });
+  el.addEventListener('keydown', (e) => { const d = { ArrowLeft: lang === 'ar' ? 1 : -1, ArrowRight: lang === 'ar' ? -1 : 1, ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); hold(clamp(back + d / 20)); let_(); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); hold(e.key === 'End' ? 1 : 0); let_(); } });
+  keys.onclick = save; addEventListener('keydown', (e) => { if (e.altKey && e.key === 'F10') { e.preventDefault(); if (on) save(); } });
+  pp.onclick = () => { off = !off; label(); if (off) { v.pause(); if (mode === 'play') set(0); } else { load(); if (mode === 'play') play(); go(); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else if (on && !off) { if (mode === 'play') play(); go(); } });
+  seen($('.hero'), (x) => { on = x; if (x && !off) { load(); if (mode === 'play' && v.classList.contains('go')) play(); go(); } else v.pause(); }, { threshold: 0.12 });
+  set(0); return { label };
 })();
 
-// light streaks running backwards across the hero (a tape being rewound)
-// a soft light follows the pointer over the hero; the rest of the page stays dark
-(function spot() { const h = $('.hero'); h.addEventListener('pointermove', (e) => { const r = h.getBoundingClientRect(); h.style.setProperty('--mx', e.clientX - r.left + 'px'); h.style.setProperty('--my', e.clientY - r.top + 'px'); }); })();
-(function streaks() {
-  const cv = $('#streaks'); if (!cv || lite) return;
-  const g = cv.getContext('2d'); let W = 0, H = 0, run = true, last = 0, list = [];
-  const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  const make = (any) => ({ x: any ? Math.random() * W : (lang === 'ar' ? -300 : W + 300), y: Math.random() * H, l: 80 + Math.random() * 260, s: 200 + Math.random() * 700, o: 0.03 + Math.random() * 0.1, y2: Math.random() < 0.2 });
-  size(); addEventListener('resize', size); list = Array.from({ length: 34 }, () => make(true));
-  new IntersectionObserver(([e]) => { run = e.isIntersecting; if (run) requestAnimationFrame(draw); }).observe(cv);
-  function draw(t) {
-    if (!run) return; if (document.documentElement.classList.contains('lite')) { g.clearRect(0, 0, W, H); return; } const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t; g.clearRect(0, 0, W, H);
-    const dir = lang === 'ar' ? 1 : -1;
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i]; s.x += dir * s.s * dt;
-      if ((dir < 0 && s.x + s.l < 0) || (dir > 0 && s.x - s.l > W)) { list[i] = make(false); continue; }
-      const gr = g.createLinearGradient(s.x, 0, s.x - dir * s.l, 0); const c = s.y2 ? '255,201,60' : '235,236,240';
-      gr.addColorStop(0, `rgba(${c},${s.o})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(Math.min(s.x, s.x - dir * s.l), s.y, s.l, 1.5);
-    }
-    requestAnimationFrame(draw);
-  }
-  requestAnimationFrame(draw);
+// ---- three ways: the words that pass choose what the stage shows, and each time it is pressed once
+(function ways() {
+  const st = $('#stage'), ws = $$('.way'), vo = $('#voice'); let h = 0, h2 = 0, at = -1;
+  vo.innerHTML = '<i></i>'.repeat(27); const bars = $$('i', vo);
+  $('#dial').innerHTML = Array.from({ length: 40 }, (_, i) => `<path d="M100 8v14" transform="rotate(${i * 9} 100 100)"/>`).join('');
+  const hit = () => { clearTimeout(h); clearInterval(h2); st.classList.remove('hit'); bars.forEach((b) => b.style.setProperty('--h', 0.06));
+    h = setTimeout(() => { st.classList.add('hit'); if (at === 1 && !calm) { let n = 0; h2 = setInterval(() => { n++; bars.forEach((b, i) => b.style.setProperty('--h', n > 9 ? 0.06 : (0.12 + Math.abs(Math.sin(i * 1.7 + n * 2.1) * Math.cos((i - 13) * 0.1)) * 0.88).toFixed(2))); if (n > 9) clearInterval(h2); }, 90); } h = setTimeout(() => { st.classList.remove('hit'); h = setTimeout(hit, 900); }, 1900); }, 420); };
+  const pick = (i) => { if (i === at) return; at = i; st.dataset.w = i; ws.forEach((w, k) => w.classList.toggle('on', k === i)); hit(); };
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) pick(Number(e.target.dataset.w)); }), { rootMargin: innerWidth > 860 ? '-46% 0px -46% 0px' : '-68% 0px -24% 0px' }); ws.forEach((w) => io.observe(w));
+  seen(st, (x) => { if (!x) { clearTimeout(h); clearInterval(h2); } else { if (at < 0) pick(0); else hit(); } }, { threshold: 0.1 });
 })();
 
-// pinned chapters: each knows how far through it the page is (--p, 0 to 1)
-const scenes = $$('.scene'), screen = $('#screen'), vtc = $('#vhs-tc'), kA = $('#kAlt'), kF = $('#kF10');
+// ---- the mixer: every sound has its switch
+(function mixer() {
+  const desk = $('#desk');
+  $$('.lane[data-s]', desk).forEach((l) => {
+    const s = Number(l.dataset.s), h = Number(l.dataset.h), n = 240; let d = '', b = $('button', l);
+    for (let i = 0; i < n; i++) { const g = Math.max(0, Math.sin(i * 0.05 * (1 + s % 3 * 0.3) + s) * 0.6 + Math.sin(i * 0.013 * (s % 5 + 1) + s * 2) * 0.55), r = Math.abs(Math.sin(i * 12.9898 + s * 78.233) * 43758.5453) % 1, a = Math.max(1.6, (s === 3 ? 0.35 + g * 0.65 : g) * (0.35 + r * 0.65) * h * 46); d += `M${i * 5} ${50 - a}h2.6v${a * 2}h-2.6z`; }
+    $('.wave', l).innerHTML = `<svg viewBox="0 0 ${n * 5} 100" preserveAspectRatio="none"><path d="${d}"/></svg>`;
+    const show = () => { const on = b.getAttribute('aria-checked') === 'true'; if (on) delete l.dataset.off; else l.dataset.off = 1; }; show();
+    b.onclick = () => { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); show(); };
+  });
+  let a = null; const run = (x) => { if (a) { a.cancel(); a = null; } if (!x || calm) return; const hd = $('.head', desk), w = (desk.clientWidth - Math.abs(hd.offsetLeft + (lang === 'ar' ? hd.offsetWidth - desk.clientWidth : 0))) * (lang === 'ar' ? -1 : 1); a = hd.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${w}px)` }], { duration: 13000, iterations: Infinity }); };
+  seen(desk, run);
+})();
+
+// ---- one link that works, and who it opens for
+(function send() {
+  const b = $('#link'), box = $('#crowd'), vis = $('#vis'), N = 104, me = innerWidth > 860 ? 38 : 45, cols = innerWidth > 860 ? 26 : 13; let url = location.origin + '/explore';
+  $('#lnk').textContent = url.replace(/^https?:\/\//, '');
+  fetch('/api/s/explore').then((r) => r.json()).then((r) => { const p = (r.posts || [])[0]; if (p) { url = location.origin + '/p/' + p.id; $('#lnk').textContent = url.replace(/^https?:\/\//, ''); } }).catch(() => {});
+  b.onclick = async () => { try { await navigator.clipboard.writeText(url); } catch (e) { return; } b.classList.add('did'); b.setAttribute('aria-label', L('cpd')); clearTimeout(b.tm); b.tm = setTimeout(() => { b.classList.remove('did'); b.setAttribute('aria-label', L('cp')); }, 1700); };
+  const C = ['#d9dade', '#8fb3c9', '#d99a6a', '#a9b98f', '#c9a3b0', '#8d95a6'];
+  box.innerHTML = Array.from({ length: N }, (_, i) => { const d = Math.hypot(i % cols - me % cols, Math.floor(i / cols) - Math.floor(me / cols)); return `<i class="${i === me ? 'me' : ''}" style="--d:${Math.round(d * 26)};--c:${C[(i * 7 + (i >> 2)) % C.length]}"></i>`; }).join('');
+  const dots = $$('i', box), can = (v, i) => v === 0 || (v === 1 && (i * 37) % 11 === 3) || (v === 2 && (i * 29) % 4 === 1);
+  const pick = (t) => { $$('button', vis).forEach((x) => { x.setAttribute('aria-checked', String(x === t)); x.tabIndex = x === t ? 0 : -1; }); inkTo(vis, t); const v = Number(t.dataset.v); dots.forEach((x, i) => x.classList.toggle('on', can(v, i))); };
+  vis.onclick = (e) => { const t = e.target.closest('button'); if (t) pick(t); };
+  vis.onkeydown = (e) => { const l = $$('button', vis), i = l.indexOf(document.activeElement), d = { ArrowLeft: lang === 'ar' ? 1 : -1, ArrowRight: lang === 'ar' ? -1 : 1 }[e.key]; if (i < 0 || !d) return; e.preventDefault(); const t = l[(i + d + l.length) % l.length]; t.focus(); pick(t); };
+  let did = false; seen(box, (x) => { if (x && !did) { did = true; pick($('button', vis)); } });
+})();
+
+// ---- numbers whose digits turn into place
+(function numbers() {
+  const box = $('.nums'); if (calm) return;
+  $$('dd', box).forEach((d) => { const n = d.dataset.n, sm = $('small', d); d.setAttribute('aria-label', d.textContent); const w = document.createElement('span'); w.setAttribute('aria-hidden', 'true'); w.innerHTML = [...n].map((c, k) => `<span class="dg"><i style="--k:${n.length - 1 - k}">${Array.from({ length: 10 }, (_, i) => `<b>${i}</b>`).join('')}</i></span>`).join(''); d.textContent = ''; d.append(w); if (sm) d.append(sm); });
+  let did = false; seen(box, (x) => { if (!x || did) return; did = true; $$('dd', box).forEach((d) => $$('.dg i', d).forEach((i, k) => { i.style.transform = `translateY(${-10 * Number(d.dataset.n[k])}%)`; })); }, { threshold: 0.3 });
+})();
+
+// ---- names of games, lit one after another as they pass
+$('#names').innerHTML = GAMES.map((g, i) => `<span>${esc(g)}${i < GAMES.length - 1 ? '<svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg>' : ''}</span>`).join('<wbr>');
+const nm = $$('#names > span'), tall = $('.tall'), morph = $('.tall-s'), namesEl = $('#names'), secs = $$('#links a').map((a) => [a, $(a.getAttribute('href'))]);
+let onA = null;
 function onScroll() {
-  const vh = innerHeight; nav.classList.toggle('solid', scrollY > 30);
-  for (const s of scenes) {
-    const r = s.getBoundingClientRect(), p = clamp(-r.top / Math.max(1, r.height - vh));
-    s.style.setProperty('--p', p.toFixed(4));
-    if (s.id === 'save') {
-      const down = p > 0.22 && p < 0.34; kA.classList.toggle('down', down); kF.classList.toggle('down', down);
-      const rw = p > 0.26 && p < 0.5; screen.classList.toggle('rw', rw); screen.style.setProperty('--rw', rw ? 1 : 0);
-      vtc.textContent = tcode(59 - clamp((p - 0.26) / 0.24) * 59);
-      screen.style.setProperty('--shift', ((p < 0.26 ? p : 0.26 - (p - 0.26) * 2) * 120).toFixed(1));
-      screen.style.setProperty('--toast', clamp((p - 0.48) * 8).toFixed(3));
-    } else if (s.id === 'edit') {
-      s.style.setProperty('--ph', clamp(p * 1.1).toFixed(4));
-      const k = clamp((p - 0.05) / 0.3); s.style.setProperty('--tl0', (k * 16).toFixed(2) + '%'); s.style.setProperty('--tr0', (k * 20).toFixed(2) + '%');
-    }
-  }
+  const vh = innerHeight, max = document.documentElement.scrollHeight - vh; nav.style.setProperty('--s', clamp(scrollY / Math.max(1, max)).toFixed(4));
+  const r = tall.getBoundingClientRect(); if (r.top < vh && r.bottom > 0) morph.style.setProperty('--q', ease(clamp((-r.top - vh * 0.12) / Math.max(1, (r.height - vh) * 0.7))).toFixed(4));
+  const g = namesEl.getBoundingClientRect(); if (g.top < vh && g.bottom > 0) { const p = clamp((vh * 0.82 - g.top) / (g.height + vh * 0.34)); nm.forEach((x, i) => x.classList.toggle('on', i / nm.length < p)); }
+  let cur = null; for (const [a, s] of secs) { const b = s.getBoundingClientRect(); if (b.top < vh * 0.45 && b.bottom > vh * 0.3) cur = a; }
+  if (cur !== onA) { onA = cur; secs.forEach(([a]) => a.classList.toggle('on', a === cur)); inkTo($('#links'), cur); }
 }
 let tick = false; addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(() => { tick = false; onScroll(); }); } }, { passive: true });
-addEventListener('resize', onScroll);
+addEventListener('resize', () => { onScroll(); inkTo($('#vis'), $('#vis [aria-checked=true]')); });
 
-const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.15 });
-$$('.reveal').forEach((el) => io.observe(el));
-
-// games: big outlined names, our logo between them
-(function ticker() {
-  const logo = '<svg viewBox="0 0 256 256"><use href="#qlogo" fill="#ffc93c"/></svg>';
-  const row = (list) => { const h = list.map((g) => `<span>${esc(g)}</span>${logo}`).join(''); return h + h; };
-  $('#tk1').innerHTML = row(GAMES.slice(0, 10)); $('#tk2').innerHTML = row(GAMES.slice(10));
-})();
-
-// share: who-can-see moves along, the reactions go up
-(function share() {
-  $('#lnk').textContent = (location.host || 'qumrh') + '/p/7ULEEK7wG8';
-  const vis = $$('#vis span'), r1 = $('#r1'); let i = 0, n = 7;
-  setInterval(() => { vis.forEach((v) => v.classList.remove('on')); i = (i + 1) % vis.length; vis[i].classList.add('on'); n += 1 + Math.floor(Math.random() * 3); r1.textContent = n; }, 2400);
-})();
-
-// phone captions: the spoken word lights up
-(function captions() {
-  const ws = $$('.cap-line .w'); let i = 0;
-  setInterval(() => { ws.forEach((w) => w.classList.remove('on')); ws[i % ws.length].classList.add('on'); i++; }, 520);
-})();
+// the words of the tall clip light up as they are said
+(function words() { const ws = $$('.cap span'); let i = 0, h = 0; seen(tall, (x) => { clearInterval(h); if (x && !calm) h = setInterval(() => { ws.forEach((w, k) => w.classList.toggle('on', k === i % 5)); i++; }, 480); }, { threshold: 0 }); })();
+seen($('.tape.full'), (x) => { if (x) $('.tape.full').classList.add('in'); }, { threshold: 0.6 });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); inkTo($('#links'), onA); });
 
 render(); onScroll(); download();

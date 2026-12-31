@@ -516,9 +516,9 @@ async function uniqueHandle(env, hint) {
 function donePage(ok, msg, state) {
   const app = /^qapp/.test(state || ''); // started from the phone app: the page closes itself and the app comes back
   return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title>
-<style>html,body{margin:0;height:100%;background:#232428;color:#eceef2;font:15px/1.6 'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center}
-.c{text-align:center;max-width:420px;padding:24px}.i{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:${ok ? 'rgba(58,214,120,.14)' : 'rgba(255,201,60,.14)'};color:${ok ? '#3ad678' : '#ffc93c'};font-size:30px}
-h1{font-size:20px;margin:0 0 6px}p{margin:0;color:#8d94a3}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p>${app ? '<p style="margin-top:22px"><a href="qumrh-auth://done" style="display:inline-block;background:#ffc93c;color:#141005;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:12px">Back to Qumrh · العودة إلى Qumrh</a></p>' : ''}</div>
+<style>@font-face{font-family:Q;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}html,body{margin:0;height:100%;background:#000;color:#f5f5f7;font:16px/1.7 Q,'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center}
+.c{text-align:center;max-width:440px;padding:24px}.i{width:84px;height:84px;margin:0 auto 22px;border-radius:50% 50% 12px 50%;display:grid;place-items:center;background:${ok ? '#ffc93c' : '#28282f'};color:${ok ? '#17120a' : '#ffc93c'};font-size:38px;font-weight:800}
+h1{font-size:24px;line-height:1.5;margin:0 0 8px}p{margin:0;color:#bdbec5}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p>${app ? '<p style="margin-top:22px"><a href="qumrh-auth://done" style="display:inline-block;background:#ffc93c;color:#141005;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:12px">Back to Qumrh · العودة إلى Qumrh</a></p>' : ''}</div>
 ${app ? `<script>${ok ? "location.replace('qumrh-auth://done')" : ''}</script>` : ok ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
@@ -2235,11 +2235,11 @@ async function invitePage(env, url, code) {
     en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get a free week of Qumrh Pro, points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
 <meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png">
-<style>@font-face{font-family:Q;src:url(/fonts/alexandria.woff) format('woff');font-display:swap}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(80% 60% at 50% 0%,rgba(255,201,60,.16),transparent 60%),#0b0b0d;color:#f4f4f5;font-family:Q,system-ui,sans-serif;padding:24px}
-.c{width:min(460px,100%);text-align:center;padding:34px 26px;border-radius:24px;background:#141417;border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.av{width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px #ffc93c,0 0 40px rgba(255,201,60,.35)}h1{font-size:24px;margin:18px 0 8px}p{color:#a1a1aa;line-height:1.7;margin:0 0 22px}
-.k{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 18px}.k b{font:800 30px ui-monospace,monospace;letter-spacing:.18em;color:#ffc93c;direction:ltr}.k button{border:1px solid rgba(255,255,255,.15);background:none;color:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit}
-.d{display:inline-flex;align-items:center;gap:8px;padding:14px 26px;border-radius:14px;background:linear-gradient(180deg,#ffd34d,#f2b61a);color:#17120a;font-weight:800;text-decoration:none}.h{font-size:12.5px;color:#71717a;margin-top:18px}.lg{position:fixed;top:14px;inset-inline-end:14px;background:none;border:1px solid rgba(255,255,255,.15);color:#ccc;border-radius:99px;padding:5px 12px;cursor:pointer}</style></head>
+<style>@font-face{font-family:Q;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f5f5f7;font:16px/1.75 Q,system-ui,sans-serif;padding:76px 14px 30px}
+.c{width:min(520px,100%);text-align:center;padding:44px 30px 36px;border-radius:40px 40px 12px 40px;background:#131317}
+.av{width:104px;height:104px;border-radius:50% 50% 14px 50%;object-fit:cover}h1{font-weight:800;font-size:clamp(26px,5vw,34px);line-height:1.4;margin:22px 0 10px;text-wrap:balance}p{color:#bdbec5;margin:0 0 26px}
+.k{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 14px;padding:9px;border-radius:22px 22px 7px 22px;background:#1b1b20;direction:ltr}.k b{flex:1;font-weight:800;font-size:30px;letter-spacing:.14em;color:#ffc93c}.k button{height:48px;border:0;background:#28282f;color:#fff;border-radius:15px 15px 5px 15px;padding:0 18px;cursor:pointer;font:600 15px Q,sans-serif}
+.d{display:flex;align-items:center;justify-content:center;height:58px;border-radius:20px 20px 7px 20px;background:#ffc93c;color:#17120a;font-weight:700;font-size:17px;text-decoration:none}.d:hover{background:#ffd765}.h{font-size:14px;color:#8f919a;margin-top:20px}.c small{font-size:14px;color:#8f919a!important}.lg{position:fixed;top:16px;inset-inline-end:16px;height:44px;background:none;border:0;color:#bdbec5;border-radius:14px;padding:0 14px;cursor:pointer;font:600 15px Q,sans-serif}</style></head>
 <body><button class="lg" id="lg">English</button><div class="c"><img class="av" src="${esc(av)}" alt=""><h1 id="t0"></h1><p id="t1"></p><small id="t3" style="color:#71717a"></small><div class="k"><b>${esc(code)}</b><button id="cp"></button></div><a class="d" id="t2" href="/#get"></a><div class="h" id="t6"></div></div>
 <script>const T=${JSON.stringify(t)};let L=navigator.language&&!/^ar/i.test(navigator.language)?'en':'ar';try{const q=localStorage.getItem('lang');if(q==='ar'||q==='en')L=q}catch(e){}
 function paint(){document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';['t0','t1','t2','t3','t6'].forEach(function(k){document.getElementById(k).textContent=T[L][Number(k.slice(1))]});document.getElementById('cp').textContent=T[L][4];document.getElementById('lg').textContent=L==='ar'?'English':'العربية'}
@@ -2252,7 +2252,8 @@ try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
 export async function socialPage(req, env, url) {
   const p = url.pathname; let m;
-  if ((m = /^\/t\/([A-Za-z0-9]{4,16})$/.exec(p)) && req.method === 'GET') return mailPage(env, m[1], url.searchParams.get('k') || '');
+  // a mail conversation always carries its key; without one it is a hashtag's page (/t/clutch)
+  if ((m = /^\/t\/([A-Za-z0-9]{4,16})$/.exec(p)) && url.searchParams.get('k') && req.method === 'GET') return mailPage(env, m[1], url.searchParams.get('k') || '');
   // a link's own little player (X / Twitter cards, sites that embed through oEmbed): just the clip, playing
   if ((m = /^\/e\/([A-Za-z0-9_-]{1,40})$/.exec(p))) {
     await schema(env);
@@ -2273,7 +2274,7 @@ export async function socialPage(req, env, url) {
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
-      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-8.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
+      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-9.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
   if ((m = /^\/i\/([A-Za-z0-9]{4,12})$/.exec(p)) && req.method === 'GET') return invitePage(env, url, m[1].toUpperCase());
@@ -2283,7 +2284,7 @@ export async function socialPage(req, env, url) {
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-8.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false, gone = false;
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-9.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false, gone = false;
   const site = String(env.SITE_URL || url.origin).replace(/\/+$/, ''); // the one address of this page, whatever was added to the link
   let own = m[1] === 'x' ? '/explore' : `/${m[1]}/${encodeURIComponent(m[2])}`;
   if (m[1] === 'x') { title = 'Explore game clips — Qumrh'; desc = 'Every game clip on Qumrh: scroll them like reels, or pick a game and browse its clips.'; }
@@ -2554,22 +2555,22 @@ function mailPage(env, id, k) {
   return new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Qumrh Support</title><link rel="icon" href="/icon.png"><style>
 @font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#1e1f23;color:#f2f3f5;font:15px/1.6 'Segoe UI',system-ui,Tahoma,sans-serif}
-.w{max-width:760px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;align-items:center;gap:10px;margin-bottom:22px}.top img{width:34px;height:34px;border-radius:9px}.top b{font:700 18px 'Rw',sans-serif}.top span{margin-inline-start:auto;font-size:12px;color:#9a9ca3}
-.card{background:#2b2d31;border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:20px}h1{font:700 21px/1.4 'Rw',sans-serif;margin:0 0 4px}.sub{color:#9a9ca3;font-size:13px;margin:0 0 18px}
-.st{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 10px;border-radius:99px;background:rgba(255,201,60,.14);color:#ffc93c;margin-inline-start:6px}.st.closed{background:rgba(255,255,255,.08);color:#9a9ca3}
-.th{display:flex;flex-direction:column;gap:12px}.m{max-width:88%;padding:12px 14px;border-radius:14px;background:#383a40;white-space:pre-wrap;word-wrap:break-word}.m.me{align-self:flex-start;background:#313338;border:1px solid rgba(255,255,255,.08)}
-.m.s{align-self:flex-end;background:rgba(255,201,60,.10);border:1px solid rgba(255,201,60,.25)}.m h4{margin:0 0 4px;font-size:12px;color:#9a9ca3;font-weight:600}.m.s h4{color:#ffc93c}.m img{max-width:100%;border-radius:10px;display:block}
-form{margin-top:18px;display:flex;flex-direction:column;gap:10px}textarea{width:100%;min-height:110px;resize:vertical;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#1e1f23;color:inherit;font:inherit;padding:12px}
-textarea:focus{outline:0;border-color:rgba(255,201,60,.6)}button{align-self:flex-start;border:0;border-radius:11px;background:#ffc93c;color:#2b2d31;font:700 14px 'Rw',sans-serif;padding:11px 22px;cursor:pointer}button:disabled{opacity:.5}
-.err{color:#ff7b7b;font-size:13px}.gone{text-align:center;padding:50px 10px;color:#9a9ca3}a{color:#ffc93c}
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;background:#000;color:#f5f5f7;font:16px/1.75 'Rw','Segoe UI',system-ui,Tahoma,sans-serif}
+.w{max-width:820px;margin:0 auto;padding:0 12px 60px}.top{display:flex;align-items:center;gap:11px;height:76px;padding:0 8px}.top img{width:34px;height:34px;border-radius:50% 50% 5px 50%}.top b{font-weight:800;font-size:20px}.top span{margin-inline-start:auto;font-size:15px;color:#bdbec5}
+.card{background:#0b0b0d;border-radius:34px 34px 11px 34px;padding:clamp(22px,4vw,40px)}h1{font-weight:800;font-size:clamp(24px,3.6vw,34px);line-height:1.45;margin:0 0 6px}.sub{color:#8f919a;font-size:14.5px;margin:0 0 24px}
+.st{display:inline-block;font-size:14px;font-weight:600;line-height:1.5;padding:3px 12px;border-radius:11px 11px 4px 11px;background:rgba(255,201,60,.15);color:#ffc93c;margin-inline-start:10px;vertical-align:middle}.st.closed{background:#1b1b20;color:#bdbec5}
+.th{display:flex;flex-direction:column;gap:12px}.m{max-width:88%;padding:14px 18px;border-radius:22px;background:#1b1b20;white-space:pre-wrap;word-wrap:break-word}.m.me{align-self:flex-start}
+.m.s{align-self:flex-end;background:#33290f}.m h4{margin:0 0 4px;font-size:13.5px;color:#8f919a;font-weight:600}.m.s h4{color:#ffc93c}.m img{max-width:100%;border-radius:16px;display:block}
+form{margin-top:24px;display:flex;flex-direction:column;gap:12px}textarea{width:100%;min-height:120px;resize:vertical;border-radius:20px;border:0;background:#1b1b20;color:inherit;font:inherit;padding:16px 18px}
+textarea:focus{outline:2px solid #ffc93c}button{align-self:flex-start;height:54px;border:0;border-radius:19px 19px 6px 19px;background:#ffc93c;color:#17120a;font:700 16px 'Rw',sans-serif;padding:0 30px;cursor:pointer}button:disabled{opacity:.5}
+.err{color:#ff8086;font-size:14.5px}.gone{text-align:center;padding:60px 10px;color:#bdbec5}a{color:#ffc93c}
 </style></head><body><div class="w"><div class="top"><img src="/icon.png" alt=""><b>Qumrh</b><span id="lbl"></span></div><div class="card" id="c"><p class="sub">…</p></div></div>
 <script>(function(){var en=!/^ar/i.test(navigator.language||'');var T=en?{lbl:'Support',sent:'You',team:'Qumrh Support',ph:'Write your reply…',send:'Send',open:'Open',answered:'Answered',closed:'Closed',gone:'This conversation was not found. Check the link in your e-mail.',err:'Could not send. Try again in a moment.',closed_p:'This ticket is closed. Writing here opens it again.'}:{lbl:'الدعم',sent:'أنت',team:'فريق دعم Qumrh',ph:'اكتب ردك…',send:'إرسال',open:'مفتوحة',answered:'تم الرد',closed:'مغلقة',gone:'لم نجد هذه المحادثة. تأكد من الرابط في بريدك.',err:'تعذر الإرسال. حاول بعد قليل.',closed_p:'هذه التذكرة مغلقة. الكتابة هنا تعيد فتحها.'};
 if(en){document.documentElement.lang='en';document.documentElement.dir='ltr';}document.getElementById('lbl').textContent=T.lbl;
 var id=${JSON.stringify(id)},k=${JSON.stringify(k)},api='/api/t/'+id+'?k='+encodeURIComponent(k),c=document.getElementById('c');
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(x){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]})}
 function when(t){try{return new Date(t).toLocaleString(en?'en':'ar',{dateStyle:'medium',timeStyle:'short'})}catch(e){return''}}
-function draw(r){var t=r.ticket;c.innerHTML='<h1 dir="auto">'+esc(t.subject)+'<span class="st '+t.status+'">'+T[t.status]+'</span></h1><p class="sub">#'+esc(t.id)+' · '+when(t.created)+'</p><div class="th">'+r.messages.map(function(m){return'<div class="m '+(m.staff?'s':'me')+'"><h4>'+(m.staff?T.team:T.sent)+' · '+when(m.created)+'</h4>'+(m.img?'<img src="'+esc(m.img)+'" alt="">':'')+'<div dir="auto">'+esc(m.body)+'</div></div>'}).join('')+'</div>'+(t.status==='closed'?'<p class="sub" style="margin-top:16px">'+T.closed_p+'</p>':'')+'<form id="f"><textarea id="b" dir="auto" maxlength="4000" placeholder="'+T.ph+'"></textarea><span class="err" id="e"></span><button id="s">'+T.send+'</button></form>';
+function draw(r){var t=r.ticket;c.innerHTML='<h1 dir="auto">'+esc(t.subject)+'<span class="st '+t.status+'">'+T[t.status]+'</span></h1><p class="sub"><bdi>#'+esc(t.id)+'</bdi> · <bdi>'+when(t.created)+'</bdi></p><div class="th">'+r.messages.map(function(m){return'<div class="m '+(m.staff?'s':'me')+'"><h4>'+(m.staff?T.team:T.sent)+' · <bdi>'+when(m.created)+'</bdi></h4>'+(m.img?'<img src="'+esc(m.img)+'" alt="">':'')+'<div dir="auto">'+esc(m.body)+'</div></div>'}).join('')+'</div>'+(t.status==='closed'?'<p class="sub" style="margin-top:16px">'+T.closed_p+'</p>':'')+'<form id="f"><textarea id="b" dir="auto" maxlength="4000" placeholder="'+T.ph+'"></textarea><span class="err" id="e"></span><button id="s">'+T.send+'</button></form>';
 document.getElementById('f').onsubmit=function(ev){ev.preventDefault();var b=document.getElementById('b').value.trim();if(!b)return;var s=document.getElementById('s');s.disabled=true;
 fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:b})}).then(function(x){if(!x.ok)throw 0;return load()}).catch(function(){s.disabled=false;document.getElementById('e').textContent=T.err})}}
 function load(){return fetch(api).then(function(x){if(!x.ok)throw 0;return x.json()}).then(draw).catch(function(){c.innerHTML='<div class="gone">'+T.gone+'</div>'})}
