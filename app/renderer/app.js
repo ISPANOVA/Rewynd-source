@@ -379,7 +379,6 @@ function renderChips() {
     if (st.recording) { l.textContent = t('st_rec'); c.textContent = clock((Date.now() - st.recording.since) / 1000); }
     else if (st.running) { l.textContent = HL('الإعادة الفورية تعمل', 'Instant replay on'); c.textContent = ''; }
     else { l.textContent = (s.captureMode || 'game') === 'game' ? t('st_wait_game') : t('st_off'); c.textContent = ''; }
-    const hc = $('#h-clock'); if (hc) hc.textContent = c.textContent;
   };
   clearInterval(chipTimer); tick(); if (st.recording) chipTimer = setInterval(tick, 1000);
   $('[data-chip]', el).onclick = async () => { S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); };
@@ -456,31 +455,51 @@ function renderHome(full) {
   const mode = s.captureMode || 'screen';
   const home = $('#view-home');
   let fresh = false;
-  // 1.4.4: the community fills the page; the recorder is a compact card at the side (like a launcher's home)
-  if (!$('#h-rec', home)) { home.innerHTML = '<div class="hm4"><div class="hm4-main"><div id="view-community" class="hf-root"></div></div><aside class="hm4-side"><div id="h-rec"></div></aside></div>'; fresh = true; }
+  // 1.5.2: the recorder is the head of the page: what is held in memory now, drawn as the tape behind you, with a pin at every length you can save
+  if (!$('#h-rec', home)) { home.innerHTML = '<div class="hm5"><div id="h-rec"></div><div id="view-community" class="hf-root"></div></div>'; fresh = true; }
   const HL = (ar, en) => (s.language === 'en' ? en : ar);
   const waitGame = !st.running && (S.settings.captureMode || 'game') === 'game';
   const hxK = st.recording ? 'rec' : st.running ? 'run' : waitGame ? 'wait' : 'off';
-  const longest = Math.max(Number(s.bufferSeconds) || 0, ...s.hotkeys.map((h) => Number(h.seconds) || 0));
+  const longest = Math.max(60, Number(s.bufferSeconds) || 0, ...s.hotkeys.map((h) => Number(h.seconds) || 0));
   const stateTxt = st.recording ? t('st_rec') : st.running ? HL('الإعادة الفورية تعمل', 'Instant replay on') : waitGame ? t('st_wait_game') : t('replay_off');
-  const subTxt = st.recording ? HL('يُحفظ كل شيء حتى تضغط إيقاف', 'Everything is kept until you stop') : st.running ? HL(`آخر ${durTxt(longest)} محفوظة دائمًا`, `The last ${durTxt(longest)} are always kept`) : waitGame ? HL('يبدأ وحده عندما تفتح لعبة', 'Starts by itself when a game opens') : HL('لن يُحفظ شيء حتى تشغّله', 'Nothing is kept until you start it');
+  const subTxt = st.recording ? HL('يُحفظ كل شيء حتى تضغط إيقاف', 'Everything is kept until you stop') : st.running ? HL('محفوظ الآن من لعبك. اختر المدة من الشريط أو اضغط زرها.', 'of your play is held right now. Pick a length on the tape, or press its keys.') : waitGame ? HL('يبدأ وحده عندما تفتح لعبة', 'Starts by itself when a game opens') : HL('لن يُحفظ شيء حتى تشغّله', 'Nothing is kept until you start it');
+  const at = (sec) => (100 * Math.pow(Math.min(1, sec / longest), .6)).toFixed(2); // the near minutes get more room than the far ones
+  const last = (S.clips || []).find((c) => c.thumbUrl);
+  if (st.running) S._held = { n: Number(st.held) || 0, at: Date.now() };
   $('#h-rec', home).innerHTML = `
-    <section class="hr4 hr4-${hxK}">
-      <div class="hr4-prev" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
-        <div class="pic" id="h-pic">${mode === 'game' || mode === 'device' ? `<div class="g">${icon(mode === 'device' ? 'i-card' : 'i-pad')}</div>` : '<div class="ph"></div>'}</div>
-        ${st.running ? `<span class="hr4-live ${st.recording ? 'rec' : ''}"><i></i>${st.recording ? 'REC' : 'LIVE'}</span>` : ''}
-        <span class="hr4-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b><em>${esc(t('hm_change'))}</em></span>
+    <section class="now now-${hxK}">
+      ${last ? `<div class="now-bg" style="background-image:url('${esc(last.thumbUrl)}')"></div>` : ''}
+      <div class="now-t">
+        <span class="now-k"><i class="dot"></i>${esc(st.running || st.recording ? stateTxt : HL('التسجيل', 'Recorder'))}</span>
+        <h1 class="${st.running || st.recording ? 'num' : ''}" id="h-clock">${st.running || st.recording ? '' : esc(stateTxt)}</h1>
+        <p>${esc(subTxt)}</p>
+        <div class="now-acts">
+          <button class="btn ${st.running ? '' : 'brass'}" id="btn-buffer">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
+          <button class="btn ${st.recording ? 'red' : ''}" id="btn-rec">${icon(st.recording ? 'i-recstop' : 'i-rec')}<span>${st.recording ? t('stop_record') : t('record')}</span></button>
+          ${st.recording ? `<button class="btn ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
+          <button class="btn ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
+          ${st.screen != null && st.screens > 1 ? `<div class="seg now-scr" title="${esc(t('hx_screen'))}">${Array.from({ length: st.screens }, (_, i) => `<button class="${st.screen === i ? 'on' : ''}" data-scr="${i}">${i + 1}</button>`).join('')}</div>` : ''}
+        </div>
       </div>
-      <div class="hr4-state"><span class="dot"></span><span><b>${esc(stateTxt)}</b>${st.recording ? ' <b class="num" id="h-clock"></b>' : ''}<small>${esc(subTxt)}</small></span></div>
-      ${st.screen != null && st.screens > 1 ? `<div class="hr4-scr"><span>${esc(t('hx_screen'))}</span><div class="seg">${Array.from({ length: st.screens }, (_, i) => `<button class="${st.screen === i ? 'on' : ''}" data-scr="${i}">${i + 1}</button>`).join('')}</div></div>` : ''}
-      <div class="hr4-saves">${s.hotkeys.map((h) => `<button class="hr4-row" data-save="${h.seconds}" ${st.running ? '' : 'disabled'}><span>${icon('i-refresh')}${esc(HL('احفظ آخر ', 'Save last ') + durTxt(h.seconds))}${h.monitor !== undefined && h.monitor !== 'all' ? ` · ${t('screen_n')} ${Number(h.monitor) + 1}` : ''}</span>${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</button>`).join('')}</div>
-      <div class="hr4-acts">
-        <button class="btn sm ${st.running ? '' : 'brass'} grow" id="btn-buffer">${icon(st.running ? 'i-pause' : 'i-play')}<span>${st.running ? t('stop_replay') : t('start_replay')}</span></button>
-        <button class="btn sm ic ${st.recording ? 'red' : ''}" id="btn-rec" title="${esc(st.recording ? t('stop_record') : t('record'))}">${icon(st.recording ? 'i-recstop' : 'i-rec')}</button>
-        ${st.recording ? `<button class="btn sm ic" id="btn-recpause" title="${esc(st.recording.paused ? t('resume') : t('pause'))}">${icon(st.recording.paused ? 'i-play' : 'i-pause')}</button>` : ''}
-        <button class="btn sm ic" id="btn-shot" title="${esc(t('screenshot'))}">${icon('i-cam')}</button>
+      <div class="now-pic" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
+        <div class="pic" id="h-pic">${mode === 'game' || mode === 'device' ? `<div class="g">${icon(mode === 'device' ? 'i-card' : 'i-pad')}</div>` : '<div class="ph"></div>'}</div>
+        ${st.running ? `<span class="now-live ${st.recording ? 'rec' : ''}"><i></i>${st.recording ? 'REC' : 'LIVE'}</span>` : ''}
+        <span class="now-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b><em>${esc(t('hm_change'))}</em></span>
+      </div>
+      <div class="tape" id="tape">
+        <div class="tape-b"><i class="tape-f"></i><i class="tape-s"></i><b class="tape-n">${HL('الآن', 'Now')}</b></div>
+        ${s.hotkeys.map((h) => `<button class="tape-p" style="--at:${at(h.seconds)}%" data-save="${h.seconds}" ${st.running ? '' : 'disabled'} title="${esc(HL('احفظ آخر ', 'Save the last ') + durTxt(h.seconds))}"><i></i><span><b>${esc(durTxt(h.seconds))}${h.monitor !== undefined && h.monitor !== 'all' ? ` · ${t('screen_n')} ${Number(h.monitor) + 1}` : ''}</b>${h.accel ? `<kbd>${esc(h.accel)}</kbd>` : ''}</span></button>`).join('')}
       </div>
     </section>`;
+  // pins that would sit on each other step down one line
+  { const tp = $('#tape', home), P = $$('.tape-p', tp); let end = [-1e9, -1e9]; const rtl = document.dir === 'rtl', box = tp.getBoundingClientRect();
+    P.map((p) => ({ p, r: $('span', p).getBoundingClientRect() })).map((o) => ({ ...o, a: rtl ? box.right - o.r.right : o.r.left - box.left })).sort((x, y) => x.a - y.a).forEach((o) => { const l = o.a < end[0] + 8 ? 1 : 0; o.p.classList.toggle('low', !!l); end[l] = o.a + o.r.width; }); tp.classList.toggle('two', P.some((p) => p.classList.contains('low'))); }
+  $$('.tape-p', home).forEach((p) => { p.onmouseenter = p.onfocus = () => { $('#tape').style.setProperty('--sel', p.style.getPropertyValue('--at')); $('#tape').classList.add('sel'); }; p.onmouseleave = p.onblur = () => $('#tape') && $('#tape').classList.remove('sel'); });
+  const heldNow = () => { const c = $('#h-clock'), tp = $('#tape'); if (!c || !tp) return clearInterval(S._heldT); const n2 = S.status || {}; if (!n2.running && !n2.recording) return clearInterval(S._heldT);
+    if (document.hidden || document.documentElement.classList.contains('idle')) return; // you are playing: nothing here is redrawn
+    const h = Math.min(longest, S._held ? S._held.n + (Date.now() - S._held.at) / 1000 : 0); tp.style.setProperty('--held', at(h) / 100);
+    FX.num(c, clock(n2.recording ? (Date.now() - n2.recording.since) / 1000 : h)); };
+  clearInterval(S._heldT); if (st.running || st.recording) { heldNow(); S._heldT = setInterval(heldNow, 1000); } else $('#tape', home).style.setProperty('--held', 0);
   $$('[data-save]', home).forEach((b, i) => (b.onclick = () => { b.classList.remove('fired'); void b.offsetWidth; b.classList.add('fired'); call('rec:save', Number(b.dataset.save), s.hotkeys[i] && s.hotkeys[i].monitor); }));
   $('#btn-buffer').onclick = async () => { const b = $('#btn-buffer'); b.disabled = true; S.status = await call('rec:toggleBuffer').catch(() => S.status); renderStatus(); if (S.view === 'home') renderHome(); };
   $('#btn-rec').onclick = () => call('rec:toggleRecord');
@@ -533,16 +552,34 @@ function clipCard(c) {
       ${isImg ? `<span class="dur img">${icon('i-cam')}</span>` : d ? `<span class="dur">${d}</span>` : ''}${c.share && c.share.url ? `<span class="shared">${t('shared')}</span>` : ''}</div>
     ${c.favorite ? `<span class="fav" title="${t('favorites')}">${icon('i-star')}</span>` : ''}${orgCardHtml(c)}
     <div class="acts">
-      ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button><button class="btn" data-act="vert" title="${t('x_v_h')}">${icon('i-vert')}</button>`}<button class="btn" data-act="dc" title="${t('x_dc_send')}">${icon('i-discord')}</button><button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
-      <button class="btn" data-act="fav" title="${t('fav')}">${icon('i-star')}</button>
-      <button class="btn" data-act="org" title="${t('org_btn')}">${icon('i-tag')}</button>
-      <button class="btn" data-act="reveal" title="${t('reveal')}">${icon('i-folder')}</button>
-      <button class="btn" data-act="ren" title="${t('rename')}">${icon('i-edit')}</button>
-      <button class="btn" data-act="del" title="${t('del')}">${icon('i-trash')}</button>
+      ${isImg ? '' : `<button class="btn" data-act="post" title="${t('cm_post')}">${icon('i-up')}</button>`}<button class="btn" data-act="share" title="${t('share')}">${icon('i-share')}</button>
+      <button class="btn ${c.favorite ? 'on' : ''}" data-act="fav" title="${t('fav')}">${icon('i-star')}</button>
+      <button class="btn" data-act="more" title="${LL('المزيد', 'More')}" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
     </div>
     <div class="title" dir="auto" title="${esc(c.name)}">${esc(nm.title)}</div>
     <div class="sub"><span class="cs-g">${esc(nm.sub)}</span><span>·</span><span class="num">${fmtSize(c.size)}</span><span class="lst-only">·</span><span class="lst-only num">${d || ''}</span><span class="lst-only">·</span><span class="lst-only">${dayLabel(c.created)}</span></div>
   </div>`;
+}
+
+/** 1.5.2: everything else a clip can do, by name (the card keeps the three you use most) */
+function clipMenu(c, el, btn) {
+  const vid = c.type === 'video', it = [...(vid ? [['i-pen', t('nav_editor'), () => Editor.open(c)], ['i-vert', t('x_v_h'), () => vertExport(c)]] : []), ['i-discord', LL('إرسال إلى Discord', 'Send to Discord'), () => dcSend(c)], ['i-tag', t('org_btn'), () => orgOpen([c])], ['i-edit', t('rename'), () => renameClip(c)], ['i-folder', t('reveal'), () => call('lib:reveal', c.file)], ['i-trash', t('del'), () => askDelete(c, el), 'red']];
+  popMenu(btn, it);
+}
+/** one menu for the whole app: [icon, name, what it does, class] */
+function popMenu(btn, it) {
+  const was = $('#q-menu'); if (was) { const same = was._for === btn; was._bye(); if (same) return; }
+  const m = document.createElement('div'); m.id = 'q-menu'; m.className = 'pf-um q-menu'; m.setAttribute('role', 'menu'); m._for = btn;
+  m.innerHTML = it.map(([ic, n, , cl], i) => `<button role="menuitem" class="${cl || ''}" data-m="${i}">${ic.startsWith('<') ? ic : icon(ic)}<span>${n}</span></button>`).join('');
+  document.body.appendChild(m); btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, up = r.bottom + h + 14 > innerHeight && r.top > h + 14;
+  m.style.top = (up ? r.top - h - 6 : r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, document.dir === 'rtl' ? r.left : r.right - w)) + 'px'; m.style.transformOrigin = `${r.left + r.width / 2 - m.offsetLeft}px ${up ? '100%' : '0'}`;
+  FX.run(m, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: FX.T.base, easing: FX.E.spring });
+  const bye = () => { m.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', k, true); $('#main').removeEventListener('scroll', bye); };
+  const out = (e) => { if (!m.contains(e.target) && !btn.contains(e.target)) bye(); };
+  const k = (e) => { const L = $$('button', m), i = L.indexOf(document.activeElement); if (e.key === 'Escape') { e.stopPropagation(); bye(); btn.focus(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length].focus(); } };
+  m._bye = bye; document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', k, true); $('#main').addEventListener('scroll', bye, { passive: true });
+  $$('[data-m]', m).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); bye(); it[Number(b.dataset.m)][2](); })); $('button', m).focus({ preventScroll: true });
 }
 
 function bindClipCards(root) {
@@ -576,19 +613,18 @@ function bindClipCards(root) {
       }
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'share') return openShare(c);
+      if (act === 'more') return clipMenu(c, el, e.target.closest('[data-act]'));
       if (act === 'post') return cmPublish(c);
-      if (act === 'vert') return vertExport(c);
-      if (act === 'dc') return dcSend(c);
       if (act === 'fav') { const was = c.favorite; return call('lib:favorite', c.name, !was).then(refreshClips).then(() => flash(was ? t('fav_off') : t('fav_on'), 2600, { action: { label: t('undo'), run: () => call('lib:favorite', c.name, was).then(refreshClips) } })); }
-      if (act === 'org') return orgOpen([c]);
       if (e.target.closest('[data-tagf]')) { S.filter = 'tag:' + e.target.closest('[data-tagf]').dataset.tagf; return renderLibrary(); }
-      if (act === 'reveal') return call('lib:reveal', c.file);
-      if (act === 'ren') return renameClip(c);
-      if (act === 'del') return askDelete(c, el);
       if (c.type === 'image') return viewImage(c);
       viewClip(c);
     };
     el.tabIndex = 0;
+    // 1.5.2: a clip dragged onto a collection goes into it
+    el.addEventListener('pointerdown', (e) => { if (S.selecting || S.delSel || !(S.cols || []).length || !e.target.closest('.thumb') || e.target.closest('.hov-bar, .acts, .pick')) return;
+      FX.carry(e, el, { ghost: () => (c.thumbUrl ? `<img src="${esc(c.thumbUrl)}">` : icon('i-film')), targets: () => $$('#view-library .col-chip'), onDrop: async (x) => { const id = x.dataset.f.slice(4), col = S.cols.find((k) => k.id === id); if (!col) return; if ((c.cols || []).includes(id)) return flash(LL('المقطع موجود فيها', 'It is already there'), 1800, { kind: 'info' }); await call('lib:meta', [c.name], { addCol: id }); await refreshClips(true); flash(LL(`أُضيف إلى «${col.name}»`, `Added to “${col.name}”`), 2200); } }); });
+    el.ondragstart = (e) => e.preventDefault();
   });
 }
 
@@ -727,16 +763,8 @@ function diskHtml() {
 function diskDraw() { const e = $('#lib-low'); if (S.view !== 'library' || !e) return; e.outerHTML = diskHtml(); if ($('#ls-free')) $('#ls-free').onclick = freeSpaceDialog; }
 /** what the Library can do besides showing clips */
 function libMore(btn) {
-  if ($('#lib-menu')) return $('#lib-menu').remove();
-  const it = [['i-film', t('montage'), () => { S.selecting = true; S.picked = []; S.delSel = null; renderLibrary(); }], ['i-cloud', LL('سحابتي', 'My cloud'), () => cloudOpen()], ['i-dl', t('x_im_btn'), () => importFlow(false)], ['i-list', t('ss_list'), () => openSessions()], ['i-spark', t('rc_btn'), () => openRecap()]];
-  const m = document.createElement('div'); m.id = 'lib-menu'; m.className = 'pf-um lib-menu'; m.setAttribute('role', 'menu');
-  m.innerHTML = it.map(([ic, n], i) => `<button role="menuitem" data-lm="${i}">${ic === 'i-cloud' ? '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg>' : icon(ic)}<span>${n}</span></button>`).join('');
-  document.body.appendChild(m); btn.setAttribute('aria-expanded', 'true');
-  const r = btn.getBoundingClientRect(), w = m.offsetWidth; m.style.top = r.bottom + 6 + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, document.dir === 'rtl' ? r.left : r.right - w)) + 'px';
-  const bye = () => { m.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', esc1, true); };
-  const out = (e) => { if (!m.contains(e.target) && !btn.contains(e.target)) bye(); }, esc1 = (e) => { if (e.key === 'Escape') { bye(); btn.focus(); } };
-  document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', esc1, true);
-  $$('[data-lm]', m).forEach((b) => (b.onclick = () => { bye(); it[Number(b.dataset.lm)][2](); })); $('button', m).focus();
+  const cloud = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11 3.5 3.5 0 0 0 7 18z"/></svg>';
+  popMenu(btn, [['i-film', t('montage'), () => { S.selecting = true; S.picked = []; S.delSel = null; renderLibrary(); }], [cloud, LL('سحابتي', 'My cloud'), () => cloudOpen()], ['i-dl', t('x_im_btn'), () => importFlow(false)], ['i-list', t('ss_list'), () => openSessions()], ['i-spark', t('rc_btn'), () => openRecap()], ['i-folder', t('open_folder'), () => call('lib:openFolder')]]);
 }
 function freeSpaceDialog() {
   const old = S.clips.filter((c) => !c.favorite).sort((a, b) => a.created - b.created);
@@ -786,7 +814,16 @@ const BUSY = {
     }, Math.max(0, 700 - (Date.now() - this.since)));
   },
 };
-function renderLibrary() {
+/** the day at the side of its clips: the number big, then the month, and what that day holds */
+const hrs = (x) => (x >= 3600 ? `\u2066${(x / 3600).toFixed(1).replace('.0', '')} h\u2069` : x >= 60 ? durTxt(Math.round(x / 60) * 60) : durTxt(Math.round(x)));
+function dayHead(cs, label) {
+  const d = new Date(cs[0].created), loc = S.settings.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', near = label === t('today') || label === t('yesterday');
+  const n = cs.length, len = cs.reduce((a, c) => a + (c.duration || 0), 0);
+  return `<header class="day-h"><b class="num">${d.getDate()}</b><div><strong>${esc(near ? label : d.toLocaleDateString(loc, { weekday: 'long' }))}</strong><span>${esc(d.toLocaleDateString(loc, { month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }))}</span><em>${esc(S.settings.language === 'ar' ? (n === 1 ? 'لقطة واحدة' : n === 2 ? 'لقطتان' : n <= 10 ? n + ' لقطات' : n + ' لقطة') : n + (n === 1 ? ' clip' : ' clips'))}${len ? ' · ' + durTxt(len < 60 ? Math.max(1, Math.round(len)) : Math.round(len / 60) * 60) : ''}</em></div></header>`;
+}
+/** what stays glides to its new place, what is new comes in */
+function renderLibrary() { const v = $('#view-library'); if (!v.querySelector('.clip') || S._libPlain) { S._libPlain = false; return drawLibrary(); } FX.flip(v, '.clip', (x) => x.dataset.file, drawLibrary); }
+function drawLibrary() {
   const games = [...new Set(S.clips.map((c) => c.game))];
   let list = S.clips;
   if (S.filter === 'fav') list = list.filter((c) => c.favorite);
@@ -804,27 +841,25 @@ function renderLibrary() {
   const groups = {};
   for (const c of list) (groups[flat ? t('sort_' + sort) : dayLabel(c.created)] ||= []).push(c);
   $('#view-library').innerHTML = `
-    <div class="page-head lib-head"><div><h1>${t('lib_title')}</h1><div class="sub">${t('lib_sub')}</div></div>
+    <div class="page-head lib-head"><div><h1>${t('lib_title')}</h1>
+        <div class="lib-sum">${[[S.clips.length, LL('لقطة', 'clips')], ...(S.clips.some((c) => c.duration) ? [[hrs(S.clips.reduce((n, c) => n + (c.duration || 0), 0)), LL('من اللعب', 'of play')]] : []), [fmtSize(S.clips.reduce((n, c) => n + (c.size || 0), 0)), LL('على جهازك', 'on this PC')]].map(([v, k]) => `<span><b class="num">${v}</b>${k}</span>`).join('')}</div></div>
       <div class="ph-acts">
-        <button class="btn sm ${S.delSel ? 'brass' : 'ghost'}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
-        ${S.selecting ? `<button class="btn sm brass" id="lib-sel">${t('cancel')}</button>` : ''}
-        <button class="btn sm ghost" id="lib-more" aria-haspopup="menu" aria-expanded="false">${LL('المزيد', 'More')} ${icon('i-chev')}</button>
-        <button class="btn sm" id="lib-folder">${icon('i-folder')} ${t('open_folder')}</button>
+        <label class="lib-q">${icon('i-search')}<input type="text" id="lib-search" placeholder="${t('search')}" value="${esc(S.search)}"></label>
+        <button class="btn ${S.delSel ? 'brass' : ''}" id="lib-pick">${S.delSel ? t('cancel') : t('sel_many')}</button>
+        ${S.selecting ? `<button class="btn brass" id="lib-sel">${t('cancel')}</button>` : ''}
+        <button class="btn" id="lib-more" aria-haspopup="menu" aria-expanded="false">${LL('المزيد', 'More')} ${icon('i-chev')}</button>
       </div></div>
     ${S.clips.length ? diskHtml() : ''}
-    <div class="toolbar lib-bar">
-      <label class="lib-q">${icon('i-search')}<input type="text" id="lib-search" placeholder="${t('search')}" value="${esc(S.search)}"></label>
-      <span class="grow"></span>
-      <select id="lib-dur" title="${t('f_len')}">${['all', 'short', 'mid', 'long'].map((k) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${t('dur_' + k)}</option>`).join('')}</select>
-      <select id="lib-sort" title="${t('f_sort')}">${['new', 'old', 'big', 'long'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t('sort_' + k)}</option>`).join('')}</select>
-      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div>
-    </div>
-    <div class="chips lib-chips">
+    <div class="lib-tools"><div class="chips lib-chips">
       <span role="button" tabindex="0" class="chip ${S.filter === 'all' ? 'active' : ''}" data-f="all">${t('all_games')}</span>
       <span role="button" tabindex="0" class="chip ${S.filter === 'fav' ? 'active' : ''}" data-f="fav">${icon('i-star')}${t('favorites')}</span>
       <span role="button" tabindex="0" class="chip ${S.filter === 'videos' ? 'active' : ''}" data-f="videos">${t('only_videos')}</span>
       <span role="button" tabindex="0" class="chip ${S.filter === 'shots' ? 'active' : ''}" data-f="shots">${t('only_shots')}</span>
       ${games.length ? '<i class="chip-sep"></i>' : ''}${games.map((g) => `<span role="button" tabindex="0" class="chip gchip ${S.filter === g ? 'active' : ''}" data-f="${esc(g)}">${gameChipArt(g)}${esc(g)}<em class="num">${S.clips.filter((c) => c.game === g).length}</em></span>`).join('')}
+    </div>
+      <div class="lib-view"><select id="lib-dur" title="${t('f_len')}">${['all', 'short', 'mid', 'long'].map((k) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${t('dur_' + k)}</option>`).join('')}</select>
+      <select id="lib-sort" title="${t('f_sort')}">${['new', 'old', 'big', 'long'].map((k) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t('sort_' + k)}</option>`).join('')}</select>
+      <div class="seg" id="lib-vm"><button class="${S.libView !== 'list' ? 'on' : ''}" data-vm="grid" title="${t('vm_grid')}">${icon('i-grid')}</button><button class="${S.libView === 'list' ? 'on' : ''}" data-vm="list" title="${t('vm_list')}">${icon('i-list')}</button></div></div>
     </div>
     ${S.clips.length ? orgChipsHtml() : ''}
     ${S.delSel ? `<div class="selbar"><b>${t('sel_n')}: ${S.delSel.size}</b><span class="grow"></span>
@@ -840,14 +875,14 @@ function renderLibrary() {
       <label class="muted">${t('montage_tr')}</label><select id="mt-tr">${['fade', 'slide', 'zoom', 'black', 'none'].map((x) => `<option value="${x}">${t('tr_' + x)}</option>`).join('')}</select>
       <button class="btn brass" id="mt-go" ${S.picked.length < 2 ? 'disabled' : ''}>${t('montage_make')}</button>
       <div class="progress hidden" id="mt-prog" style="flex-basis:100%"><div></div></div></div>` : ''}
-    ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<div class="day-head">${esc(day)}</div><div class="clips ${S.libView === 'list' ? 'as-list' : ''}">${cs.map(clipCard).join('')}</div>`).join('')
+    ${Object.keys(groups).length ? Object.entries(groups).map(([day, cs]) => `<section class="day ${flat ? 'flat' : ''}">${flat ? `<header class="day-h"><b>${esc(day)}</b></header>` : dayHead(cs, day)}<div class="clips ${S.libView === 'list' ? 'as-list' : ''}">${cs.map(clipCard).join('')}</div></section>`).join('')
       : emptyHtml('library')}`;
   $$('.chip[data-f]', $('#view-library')).forEach((c) => (c.onclick = () => { S.filter = c.dataset.f; renderLibrary(); }));
   orgBind($('#view-library'));
+  { const oc = $('#view-library .org-chips'); if (oc && (S.cols || []).length > 1) FX.sortable(oc, '.col-chip', { axis: 'x', onEnd: async (a, b) => { const l = [...S.cols]; l.splice(b, 0, l.splice(a, 1)[0]); await orgSaveCols(l); renderLibrary(); } }); }
   loadGameArt();
   const si = $('#lib-search');
   si.oninput = () => { S.search = si.value; clearTimeout(si._t); si._t = setTimeout(() => { renderLibrary(); const n = $('#lib-search'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
-  $('#lib-folder').onclick = () => call('lib:openFolder');
   $('#lib-more').onclick = (e) => libMore(e.currentTarget);
   $('#lib-dur').onchange = (e) => { S.libDur = e.target.value; renderLibrary(); };
   $('#lib-sort').onchange = (e) => { S.libSort = e.target.value; renderLibrary(); };
@@ -1277,7 +1312,7 @@ async function renderHotkeys() {
   $('#view-hotkeys').innerHTML = `
     ${setHead('i-key', t('hk_title'), t('hk_sub'))}
     <div class="card hk2-card"><div class="hk2-h"><div><h2>${t('hk_save')}</h2><p>${t('hk_save_d')}</p></div><button class="btn sm" id="hk-add">${icon('i-plus')} ${t('hk_add')}</button></div>
-      <div class="hk2-list">${s.hotkeys.map((h, i) => `<div class="hk2-row ${multi ? 'multi' : ''}"><span class="hk2-n num">${i + 1}</span>
+      <div class="hk2-list">${s.hotkeys.map((h, i) => `<div class="hk2-row ${multi ? 'multi' : ''}"><button class="hk2-n num" title="${LL('اسحب للترتيب', 'Drag to reorder')}"><b>${i + 1}</b><i></i></button>
         ${hkInput(h.accel, `data-i="${i}"`)}
         <span class="hk2-lab">${t('hx_save')}</span><select class="sel" data-sec="${i}">${durOptions(h.seconds)}</select>${multi ? `<select class="sel" data-mon="${i}">${monOptions(h.monitor)}</select>` : ''}
         <button class="btn ic ghost hk2-rm" data-rm="${i}" title="${esc(t('hk_rm'))}">${icon('i-trash')}</button></div>`).join('')}</div>
@@ -1291,6 +1326,7 @@ async function renderHotkeys() {
   $$('[data-sec]').forEach((sel) => (sel.onchange = () => { const h = hks(); h[sel.dataset.sec].seconds = Number(sel.value); saveSettings({ hotkeys: h }); }));
   $$('[data-mon]').forEach((sel) => (sel.onchange = () => { const h = hks(); h[sel.dataset.mon].monitor = monVal(sel.value); saveSettings({ hotkeys: h }); }));
   $$('[data-rm]').forEach((b) => (b.onclick = () => { const h = hks(); h.splice(Number(b.dataset.rm), 1); saveSettings({ hotkeys: h }, true).then(renderHotkeys); }));
+  FX.sortable($('.hk2-list'), '.hk2-row', { handle: '.hk2-n', onEnd: (a, b) => { const h = hks(); h.splice(b, 0, h.splice(a, 1)[0]); S.settings.hotkeys = h; saveSettings({ hotkeys: h }, true); renderHotkeys().then(() => { const x = $$('.hk2-n')[b]; if (x) x.focus({ preventScroll: true }); }); } });
   $('#hk-add').onclick = () => { const h = hks(); h.push({ accel: '', seconds: 120 }); S.settings.hotkeys = h; renderHotkeys(); };
   bindHk($('#hk-rec'), (a) => saveSettings({ recordHotkey: a }));
   bindHk($('#hk-screen'), (a) => saveSettings({ screenHotkey: a }));
@@ -1704,6 +1740,7 @@ function go(view) {
   let r; try { r = ({ home: () => renderHome(true), library: renderLibrary, editor: () => Editor.render(), admin: () => renderAdmin(), help: () => renderHelp(), messages: () => renderMessages(), voice: renderVoice, hotkeys: renderHotkeys, settings: renderSettings, about: renderAbout })[view](); } catch (e) { console.error(e); }
   Promise.resolve(r).then(() => { if (view === 'settings') oneSection(); if (!['settings', 'hotkeys', 'voice', 'about'].includes(view)) stagger(root); else pop(root); }, (e) => console.error(e));
   $('#main').scrollTop = 0;
+  Promise.resolve(r).then(() => FX.title($('.page-head h1, .set-head h1', root))).catch(() => {});
 }
 addEventListener('resize', moveInk);
 

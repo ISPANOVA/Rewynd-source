@@ -5,15 +5,15 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; media-src 'self' file:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <style>
   @font-face { font-family: 'Rw'; src: url('fonts/Alexandria.ttf'); font-weight: 100 900; }
-  :root { --card: #0c0c0f; --up: #17171b; --up2: #212127; --line: rgba(255,255,255,.085); --text: #f4f4f6; --text-2: #b6b7bd; --muted: #85868e; --gold: #ffc93c; --rec: #ff4d5e; --ok: #3fd18b; --ease: cubic-bezier(.16,1,.3,1); }
+  :root { --card: #0c0c0f; --up: #17171b; --up2: #212127; --line: rgba(255,255,255,.085); --text: #f4f4f6; --text-2: #b6b7bd; --muted: #85868e; --gold: #ffc93c; --rec: #ff4d5e; --ok: #3fd18b; --ease: linear(0,.009,.035,.141 4.5%,.281 7.5%,.723 15.2%,.861,.96 21.5%,1.02 25.8%,1.036 28.3%,1.045 31.1%,1.044 35.2%,1.013 47.1%,1.002 54.6%,.998 63%,1); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 500 13px/1.4 'Rw', 'Segoe UI', Tahoma, sans-serif; color: var(--text); user-select: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: start; }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   svg { display: block; width: 20px; height: 20px; flex: none; } .num { font-variant-numeric: tabular-nums; }
   #bg { position: fixed; inset: 0; background: rgba(0,0,0,.58); opacity: 0; transition: opacity .18s; } body.open #bg { opacity: 1; }
-  #card { position: fixed; left: 50%; top: 50%; width: min(1060px, calc(100vw - 40px)); max-height: calc(100vh - 24px); overflow: hidden; padding: 18px 22px 22px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 40px 110px rgba(0,0,0,.65);
-    transform: translate(-50%, calc(-50% + 18px)); opacity: 0; transition: opacity .16s, transform .3s var(--ease); }
+  #card { position: fixed; left: 50%; top: 50%; width: min(1060px, calc(100vw - 40px)); max-height: calc(100vh - 24px); overflow: hidden; padding: 20px 24px 24px; border-radius: 28px 28px 9px 28px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 40px 110px rgba(0,0,0,.65);
+    transform: translate(-50%, calc(-50% + 18px)); opacity: 0; transition: opacity .16s, transform .5s var(--ease); }
   body.open #card { opacity: 1; transform: translate(-50%, -50%); }
 
   /* what is being recorded, and the way into the app */
@@ -40,7 +40,7 @@
   .fr b { display: block; font-size: 14.5px; font-weight: 600; color: var(--muted); transition: color .14s; } .fr.in b { color: var(--text-2); } .fr.at b { color: var(--gold); font-weight: 700; }
   .fr .k { display: flex; justify-content: center; gap: 3px; height: 20px; margin-top: 5px; }
   kbd { direction: ltr; font: 600 10.5px 'Rw', 'Segoe UI', sans-serif; padding: 1px 6px; line-height: 17px; border-radius: 5px; background: var(--up2); color: var(--text-2); }
-  .fr .go { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .12s; } .fr .go i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--gold); color: #17120a; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .fr .go { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .12s; } .fr .go i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50% 50% 14% 50%; background: var(--gold); color: #17120a; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
   .fr.at .go { opacity: 1; }
   #film.busy .pic { background-image: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.05) 50%, transparent 80%); background-size: 300% 100%; animation: wait 1.3s linear infinite; } @keyframes wait { from { background-position: 150% 0; } to { background-position: -150% 0; } }
   /* saved: the tape is wound back from now to the chosen moment */
@@ -48,10 +48,10 @@
   #head { position: absolute; top: 0; bottom: 60px; width: 3px; right: 0; background: var(--gold); box-shadow: 0 0 18px 2px rgba(255,201,60,.7); opacity: 0; } #film.saved #head { opacity: 1; right: var(--to); transition: right .34s cubic-bezier(.5,0,.2,1); }
 
   .idle { display: flex; align-items: center; gap: 16px; padding: 24px; border-radius: 14px; background: var(--up); } .idle p { margin: 0; flex: 1; } .idle b { display: block; font-size: 16px; font-weight: 700; margin-bottom: 3px; } .idle span { color: var(--muted); }
-  .pri { height: 40px; padding: 0 18px; border-radius: 11px; background: var(--gold); color: #17120a; font-weight: 700; white-space: nowrap; } .pri:hover { filter: brightness(1.08); }
+  .pri { height: 42px; padding: 0 20px; border-radius: 14px 14px 4px 14px; background: var(--gold); color: #17120a; font-weight: 700; white-space: nowrap; } .pri:hover { filter: brightness(1.08); }
 
   .acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin: 16px 0 20px; }
-  .act { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px; border-radius: 13px; background: var(--up); transition: background .12s; min-width: 0; } .act:hover { background: var(--up2); } .act:active { transform: scale(.985); }
+  .act { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 18px; border-radius: 18px 18px 5px 18px; background: var(--up); transition: background .12s; min-width: 0; } .act:hover { background: var(--up2); } .act:active { transform: scale(.985); }
   .act > svg { width: 22px; height: 22px; color: var(--text-2); } .act.on > svg { color: var(--gold); }
   .act p { margin: 0; flex: 1; min-width: 0; } .act b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .act p span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .act .k { direction: ltr; display: flex; gap: 3px; }
@@ -59,8 +59,8 @@
   .dot { width: 14px; height: 14px; margin: 0 4px; border-radius: 50%; background: var(--rec); flex: none; }
 
   .clips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .cl { min-width: 0; } .cl .pic { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 11px; overflow: hidden; background: var(--up) center / cover no-repeat; }
-  .cl .pic::after { content: ''; position: absolute; inset: 0; border-radius: 11px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); transition: box-shadow .12s; } .cl:hover .pic::after { box-shadow: inset 0 0 0 2px var(--gold); }
+  .cl { min-width: 0; } .cl .pic { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 15px 15px 5px 15px; overflow: hidden; background: var(--up) center / cover no-repeat; }
+  .cl .pic::after { content: ''; position: absolute; inset: 0; border-radius: 15px 15px 5px 15px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); transition: box-shadow .12s; } .cl:hover .pic::after { box-shadow: inset 0 0 0 2px var(--gold); }
   .cl em { position: absolute; bottom: 7px; right: 7px; font: 600 11px 'Rw', sans-serif; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.78); direction: ltr; }
   .cl b { display: block; margin-top: 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cl span.s { font-size: 11.5px; color: var(--muted); }
   .cl.wait { cursor: default; } .cl.wait .pic { display: grid; place-items: center; } .ring { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--up2); border-top-color: var(--gold); animation: sp .9s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }

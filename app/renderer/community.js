@@ -384,7 +384,7 @@ async function cmGamePage(name) {
   if (CM.view !== 'game' || CM.gamePage !== name || !root.isConnected) return;
   const g = r.game, st = r.stats; CM.gtop = r.top; CM.game = g.name;
   const bg = g.cover && !g.logo ? `background-image:url('${esc(g.cover)}')` : g.thumb ? `background-image:url('${esc(g.thumb)}')` : `background:linear-gradient(135deg, ${esc(g.c1 || '#ffc93c')}, ${esc(g.c2 || g.c1 || '#1b1f2a')})`;
-  const stat = (v, k) => `<div class="gp-n"><b class="num">${nfmt(v)}</b><span>${cmT(k)}</span></div>`;
+  const stat = (v, k) => `<div class="gp-n"><b class="num" data-num>${nfmt(v)}</b><span>${cmT(k)}</span></div>`;
   root.innerHTML = `
     <div class="gp">
       <button class="gp-back" id="cm-back">${icon('i-arrow')}<span>${cmT('back')}</span></button>
@@ -398,6 +398,7 @@ async function cmGamePage(name) {
       ${r.top.length ? `<div class="hf-sec"><div class="hf-h"><h2>${r.allTime ? cmT('g_best_all') : cmT('g_best_week')}</h2></div><div class="hf-grid" id="gp-top">${r.top.map(cmPostHtml).join('')}</div></div>` : ''}
       <div class="hf-sec"><div class="hf-h"><h2>${cmT('g_latest')}</h2></div><div class="hf-grid" id="cm-feed"></div></div>
     </div>`;
+  FX.count(root);
   $('#cm-back').onclick = back;
   $('#gp-post').onclick = () => cmPickClip();
   if ($('#gp-top')) cmBindPosts($('#gp-top'));
@@ -481,7 +482,7 @@ function cmPostHtml(p) {
   return `<article class="hf-t" data-post="${p.id}">
     <div class="hf-th" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : ''}
       <span class="hf-pl">${ICO.play}</span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}${p.game ? `<span class="hf-gm" dir="auto">${esc(p.game)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="hf-vis" title="${esc(t('vis_' + p.vis))}">${VIS_ICO[p.vis] || ''}</span>` : ''}
-      ${CM.me && p.user.id === CM.me.id ? `<button class="cm-x" data-del="${p.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}</div>
+      ${CM.me && p.user.id === CM.me.id ? `<button class="cm-x" data-del="${p.id}" title="${cmT('delete')}">${icon('i-trash')}</button>` : ''}<span class="hf-qa"><button class="cm-a sv ${p.saved ? 'on' : ''}" data-save="${p.id}" title="${cmT(p.saved ? 'saved' : 'save')}">${ICO.save}</button><button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button></span></div>
     <div class="hf-meta"><span data-prof="${esc(p.user.handle)}">${avatarHtml(p.user, 34)}</span>
       <div class="hf-tx"><b dir="auto" data-open="${p.id}" title="${esc(p.title || '')}">${p.title ? cmTitle(p.title) : esc(p.game || '—')}</b>
         <span><i data-prof="${esc(p.user.handle)}">${nameHtml(p.user)}</i> · ${ago(p.created)}</span></div></div>
@@ -489,9 +490,7 @@ function cmPostHtml(p) {
       <button class="cm-a like ${p.liked ? 'on' : ''}" data-like="${p.id}">${ICO.heart}<span class="num">${nfmt(p.likes)}</span></button>
       <button class="cm-a" data-open="${p.id}">${ICO.chat}<span class="num">${nfmt(p.comments)}</span></button>
       <span class="cm-a ro">${ICO.eye}<span class="num">${nfmt(p.views)}</span></span>
-      ${cmRxSum(p)}<span class="grow"></span>
-      <button class="cm-a sv ${p.saved ? 'on' : ''}" data-save="${p.id}" title="${cmT(p.saved ? 'saved' : 'save')}">${ICO.save}</button>
-      <button class="cm-a" data-copy="${p.id}" title="${cmT('copy_link')}">${ICO.link}</button>
+      ${cmRxSum(p)}
     </footer></article>`;
 }
 // the reactions on a tile, small: the top ones and their total
@@ -550,8 +549,8 @@ async function cmCopyLink(id) {
 async function cmLike(b) {
   if (!CM.me) return cmSignInModal();
   const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.classList.remove('pop'); void b.offsetWidth; if (on) b.classList.add('pop');
-  const n = $('.num', b); const cur = Number(b.dataset.n || n.textContent.replace(/\D/g, '')) || 0; n.textContent = nfmt(Math.max(0, cur + (on ? 1 : -1)));
-  try { const r = await call('cm:api', on ? 'POST' : 'DELETE', `/api/s/posts/${b.dataset.like}/like`); n.textContent = nfmt(r.likes); b.dataset.n = r.likes;
+  const n = $('.num', b); const cur = Number(b.dataset.n || n.textContent.replace(/\D/g, '')) || 0; FX.num(n, nfmt(Math.max(0, cur + (on ? 1 : -1))), n.textContent);
+  try { const r = await call('cm:api', on ? 'POST' : 'DELETE', `/api/s/posts/${b.dataset.like}/like`); FX.num(n, nfmt(r.likes), n.textContent); b.dataset.n = r.likes;
     for (const list of [CM.feed, CM.friends, CM.profile && CM.profile.posts]) { const p = list && list.find((x) => x.id === b.dataset.like); if (p) { p.likes = r.likes; p.liked = on; } }
   } catch (e) { b.classList.toggle('on', !on); flash(friendly(e.message)); }
 }
@@ -784,7 +783,7 @@ async function cmProfile(handle) {
   const acc = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
   const since = fmtSince(u.created, S.settings.language === 'en');
   const posts = u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts;
-  const stat = (k, v, list) => `<button class="pf2-st ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : 'tabindex="-1"'}><b class="num">${nfmt(v)}</b><span>${cmT('st_' + k)}</span></button>`;
+  const stat = (k, v, list) => `<button class="pf2-st ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : 'tabindex="-1"'}><b class="num" data-num>${nfmt(v)}</b><span>${cmT('st_' + k)}</span></button>`;
   root.innerHTML = `
     <div class="pf pf2 pf3" style="--pa:${acc}">
       <div class="pf2-ban" style="${cmBanStyle(u)}"><div class="pf2-shade"></div>
@@ -809,6 +808,7 @@ async function cmProfile(handle) {
       <div class="cm-grid pf-grid" ${u.locked ? 'hidden' : ''}>${posts.length ? posts.map((p) => `<button class="cm-tile ${p.id === u.pinned ? 'pinned' : ''}" data-open="${p.id}">${p.thumb ? `<img src="${esc(p.thumb)}" loading="lazy" alt="">` : ''}${p.id === u.pinned ? `<span class="cm-pin">${PIN}${cmT('pinned')}</span>` : ''}${u.isMe ? `<span class="cm-pinb" data-pin="${p.id}" title="${cmT(p.id === u.pinned ? 'unpin' : 'pin')}">${PIN}</span>` : ''}<span class="cm-tile-o"><b dir="auto">${esc(p.title || '')}</b><i>${ICO.heart}${nfmt(p.likes)} ${ICO.eye}${nfmt(p.views)}</i></span>${p.dur ? `<span class="cm-dur num">${fmtTime(p.dur)}</span>` : ''}</button>`).join('')
         : `<div class="cm-empty wide"><div class="cm-empty-ic">${ICO.play}</div><h3>${cmT(u.isMe ? 'no_posts_me' : 'no_posts')}</h3>${u.isMe ? `<button class="btn brass" id="cm-new3">${ICO.plus} ${cmT('post_first')}</button>` : ''}</div>`}</div>
     </div>`;
+  FX.count(root);
   $('#cm-back').onclick = () => { CM.view = 'feed'; renderCommunity(); };
   $$('[data-open]', root).forEach((b) => (b.onclick = (e) => { if (e.target.closest('[data-pin]')) return; cmOpenPost(b.dataset.open); }));
   $$('[data-pin]', root).forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); try { const r2 = await call('cm:api', 'PATCH', '/api/s/me', { pinned: u.pinned === b.dataset.pin ? '' : b.dataset.pin }); CM.me = r2.me; cmProfile(u.handle); } catch (er) { flash(friendly(er.message), 3500, { kind: 'err' }); } }));

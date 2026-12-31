@@ -317,6 +317,7 @@ class Recorder extends EventEmitter {
     return { running: this.running && !this.recOnly, recOnly: !!(this.running && this.recOnly), encoder: this.encoder, tracks: this.tracks.filter((t) => t !== 'voice' || this.voicePid).map((t) => this.trackName(t)), muted: { ...this.muted }, sounds: Object.keys(this.levels || {}), voiceName: this.voiceName || '',
       recording: this.rec ? { since: this.rec.since, paused: !!this.rec.pausedAt } : null, startedAt: this.startedAt, voiceApp: !!this.voicePid,
       saving: (this.saving || 0) + (this.adding || 0), // a small notice in the window says so until the clip is in the library
+      held: this.running && !this.recOnly ? Math.round(this.bufferedSeconds()) : 0, // seconds in memory now (the window counts on from here)
       screen: this.running && this.liveScreen != null ? this.liveScreen : null, screens: this.displays().length, format: this.format, formatWanted: this.fmtWanted(cfg()) };
   }
 
