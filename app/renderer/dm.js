@@ -21,16 +21,9 @@ const dmApi = (method, path, body) => call('cm:api', method, path, body);
 const dmTime = (t) => { const d = new Date(t), now = new Date(); const same = d.toDateString() === now.toDateString(); return same ? d.toLocaleTimeString(DL('ar-EG-u-nu-latn', 'en-GB'), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(DL('ar-EG-u-nu-latn', 'en-GB'), { day: 'numeric', month: 'short' }); };
 const WHY = () => ({ blocked: DL('لا يمكنك مراسلة هذا الحساب.', 'You can’t message this account.'), closed: DL('أغلق هذا اللاعب رسائله.', 'This player has turned messages off.'), followers: DL('هذا اللاعب يستقبل الرسائل ممن يتابعهم فقط.', 'This player only gets messages from people they follow.') });
 
-// ---- the top-bar button + unread count ----
-function dmButton() {
-  let b = $('#tb-dm');
-  const bell = $('#tb-bell'); if (!bell) return;
-  if (!b) { b = document.createElement('button'); b.id = 'tb-dm'; b.className = 'tb-bell tb-dm'; b.type = 'button'; b.innerHTML = DMI.chat + '<i hidden></i>'; bell.parentNode.insertBefore(b, bell); b.onclick = () => go('messages'); }
-  b.hidden = !(typeof CM !== 'undefined' && CM.me);
-  b.title = DL('الرسائل', 'Messages');
-  dmBadge(DM.unread);
-}
-function dmBadge(n) { DM.unread = n || 0; const i = $('#tb-dm i'); if (!i) return; i.hidden = !DM.unread; i.textContent = DM.unread > 99 ? '99+' : String(DM.unread); }
+// ---- the unread count, on Messages in the side menu ----
+function dmButton() { dmBadge(typeof CM !== 'undefined' && CM.me ? DM.unread : 0); }
+function dmBadge(n) { DM.unread = n || 0; const i = $('#nav-dm i'); if (!i) return; i.hidden = !DM.unread; i.textContent = DM.unread > 99 ? '99+' : String(DM.unread); }
 function dmCount() { if (typeof CM === 'undefined' || !CM.me || document.hidden) return; dmApi('GET', '/api/s/dm/count').then((r) => { if (r.unread > DM.unread && S.view !== 'messages' && typeof sfxNote === 'function') sfxNote(); dmBadge(r.unread); }).catch(() => {}); }
 setInterval(() => { dmButton(); dmCount(); }, 45000);
 window.addEventListener('focus', () => { dmButton(); dmCount(); });
@@ -44,6 +37,7 @@ setTimeout(() => { dmButton(); dmCount(); }, 4000);
 // ---- the page ----
 async function renderMessages() {
   const root = $('#view-messages'); if (!root) return;
+  if (typeof CM !== 'undefined' && !CM.me && CM.pending) { root.innerHTML = '<div class="dm-empty-all"><div class="spin"></div></div>'; await cmLoadMe().catch(() => {}); if (S.view !== 'messages') return; }
   if (typeof CM === 'undefined' || !CM.me) { root.innerHTML = `<div class="dm-empty-all"><div class="dm-big">${DMI.chat}</div><h3>${DL('سجّل الدخول لتراسل أصدقاءك', 'Sign in to message your friends')}</h3></div>`; return; }
   root.innerHTML = `<div class="dm">
     <aside class="dm-side">

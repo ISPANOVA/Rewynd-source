@@ -443,9 +443,12 @@ async function cmDrawFriends(sec, el, posts) {
   el.innerHTML = posts.map(cmPostHtml).join(''); cmBindPosts(el);
 }
 
+// the profile's colour: on its own page it is the colour of everything the page marks (ring, buttons, tabs, the light behind the name)
+const PA = (u) => (/^#[0-9a-f]{6}$/i.test((u && u.accent) || '') ? u.accent : '#ffc93c');
+const paVars = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return `--pa:${c};--pa-on:${(r * 299 + g * 587 + b * 114) / 1000 > 120 ? '#120d02' : '#fff'}`; };
 function cmBanStyle(u) {
   if (u.banner) return `background-image:url('${esc(u.banner)}')`;
-  const a = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
+  const a = PA(u);
   return `background:radial-gradient(120% 140% at 0% 0%, ${a} 0%, transparent 55%), radial-gradient(90% 120% at 100% 100%, ${a}55 0%, transparent 60%), var(--surface-3)`;
 }
 
@@ -785,12 +788,11 @@ async function cmProfile(handle) {
   let r; try { r = await call('cm:api', 'GET', `/api/s/u/${encodeURIComponent(handle)}`); } catch (e) { root.innerHTML = `<div class="cm-empty"><h3>${cmT('no_user')}</h3><button class="btn" id="cm-back">${cmT('back')}</button></div>`; $('#cm-back').onclick = () => { CM.view = 'feed'; renderCommunity(); }; return; }
   CM.profile = r; const u = r.user;
   if (u.blockedByMe) return cmBlockedProfile(root, u);
-  const acc = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c';
   const since = fmtSince(u.created, S.settings.language === 'en');
   const posts = u.pinned ? [...r.posts].sort((a, b) => (b.id === u.pinned) - (a.id === u.pinned)) : r.posts;
   const stat = (k, v, list) => `<button class="pf2-st ${list ? 'clk' : ''}" ${list ? `data-flist="${list}"` : 'tabindex="-1"'}><b class="num" data-num>${nfmt(v)}</b><span>${cmT('st_' + k)}</span></button>`;
   root.innerHTML = `
-    <div class="pf pf2 pf3" style="--pa:${acc}">
+    <div class="pf pf2 pf3" style="${paVars(PA(u))}">
       <div class="pf2-ban" style="${cmBanStyle(u)}"><div class="pf2-shade"></div>
         <button class="pf2-back" id="cm-back" title="${cmT('back')}">${icon('i-arrow')}</button>
 </div>
@@ -913,7 +915,7 @@ function cmGifPicker(kind, picked) {
 function cmEditProfile(u) {
   const colors = ['#ffc93c', '#ff5b3a', '#3ad678', '#38bdf8', '#7c6cff', '#ff4d8d', '#e2e8f0'];
   let accent = u.accent || '', cur = { ...u }, frame = (CM.me && CM.me.frame) || '', picChanged = false;
-  const m = modal(`<div class="pe">
+  const m = modal(`<div class="pe" style="${paVars(PA(u))}">
       <h3>${cmT('edit')}</h3>
       <div class="pe-prev">
         <button class="pe-ban" id="pe-ban" style="${cmBanStyle(cur)}"><span>${icon('i-cam')} ${cmT('banner')}</span></button>
@@ -924,13 +926,13 @@ function cmEditProfile(u) {
       ${CM.me && CM.me.owner ? `<div class="pe-own"><div class="cm-fl"><span>${cmT('joined_on')}</span>${dateFields(u.created, 'pe-jd')}</div>
         <div class="cm-fl"><span>${cmT('fol_show')}</span><div class="pe-fol"><select id="pe-folm"><option value="real">${cmT('fol_real')}</option><option value="hide" ${CM.me.hideFollowers ? 'selected' : ''}>${cmT('fol_hide')}</option><option value="label" ${!CM.me.hideFollowers && CM.me.followersLabel ? 'selected' : ''}>${cmT('fol_label')}</option></select><input id="pe-foll" maxlength="16" dir="auto" placeholder="∞" value="${esc(CM.me.followersLabel || '')}"></div><em class="cm-hint">${cmT('fol_d')}</em></div></div>` : ''}
       <label class="cm-fl"><span>${cmT('f_bio')}<em class="pe-cnt num" id="pe-cnt">${(u.bio || '').length}/160</em></span><textarea id="pe-bio" maxlength="160" rows="3" dir="auto" placeholder="${cmT('bio_empty')}">${esc(u.bio)}</textarea></label>
-      <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${u.accent === c ? 'on' : ''}"></button>`).join('')}</div></div>
+      <div class="cm-fl"><span>${cmT('f_color')}</span><div class="cm-colors">${colors.map((c) => `<button style="--c:${c}" data-c="${c}" class="${PA(u).toLowerCase() === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div></div>
       <div class="cm-fl"><span>${cmT('frame')}</span><div class="pe-frames">${cmFrameChoices(cur)}</div></div>
       <p class="pe-note">${icon('i-info')}<span>${t('pe_note')}</span><button class="pe-go" id="pe-acct">${t('s_account')}</button></p>
       <div class="row" style="margin-top:16px"><span class="grow"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn brass" id="pe-save">${cmT('save')}</button></div>
     </div>`, { onClose: () => { if (picChanged && CM.view === 'profile' && CM.me && CM.profileHandle === CM.me.handle) cmProfile(CM.me.handle); } });
   const ban = $('#pe-ban', m.el);
-  const paint = () => { ban.setAttribute('style', cmBanStyle({ ...cur, accent })); };
+  const paint = () => { ban.setAttribute('style', cmBanStyle({ ...cur, accent })); $('.pe', m.el).setAttribute('style', paVars(PA({ accent }))); };
   $$('[data-c]', m.el).forEach((b) => (b.onclick = () => { accent = b.dataset.c; $$('[data-c]', m.el).forEach((x) => x.classList.toggle('on', x === b)); paint(); }));
   $('#pe-bio', m.el).oninput = (e) => { $('#pe-cnt', m.el).textContent = e.target.value.length + '/160'; };
   $$('[data-fr]', m.el).forEach((b) => (b.onclick = () => { if (b.classList.contains('lk')) { flash(b.title, 2600); return; } frame = b.dataset.fr; $$('[data-fr]', m.el).forEach((x) => x.classList.toggle('on', x === b)); $('#pe-av', m.el).innerHTML = `${avatarHtml({ ...cur, frame }, 84)}<i>${icon('i-cam')}</i>`; }));

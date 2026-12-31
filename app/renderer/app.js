@@ -8,6 +8,8 @@ try { if ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency |
   else document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); requestAnimationFrame(go); } });
   setTimeout(go, 6000); })();
 const S = { libView: (() => { try { return localStorage.getItem('libView') || 'grid'; } catch { return 'grid'; } })(), selecting: false, picked: [], settings: null, status: null, clips: [], filter: 'all', search: '', view: 'home', cloud: '', shareCfg: null };
+// how much was in memory, and WHEN that was said: pages read it from here, so opening Home again goes on counting instead of starting over
+{ let st = S.status; Object.defineProperty(S, 'status', { enumerable: true, get: () => st, set: (v) => { if (v && v !== st && v.running) S._held = { n: Number(v.held) || 0, at: Date.now() }; st = v; } }); }
 const $ = (q, el = document) => el.querySelector(q);
 const $$ = (q, el = document) => [...el.querySelectorAll(q)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -461,16 +463,15 @@ function renderHome(full) {
   const waitGame = !st.running && (S.settings.captureMode || 'game') === 'game';
   const hxK = st.recording ? 'rec' : st.running ? 'run' : waitGame ? 'wait' : 'off';
   const longest = Math.max(60, Number(s.bufferSeconds) || 0, ...s.hotkeys.map((h) => Number(h.seconds) || 0));
-  const stateTxt = st.recording ? t('st_rec') : st.running ? HL('الإعادة الفورية تعمل', 'Instant replay on') : waitGame ? t('st_wait_game') : t('replay_off');
-  const subTxt = st.recording ? HL('يُحفظ كل شيء حتى تضغط إيقاف', 'Everything is kept until you stop') : st.running ? HL('محفوظ الآن من لعبك. اختر المدة من الشريط أو اضغط زرها.', 'of your play is held right now. Pick a length on the tape, or press its keys.') : waitGame ? HL('يبدأ وحده عندما تفتح لعبة', 'Starts by itself when a game opens') : HL('لن يُحفظ شيء حتى تشغّله', 'Nothing is kept until you start it');
+  // on or off is said once, in the bar at the top; here is only what it means for you
+  const stateTxt = waitGame ? HL('افتح لعبتك', 'Open your game') : HL('لا شيء محفوظ الآن', 'Nothing is being kept');
+  const subTxt = st.recording ? HL('يُحفظ كل شيء حتى تضغط إيقاف', 'Everything is kept until you stop') : st.running ? HL('محفوظ الآن من لعبك. اختر المدة من الشريط أو اضغط زرها.', 'of your play is held right now. Pick a length on the tape, or press its keys.') : waitGame ? HL('يبدأ التسجيل وحده عندما تفتح لعبة.', 'Recording starts by itself when a game opens.') : HL('شغّل الإعادة الفورية ليبقى آخر ما لعبته جاهزًا للحفظ.', 'Start instant replay and the last of your play stays ready to save.');
   const at = (sec) => (100 * Math.pow(Math.min(1, sec / longest), .6)).toFixed(2); // the near minutes get more room than the far ones
   const last = (S.clips || []).find((c) => c.thumbUrl);
-  if (st.running) S._held = { n: Number(st.held) || 0, at: Date.now() };
   $('#h-rec', home).innerHTML = `
     <section class="now now-${hxK}">
       ${last ? `<div class="now-bg" style="background-image:url('${esc(last.thumbUrl)}')"></div>` : ''}
       <div class="now-t">
-        <span class="now-k"><i class="dot"></i>${esc(st.running || st.recording ? stateTxt : HL('التسجيل', 'Recorder'))}</span>
         <h1 class="${st.running || st.recording ? 'num' : ''}" id="h-clock">${st.running || st.recording ? '' : esc(stateTxt)}</h1>
         <p>${esc(subTxt)}</p>
         <div class="now-acts">
@@ -483,7 +484,6 @@ function renderHome(full) {
       </div>
       <div class="now-pic" id="h-src" role="button" tabindex="0" title="${esc(t('hm_change'))}">
         <div class="pic" id="h-pic">${mode === 'game' || mode === 'device' ? `<div class="g">${icon(mode === 'device' ? 'i-card' : 'i-pad')}</div>` : '<div class="ph"></div>'}</div>
-        ${st.running ? `<span class="now-live ${st.recording ? 'rec' : ''}"><i></i>${st.recording ? 'REC' : 'LIVE'}</span>` : ''}
         <span class="now-src">${icon(SRC[mode])}<b>${esc(srcLabel())}</b><em>${esc(t('hm_change'))}</em></span>
       </div>
       <div class="tape" id="tape">
@@ -508,6 +508,7 @@ function renderHome(full) {
   $('#btn-shot').onclick = () => call('rec:screenshot').then(() => flash(t('saved'))).catch((e) => flash(e.message));
   $('#h-src').onclick = openSource;
   loadSrcPic();
+  if (full) call('rec:status').then((v) => { S.status = v; }).catch(() => {}); // the exact amount, asked for quietly (after sleep, after a cut)
   // community.js loads after this file, so the first draw can come before it exists
   if (typeof renderCommunity === 'function' && (full || fresh || !$('#view-community').childElementCount)) return renderCommunity();
 }
