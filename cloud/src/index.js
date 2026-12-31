@@ -88,7 +88,7 @@ function sharePage(c, origin) {
 <meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-9.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/lang.css?v=1"><style>${PAGE_CSS}
+<link rel="stylesheet" href="/lang.css?v=2"><style>${PAGE_CSS}
 .frame{border-radius:30px 30px 10px 30px;overflow:hidden;background:#000}
 video{display:block;width:100%;max-height:76vh;background:#000}
 h1{font:800 clamp(25px,3vw,44px)/1.3 'Rw',sans-serif;margin:24px 0 12px;letter-spacing:-.02em;word-break:break-word;text-wrap:balance}
@@ -124,7 +124,7 @@ const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recor
 const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'ينتهي الرابط',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر الدقائق باختصار أو بكلمة.',dl:'حمّل مجانًا',gone:'انتهت صلاحية هذا الرابط',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. المقطع ما زال على جهاز صاحبه.',home:'الصفحة الرئيسية'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home page'}};
 var l;try{l=localStorage.getItem('lang')}catch(e){}if(l!=='ar'&&l!=='en')l=/^ar/i.test(navigator.language||'')?'ar':'en';
 function paint(){var d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});var b=document.getElementById('lang');if(b)b.textContent=l==='ar'?'English':'العربية'}
-var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=1"></script>`;
+var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=2"></script>`;
 
 
 // ---------------- router ----------------
@@ -523,7 +523,7 @@ async function patchIn(setupUrl, env) {
 async function notFound(env, req) {
   const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/lang.css?v=1"><style>${PAGE_CSS}
+<link rel="stylesheet" href="/lang.css?v=2"><style>${PAGE_CSS}
 .gone{display:grid;justify-items:center;text-align:center;gap:10px;padding:11vh 0 4vh}
 .gone>svg{width:104px;height:104px;color:var(--s2);margin-bottom:18px}
 .gone h1{margin:0;max-width:16ch;font:800 clamp(34px,5.6vw,72px)/1.15 'Rw',sans-serif;letter-spacing:-.035em;text-wrap:balance}html[lang=ar] .gone h1{line-height:1.38;letter-spacing:0}

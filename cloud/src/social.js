@@ -2234,7 +2234,7 @@ async function invitePage(env, url, code) {
   const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أجمل لحظاتك في الألعاب مجانًا. أنشئ حسابًا في البرنامج وأدخل هذا الكود خلال أسبوع، وسيحصل كل منكما على أسبوع مجاني من Qumrh Pro ونقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← أدخل الكود'],
     en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get a free week of Qumrh Pro, points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
-<meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/lang.css?v=1">
+<meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/lang.css?v=2">
 <style>@font-face{font-family:Rw;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f5f5f7;font:16px/1.75 Rw,system-ui,sans-serif;padding:76px 14px 30px}
 .c{width:min(520px,100%);text-align:center;padding:44px 30px 36px;border-radius:40px 40px 12px 40px;background:#131317}
 .av{width:104px;height:104px;border-radius:50% 50% 14px 50%;object-fit:cover}h1{font-weight:800;font-size:clamp(26px,5vw,34px);line-height:1.4;margin:22px 0 10px;text-wrap:balance}p{color:#bdbec5;margin:0 0 26px}
@@ -2245,7 +2245,7 @@ async function invitePage(env, url, code) {
 function paint(){document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';['t0','t1','t2','t3','t6'].forEach(function(k){document.getElementById(k).textContent=T[L][Number(k.slice(1))]});document.getElementById('cp').textContent=T[L][4];document.getElementById('lg').textContent=L==='ar'?'English':'العربية'}
 document.getElementById('lg').onclick=function(){L=L==='ar'?'en':'ar';try{localStorage.setItem('lang',L)}catch(e){}paint()};
 document.getElementById('cp').onclick=function(){try{navigator.clipboard.writeText(${JSON.stringify(code)});this.textContent=T[L][5]}catch(e){}};
-try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint();</script><script src="/lang.js?v=1"></script></body></html>`;
+try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint();</script><script src="/lang.js?v=2"></script></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 

@@ -5,7 +5,7 @@ const T = {
   ar: {
     skip: 'تخطَّ إلى المحتوى', n_save: 'الحفظ', n_edit: 'المحرّر', n_share: 'المشاركة', n_vert: 'الفيديو الطولي', n_faq: 'أسئلة', n_ex: 'استكشف', n_ex2: 'استكشف اللقطات', n_how: 'كيف يعمل', n_lang: 'اللغة', menu: 'القائمة', n_dl: 'تحميل',
     pill: 'برنامج تصوير الألعاب مجانًا لويندوز', shot_alt: 'مكتبة لقطات Qumrh مرتبة حسب اللعبة', h1a: 'الدقيقة الماضية؟', h1b: 'ما زالت معك.',
-    lead: 'يسجّل Qumrh في الخلفية طوال لعبك. حدث شيء يستحق؟ اضغط Alt+F10 أو قل «ريويند»، وتُحفظ آخر دقيقة فورًا.',
+    lead: 'يسجّل Qumrh في الخلفية طوال لعبك.', lead2: 'حدث شيء يستحق؟ اضغط Alt+F10 أو قل «ريويند»، وتُحفظ آخر دقيقة فورًا.',
     dl: 'تحميل للويندوز', how: 'شاهد كيف', k_save: 'احفظ آخر دقيقة', t_now: 'الآن', t_tape: 'كم ترجع إلى الوراء', t_stop: 'إيقاف الحركة', t_play: 'تشغيل الحركة', cp: 'نسخ الرابط', cpd: 'نُسخ الرابط', soon: 'الرابط قريبًا',
     s_t: 'حدث شيء؟ <em>اضغط، وحُفظ.</em>', toast_t: 'حُفظت آخر دقيقة', toast_s: 'Canyon Run · 1:00',
     w1_b: 'اختصار', w1_s: 'Alt+F10 لآخر دقيقة، ويمكنك تغييره إلى أي زر.', w2_b: 'كلمة تقولها', w2_s: 'قل «ريويند» بأي نبرة، حتى أثناء الكلام. بدون إنترنت.', w3_b: 'من هاتفك', w3_s: 'افتح صفحة Qumrh على هاتفك واضغط حفظ.',
@@ -36,7 +36,7 @@ const T = {
   en: {
     skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_ex2: 'Explore clips', n_how: 'How it works', n_lang: 'Language', menu: 'Menu', n_dl: 'Download',
     pill: 'Free game clipping & screen recorder for Windows', shot_alt: 'The Qumrh clip library, sorted by game', h1a: 'Missed that minute?', h1b: 'You still have it.',
-    lead: 'Qumrh records in the background while you play. Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
+    lead: 'Qumrh records in the background while you play.', lead2: 'Something worth keeping? Press Alt+F10 or say “Rewind”, and the last minute is saved.',
     dl: 'Download for Windows', how: 'See how', k_save: 'Save the last minute', t_now: 'Now', t_tape: 'How far back', t_stop: 'Pause the motion', t_play: 'Play the motion', cp: 'Copy link', cpd: 'Link copied', soon: 'Link coming soon',
     s_t: 'Something happened? <em>Press. It’s saved.</em>', toast_t: 'Last minute saved', toast_s: 'Canyon Run · 1:00',
     w1_b: 'A shortcut', w1_s: 'Alt+F10 for the last minute. Set it to any key.', w2_b: 'A word you say', w2_s: 'Say “Rewind” in any voice, even mid-sentence. Offline.', w3_b: 'Your phone', w3_s: 'Open the Qumrh page on your phone and tap save.',
@@ -104,12 +104,7 @@ const flip = () => {
 };
 $('#lang').onclick = flip;
 
-// the menu grows out of its button and goes back into it
-const nav = $('#nav'), sheet = $('#sheet'), burger = $('#burger');
-const setNav = (on) => { if (on === nav.classList.contains('open')) return; nav.classList.toggle('open', on); sheet.classList.toggle('open', on); $('#veil').classList.toggle('on', on); sheet.inert = !on; burger.setAttribute('aria-expanded', String(on)); };
-sheet.inert = true; burger.onclick = () => setNav(!nav.classList.contains('open')); $('#veil').onclick = () => setNav(false);
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { setNav(false); burger.focus(); } });
-addEventListener('scroll', () => { if (nav.classList.contains('open') && Math.abs(scrollY - (setNav.y || 0)) > 60) setNav(false); }, { passive: true }); burger.addEventListener('click', () => (setNav.y = scrollY));
+const nav = $('#nav'), setNav = (on) => window.siteMenu && window.siteMenu(on);
 // going to a part of the page is a ride there, slow at both ends; the wheel, a finger or a key takes over at once
 let ride = 0;
 function rideTo(el) {
@@ -196,7 +191,9 @@ const Tape = (() => {
   const hit = () => { clearTimeout(h); clearInterval(h2); st.classList.remove('hit'); bars.forEach((b) => b.style.setProperty('--h', 0.06));
     h = setTimeout(() => { st.classList.add('hit'); if (at === 1 && !calm) { let n = 0; h2 = setInterval(() => { n++; bars.forEach((b, i) => b.style.setProperty('--h', n > 9 ? 0.06 : (0.12 + Math.abs(Math.sin(i * 1.7 + n * 2.1) * Math.cos((i - 13) * 0.1)) * 0.88).toFixed(2))); if (n > 9) clearInterval(h2); }, 90); } h = setTimeout(() => { st.classList.remove('hit'); h = setTimeout(hit, 900); }, 1900); }, 420); };
   const pick = (i) => { if (i === at) return; at = i; st.dataset.w = i; ws.forEach((w, k) => w.classList.toggle('on', k === i)); hit(); };
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) pick(Number(e.target.dataset.w)); }), { rootMargin: innerWidth > 860 ? '-46% 0px -46% 0px' : '-68% 0px -24% 0px' }); ws.forEach((w) => io.observe(w));
+  const small = innerWidth <= 860; let own = 0;
+  if (!small) { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) pick(Number(e.target.dataset.w)); }), { rootMargin: '-46% 0px -46% 0px' }); ws.forEach((w) => io.observe(w)); }
+  else { let turn = 0; ws.forEach((w, i) => (w.onclick = () => { own = 1; pick(i); })); seen(st, (x) => { clearInterval(turn); if (x && !calm) turn = setInterval(() => { if (!own) pick((at + 1) % 3); }, 4200); }, { threshold: 0.3 }); }
   seen(st, (x) => { if (!x) { clearTimeout(h); clearInterval(h2); } else { if (at < 0) pick(0); else hit(); } }, { threshold: 0.1 });
 })();
 
@@ -216,7 +213,7 @@ const Tape = (() => {
 
 // ---- one link that works, and who it opens for
 (function send() {
-  const b = $('#link'), box = $('#crowd'), vis = $('#vis'), N = 104, me = innerWidth > 860 ? 38 : 45, cols = innerWidth > 860 ? 26 : 13; let url = location.origin + '/explore';
+  const b = $('#link'), box = $('#crowd'), vis = $('#vis'), N = innerWidth > 860 ? 104 : 52, me = innerWidth > 860 ? 38 : 19, cols = innerWidth > 860 ? 26 : 13; let url = location.origin + '/explore';
   $('#lnk').textContent = url.replace(/^https?:\/\//, '');
   fetch('/api/s/explore').then((r) => r.json()).then((r) => { const p = (r.posts || [])[0]; if (p) { url = location.origin + '/p/' + p.id; $('#lnk').textContent = url.replace(/^https?:\/\//, ''); } }).catch(() => {});
   b.onclick = async () => { try { await navigator.clipboard.writeText(url); } catch (e) { return; } b.classList.add('did'); b.setAttribute('aria-label', L('cpd')); clearTimeout(b.tm); b.tm = setTimeout(() => { b.classList.remove('did'); b.setAttribute('aria-label', L('cp')); }, 1700); };

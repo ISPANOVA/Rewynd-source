@@ -31,10 +31,10 @@ const T = {
     slow: 'تمهّل قليلًا.', dup: 'كتبت هذا التعليق بالفعل.', ago_s: 'الآن', ago_m: 'د', ago_h: 'س', ago_d: 'ي' },
 };
 // 1.3.11: Explore (every clip, reels or a grid, by game), the level badge, the Pro mark
-Object.assign(T.en, { ex_all: 'Every clip', ex_allg: 'All', ex_reels: 'Reels', ex_grid: 'Grid', ex_none2: 'No clips here yet.', ex_sound: 'Sound', ex_open: 'Open', ex_keys: 'Scroll, or use ↑ ↓', ex_tip: 'Pick a game, or scroll the reels',
+Object.assign(T.en, { m_home: 'Home', m_ex: 'Explore clips', ex_all: 'Every clip', ex_allg: 'All', ex_reels: 'Reels', ex_grid: 'Grid', ex_none2: 'No clips here yet.', ex_sound: 'Sound', ex_open: 'Open', ex_keys: 'Scroll, or use ↑ ↓', ex_tip: 'Pick a game, or scroll the reels',
   lv_h: 'Level {n}', lv_how: 'How to earn points', lv_up: 'Looks still to come', lv_top: 'The highest level!', pts: 'pts', xp_post: 'Posting a clip', xp_like: 'A like on your clip', xp_comment: 'A comment on your clip', xp_react: 'A reaction on your clip', xp_out: 'Writing a comment',
   pro_since: 'Pro since {d} · {m}', pro_next: '{m} to {t}', pro_top: 'This is the highest mark', pro_day1: 'From day one', pro_after: 'After {m}', pro_left: '{m} left', pro_get: 'Get Qumrh — free', mo_lt: 'under a month' });
-Object.assign(T.ar, { ex_all: 'كل المقاطع', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد مقاطع هنا بعد.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'مرّر بالفأرة أو ↑ ↓', ex_tip: 'اختر لعبة، أو تصفّح الريلز',
+Object.assign(T.ar, { m_home: 'الرئيسية', m_ex: 'استكشف المقاطع', ex_all: 'كل المقاطع', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد مقاطع هنا بعد.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'مرّر بالفأرة أو ↑ ↓', ex_tip: 'اختر لعبة، أو تصفّح الريلز',
   lv_h: 'مستوى {n}', lv_how: 'كيف تجمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'تنشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'تكتب تعليقًا',
   pro_since: 'مشترك منذ {d} · {m}', pro_next: 'بقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'بقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
 let lang = (() => { try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') return q; const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
@@ -84,7 +84,16 @@ async function api(method, path, body) {
 }
 function setToken(t) { token = t || ''; try { if (token) localStorage.setItem('qtok', token); else localStorage.removeItem('qtok'); } catch (x) {} }
 const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => (t.hidden = true), 2600); };
+// the phone's menu: where you can go from here (never the page you are on), then your account
+function drawSheet() {
+  const s = $('#sheet'); if (!s) return; const ic = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  s.innerHTML = `<a href="/">${ic('<path d="M4 11.500 12 4.500l8 7M6.500 10v9h11v-9"/>')}<span>${L('m_home')}</span></a>${kind === 'explore' ? '' : `<a href="/explore">${ic('<circle cx="12" cy="12" r="8.500"/><path d="m15.300 8.700-1.900 4.700-4.700 1.900 1.900-4.700z"/>')}<span>${L('m_ex')}</span></a>`}
+    ${me ? `<a href="/u/${encodeURIComponent(me.handle)}">${ic('<circle cx="12" cy="8.200" r="3.700"/><path d="M4.800 20a7.200 7.200 0 0 1 14.400 0"/>')}<span>${L('myprof')}</span></a><button type="button" id="ms-o">${ic('<path d="M14.500 4.500h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3M10 16.500 5.500 12 10 7.500M6 12h9"/>')}<span>${L('signout')}</span></button>` : `<button type="button" id="ms-i">${ic('<circle cx="12" cy="8.200" r="3.700"/><path d="M4.800 20a7.200 7.200 0 0 1 14.400 0"/>')}<span>${L('signin')}</span></button>`}
+    <a class="go" href="/#download">${L('get')}</a>`;
+  if ($('#ms-i')) $('#ms-i').onclick = () => signIn(); if ($('#ms-o')) $('#ms-o').onclick = () => $('#so').click();
+}
 function drawAcct() {
+  drawSheet(); document.body.classList.toggle('in-ex', kind === 'explore');
   const a = $('#acct');
   if (!me) { a.innerHTML = `<button class="ghost" id="si-b" type="button">${L('signin')}</button>`; $('#si-b').onclick = () => signIn(); return; }
   a.innerHTML = `<button class="me-b" id="me-b" type="button">${av(me)}<b dir="auto">${e(me.name || me.handle)}</b></button><div class="menu" id="me-m" hidden><a href="/u/${encodeURIComponent(me.handle)}">${L('myprof')}</a><button class="red" id="so" type="button">${L('signout')}</button></div>`;
@@ -342,11 +351,11 @@ async function pageExplore() {
   const qs = new URLSearchParams(location.search);
   EX.game = qs.get('g') || ''; EX.mode = qs.get('v') === 'grid' || qs.get('v') === 'reels' ? qs.get('v') : EX.game ? 'grid' : 'reels';
   document.title = `${EX.game || L('explore')} — Qumrh`;
-  $m.innerHTML = `<div class="exw m-${EX.mode}"><div class="exh2"><div class="exh2-t"><em>${L('explore')}</em><h1 dir="auto">${e(EX.game || L('ex_all'))}</h1></div>
+  $m.innerHTML = `<div class="exw m-${EX.mode} ${EX.games && !EX.games.length ? 'no-g' : ''}"><div class="exh2"><div class="exh2-t"><em>${L('explore')}</em><h1 dir="auto">${e(EX.game || L('ex_all'))}</h1></div>
       <div class="exm" role="tablist"><button type="button" data-v="reels" class="${EX.mode === 'reels' ? 'on' : ''}">${IX.reels}<span>${L('ex_reels')}</span></button><button type="button" data-v="grid" class="${EX.mode === 'grid' ? 'on' : ''}">${IX.grid}<span>${L('ex_grid')}</span></button></div></div>
     <div class="exgr" id="exgr"><span class="exg-l">…</span></div><div id="exb"></div></div>`;
   $$('[data-v]', $m).forEach((b) => (b.onclick = () => exGo(EX.game, b.dataset.v)));
-  exGames(); exBody();
+  exGames(); exBody(); scrollTo(0, 0);
 }
 function exGo(game, mode) {
   const qs = new URLSearchParams(); if (game) qs.set('g', game); if (mode && mode !== (game ? 'grid' : 'reels')) qs.set('v', mode);
@@ -359,7 +368,8 @@ async function exGames() {
   const card = (g) => `<button type="button" class="exg ${EX.game === g.name ? 'on' : ''}" data-g="${e(g.name)}" title="${e(g.name)}"><span class="exg-c ${g.logo ? 'lg' : ''}" style="${g.c1 ? `background:linear-gradient(135deg,${e(g.c1)},${e(g.c2 || g.c1)})` : ''}">${g.cover ? `<img src="${e(g.cover)}" alt="" loading="lazy" onerror="this.remove()">` : `<b>${e(g.text || g.name)}</b>`}</span><span class="exg-n" dir="auto">${e(g.name)}</span><small>${n(g.posts)}</small></button>`;
   box.innerHTML = `<button type="button" class="exg all ${EX.game ? '' : 'on'}" data-g=""><span class="exg-c"><svg viewBox="0 0 256 256"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg></span><span class="exg-n">${L('ex_allg')}</span></button>${EX.games.map(card).join('')}`;
   $$('[data-g]', box).forEach((b) => (b.onclick = () => exGo(b.dataset.g, '')));
-  const on = $('.exg.on', box); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const on = $('.exg.on', box); if (on && box.scrollWidth > box.clientWidth) { const b = box.getBoundingClientRect(), o = on.getBoundingClientRect(); box.scrollLeft += o.left + o.width / 2 - b.left - b.width / 2; }
+  $('.exw').classList.toggle('no-g', !EX.games.length);
 }
 function exStop() { if (EX.io) EX.io.disconnect(); if (EX.obs) EX.obs.disconnect(); EX.io = EX.obs = null; cancelAnimationFrame(EX.raf); EX.raf = 0; EX.curR = null; $$('.reel video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); }
 async function exPage() {

@@ -25,3 +25,14 @@
     vt.finished.then(done, done); function done() { head.remove(); de.classList.remove('langing'); end(); }
   }, true);
 })();
+
+// The phone's menu, the same on every page: a card that opens out of its button and goes back into it.
+(function () {
+  var d = document, b = d.getElementById('burger'), s = d.getElementById('sheet'), v = d.getElementById('veil'), y = 0; if (!b || !s || !v) return;
+  var set = function (on) { if (on === s.classList.contains('open')) return; d.documentElement.classList.toggle('sheet-on', on); s.classList.toggle('open', on); v.classList.toggle('on', on); s.inert = !on; b.setAttribute('aria-expanded', String(on)); y = scrollY; };
+  s.inert = true; window.siteMenu = set;
+  b.onclick = function () { set(!s.classList.contains('open')); }; v.onclick = function () { set(false); };
+  s.addEventListener('click', function (e) { if (e.target.closest('a, button')) set(false); });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape' && s.classList.contains('open')) { set(false); b.focus(); } });
+  addEventListener('scroll', function () { if (s.classList.contains('open') && Math.abs(scrollY - y) > 60) set(false); }, { passive: true });
+})();

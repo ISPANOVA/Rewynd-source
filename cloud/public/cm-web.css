@@ -445,4 +445,28 @@ main.is-prof{position:relative;isolation:isolate}main.is-prof::before{content:''
 main.is-prof .fol:not(.on),main.is-prof .ptabs button.on{background:var(--pa);color:var(--pa-on)}main.is-prof .tile:hover .th{box-shadow:0 0 0 2px var(--pa)}
 /* a name and its marks stay on one line; a long name is the one that gives way */
 @media(max-width:700px){.rl-who .rb.team{display:none}}.rl-who{min-width:0;max-width:100%}.rl-who b{min-width:0;white-space:nowrap}.rl-who b>:not(bdi){flex:none}.rl-who b>bdi{overflow:clip;overflow-clip-margin:24px;text-overflow:ellipsis}.rl-who b .rb{white-space:nowrap}
-@media(max-width:700px){.top{gap:7px}.top .nav-ex{width:44px;padding:0;justify-content:center;font-size:0;background:var(--s2);border-radius:15px 15px 5px 15px}.top .nav-ex svg,.top .nav-ex::before{margin:0!important}.top #acct .ghost{padding:0 10px}}@media(max-width:430px){.top .brand span{display:none}}
+/* on the way to a page you are already on there is no button */
+.in-ex .top .nav-ex{display:none}
+@media(min-width:701px) and (max-width:999px){.exw.m-reels{display:flex;flex-direction:column}}
+/* ---------- the phone: a header of three things, then the page ---------- */
+@media(max-width:700px){
+  .top{gap:8px;height:62px;padding:0 14px}.top .nav-ex,.top #acct,.top .cta{display:none!important}.top .brand span{display:inline}
+  main{margin:0 8px;padding:14px 14px 34px;border-radius:24px 24px 8px 24px}
+  /* explore: one row of games with the two views at its end, and the clip takes all the rest of the screen */
+  .exw,.exw.m-reels{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:10px;align-items:center}.exh2{display:contents}.exh2-t{grid-column:1;grid-row:1;min-width:0}.exh2 h1{margin:0;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.exw:not(.no-g) .exh2-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.exw.no-g .exgr{display:none}
+  .exm{grid-column:2;grid-row:1;padding:4px;border-radius:15px 15px 5px 15px}.exm button{width:40px;height:36px;padding:0;justify-content:center;border-radius:11px 11px 4px 11px}
+  .exgr{grid-column:1;grid-row:1;gap:6px;margin:0;padding:0;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}html[dir=rtl] .exgr{-webkit-mask:linear-gradient(270deg,#000 calc(100% - 22px),transparent);mask:linear-gradient(270deg,#000 calc(100% - 22px),transparent)}
+  .exg,.exg.all{flex-direction:row;width:auto;height:44px;gap:8px;padding:0 14px 0 6px;border-radius:15px 15px 5px 15px;background:var(--s1)}html[dir=rtl] .exg{padding:0 6px 0 14px}.exg:last-child{margin-inline-end:22px}.exg-c,.exg.all .exg-c{width:32px;height:32px;border-radius:10px 10px 4px 10px}.exg.all .exg-c{background:none}.exg.all .exg-c svg{width:22px;height:22px}.exg-c b{display:none}.exg-n{width:auto;max-width:120px;font-size:14px}.exg small{display:none}.exg.on{background:var(--tx)}.exg.on .exg-n{color:#0b0b0d}.exg.on .exg-c{box-shadow:none}.exg.on.all .exg-c{color:#0b0b0d}
+  #exb,.m-reels #exb{grid-column:1/-1;grid-row:2;order:0;min-height:0;align-self:stretch}
+  body:has(.m-reels){overflow:hidden;height:100dvh}body:has(.m-reels) .foot2{display:none}body:has(.m-reels) main{height:calc(100dvh - 62px - 8px);min-height:0;margin:0 8px 8px;padding:0;background:none;border-radius:0}.exw.m-reels{height:100%}.m-reels .reels-w,.m-reels .reels{height:100%;min-height:0;max-width:none}.m-reels .reels{border-radius:26px 26px 9px 26px}
+  .rl-ov,html[dir=rtl] .rl-ov{padding:70px 16px 28px;gap:7px}.rl-ov>*{max-width:calc(100% - 62px)}.rl-who .av{width:38px;height:38px;font-size:15px}.rl-who b{font-size:16px}.rl-ov p{font-size:15px;-webkit-line-clamp:2}.rl-game{height:32px;font-size:13px}
+  .rl-act{inset-inline-end:12px;bottom:30px;gap:12px}.rl-b{gap:3px;font-size:13px}.rl-b svg{width:46px;height:46px;padding:12px;border-radius:16px 16px 5px 16px}.rl-b[data-cp] span,.rl-snd span{display:none}
+  .rl-cm{border-radius:26px 26px 0 0}
+  .grid{gap:18px 10px}.pgrid{margin-top:4px}
+  /* one clip */
+  .frame{margin:-14px -14px 0;border-radius:24px 24px 0 0}.ttl{margin:16px 0 4px}.ttl h1{font-size:21px}.acts{gap:7px;margin-top:14px}.act,.rx{height:42px;font-size:14px}.pg{gap:16px}.side{gap:10px}.card{padding:14px;border-radius:20px 20px 7px 20px}
+  /* a player */
+  .ban{margin:-14px -14px 0;height:150px;border-radius:24px 24px 0 0}.pi>.av,.pi>.avf{--av:88px}.pi{margin-top:-58px;gap:10px}.nm h1{font-size:27px}.nm>span{font-size:15px}.nm p{margin-top:6px;font-size:15px}.pi .fol{height:48px}.st{grid-template-columns:repeat(5,auto);justify-content:space-between;gap:0;margin:20px 0}.st b{font-size:20px}.st span{font-size:12px}.shc{margin-bottom:20px}
+  .promo{margin-top:34px;padding:22px 18px;border-radius:24px 24px 8px 24px;gap:14px}.promo p{font-size:14.5px}
+}
+@media(max-width:340px){.top .brand span{display:none!important}}
