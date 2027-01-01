@@ -62,6 +62,15 @@ class Push {
     return true;
   }
 
+  /// Apple gives the phone its address a moment after the app starts, so the first answer is often empty: a few more tries.
+  static Future<bool> _apple() async {
+    for (var i = 0; i < 10; i++) {
+      if (await FirebaseMessaging.instance.getAPNSToken().timeout(const Duration(seconds: 3), onTimeout: () => null) != null) return true;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return false;
+  }
+
   static Future<void> _tell() async {
     if (_token.isEmpty || !app.signedIn) return;
     final r = await Api.post('/api/s/push', {'token': _token, 'plat': defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android', 'lang': app.lang, 'off': off});
@@ -80,7 +89,7 @@ class Push {
           await Background.channels();
           if (ask) await FirebaseMessaging.instance.requestPermission();
           // an iPhone copy that was not signed by a developer account has no address for notices: the regular check stays
-          if (defaultTargetPlatform == TargetPlatform.iOS && await FirebaseMessaging.instance.getAPNSToken().timeout(const Duration(seconds: 6), onTimeout: () => null) == null) throw StateError('no apns');
+          if (defaultTargetPlatform == TargetPlatform.iOS && !await _apple()) throw StateError('no apns');
           // ignore: deprecated_member_use
           _token = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 20)) ?? '';
           await _tell();
