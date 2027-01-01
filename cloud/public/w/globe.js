@@ -47,7 +47,7 @@ export async function globe(cv, img, o = {}) {
   // the screen that stands nearest to the middle right now: yours
   const foc = [0, .56, .83], dir = (i, r) => { const la = L[i * 4], lo = L[i * 4 + 1] + r; return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)] };
   const nearest = (v) => { let b = 0, d = -2; for (let i = 0; i < n; i++) { const q = dir(i, ro), c = q[0] * v[0] + q[1] * v[1] + q[2] * v[2]; if (c > d) { d = c; b = i } } return b };
-  let W = 1, H = 1, me = [9, 9], calm = false, glowTo = 1, last_ = null, ro = .4, v = .05, drag = null, on = 1, wave = 9, raf = 0, last = 0, vis = false, T = 0, glow = 1;
+  let W = 1, H = 1, me = [9, 9], calm = false, still = !!o.still, glowTo = 1, last_ = null, ro = .4, v = o.still ? 0 : .05, drag = null, on = 1, wave = 9, raf = 0, last = 0, vis = false, T = 0, glow = 1;
   const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 1.5) * Math.min(1, Math.sqrt(1.9e6 / Math.max(1, r.width * r.height * 2.25)) * 1.5); W = Math.max(2, Math.round(r.width * Math.min(d, 1.5))); H = Math.max(2, Math.round(r.height * Math.min(d, 1.5))); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H } };
   const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s } return o };
   const draw = () => {
@@ -58,7 +58,7 @@ export async function globe(cv, img, o = {}) {
     const R = tt / Math.sqrt(D * D - 1); gl.bindVertexArray(null); gl.useProgram(b.p); gl.uniform4f(b.u.B, 0, -lift, R, as); gl.uniform1f(b.u.Gl, glow); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.useProgram(a.p); gl.uniformMatrix4fv(a.u.VP, false, VP); gl.uniform1f(a.u.Ro, ro); gl.uniform1f(a.u.T, T); gl.uniform2fv(a.u.Me, me); gl.uniform1f(a.u.Fr, o.cells || 0); gl.uniform1f(a.u.Wv, wave); gl.uniform1f(a.u.On, on); gl.uniform3fv(a.u.C, C); gl.uniform1i(a.u.A, 0); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null);
   };
-  const frame = (now) => { raf = 0; if (!vis || document.hidden) { last = 0; return } const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now; T += dt; glow += (glowTo - glow) * Math.min(1, dt * 2.4); if (!drag) { v += ((calm ? 0 : .05) - v) * Math.min(1, dt * 1.4); ro += v * dt } wave = Math.min(9, wave + dt * 1.25); draw(); raf = requestAnimationFrame(frame) };
+  const frame = (now) => { raf = 0; if (!vis || document.hidden) { last = 0; return } const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now; T += dt; glow += (glowTo - glow) * Math.min(1, dt * 2.4); if (!drag) { v += ((calm || still ? 0 : .05) - v) * Math.min(1, dt * 1.4); ro += v * dt } wave = Math.min(9, wave + dt * 1.25); draw(); raf = requestAnimationFrame(frame) };
   cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, t: performance.now() }; v = 0; cv.setPointerCapture && cv.setPointerCapture(e.pointerId) }); cv.addEventListener('pointermove', (e) => { if (!drag) return; const n = performance.now(), dx = (e.clientX - drag.x) / cv.clientHeight * 1.5; ro += dx; v = .6 * v + .4 * dx / Math.max(.008, (n - drag.t) / 1000); drag = { x: e.clientX, t: n } });
   for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, () => { drag = null; v = Math.max(-3, Math.min(3, v)) });
   const ray = (e) => { // which screen is under the pointer
@@ -67,5 +67,5 @@ export async function globe(cv, img, o = {}) {
   };
   if (o.pick) { let p0 = null; cv.addEventListener('pointerdown', e => { p0 = [e.clientX, e.clientY] }); cv.addEventListener('click', e => { if (!p0 || Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 7) return; const i = ray(e); if (i >= 0) o.pick(Math.floor(L[i * 4 + 3] * o.cells)) }); cv.addEventListener('pointermove', e => { if (drag || e.pointerType === 'touch') return; const i = ray(e); cv.style.cursor = i >= 0 ? 'pointer' : 'grab'; o.over && o.over(i < 0 ? -1 : Math.floor(L[i * 4 + 3] * o.cells)) }); cv.addEventListener('pointerleave', () => o.over && o.over(-1)) }
   new ResizeObserver(() => { size(); if (!raf) draw() }).observe(cv); size();
-  return { set(k) { on = k; wave = 0; calm = k <= 0; glowTo = .3 + .7 * Math.pow(Math.max(0, k), .35); const i = nearest(foc); me = [L[i * 4], L[i * 4 + 1]] }, show(x) { vis = x; if (x && !raf) { last = 0; raf = requestAnimationFrame(frame) } }, still(wv, k, r) { wave = wv; on = k; if (r != null) ro = r; draw() }, draw, n };
+  return { calm(x) { still = x }, set(k) { on = k; wave = 0; calm = k <= 0; glowTo = .3 + .7 * Math.pow(Math.max(0, k), .35); const i = nearest(foc); me = [L[i * 4], L[i * 4 + 1]] }, show(x) { vis = x; if (x && !raf) { last = 0; raf = requestAnimationFrame(frame) } }, still(wv, k, r) { wave = wv; on = k; if (r != null) ro = r; draw() }, draw, n };
 }

@@ -2,6 +2,8 @@
 // not play, blur or slide anything by itself. Decided here before the first drawing, once for the whole visit; html.lite does the rest.
 (function () {
   var de = document.documentElement, KEY = 'lite2', was = null;
+  // Motion turned off in the system (many players do it on Windows to gain speed): the page stays alive but calm, and one button turns all of it on.
+  try { var mo = localStorage.getItem('motion'); if (mo === 'calm' || (mo !== 'full' && matchMedia('(prefers-reduced-motion:reduce)').matches)) de.classList.add('calm'); } catch (e) {}
   function go(v) { try { sessionStorage.setItem(KEY, v ? '1' : '0'); } catch (e) {} if (v && !de.classList.contains('lite')) { de.classList.add('lite'); var s = document.createElement('style'); s.textContent = '@view-transition{navigation:none}'; document.head.appendChild(s); try { dispatchEvent(new Event('lite')); } catch (e) {} } }
   window.goLite = function () { go(true); };
   try { var q = /[?&]lite=([01])/.exec(location.search); was = q ? q[1] : sessionStorage.getItem(KEY); } catch (e) {}

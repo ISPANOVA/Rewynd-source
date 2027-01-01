@@ -449,7 +449,7 @@ async function planet(posts) {
   const cv = $('#xg'), sec = $('#xp'), foot = $('#xpb'); if (!cv) return; const N = posts.length, none = !N;
   sec.classList.toggle('none', none); $m.classList.toggle('xp-0', none);
   foot.innerHTML = none ? `<h2>${L('xp_0')}</h2><p>${L('xp_0p')}</p><a class="cta" href="/#download">${L('dl')}</a>` : `<p class="xp-t" id="xpt" dir="auto">${L('xp_tip')}</p>`;
-  const still = () => document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const cls = document.documentElement.classList, still = () => cls.contains('lite');
   const plain = () => { const i = new Image(); i.src = `/m/planet-${none ? 'one' : 'all'}.webp`; i.alt = ''; i.className = 'xp-i'; cv.replaceWith(i); };
   if (still() || !window.WebGL2RenderingContext) return plain();
   const A = document.createElement('canvas'), W = 224, H = 126; A.width = W * 8; A.height = H * 6; const c = A.getContext('2d');
@@ -458,8 +458,8 @@ async function planet(posts) {
   const use = posts.slice(0, 24);
   await Promise.all(use.map((p, i) => new Promise((ok) => { const im = new Image(); if (/^https?:/.test(p.thumb) && !p.thumb.startsWith(location.origin)) im.crossOrigin = 'anonymous'; im.onload = () => { const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; for (let k = i; k < 48; k += use.length) { const [x, y] = cell(k); c.save(); c.beginPath(); c.rect(x, y, W, H); c.clip(); c.drawImage(im, x + (W - w) / 2, y + (H - h) / 2, w, h); c.restore(); } ok(); }; im.onerror = ok; im.src = p.thumb; setTimeout(ok, 6000); })));
   try {
-    const mod = await import('/w/globe.js?v=1'); if (!document.contains(cv)) return;
-    const g = await mod.globe(cv, A, { cells: 48, pick: none ? null : (k) => { const p = use[k % use.length]; if (p) location.href = '/p/' + encodeURIComponent(p.id); }, over: none ? null : (k) => { const t = $('#xpt'), p = k >= 0 && use[k % use.length]; if (t) t.textContent = p ? p.title || p.game || L('xp_tip') : L('xp_tip'); } });
+    const mod = await import('/w/globe.js?v=2'); if (!document.contains(cv)) return;
+    const g = await mod.globe(cv, A, { cells: 48, still: cls.contains('calm'), pick: none ? null : (k) => { const p = use[k % use.length]; if (p) location.href = '/p/' + encodeURIComponent(p.id); }, over: none ? null : (k) => { const t = $('#xpt'), p = k >= 0 && use[k % use.length]; if (t) t.textContent = p ? p.title || p.game || L('xp_tip') : L('xp_tip'); } });
     if (!g) return plain(); g.set(none ? 0 : 1); new IntersectionObserver((es) => es.forEach((x) => g.show(x.isIntersecting && document.contains(cv)))).observe(cv);
   } catch (x) { if (document.contains(cv)) plain(); }
 }

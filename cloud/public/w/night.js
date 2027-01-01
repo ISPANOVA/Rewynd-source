@@ -38,20 +38,22 @@ export async function night(root, on = {}) {
   const cine = (t, tj, d) => {
     const s = V * t, y = height(s), k = t - tj, asp = W / H, tall = asp < 1;
     if (k < .24) {                                                                // low, in front of it, as it takes the ramp
-      const a = sm(-1, .24, k), z = mix(-17, -7.4, a), gy = height(s - z); return { cam: { p: [d.x + mix(6.2, 3.3, a), Math.max(gy + .55, y + mix(.45, .2, a)), z], t: [d.x + mix(.3, -.1, a), y + 1.2, .6], fov: tall ? .95 : .74, back: -260, roll: mix(.05, -.07, a), city: .8 }, moon: [mix(-.2, -.04, a), .2, mix(.66, .8, a)], side: 0, z: 0 };
+      const a = sm(-1, .24, k), z = mix(-17, -7.4, a), gy = height(s - z); return { cam: { p: [d.x + mix(6.2, 3.3, a), Math.max(gy + .55, y + mix(.45, .2, a)), z], t: [d.x + mix(.3, -.1, a), y + 1.2, .6], fov: tall ? .95 : .74, back: -260, roll: mix(.05, -.07, a), city: .8 }, moon: [mix(-.2, -.04, a), .2, tall ? mix(.36, .46, a) : mix(.66, .8, a)], side: 0, z: 0 };
     }
     if (k < 1.62) {                                                               // beside it, over the water, the moon behind
       const a = (k - .24) / 1.38, px = d.x + mix(18.5, 14.8, a); return { cam: { p: [px, 2.4 + y * .5, mix(-4.2, 3.2, a)], t: [d.x, y * .86 + .55, mix(-2.9, .9, a)], fov: tall ? .95 : .7, back: -420, side: 1, roll: mix(.04, -.03, a), city: .58 }, moon: [mix(.2, -.16, a) / (tall ? .8 : 1), .2, tall ? .5 : .76], side: 1, z: 0 };
     }
-    const a = sm(1.62, 3, k), b = sm(1.62, 2.5, k);                               // behind it, from the ground, until it lands and it is yours again
-    return { cam: { p: [d.x * .8 + mix(3.2, 0, a) * 1, mix(1.1, 3.05, a), mix(13, 9.2, a)], t: [d.x * .86, mix(y * .92 + 1.1, 3.55, b), mix(0, -20.8, b)], fov: tall ? 1.2 : mix(.86, 1.012, a), back: -60, roll: mix(.07, 0, a) }, moon: [mix(.02, box.x, a), mix(.34, box.y, a), mix(.62, box.r, a)], side: 0, z: 0 };
+    // behind it, from the ground, until it lands: the camera ends exactly where yours begins, so you have it back without a jump
+    const a = sm(1.62, 2.95, k), b = sm(1.62, 2.6, k), e = chase(t, d, 0), L = (u, v, q) => u.map((x, i) => mix(x, v[i], q));
+    return { cam: { p: L([d.x * .8 + 3.2, 1.1, 13], e.cam.p, a), t: L([d.x * .86, y * .92 + 1.1, 0], e.cam.t, b), fov: mix(tall ? 1.15 : .86, e.cam.fov, a), back: -60, roll: mix(.07, 0, a) }, moon: L([.02, .34, tall ? .45 : .62], e.moon, a), side: 0, z: 0 };
   };
   // ---- time
-  let mode = 'live', tm = 0, from = 0, to = 0, dur = 1, tj = 0, slide = 0, hover = 0, hov = 0, vhs = 0, flash = 0, rec = null, tried = false, way = [], last = 0, raf = 0, ms = 16, slow = 0, seen = 0, rate = 1;
+  let mode = 'live', tm = 0, from = 0, to = 0, dur = 1, tj = 0, slide = 0, hover = 0, hov = 0, vhs = 0, flash = 0, rec = null, tried = false, way = [], last = 0, raf = 0, ms = 16, slow = 0, seen = 0, rate = on.calm ? .34 : 1;
+  let calm = !!on.calm, woke = false;
   const api = {
-    driven: false, get mode() { return mode }, get T() { return T }, at, w, layout,
+    driven: false, calm(v) { calm = v; if (!v) woke = true }, get mode() { return mode }, get T() { return T }, at, w, layout,
     scroll(p) { scroll = p }, hover(v) { hover = v },
-    press() { if (mode !== 'live') return false; mode = 'freeze'; tm = 0; flash = .35; on.press && on.press(); return true },
+    press() { if (mode !== 'live') return false; woke = true; mode = 'freeze'; tm = 0; flash = .35; on.press && on.press(); return true },
     show(v) { if (v === vis) return; vis = v; if (v) { last = 0; raf = raf || requestAnimationFrame(frame) } },
     still(t, o = {}) { const d = o.d || at(t); render(t, d, o.cine ? cine(t, o.jump ?? jumpOf(t), d) : chase(t, d, o.p || 0), o) },
     step(dt, n = 1) { while (n--) tick(dt); paint() },
@@ -65,7 +67,7 @@ export async function night(root, on = {}) {
     slide = (mode === 'rewind' || mode === 'freeze') ? slide + dt * 2.6 : hov > .02 ? slide + dt * .8 * hov : (slide % 1 < .02 || slide === 0) ? 0 : Math.min(Math.ceil(slide), slide + dt * 1.2); hov += ((hover ? 1 : 0) - hov) * Math.min(1, dt * 8);
     vhs += (((mode === 'rewind') ? 1 : mode === 'freeze' ? .5 : 0) - vhs) * Math.min(1, dt * 11); flash *= Math.exp(-dt * 9); tm += dt;
     if (mode === 'live') {
-      rate += (1 - rate) * Math.min(1, dt * 3); const step = dt * rate; T += step;
+      const go = calm && !woke ? .34 : 1; rate += (go - rate) * Math.min(1, dt * 3); const step = dt * rate; T += step;
       const idle = performance.now() - lastAim > (hand ? 2600 : 5200) && !keys, goal = keys ? clamp(-8.2, 8.2, x + keys * 9) : idle || aim == null ? auto(T) : aim * 8.2;
       const px = x; x += (goal - x) * (1 - Math.exp(-step * (idle ? 1.6 : 3.6))); vx += ((x - px) / Math.max(.001, step) - vx) * Math.min(1, step * 9); roll += (clamp(-.5, .5, -vx * .030) - roll) * Math.min(1, step * 9);
       for (let t = T - step; t <= T + 1e-4; t += 1 / HZ) put(t); put(T);
@@ -86,7 +88,14 @@ export async function night(root, on = {}) {
   };
   const paint = () => { const d = mode === 'live' ? { x, roll } : at(T); render(T, d, mode === 'replay' ? cine(T, tj, d) : chase(T, d, scroll), { cine: mode === 'replay' }) };
   // ---- it gives way before it ever stutters
-  const govern = (dt) => { ms += (dt * 1000 - ms) * .06; if (++seen < 50 || document.hidden) return; if (ms > 21.5 && q > .45) { q = Math.max(.45, q * .84); ms = 17; seen = 0; fit() } else if (ms > 40 && q <= .45) { if (++slow > 90) { on.weak && on.weak(); slow = -1e9 } } else slow = Math.max(0, slow - 1) };
+  // A screen that only shows 30 pictures a second (battery saver) is not a slow card: if a much smaller picture does not help, the sharp one comes back.
+  let floor = 21.5, was = 0;
+  const govern = (dt) => {
+    if (dt > .25) return; ms += (dt * 1000 - ms) * .06; if (++seen < 50 || document.hidden) return;
+    if (ms > floor && q > .5) { if (!was) was = ms; q = Math.max(.5, q * .8); seen = 0; fit() }
+    else if (was && q <= .5) { if (ms > was * .86) { q = 1; floor = ms * 1.3; fit() } was = 0; seen = 0 }
+    else if (ms > 45 && q <= .5) { if (++slow > 90) { on.weak && on.weak(); slow = -1e9 } } else { slow = Math.max(0, slow - 1); if (ms <= floor) was = 0 }
+  };
   const frame = (t) => { raf = 0; if (!vis || document.hidden) { last = 0; return } const dt = last ? Math.min(.05, (t - last) / 1000) : 1 / 60; if (last) govern((t - last) / 1000); last = t; tick(dt); paint(); on.frame && on.frame(cv, T, mode); raf = requestAnimationFrame(frame) };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && vis && !raf) { last = 0; raf = requestAnimationFrame(frame) } });
   layout(); new ResizeObserver(layout).observe(root); document.fonts && document.fonts.ready.then(layout);

@@ -88,7 +88,7 @@ function sharePage(c, origin) {
 <meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-10-en.jpg`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=3"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
 .frame{border-radius:30px 30px 9px 30px;overflow:hidden;background:#000}
 video{display:block;width:100%;max-height:76vh;background:#000}
 main h1{font:900 clamp(32px,5.4vw,88px)/1.05 'Rw',sans-serif;margin:28px 0 14px;letter-spacing:-.05em;word-break:break-word;text-wrap:balance}
@@ -515,7 +515,7 @@ async function patchIn(setupUrl, env) {
 async function notFound(env, req) {
   const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=3"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
 .gone{position:relative;display:grid;align-content:end;justify-items:center;text-align:center;gap:6px;min-height:calc(100svh - 80px);margin:calc(clamp(14px,2vw,30px)*-1) calc(var(--gx)*-1) 0;padding:52svh var(--pad) clamp(40px,8svh,90px);background:#000 url(/m/night-wide.webp) center/cover}
 .gone::before{content:'';position:absolute;inset:38% 0 0;background:linear-gradient(#0000,#000000d9 50%,#000)}.gone>*{position:relative}.gone>svg{display:none}
 main .gone h1{margin:0;max-width:18ch;font:900 clamp(40px,7.4vw,116px)/1 'Rw',sans-serif;letter-spacing:-.055em;text-wrap:balance}html[lang=ar] main .gone h1{line-height:1.25;letter-spacing:0}

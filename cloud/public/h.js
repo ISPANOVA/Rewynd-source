@@ -6,7 +6,7 @@ const T = {
     skip: 'انتقل للمحتوى', menu: 'القائمة', n_app: 'البرنامج', n_pro: 'الأسعار', n_ex: 'استكشف', n_ex2: 'استكشف اللقطات', n_faq: 'الأسئلة', n_dl: 'تحميل', shot_alt: 'مكتبة اللقطات في برنامج Qumrh',
     h1a: 'كل لحظة', h1b: 'ترجع لك', lead: 'Qumrh يسجل لعبك في الخلفية وأنت تلعب. صارت لحظة حلوة؟ ضغطة واحدة ترجّعها لك محفوظة.',
     topc: 'أرسل الرابط لكمبيوترك', topc_d: 'تم نسخ الرابط', dl: 'تحميل للويندوز', dl_ms: 'حمّله من Microsoft Store', ph: 'للآيفون والأندرويد', ph_s: 'قريبًا', ph_i: 'حمّله من App Store', ph_a: 'حمّله من Google Play',
-    moon: 'رجّع آخر لحظة', try: 'اضغط القمر، أو', try_t: 'اضغط القمر',  drive: 'حرّك الماوس، أنت تسوق', drive_t: 'اسحب بإصبعك، أنت تسوق', hud_rw: 'يرجع الوقت', hud_you: 'هذي لقطتك', kept: 'انحفظت لقطتك', get: 'نزّلها', toedit: 'عدّلها',
+    moon: 'رجّع آخر لحظة', mo_on: 'شغّل الحركة كاملة', mo_off: 'إيقاف الحركة', mo_on2: 'تشغيل الحركة', try: 'اضغط القمر، أو', try_t: 'اضغط القمر',  drive: 'حرّك الماوس، أنت تسوق', drive_t: 'اسحب بإصبعك، أنت تسوق', hud_rw: 'يرجع الوقت', hud_you: 'هذي لقطتك', kept: 'انحفظت لقطتك', get: 'نزّلها', toedit: 'عدّلها',
     w_save: 'احفظ', s1_t: 'بضغطة', s1_p: 'Alt+F10 يحفظ آخر دقيقة. وتقدر تحفظ آخر 5 أو 10 دقائق.', s2_w: 'ريويند', s2_t: 'بصوتك', s2_p: 'قل «ريويند» ويدك على اللعبة.', s3_t: 'من هاتفك', s3_p: 'هاتفك يصير زر الحفظ، ومعه كل لقطاتك.',
     w_edit: 'عدّل', e_p: 'هذا محرر البرنامج بشكل مصغّر. اسحب الخط الأصفر، وجرّب الأزرار.', e_tools: 'أدوات التعديل', e_cap: 'ترجمة', e_fx: 'تأثير اللحظة', e_ver: 'فيديو طولي', e_play: 'تشغيل أو إيقاف', e_head: 'مكان التشغيل', l_game: 'اللعبة', l_chat: 'أصحابك', l_mic: 'صوتك', c_1: 'لا لا لا…', c_2: 'فوق القمر', c_3: 'أسطورية', fx_n: 'اهتزاز وتقريب',
     w_share: 'شارك', sh_p: 'رابط واحد يشتغل داخل واتساب وDiscord، بدون حساب وبدون برنامج. وأنت تختار مين يشوف.', a_who: 'مين يشوف اللقطة', a_all: 'للجميع', a_fol: 'المتابعين', a_link: 'اللي معه الرابط', a_me: 'أنا فقط', sh_ex: 'شوف لقطات الناس',
@@ -29,7 +29,7 @@ const T = {
     skip: 'Skip to content', menu: 'Menu', n_app: 'The app', n_pro: 'Pricing', n_ex: 'Explore', n_ex2: 'Explore clips', n_faq: 'Questions', n_dl: 'Download', shot_alt: 'The clip library in the Qumrh app',
     h1a: 'Run it', h1b: 'back', lead: 'Qumrh records in the background while you play. Something great just happened? One press brings it back, saved.',
     topc: 'Send the link to your PC', topc_d: 'Link copied', dl: 'Download for Windows', dl_ms: 'Get it from Microsoft Store', ph: 'iPhone and Android', ph_s: 'Soon', ph_i: 'Get it on the App Store', ph_a: 'Get it on Google Play',
-    moon: 'Run the last moment back', try: 'Press the moon, or', try_t: 'Press the moon', drive: 'Move your mouse, you are driving', drive_t: 'Drag your finger, you are driving', hud_rw: 'Going back', hud_you: 'This is your clip', kept: 'Your clip is saved', get: 'Download it', toedit: 'Edit it',
+    moon: 'Run the last moment back', mo_on: 'Turn on full motion', mo_off: 'Stop the motion', mo_on2: 'Turn on the motion', try: 'Press the moon, or', try_t: 'Press the moon', drive: 'Move your mouse, you are driving', drive_t: 'Drag your finger, you are driving', hud_rw: 'Going back', hud_you: 'This is your clip', kept: 'Your clip is saved', get: 'Download it', toedit: 'Edit it',
     w_save: 'Save', s1_t: 'With a key', s1_p: 'Alt+F10 keeps the last minute. Or the last 5 or 10.', s2_w: 'Rewind', s2_t: 'With your voice', s2_p: 'Say “Rewind” and keep your hands on the game.', s3_t: 'From your phone', s3_p: 'It turns into the save button, with all your clips in it.',
     w_edit: 'Edit', e_p: 'This is a small version of the app’s editor. Drag the yellow line and try the switches.', e_tools: 'Editing tools', e_cap: 'Captions', e_fx: 'Moment effect', e_ver: 'Vertical video', e_play: 'Play or pause', e_head: 'Playhead', l_game: 'Game', l_chat: 'Friends', l_mic: 'You', c_1: 'no no no…', c_2: 'over the moon', c_3: 'unreal', fx_n: 'Shake and zoom',
     w_share: 'Share', sh_p: 'One link that plays right inside WhatsApp and Discord, with no account and no app. You choose who sees it.', a_who: 'Who can see the clip', a_all: 'Everyone', a_fol: 'Followers', a_link: 'With the link', a_me: 'Only me', sh_ex: 'See what people posted',
@@ -54,7 +54,7 @@ let lang = de.lang === 'en' ? 'en' : 'ar', latest = null;
 const L = (k) => (T[lang][k] != null ? T[lang][k] : T.en[k] != null ? T.en[k] : ''); // no ?? : older browsers could not read the whole file
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const clamp = (a, b, x) => Math.min(b, Math.max(a, x));
-const ua = navigator.userAgent, hand = /android|iphone|ipod|ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1), still = () => de.classList.contains('lite') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ua = navigator.userAgent, hand = /android|iphone|ipod|ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1), lite = () => de.classList.contains('lite'), calm = () => de.classList.contains('calm'), still = () => lite() || calm(); // calm: motion is off in the system, so nothing big moves by itself
 const seen = (el, f, o) => { const io = new IntersectionObserver((es) => es.forEach((e) => f(e.isIntersecting, e)), o || {}); io.observe(el); return io; };
 const draws = []; // what has to be written again when the language changes
 
@@ -116,6 +116,12 @@ const nav = $('#nav'), run = $('#top'), hero = $('#hero'); let night = null, pro
 function onScroll() { const h = run.offsetHeight - innerHeight, flat = h < 40; prog = flat ? 0 : clamp(0, 1, scrollY / h); nav.classList.toggle('on', scrollY > (flat ? innerHeight * 0.3 : h * 0.45)); if (night) night.scroll(prog); const out = clamp(0, 1, prog * 2.2); hero.style.setProperty('--go', out); $('#h1').style.opacity = 1 - clamp(0, 1, prog * 1.9 - 0.25); $('.dock', hero).style.opacity = prog ? 1 - clamp(0, 1, prog * 4) : ''; $('.dock', hero).style.visibility = prog > 0.28 ? 'hidden' : ''; }
 addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
 
+// ---- all of the motion, or calm: one button in the first screen for those whose system has it off, one at the foot for everybody
+const moved = [];
+function paintMotion() { const b = $('#mo2'); b.dataset.t = calm() ? 'mo_on2' : 'mo_off'; b.textContent = L(b.dataset.t); b.hidden = lite(); }
+function motion(full) { try { localStorage.setItem('motion', full ? 'full' : 'calm'); } catch (e) {} de.classList.toggle('calm', !full); paintMotion(); onScroll(); moved.forEach((f) => f(full)); }
+$('#mo').onclick = () => motion(true); $('#mo2').onclick = () => motion(calm()); draws.push(paintMotion);
+
 // ---- the clip: first a ready one; the moment you save your own, every screen on the page shows yours
 const CLIP = '/m/night.mp4', LEN = 6.97; let mine = null, track = null;
 const clips = () => $$('video[data-clip]');
@@ -128,7 +134,7 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
   const hint = (k) => { const e = $('#tryt'); e.dataset.t = k; e.textContent = L(k); tryB.classList.toggle('drv', k.indexOf('drive') === 0); };
   const say = (k, red) => { word.dataset.t = k; word.textContent = L(k); dot.hidden = !red; };
   const begin = () => { busy = true; hero.classList.add('busy'); moon.classList.remove('ask'); keep.hidden = true; say('hud_rw', false); tc.hidden = false; told = true; };
-  const done = () => { busy = false; hero.classList.remove('busy'); tryB.hidden = true; keep.hidden = false; $('#said').textContent = L('kept'); if (!kv.getAttribute('src')) kv.src = mine || CLIP; if (!still()) kv.play().catch(() => {}); };
+  const done = () => { busy = false; hero.classList.remove('busy'); tryB.hidden = true; keep.hidden = false; $('#said').textContent = L('kept'); if (!kv.getAttribute('src')) kv.src = mine || CLIP; if (!lite()) kv.play().catch(() => {}); };
   // the picture of the moment shrinks into the card where it is kept
   const fly = (cv) => {
     const c = document.createElement('canvas'), r = hero.getBoundingClientRect(); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.className = 'fly'; c.style.width = r.width + 'px'; c.style.height = r.height + 'px'; hero.append(c);
@@ -150,11 +156,11 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
     weak: () => { if (night) { night.show(false); night = null; } sky.classList.remove('on'); if (window.goLite) window.goLite(); },
   };
   const go = () => {
-    if (still() || !window.WebGL2RenderingContext) return; window.ownMeter = 1;
-    import('/w/night.js?v=1').then((m) => m.night(hero, on)).then((n) => {
-      if (!n || still()) return; night = window.__night = n; n.scroll(prog); n.start(); requestAnimationFrame(() => requestAnimationFrame(() => sky.classList.add('on')));
+    if (lite() || !window.WebGL2RenderingContext) return; on.calm = calm(); window.ownMeter = 1;
+    import('/w/night.js?v=2').then((m) => m.night(hero, on)).then((n) => {
+      if (!n || lite()) return; night = window.__night = n; n.calm(calm()); moved.push((full) => night && night.calm(!full)); n.scroll(prog); n.start(); requestAnimationFrame(() => requestAnimationFrame(() => sky.classList.add('on')));
       seen(hero, (v) => night && night.show(v)); addEventListener('lite', on.weak);
-      if (!told) { hint(hand ? 'drive_t' : 'drive'); setTimeout(() => hint(hand ? 'try_t' : 'try'), 5600); } setTimeout(() => { if (!told) moon.classList.add('ask'); }, 6800);
+      if (!told) { hint(hand ? 'drive_t' : 'drive'); setTimeout(() => hint(hand ? 'try_t' : 'try'), 5600); } setTimeout(() => { if (!told) moon.classList.add('ask'); }, calm() ? 2500 : 6800);
     }).catch((e) => { console.warn(e); });
   };
   if (document.readyState === 'complete') go(); else addEventListener('load', () => setTimeout(go, 60));
@@ -209,7 +215,7 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
   $('#tog').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; on[k] = !on[k]; b.setAttribute('aria-pressed', String(on[k])); fr.classList.toggle('ver', on.ver); tl.classList.toggle('no-cap', !on.cap); tl.classList.toggle('no-fx', !on.fx); cur = '?'; if (k === 'fx' && on.fx) seek(FX[0] - 0.03); if (k === 'cap' && on.cap) seek(CAP[1][1]); paint(); };
   seen(sec, (x) => { if (x && !v.getAttribute('src')) { v.src = mine || CLIP; v.preload = 'auto'; } }, { rootMargin: '900px 0px' });
   seen(sec, (x) => { vis = x; if (x) { $('.cut').classList.add('in'); if (still() && !v.dataset.go) { v.dataset.go = 1; play(false); } else if (playing) v.play().catch(() => {}); if (!raf) raf = requestAnimationFrame(loop); } else v.pause(); }, { threshold: 0.12 });
-  addEventListener('resize', paint);
+  addEventListener('resize', paint); moved.push((full) => { if (full) { v.dataset.go = 1; play(true); } else play(false); });
 })();
 
 // ---- شارك: the planet
@@ -219,7 +225,7 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
   const pick = (b) => { bs.forEach((x) => { const on = x === b; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; }); k = +b.dataset.k; ink(); if (g) g.set(k); };
   bs.forEach((b, i) => { b.tabIndex = i ? -1 : 0; b.onclick = () => pick(b); }); aud.onkeydown = (e) => { const i = bs.indexOf(document.activeElement), d = { ArrowLeft: lang === 'ar' ? 1 : -1, ArrowRight: lang === 'ar' ? -1 : 1, ArrowUp: -1, ArrowDown: 1 }[e.key]; if (i < 0 || !d) return; e.preventDefault(); const b = bs[(i + d + bs.length) % bs.length]; b.focus(); pick(b); };
   draws.push(() => requestAnimationFrame(ink)); addEventListener('resize', ink); if (document.fonts && document.fonts.ready) document.fonts.ready.then(ink);
-  seen(cv, (x) => { if (!x || asked) return; asked = true; const plain = () => { const i = new Image(); i.src = '/m/planet-all.webp'; i.alt = ''; i.className = 'globe-i'; cv.replaceWith(i); }; if (!window.WebGL2RenderingContext) return plain(); const im = new Image(); im.src = '/m/night-atlas.webp'; im.decode().then(() => import('/w/globe.js?v=1')).then((m) => m.globe(cv, im)).then((r) => { if (!r) return plain(); g = window.__globe = r; r.still(9, k); let first = true; seen(cv, (v) => { if (still()) return; r.show(v); if (v && first) { first = false; r.set(k); } }, { threshold: 0.25 }); }).catch((e) => console.warn(e)); }, { rootMargin: '700px 0px' });
+  seen(cv, (x) => { if (!x || asked) return; asked = true; const plain = () => { const i = new Image(); i.src = '/m/planet-all.webp'; i.alt = ''; i.className = 'globe-i'; cv.replaceWith(i); }; if (!window.WebGL2RenderingContext) return plain(); const im = new Image(); im.src = '/m/night-atlas.webp'; im.decode().then(() => import('/w/globe.js?v=2')).then((m) => m.globe(cv, im, { still: calm() })).then((r) => { if (!r) return plain(); g = window.__globe = r; r.still(9, k); let first = true; moved.push((full) => r.calm(!full)); seen(cv, (v) => { if (lite()) return; r.show(v); if (v && first) { first = false; if (!calm()) r.set(k); } }, { threshold: 0.25 }); }).catch((e) => console.warn(e)); }, { rootMargin: '700px 0px' });
 })();
 
 // ---- the app's window stands up as you reach it; the card turns with the hand

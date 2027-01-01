@@ -45,6 +45,7 @@ export const HOME = {
   "lead": "Qumrh يسجل لعبك في الخلفية وأنت تلعب. صارت لحظة حلوة؟ ضغطة واحدة ترجّعها لك محفوظة.",
   "topc": "أرسل الرابط لكمبيوترك",
   "dl": "تحميل للويندوز",
+  "mo_on": "شغّل الحركة كاملة",
   "try": "اضغط القمر، أو",
   "kept": "انحفظت لقطتك",
   "get": "نزّلها",
@@ -93,7 +94,8 @@ export const HOME = {
   "fin_p": "اضغط، وترجع الصفحة كلها من أولها.",
   "f_priv": "الخصوصية",
   "f_terms": "الشروط",
-  "f_del": "حذف الحساب"
+  "f_del": "حذف الحساب",
+  "mo_off": "إيقاف الحركة"
  },
  "en": {
   "shot_alt": "The clip library in the Qumrh app",
@@ -140,6 +142,7 @@ export const HOME = {
   "lead": "Qumrh records in the background while you play. Something great just happened? One press brings it back, saved.",
   "topc": "Send the link to your PC",
   "dl": "Download for Windows",
+  "mo_on": "Turn on full motion",
   "try": "Press the moon, or",
   "kept": "Your clip is saved",
   "get": "Download it",
@@ -188,6 +191,7 @@ export const HOME = {
   "fin_p": "Press, and the whole page runs back to the start.",
   "f_priv": "Privacy",
   "f_terms": "Terms",
-  "f_del": "Delete account"
+  "f_del": "Delete account",
+  "mo_off": "Stop the motion"
  }
 };
