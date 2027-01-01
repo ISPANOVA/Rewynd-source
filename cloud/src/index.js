@@ -192,7 +192,7 @@ async function homePage(req, env, url, l, own) {
     .on('head', { element(e) { e.append(seoHead(site, l, addr), { html: true }); } })
     .on('[data-t]', { element(e) { const v = t[e.getAttribute('data-t')]; if (v) e.setInnerContent(v); } })
     .on('[data-th]', { element(e) { const v = t[e.getAttribute('data-th')]; if (v) e.setInnerContent(v, { html: true }); } })
-    .on('[data-shot]', { element(e) { e.setAttribute('src', `/shots/${e.getAttribute('data-shot')}-${l}.webp?v=8`); e.setAttribute('alt', t.shot_alt || ''); } })
+    .on('[data-shot]', { element(e) { e.setAttribute('src', `/shots/${e.getAttribute('data-shot')}-${l}.webp?v=9`); e.setAttribute('alt', t.shot_alt || ''); } })
     .on('#lang', { element(e) { e.setInnerContent(l === 'ar' ? 'English' : 'العربية'); } })
     .on('#faqs', { element(e) { if (faq) e.setInnerContent(faq, { html: true }); } })
     .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': own ? 'public, max-age=300' : 'private, max-age=300', 'content-language': l, ...(own ? {} : { vary: 'accept-language' }) } }));

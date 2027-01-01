@@ -62,7 +62,7 @@ function render() {
   document.title = lang === 'ar' ? 'Qumrh — برنامج تصوير الألعاب وتسجيل الشاشة مجانًا للكمبيوتر' : 'Qumrh — Free Game Clipping & Screen Recorder for Windows PC';
   $$('[data-t]').forEach((el) => { const v = L(el.dataset.t); if (v) el.textContent = v; });
   $('#lang').textContent = lang === 'ar' ? 'English' : 'العربية'; $('#burger').setAttribute('aria-label', L('menu')); $('#save').setAttribute('aria-label', L('save')); $('#tabs').setAttribute('aria-label', L('tabs'));
-  $$('[data-shot]').forEach((i) => { const u = `/shots/${i.dataset.shot}-${lang}.webp?v=8`; if (i.getAttribute('src') !== u) i.src = u; i.alt = L('shot_alt'); });
+  $$('[data-shot]').forEach((i) => { const u = `/shots/${i.dataset.shot}-${lang}.webp?v=9`; if (i.getAttribute('src') !== u) i.src = u; i.alt = L('shot_alt'); });
   $$('[data-page]').forEach((a) => (a.href = `/${a.dataset.page}#${lang}`));
   $('#faqs').innerHTML = L('faq').map(([q, a]) => `<details class="q"><summary><span>${esc(q)}</span><i class="pl"></i></summary><div class="ans"><div>${esc(a)}</div></div></details>`).join('');
   $$('#faqs details').forEach((d) => { $('summary', d).onclick = (e) => { e.preventDefault(); const on = !d.classList.contains('on'); if (on) d.open = true; requestAnimationFrame(() => d.classList.toggle('on', on)); if (!on) setTimeout(() => (d.open = false), 290); }; });
@@ -133,7 +133,7 @@ function ink() { const on = $('#tabs [aria-selected=true]'), i = $('#tabs .mk');
   const pick = (b) => {
     bs.forEach((x) => { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; }); ink(); if (box.scrollWidth > box.clientWidth) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
     const k = b.dataset.k, t = TABS[k]; $('#ah').dataset.t = t + '_h'; $('#ap').dataset.t = t + '_s'; $('#ah').textContent = L(t + '_h'); $('#ap').textContent = L(t + '_s');
-    img.dataset.shot = k; const u = `/shots/${k}-${lang}.webp?v=8`, n = new Image(); shot.classList.add('sw'); n.onload = n.onerror = () => { if (img.dataset.shot !== k) return; img.src = u; shot.dataset.k = k; requestAnimationFrame(() => shot.classList.remove('sw')); }; n.src = u;
+    img.dataset.shot = k; const u = `/shots/${k}-${lang}.webp?v=9`, n = new Image(); shot.classList.add('sw'); n.onload = n.onerror = () => { if (img.dataset.shot !== k) return; img.src = u; shot.dataset.k = k; requestAnimationFrame(() => shot.classList.remove('sw')); }; n.src = u;
   };
   bs.forEach((b, i) => { b.tabIndex = i ? -1 : 0; b.onclick = () => pick(b); });
   box.onkeydown = (e) => { const i = bs.indexOf(document.activeElement), d = { ArrowLeft: lang === 'ar' ? 1 : -1, ArrowRight: lang === 'ar' ? -1 : 1 }[e.key]; if (i < 0 || !d) return; e.preventDefault(); const b = bs[(i + d + bs.length) % bs.length]; b.focus(); pick(b); };
