@@ -9,7 +9,7 @@ html[lang=ar] .lsw::before{content:'ع';transform:translateX(41px);font-size:17p
 @view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.26s}
 /* the phone's menu: its first line sits beside the button it came from, so there is no empty strip above it */
 .burger,.veil,.sheet{display:none}
-@media(max-width:700px){
+@media(max-width:860px){
 .burger{display:grid;position:relative;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:15px 15px 5px 15px;background:#1b1b20;place-items:center;align-content:center;gap:6px;cursor:pointer;transition:background .2s;-webkit-tap-highlight-color:transparent}.burger i{width:18px;height:2.4px;border-radius:2px;background:#f5f5f7;transition:transform .4s cubic-bezier(.22,1,.36,1)}.sheet-on .burger{background:#34343d}.sheet-on .burger i:first-child{transform:translateY(4.2px) rotate(45deg)}.sheet-on .burger i:last-child{transform:translateY(-4.2px) rotate(-45deg)}
 .veil{display:block;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.7);opacity:0;pointer-events:none;transition:opacity .3s}.veil.on{opacity:1;pointer-events:auto}
 .sheet{--b:calc(100% - 44px);position:fixed;top:3px;inset-inline-end:8px;z-index:61;display:grid;gap:0;width:min(290px,calc(100vw - 16px));padding:8px;background:#1b1b20;border-radius:24px 24px 8px 24px;visibility:hidden;clip-path:inset(0 0 var(--b) var(--b) round 15px);transition:clip-path .36s cubic-bezier(.65,0,.2,1),visibility 0s .36s}html[dir=rtl] .sheet{clip-path:inset(0 var(--b) var(--b) 0 round 15px)}

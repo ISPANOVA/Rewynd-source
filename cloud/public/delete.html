@@ -5,11 +5,11 @@
 <title>Qumrh — حذف الحساب · Delete your account</title>
 <meta name="description" content="حذف حساب Qumrh وكل ما فيه. Delete your Qumrh account and everything in it.">
 <link rel="canonical" href="https://qumrh.com/delete"><link rel="icon" href="/icon.png?v=6"><meta name="theme-color" content="#000000">
-<script src="/lite.js?v=1"></script><link rel="stylesheet" href="/site.css?v=1"><link rel="stylesheet" href="/lang.css?v=3"><link rel="stylesheet" href="/doc.css?v=3">
+<script src="/lite.js?v=1"></script><link rel="stylesheet" href="/site.css?v=2"><link rel="stylesheet" href="/lang.css?v=3"><link rel="stylesheet" href="/doc.css?v=4">
 <script>(function(){var l=((location.search+location.hash).match(/[?&]lang=(ar|en)/)||location.hash.match(/^#(ar|en)$/)||[])[1];if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');var h=document.documentElement;h.lang=l;h.dir=l==='ar'?'rtl':'ltr';document.title=l==='ar'?'Qumrh — حذف الحساب':'Qumrh — Delete your account';})();</script>
 </head>
 <body><header class="nav"><a class="brand" href="/" aria-label="Qumrh"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg><span>Qumrh</span></a>
-<nav class="nav-l"><a href="/"><span data-l="ar">الرئيسية</span><span data-l="en">Home</span></a><a href="/explore"><span data-l="ar">استكشف</span><span data-l="en">Explore</span></a><a href="/#pro"><span data-l="ar">مجاني وPro</span><span data-l="en">Free and Pro</span></a></nav>
+<nav class="nav-l"><a href="/#app"><span data-l="ar">البرنامج</span><span data-l="en">The app</span></a><a href="/#pro"><span data-l="ar">الأسعار</span><span data-l="en">Pricing</span></a><a href="/explore"><span data-l="ar">استكشف</span><span data-l="en">Explore</span></a></nav>
 <div class="nav-e"><button class="lsw" id="lang" type="button"></button><a class="btn" href="/#download"><span data-l="ar">تحميل</span><span data-l="en">Download</span></a></div></header>
 <main class="wrap">
 
@@ -61,10 +61,5 @@ function paint(){b.textContent=h.lang==='ar'?'English':'العربية';document
 b.onclick=function(){var l=h.lang==='ar'?'en':'ar';h.lang=l;h.dir=l==='ar'?'rtl':'ltr';try{localStorage.setItem('lang',l)}catch(e){}history.replaceState(null,'',location.pathname+'#'+l);paint()};
 paint();api('GET','/api/s/providers').then(function(x){pv=x;if(!me&&!msg)draw()}).catch(function(){})})();</script>
 </main>
-<footer class="foot">
-<div><a class="brand" href="/"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg><span>Qumrh</span></a><p><span data-l="ar">برنامج مجاني لحفظ لقطات الألعاب على ويندوز.</span><span data-l="en">A free app that keeps your best game moments, for Windows.</span></p></div>
-<div><h3><span data-l="ar">البرنامج</span><span data-l="en">The app</span></h3><ul><li><a href="/#download"><span data-l="ar">تحميل</span><span data-l="en">Download</span></a></li><li><a href="/#pro"><span data-l="ar">مجاني وPro</span><span data-l="en">Free and Pro</span></a></li><li><a href="/#faq"><span data-l="ar">الأسئلة</span><span data-l="en">Questions</span></a></li></ul></div>
-<div><h3><span data-l="ar">المجتمع</span><span data-l="en">Community</span></h3><ul><li><a href="/explore"><span data-l="ar">استكشف</span><span data-l="en">Explore</span></a></li><li><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></li></ul></div>
-<div><h3><span data-l="ar">حسابك</span><span data-l="en">Your account</span></h3><ul><li><a href="/privacy"><span data-l="ar">الخصوصية</span><span data-l="en">Privacy</span></a></li><li><a href="/terms"><span data-l="ar">شروط الاستخدام</span><span data-l="en">Terms of use</span></a></li><li><a href="/delete"><span data-l="ar">حذف الحساب</span><span data-l="en">Delete account</span></a></li></ul></div>
-</footer><script src="/doc.js?v=1"></script><script src="/lang.js?v=3"></script>
+<footer class="foot"><a class="brand" href="/"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg><span translate="no">Qumrh</span></a><a href="/explore"><span data-l="ar">استكشف</span><span data-l="en">Explore</span></a><a href="/privacy"><span data-l="ar">الخصوصية</span><span data-l="en">Privacy</span></a><a href="/terms"><span data-l="ar">الشروط</span><span data-l="en">Terms</span></a><a href="/delete"><span data-l="ar">حذف الحساب</span><span data-l="en">Delete account</span></a><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer><script src="/doc.js?v=2"></script><script src="/lang.js?v=3"></script>
 </body></html>

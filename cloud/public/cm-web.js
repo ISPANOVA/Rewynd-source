@@ -37,9 +37,9 @@ Object.assign(T.en, { m_home: 'Home', m_ex: 'Explore clips', ex_all: 'Every clip
 Object.assign(T.ar, { m_home: 'الرئيسية', m_ex: 'استكشف اللقطات', ex_all: 'كل اللقطات', ex_allg: 'الكل', ex_reels: 'ريلز', ex_grid: 'قائمة', ex_none2: 'لا توجد لقطات هنا.', ex_sound: 'الصوت', ex_open: 'افتح', ex_keys: 'انزل بالماوس أو ↑ ↓', ex_tip: 'اختر لعبة أو تصفّح الريلز',
   lv_h: 'مستوى {n}', lv_how: 'طريقة جمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'نشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'كتابة تعليق',
   pro_since: 'مشترك من {d} · {m}', pro_next: 'باقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'باقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
-// the new look: the discover page, the footer
-Object.assign(T.en, { n_pro: 'Free and Pro', n_dl: 'Download', n_faq: 'Questions', f_s: 'A free app that keeps your best game moments, for Windows.', f1: 'The app', f2: 'Community', f3: 'Your account', f_del: 'Delete account', d_h: 'The best this week', d_reels: 'Watch as reels', d_games: 'Games', d_pop: 'Popular now', d_new: 'New', d_back: 'Back to Explore', d_n: '{n} clips' });
-Object.assign(T.ar, { n_pro: 'مجاني وPro', n_dl: 'تحميل', n_faq: 'الأسئلة', f_s: 'برنامج مجاني لحفظ لقطات الألعاب على ويندوز.', f1: 'البرنامج', f2: 'المجتمع', f3: 'حسابك', f_del: 'حذف الحساب', d_h: 'أفضل لقطات الأسبوع', d_reels: 'شاهدها ريلز', d_games: 'الألعاب', d_pop: 'رائج الآن', d_new: 'الجديد', d_back: 'رجوع لاستكشف', d_n: '{n} لقطة' });
+// Explore: the best of the week, the newest, or reels; any game
+Object.assign(T.en, { n_app: 'The app', n_pro: 'Pricing', f_del: 'Delete account', d_top: 'Top', d_new: 'New' });
+Object.assign(T.ar, { n_app: 'البرنامج', n_pro: 'الأسعار', f_del: 'حذف الحساب', d_top: 'الأفضل', d_new: 'الجديد' });
 // 1.5.2: activating an account
 Object.assign(T.en, { ac_h: 'Activate your account', ac_s: 'One step, then you can post, comment and follow.', ac_mail: 'Your e-mail', ac_send: 'Send the code', ac_or: 'or activate right away with', ac_g: 'Link Google', ac_d: 'Link Discord', ac_self: 'Activate from your own e-mail', ac_c: 'We sent a 6-digit code to', ac_go: 'Activate', ac_wait: 'New code in {n}s', ac_other: 'Change e-mail', ac_spam: 'Can’t find it? Look in Spam.',
   ac_sh: 'Activate by e-mail', ac_ss: 'Open the ready message and press send. Your account is active within a minute.', ac_full: 'Codes are used up for today. Activate from your own e-mail now: open the ready message and press send.', ac_app: 'Another e-mail app', ac_w8: 'Waiting for your message…', ac_back: 'Back', ac_ok: 'Your account is active', ac_bar: 'Your account is not activated yet', ac_b: 'Activate account', e_mail: 'Type a valid e-mail.', e_taken: 'This e-mail is used by another account.', e_send: 'The code could not be sent. Try again, or activate from your own e-mail.', e_link: 'That did not work. Try again.' });
@@ -229,16 +229,11 @@ const tsL = (h) => h.replace(/(^|[^\d:])((?:(\d{1,2}):)?(\d{1,2}):([0-5]\d))(?![
 const GID = { riot: 'Riot ID', steam: 'Steam', epic: 'Epic Games', psn: 'PlayStation', xbox: 'Xbox' };
 // #hashtags in titles and comments open the hashtag's page
 const tagL = (h) => h.replace(/(^|[^\p{L}\p{N}_&])#([\p{L}\p{N}_]{2,30})/gu, (a, pre, t) => `${pre}<a class="tagl" href="/t/${encodeURIComponent(t)}"><bdi>#${t}</bdi></a>`);
-const tile = (p) => `<a class="tile" href="/p/${e(p.id)}" data-vid="${e(p.video || '')}"><div class="th">${p.thumb ? `<img src="${e(p.thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${p.dur ? `<span class="d">${dur(p.dur)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="lk">${p.vis === 'unlisted' ? I.link : p.vis === 'followers' ? I.users : I.lock}</span>` : ''}<div class="tt"><b dir="auto">${e(p.title || p.game || '—')}</b><span>${p.user && p.user.name ? `<bdi class="by">${e(p.user.name)}</bdi><i class="by">·</i>` : ''}${n(p.views)} ${L('views')} · ${ago(p.created)}</span></div></div></a>`;
+const tile = (p) => `<a class="tile" href="/p/${e(p.id)}" data-vid="${e(p.video || '')}"><div class="th">${p.thumb ? `<img src="${e(p.thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${p.dur ? `<span class="d">${dur(p.dur)}</span>` : ''}${p.vis && p.vis !== 'public' ? `<span class="lk">${p.vis === 'unlisted' ? I.link : p.vis === 'followers' ? I.users : I.lock}</span>` : ''}</div><div class="tt">${p.user && p.user.name && kind !== 'u' ? av(p.user) : ''}<div><b dir="auto">${e(p.title || p.game || '—')}</b><span class="m">${p.user && p.user.name && kind !== 'u' ? `<bdi>${e(p.user.name)}</bdi> · ` : ''}${n(p.views)} ${L('views')} · ${ago(p.created)}</span></div></div></a>`;
 // a clip starts, without sound, when the pointer rests on it
 { let on = null, tm = 0; const save = navigator.connection && navigator.connection.saveData, end = () => { clearTimeout(tm); if (on) { const v = on.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } on = null; } };
   document.addEventListener('pointerover', (ev) => { if (ev.pointerType !== 'mouse' || save || document.documentElement.classList.contains('lite')) return; const t = ev.target.closest && ev.target.closest('.tile[data-vid]'); if (t === on) return; end(); if (!t || !t.dataset.vid || t.querySelector('video')) return; on = t;
     tm = setTimeout(() => { if (on !== t) return; const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.src = t.dataset.vid; v.onplaying = () => v.classList.add('go'); t.querySelector('.th').insertBefore(v, t.querySelector('.d')); v.play().catch(() => {}); }, 320); }); }
-/** The page takes a game's (or a player's) colour. */
-const tint = (c1, c2) => { const b = document.body.style; if (/^#[0-9a-f]{6}$/i.test(c1 || '')) { b.setProperty('--g1', c1); b.setProperty('--g2', c2 || c1); } else { b.removeProperty('--g1'); b.removeProperty('--g2'); } };
-const gamesList = async () => { if (!EX.games) try { EX.games = (await api('GET', '/api/s/games')).games || []; } catch (x) { return []; } return EX.games; };
-const gameTint = (name) => gamesList().then((l) => { const g = l.find((x) => x.name === name); if (g) tint(g.c1, g.c2); });
-{ const t = $('.top'), f = () => t.classList.toggle('on', scrollY > 12); addEventListener('scroll', f, { passive: true }); f(); }
 // qumrh.com/@handle is the same page as /u/handle (the short link players put in their bio)
 let [, kind, rawId] = location.pathname.split('/');
 if (kind && kind[0] === '@') { rawId = kind.slice(1); kind = 'u'; }
@@ -268,16 +263,15 @@ async function pagePost() {
       <div class="frame" style="--ar:${p.w && p.h ? `${Number(p.w)}/${Number(p.h)}` : '16/9'}"><video src="${e(p.video)}" poster="${e(p.thumb)}" controls autoplay playsinline></video></div>
       <div class="ttl"><h1 dir="auto">${tagL(e(p.title || 'Clip'))}</h1></div>
       <div class="meta">${p.game ? `<a class="chip" href="/explore?g=${encodeURIComponent(p.game)}">${I.pad}<bdi>${e(p.game)}</bdi></a>` : ''}<span class="chip">${I.eye}${n(p.views)} ${L('views')}</span><span>${ago(p.created)}</span>${visChip}</div>
-      <div class="acts"><button class="act like ${p.liked ? 'on' : ''}" id="lk" type="button">${I.heart}<span id="lk-n">${n(p.likes)}</span></button><span class="rxb" id="rxb">${rxBar(p)}</span><button class="act sv ${p.saved ? 'on' : ''}" id="svb" type="button">${I.save}<span>${L(p.saved ? 'saved' : 'save')}</span></button><button class="act" id="cp" type="button">${I.link}${L('share')}</button></div>
+      <div class="by"><div class="who"><a href="/u/${encodeURIComponent(u.handle)}">${av(u)}</a><a class="grow" href="/u/${encodeURIComponent(u.handle)}"><b>${nm(u)}</b><span dir="ltr">@${e(u.handle)}</span></a>${mine ? '' : fb.html}</div><div class="acts"><button class="act like ${p.liked ? 'on' : ''}" id="lk" type="button">${I.heart}<span id="lk-n">${n(p.likes)}</span></button><span class="rxb" id="rxb">${rxBar(p)}</span><button class="act sv ${p.saved ? 'on' : ''}" id="svb" type="button">${I.save}<span>${L(p.saved ? 'saved' : 'save')}</span></button><button class="act" id="cp" type="button">${I.link}${L('share')}</button></div></div>
     </section>
     <aside class="side">
-      <div class="card who"><a href="/u/${encodeURIComponent(u.handle)}">${av(u)}</a><a class="grow" href="/u/${encodeURIComponent(u.handle)}"><b>${nm(u)}</b><span dir="ltr">@${e(u.handle)}</span></a>${mine ? '' : fb.html}</div>
       <div class="card"><div class="cmh">${L('comments')} <span id="c-n">${n(r.comments.length)}</span></div>
         ${me ? `<div class="rto" id="rto" hidden><span></span><button type="button" id="rto-x">✕</button></div><form class="cf" id="cf">${av(me)}<input maxlength="500" placeholder="${e(L('c_ph'))}" dir="auto"><button type="submit">${L('send')}</button></form>` : `<button class="signin-c" id="si-c" type="button">${L('signin_c')}</button>`}
         <div class="cs" id="cs"></div></div>
     </aside></div>
     <div class="more" id="more"></div>${promo()}`;
-  fb.bind($m); if (p.game) gameTint(p.game);
+  fb.bind($m);
   api('POST', `/api/s/posts/${p.id}/view`).catch(() => {});
   // like
   $('#lk').onclick = () => needMe(async () => {
@@ -352,7 +346,7 @@ async function pageUser() {
   if (u.blockedByMe) { $m.innerHTML = `<div class="ban"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span dir="ltr">@${e(u.handle)}</span></div></div><div class="blk"><b>${L('blocked_h')}</b><button class="cta" id="unb" type="button">${L('unblock')}</button></div>${promo()}`; $('#unb').onclick = async () => { await api('DELETE', `/api/s/users/${u.id}/block`).catch(() => {}); route(); }; return; }
   const ban = u.banner ? `background-image:url('${e(u.banner)}')` : `background:radial-gradient(120% 140% at 0 0,${/^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c'},transparent 62%),#1b1b20`;
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); if (u.private) route(); }, u.requested);
-  { const c = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c', [r1, g1, b1] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); $m.style.setProperty('--pa', c); $m.style.setProperty('--pa-on', (r1 * 299 + g1 * 587 + b1 * 114) / 1000 > 120 ? '#120d02' : '#fff'); $m.classList.add('is-prof'); tint('#' + [r1, g1, b1].map((x) => Math.round(x * 0.42).toString(16).padStart(2, '0')).join(''), c); } // the player's colour marks their page
+  { const c = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c', [r1, g1, b1] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); $m.style.setProperty('--pa', c); $m.style.setProperty('--pa-on', (r1 * 299 + g1 * 587 + b1 * 114) / 1000 > 120 ? '#120d02' : '#fff'); $m.classList.add('is-prof'); } // the player's colour marks their page
   $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<button type="button" class="lvbb" id="lvbb" title="${e(L('lv_h').replace('{n}', u.level.level))}">${lvBadge(u.level.level, 30)}</button>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.private ? `<span class="mtd">${L('pv_tag')}</span>` : ''}${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
     <div class="st">${u.locked ? '' : `<div><b>${n(u.posts)}</b><span>${L('clips')}</span></div>`}${u.followersLabel && !u.isMe ? `<div><b class="fl-lab" dir="auto">${e(u.followersLabel)}</b><span>${L('followers')}</span></div>` : u.followers === null ? '' : `<div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div>`}${u.following === null ? '' : `<div><b>${n(u.following)}</b><span>${L('following2')}</span></div>`}${u.locked ? '' : `<div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div>`}</div>
     ${showcase(u)}
@@ -429,33 +423,28 @@ const EX = { game: '', mode: 'reels', games: null, muted: true, io: null, obs: n
 async function pageExplore() {
   exStop();
   const qs = new URLSearchParams(location.search);
-  EX.game = qs.get('g') || ''; EX.mode = qs.get('v') === 'reels' ? 'reels' : 'grid';
+  EX.game = qs.get('g') || ''; EX.mode = qs.get('v') === 'reels' ? 'reels' : 'grid'; EX.tab = qs.get('v') === 'reels' ? 'reels' : EX.game || qs.get('v') === 'new' ? 'new' : 'top';
   document.title = `${EX.game || L('explore')} — Qumrh`;
   if (EX.mode === 'grid') return discover();
-  $m.innerHTML = `<div class="exw m-${EX.mode} ${EX.games && !EX.games.length ? 'no-g' : ''}"><div class="exh2"><div class="exh2-t"><em>${L('explore')}</em><h1 dir="auto">${e(EX.game || L('ex_all'))}</h1></div>
-      <div class="exm" role="tablist"><button type="button" data-v="reels" class="${EX.mode === 'reels' ? 'on' : ''}">${IX.reels}<span>${L('ex_reels')}</span></button><button type="button" data-v="grid" class="${EX.mode === 'grid' ? 'on' : ''}">${IX.grid}<span>${L('ex_grid')}</span></button></div></div>
+  $m.innerHTML = `<div class="exw m-${EX.mode} ${EX.game ? 'has-g' : ''} ${EX.games && !EX.games.length ? 'no-g' : ''}"><div class="exh2"><div class="exh2-t"><em>${L('explore')}</em><h1 dir="auto">${e(EX.game || L('explore'))}</h1></div>
+      <div class="seg2" role="tablist">${EX.game ? '' : `<button type="button" data-v="top">${L('d_top')}</button>`}<button type="button" data-v="new">${L('d_new')}</button><button type="button" class="on" data-v="reels">${L('ex_reels')}</button></div></div>
     <div class="exgr" id="exgr"><span class="exg-l">…</span></div><div id="exb"></div></div>`;
   $$('[data-v]', $m).forEach((b) => (b.onclick = () => exGo(EX.game, b.dataset.v)));
   exGames(); exBody(); scrollTo(0, 0);
 }
-// every clip, as a page to look around: the week's best, the games, what is popular, then the newest (or one game's own page)
+// one row of controls, then the clips
 async function discover() {
-  const g = EX.game, head = (t) => `<div class="sh"><h2>${t}</h2></div>`, rb = `<button class="btn" id="d-r" type="button">${IX.reels}<span class="l">${L('d_reels')}</span>${g ? '' : `<span class="s">${L('ex_reels')}</span>`}</button>`;
-  $m.innerHTML = g ? `<div class="dis"><div class="gh" id="gh"><div><h1 dir="auto">${e(g)}</h1><p id="gh-n">&nbsp;</p></div>${rb}</div>${head(L('d_games'))}<div class="exgr" id="exgr"></div>${head(L('d_new'))}<div id="exb"></div></div>`
-    : `<div class="dis"><div class="dh-t"><h1 class="h1">${L('d_h')}</h1>${rb}</div><div class="feat" id="feat"><div class="tile"><div class="th"></div></div><div class="tile"><div class="th"></div></div><div class="tile"><div class="th"></div></div></div>${head(L('d_games'))}<div class="exgr" id="exgr"></div><div id="pop"></div>${head(L('d_new'))}<div id="exb"></div></div>`;
-  $('#d-r').onclick = () => exGo(g, 'reels'); scrollTo(0, 0); exGames(); exBody();
-  if (g) { tint(); const l = await gamesList(), x = l.find((y) => y.name === g), h = $('#gh'); if (!h || EX.game !== g) return; if (x) { h.style.setProperty('--c1', x.c1 || '#28282f'); h.style.setProperty('--c2', x.c2 || x.c1 || '#1b1b20'); tint(x.c1, x.c2); $('#gh-n').textContent = L('d_n').replace('{n}', n(x.posts)); } else { h.style.setProperty('--c1', '#34343d'); h.style.setProperty('--c2', '#1b1b20'); } return; }
-  let r = {}; try { r = await api('GET', '/api/s/explore'); } catch (x) {}
-  const f = $('#feat'); if (!f) return; const ps = (r.posts || []).filter((p) => p.thumb);
-  if (!ps.length) { f.remove(); $('.dh-t h1').textContent = L('explore'); tint(); } else {
-    const top = ps.slice(0, ps.length >= 3 ? 3 : 1); f.classList.toggle('n1', top.length < 3); f.innerHTML = top.map(tile).join(''); if (ps[0].game) gameTint(ps[0].game);
-    const rest = ps.slice(top.length, top.length + 12); if (rest.length > 2) $('#pop').innerHTML = `${head(L('d_pop'))}<div class="rail">${rest.map(tile).join('')}</div>`;
-    if (!document.documentElement.classList.contains('lite') && !(navigator.connection && navigator.connection.saveData)) { const t = f.firstElementChild, v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'; v.onplaying = () => v.classList.add('go'); t.querySelector('.th').insertBefore(v, t.querySelector('.d')); EX.fio = new IntersectionObserver((en) => { if (en[0].isIntersecting) { if (!v.src) v.src = ps[0].video; v.play().catch(() => {}); } else v.pause(); }); EX.fio.observe(t); }
-  }
-  if ((r.tags || []).length) $('#pop').insertAdjacentHTML('beforeend', `<div class="tags">${r.tags.map((t) => `<a href="/t/${encodeURIComponent(t.tag)}"><bdi>#${e(t.tag)}</bdi><small>${n(t.n)}</small></a>`).join('')}</div>`);
+  const g = EX.game, m = EX.tab, seg = (k, t) => `<button type="button" role="tab" aria-selected="${m === k}" class="${m === k ? 'on' : ''}" data-m="${k}">${t}</button>`;
+  $m.innerHTML = `<div class="xh"><h1 class="h1" dir="auto">${e(g || L('explore'))}</h1><div class="seg2" role="tablist">${g ? '' : seg('top', L('d_top'))}${seg('new', L('d_new'))}${seg('reels', L('ex_reels'))}</div></div><div class="gchips" id="gchips"></div><div id="exb"></div>`;
+  $$('[data-m]', $m).forEach((b) => (b.onclick = () => exGo(g, b.dataset.m))); scrollTo(0, 0);
+  (async () => { if (!EX.games) try { EX.games = (await api('GET', '/api/s/games')).games || []; } catch (x) { EX.games = null; } const c = $('#gchips'); if (!c) return; if (!(EX.games || []).length) return c.remove();
+    c.innerHTML = [{ name: '' }, ...EX.games].map((x) => `<button type="button" class="${x.name === g ? 'on' : ''}" aria-pressed="${x.name === g}" data-g="${e(x.name)}"><bdi>${e(x.name || L('ex_allg'))}</bdi></button>`).join(''); $$('[data-g]', c).forEach((b) => (b.onclick = () => exGo(b.dataset.g, '')));
+    const on = $('.on', c); if (on && c.scrollWidth > c.clientWidth) { const a = c.getBoundingClientRect(), o = on.getBoundingClientRect(); c.scrollLeft += o.left + o.width / 2 - a.left - a.width / 2; } })();
+  if (m === 'top') { let r = {}; try { r = await api('GET', '/api/s/explore'); } catch (x) {} const b = $('#exb'); if (!b) return; const l = (r.posts || []).filter((p) => p.thumb); if (l.length >= 3) { b.innerHTML = `<div class="grid lead" id="exg">${l.map(tile).join('')}</div>`; return; } } // a quiet week: the newest instead
+  exBody();
 }
 function exGo(game, mode) {
-  const qs = new URLSearchParams(); if (game) qs.set('g', game); if (mode === 'reels') qs.set('v', mode);
+  const qs = new URLSearchParams(); if (game) qs.set('g', game); if (mode === 'reels' || (mode === 'new' && !game)) qs.set('v', mode);
   history.pushState(null, '', '/explore' + (qs.toString() ? '?' + qs : '')); exStop(); pageExplore();
 }
 addEventListener('popstate', () => { if (kind === 'explore') { exStop(); pageExplore(); } });
@@ -468,7 +457,7 @@ async function exGames() {
   const on = $('.exg.on', box); if (on && box.scrollWidth > box.clientWidth) { const b = box.getBoundingClientRect(), o = on.getBoundingClientRect(); box.scrollLeft += o.left + o.width / 2 - b.left - b.width / 2; }
   const w = $('.exw'); if (w) w.classList.toggle('no-g', !EX.games.length);
 }
-function exStop() { if (EX.fio) { EX.fio.disconnect(); EX.fio = null; } if (EX.io) EX.io.disconnect(); if (EX.obs) EX.obs.disconnect(); EX.io = EX.obs = null; cancelAnimationFrame(EX.raf); EX.raf = 0; EX.curR = null; $$('.reel video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); }
+function exStop() { if (EX.io) EX.io.disconnect(); if (EX.obs) EX.obs.disconnect(); EX.io = EX.obs = null; cancelAnimationFrame(EX.raf); EX.raf = 0; EX.curR = null; $$('.reel video').forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); }
 async function exPage() {
   if (EX.busy || EX.end) return []; EX.busy = true;
   try {
@@ -499,7 +488,7 @@ async function exBody() {
   const seen = new Set();
   const play = (r) => {
     const v = $('video', r); if (!v) return; if (!v.src) v.src = v.dataset.src; v.muted = EX.muted;
-    EX.curR = r; r.classList.remove('paused'); { const q = EX.posts.find((x) => x.id === r.dataset.id); if (q && q.game) gameTint(q.game); } if (!pane.hidden && CM.id !== r.dataset.id) cmLoad(r.dataset.id);
+    EX.curR = r; r.classList.remove('paused'); if (!pane.hidden && CM.id !== r.dataset.id) cmLoad(r.dataset.id);
     v.play().catch(() => { v.muted = true; EX.muted = true; paintSnd(); v.play().catch(() => {}); });
     const nx = r.nextElementSibling; if (nx) { const nv = $('video', nx); if (nv && !nv.src) { nv.preload = 'metadata'; nv.src = nv.dataset.src; } }
     if (!seen.has(r.dataset.id)) { seen.add(r.dataset.id); setTimeout(() => { if (!v.paused) api('POST', `/api/s/posts/${r.dataset.id}/view`).catch(() => {}); }, 2000); }

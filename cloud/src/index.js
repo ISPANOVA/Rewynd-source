@@ -88,13 +88,12 @@ function sharePage(c, origin) {
 <meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-9.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=1"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
-.frame{border-radius:var(--r4);overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+<link rel="stylesheet" href="/site.css?v=2"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+.frame{border-radius:28px;overflow:hidden;background:#000}
 video{display:block;width:100%;max-height:76vh;background:#000}
 main h1{font:800 clamp(25px,3vw,44px)/1.3 'Rw',sans-serif;margin:24px 0 12px;letter-spacing:-.02em;word-break:break-word;text-wrap:balance}
 html[lang=ar] h1{line-height:1.45;letter-spacing:0}
-.meta{display:flex;flex-wrap:wrap;gap:9px;color:var(--t2);font-size:14.5px}
-.meta span{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 13px;border-radius:12px 12px 4px 12px;background:rgba(255,255,255,.1)}.meta b{color:var(--tx)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--mu);font-size:16px}.meta b{color:var(--t2);font-weight:600}
 </style></head><body>
 ${topHtml(logo)}
 <main><div class="frame"><video src="${esc(src)}"${c.thumb ? ` poster="${origin}/t/${c.id}.jpg"` : ''} controls autoplay playsinline preload="metadata"></video></div>
@@ -104,17 +103,16 @@ ${promoHtml(logo)}
 }
 
 // these pages wear the site's own clothes (public/site.css); only what is theirs is here
-const PAGE_CSS = `body{--g1:#4a3410;position:relative;background:color-mix(in srgb,var(--g1) 13%,#08080a)}body::before{content:'';position:absolute;inset:0 0 auto;z-index:-1;height:720px;background:linear-gradient(180deg,color-mix(in srgb,var(--g1) 80%,#000),color-mix(in srgb,var(--g1) 13%,#08080a))}
-i{font-style:normal}main{min-height:64vh;padding:clamp(10px,1.6vw,22px) var(--gx) clamp(56px,7vw,100px)}.tcx{font-weight:700;font-variant-numeric:tabular-nums;direction:ltr}
-.promo{display:flex;align-items:center;gap:22px;margin-top:clamp(48px,7vw,90px);padding:clamp(24px,3vw,38px);border-radius:var(--r4);background:var(--y);color:var(--on)}.promo>svg{width:46px;height:46px;flex:none}.promo b{display:block;font:800 clamp(21px,2.3vw,30px)/1.35 'Rw',sans-serif}.promo p{margin:4px 0 0;color:#4a3a10;font-size:16px}.promo .btn{margin-inline-start:auto}
-@media(max-width:700px){main{padding:8px 16px 48px}.frame{margin:0 -16px;border-radius:0!important}.promo{flex-wrap:wrap;padding:26px 22px}}`;
-const topHtml = (logo) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/" data-t="home">Home page</a><a href="/explore" data-t="ex">Explore</a><a href="/#pro" data-t="pro">Free and Pro</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh — free</a></div></header>`;
-const footHtml = (logo) => `<footer class="foot"><div><a class="brand" href="/">${logo}<span>Qumrh</span></a><p data-t="fs">A free app that keeps your best game moments, for Windows.</p></div><div><h3 data-t="f1">The app</h3><ul><li><a href="/#download" data-t="dl0">Download</a></li><li><a href="/#pro" data-t="pro">Free and Pro</a></li><li><a href="/#faq" data-t="faq">Questions</a></li></ul></div><div><h3 data-t="f2">Community</h3><ul><li><a href="/explore" data-t="ex">Explore</a></li><li><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></li></ul></div><div><h3 data-t="f3">Your account</h3><ul><li><a href="/privacy" data-t="priv">Privacy</a></li><li><a href="/terms" data-t="terms">Terms of use</a></li><li><a href="/delete" data-t="del">Delete account</a></li></ul></div></footer>`;
+const PAGE_CSS = `i{font-style:normal}main{min-height:60vh;padding:clamp(14px,2vw,30px) var(--gx) 0}.tcx{font-weight:600;font-variant-numeric:tabular-nums;direction:ltr}
+.promo{display:flex;align-items:center;gap:22px;margin-top:clamp(70px,9vw,120px);padding:clamp(24px,3vw,38px);border-radius:36px;background:var(--y);color:var(--on)}.promo>svg{width:46px;height:46px;flex:none}.promo b{display:block;font:800 clamp(21px,2.3vw,30px)/1.35 'Rw',sans-serif}.promo p{margin:4px 0 0;color:#4a3a10;font-size:16px}.promo .btn{margin-inline-start:auto}
+@media(max-width:700px){main{padding-top:0}.frame{margin:0 calc(var(--gx)*-1);border-radius:0!important}.promo{flex-wrap:wrap;padding:26px 22px}}`;
+const topHtml = (logo) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/#app" data-t="app">The app</a><a href="/#pro" data-t="pro">Pricing</a><a href="/explore" data-t="ex">Explore</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh — free</a></div></header>`;
+const footHtml = (logo) => `<footer class="foot"><a class="brand" href="/">${logo}<span>Qumrh</span></a><a href="/explore" data-t="ex">Explore</a><a href="/privacy" data-t="priv">Privacy</a><a href="/terms" data-t="terms">Terms</a><a href="/delete" data-t="del">Delete account</a><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer>`;
 
 const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recorded with Qumrh</b><p data-t="pp">Free game clipping for Windows. Save the last minutes with a shortcut or a word.</p></div><a class="btn lg ink" href="/#download" data-t="dl">Download free</a></div>`;
 
 // the page speaks the visitor's language (the same choice the rest of the site remembers)
-const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'الرابط ينتهي',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر دقائق من لعبك بزر أو بصوتك.',dl:'حمّل مجانًا',gone:'هذا الرابط انتهى',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. اللقطة نفسها موجودة على جهاز صاحبها.',home:'الرئيسية',pro:'مجاني وPro',fs:'برنامج مجاني لحفظ لقطات الألعاب على ويندوز.',f1:'البرنامج',f2:'المجتمع',f3:'حسابك',dl0:'تحميل',faq:'الأسئلة',priv:'الخصوصية',terms:'شروط الاستخدام',del:'حذف الحساب'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home',pro:'Free and Pro',fs:'A free app that keeps your best game moments, for Windows.',f1:'The app',f2:'Community',f3:'Your account',dl0:'Download',faq:'Questions',priv:'Privacy',terms:'Terms of use',del:'Delete account'}};
+const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'الرابط ينتهي',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر دقائق من لعبك بزر أو بصوتك.',dl:'حمّل مجانًا',gone:'هذا الرابط انتهى',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. اللقطة نفسها موجودة على جهاز صاحبها.',home:'الرئيسية',app:'البرنامج',pro:'الأسعار',priv:'الخصوصية',terms:'الشروط',del:'حذف الحساب'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home',app:'The app',pro:'Pricing',priv:'Privacy',terms:'Terms',del:'Delete account'}};
 var l;try{l=localStorage.getItem('lang')}catch(e){}if(l!=='ar'&&l!=='en')l=/^ar/i.test(navigator.language||'')?'ar':'en';
 function paint(){var d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});var b=document.getElementById('lang');if(b)b.textContent=l==='ar'?'English':'العربية'}
 var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=3"></script>`;
@@ -516,7 +514,7 @@ async function patchIn(setupUrl, env) {
 async function notFound(env, req) {
   const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=1"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+<link rel="stylesheet" href="/site.css?v=2"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
 .gone{display:grid;justify-items:center;text-align:center;gap:10px;padding:11vh 0 4vh}
 .gone>svg{width:112px;height:112px;color:var(--y);margin-bottom:18px}
 .gone h1{margin:0;max-width:16ch;font:800 clamp(34px,5.6vw,72px)/1.15 'Rw',sans-serif;letter-spacing:-.035em;text-wrap:balance}html[lang=ar] .gone h1{line-height:1.38;letter-spacing:0}

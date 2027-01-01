@@ -8,126 +8,56 @@
 <meta property="og:type" content="website"><meta property="og:url" content="https://qumrh.com/"><meta property="og:site_name" content="Qumrh"><meta property="og:title" content="Qumrh — سجّل لعبك واحفظ لقطاتك، مجانًا"><meta property="og:description" content="برنامج مجاني للويندوز يحفظ آخر دقائق من لعبك بزر أو بصوتك. بدون إعلانات."><meta property="og:image" content="https://qumrh.com/og-9.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="https://qumrh.com/og-9.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.png?v=6">
 <link rel="preload" href="/fonts/alexandria.woff" as="font" type="font/woff" crossorigin>
-<link rel="preload" href="/m/run.webp?v=2" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="/site.css?v=1"><link rel="stylesheet" href="/lang.css?v=3"><link rel="stylesheet" href="/h.css?v=21">
+<link rel="stylesheet" href="/site.css?v=2"><link rel="stylesheet" href="/lang.css?v=4"><link rel="stylesheet" href="/h.css?v=40">
 <script>(function(){var l=(location.search.match(/[?&]lang=(ar|en)/)||[])[1]||document.documentElement.getAttribute('data-l');if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.documentElement.className='js';setTimeout(function(){if(!window.__h)document.documentElement.className+=' nojs-ok';},2500);})();</script>
 <script src="/lite.js?v=1"></script>
 </head>
-<body data-g="run">
+<body>
 <a class="skip" href="#main" data-t="skip">انتقل للمحتوى</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="qlogo" d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill-rule="evenodd"/><path id="i-win" d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/><path id="i-ph" d="M8.5 2.5h7A2.5 2.5 0 0 1 18 5v14a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5zM10.7 18.3h2.6"/></defs></svg>
 
-<header class="nav" id="nav">
-  <a class="brand" href="#top" aria-label="Qumrh"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg><span>Qumrh</span></a>
-  <nav class="nav-l"><a href="#save" data-t="n_how">كيف يشتغل</a><a href="#edit" data-t="n_edit">التعديل</a><a href="#phone" data-t="n_ph">تطبيق الهاتف</a><a href="#pro" data-t="n_pro">مجاني وPro</a><a href="/explore" data-t="n_ex">استكشف</a></nav>
-  <div class="nav-e"><button class="lsw" id="lang" type="button">English</button><a class="btn" href="#download" data-t="n_dl">تحميل</a><button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sheet"><i></i><i></i></button></div>
-</header>
+<header class="nav"><a class="brand" href="#top" aria-label="Qumrh"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg><span translate="no">Qumrh</span></a>
+  <nav class="nav-l"><a href="#app" data-t="n_app">البرنامج</a><a href="#pro" data-t="n_pro">الأسعار</a><a href="/explore" data-t="n_ex">استكشف</a></nav>
+  <div class="nav-e"><button class="lsw" id="lang" type="button">English</button><a class="btn" href="#download" data-dl0 data-t="n_dl">تحميل</a><button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sheet"><i></i><i></i></button></div></header>
 <div class="veil" id="veil"></div>
 <nav class="sheet" id="sheet" aria-label="Qumrh">
-  <a href="#save"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.4h4.4M12 8v4.4l3 1.8"/></svg><span data-t="n_how">كيف يشتغل</span></a>
+  <a href="#app"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="12" rx="2.5"/><path d="M9 20.5h6"/></svg><span data-t="n_app">البرنامج</span></a>
+  <a href="#pro"><svg viewBox="0 0 24 24"><path d="M7 4.5h10l3.5 5L12 20 3.5 9.5z"/></svg><span data-t="n_pro">الأسعار</span></a>
   <a href="/explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m15.3 8.7-1.9 4.7-4.7 1.9 1.9-4.7z"/></svg><span data-t="n_ex2">استكشف اللقطات</span></a>
-  <a href="#phone"><svg viewBox="0 0 24 24"><use href="#i-ph"/></svg><span data-t="n_ph">تطبيق الهاتف</span></a>
   <a href="#faq"><svg viewBox="0 0 24 24"><path d="M9.2 9.3a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.1-1.5 2.2M12 17.2v.1"/><circle cx="12" cy="12" r="8.5"/></svg><span data-t="n_faq">الأسئلة</span></a>
-  <a class="go" href="#download" data-t="n_dl">تحميل</a>
 </nav>
 
 <main id="main">
-  <!-- the app itself, working: a game runs, the keys keep its last minute, and the clip lands in the shelf -->
+  <!-- the app's own button: press it and the minute winds back and is kept -->
   <section class="hero" id="top">
-    <h1 data-t="h1">اضغط زر، واحفظ آخر دقيقة من لعبك</h1>
-    <div class="hero-r">
-      <p data-t="lead">Qumrh يسجل لعبك في الخلفية على ويندوز. تصير لقطة حلوة؟ اضغط Alt+F10 وتلقاها في مكتبتك. مجاني وبدون إعلانات.</p>
-      <div class="cta"><button class="btn lg" id="topc" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 20 4l-5 16-3.6-6.4z"/></svg><span data-t="topc">أرسل الرابط لكمبيوترك</span></button><a class="btn lg" data-dl href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-win" fill="currentColor"/></svg><span data-t="dl">تحميل للويندوز</span></a><a class="btn lg ph soon" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div>
-    </div>
-    <div class="app" id="app">
-      <div class="app-t"><svg class="app-l" viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg><span class="st"><i></i><span data-t="st">الإعادة الفورية تعمل</span></span><span class="gm" id="gname">Canyon Run</span><span class="w3" aria-hidden="true"><i></i><i></i><i></i></span></div>
-      <div class="screen" id="screen"><img id="still" src="/m/run.webp?v=2" alt="" width="960" height="540" fetchpriority="high"><video id="film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><i class="flash"></i>
-        <button class="pp" id="pp" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="p2" d="M8 5v14l11-7z"/></svg></button></div>
-      <div class="side"><output class="clock num" id="clock" aria-hidden="true">9:00</output><p class="held" data-t="held">محفوظ الآن من لعبك</p>
-        <ul class="shelf" id="shelf"><li class="slot" id="slot"><span data-t="slot">اللقطة الجاية تنزل هنا</span></li></ul></div>
-      <div class="tape" id="tape"><div class="bar" aria-hidden="true"><i class="fill"></i><i class="cut" id="cut"></i><b data-t="t_now">الآن</b></div>
-        <button type="button" class="pin" data-m="1" style="--at:24%"><span class="a" data-t="p1">دقيقة</span><span class="b" data-t="p1s">احفظ آخر دقيقة</span><kbd>Alt+F10</kbd></button><button type="button" class="pin" data-m="5" style="--at:60%"><span data-t="p5">5 دقائق</span><kbd>Alt+F9</kbd></button><button type="button" class="pin" data-m="10" style="--at:100%"><span data-t="p10">10 دقائق</span><kbd>Alt+F8</kbd></button></div>
-      <p class="sr" id="said" role="status"></p>
-    </div>
-    <div class="pick"><p data-t="pick">جرّبها الآن: اختر لعبة واضغط Alt+F10</p><div class="covers" id="covers" role="radiogroup"></div></div>
+    <div class="hero-t"><h1 data-t="h1">احفظ آخر دقيقة من لعبك</h1>
+      <p data-t="lead">Qumrh يسجل في الخلفية وأنت تلعب. صارت لحظة حلوة؟ اضغط Alt+F10 وتلقاها محفوظة.</p>
+      <div class="cta" id="download"><button class="btn lg" id="topc" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 12.5 20 4l-5 16-3.6-6.4z"/></svg><span data-t="topc">أرسل الرابط لكمبيوترك</span></button><a class="btn lg" data-dl href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-win" fill="currentColor"/></svg><span data-t="dl">تحميل للويندوز</span></a><a class="btn lg ph soon" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div></div>
+    <div class="dial" id="dial"><svg viewBox="0 0 400 400" id="ticks" aria-hidden="true"></svg>
+      <button type="button" id="save"><svg viewBox="24 24 208 208" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z" fill="#ffc93c"/><path class="rw" d="M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="#17120a"/></svg></button>
+      <div class="kept" id="kept" aria-hidden="true"><img src="/m/run-air.webp" alt="" width="1600" height="900"><span><b data-t="kept">انحفظت آخر دقيقة</b><i class="num">1:00</i></span></div></div>
+    <p class="sr" id="said" role="status"></p>
   </section>
 
-  <!-- three ways to keep it -->
-  <section class="sec ways" id="save">
-    <h2 class="h2" data-t="s_t">احفظها بدون ما تخرج من اللعبة</h2>
-    <div class="ways-g">
-      <article class="w-k"><div class="w-h"><h3 data-t="w1_b">زر لكل مدة</h3><p data-t="w1_s">دقيقة، أو 5، أو 10. وتقدر تغيّر أي زر وأي مدة من الإعدادات.</p></div><div class="kb" aria-hidden="true"><i class="alt">Alt</i><i>F8<small data-t="p10">10 دقائق</small></i><i>F9<small data-t="p5">5 دقائق</small></i><i class="hot">F10<small data-t="p1">دقيقة</small></i></div></article>
-      <article class="w-p"><div class="w-h"><h3 data-t="w3_b">من هاتفك</h3><p data-t="w3_s">هاتفك ريموت: اختر المدة واضغط، واللقطة تنحفظ على الكمبيوتر.</p></div><img data-shot="ph-remote" src="/shots/ph-remote-ar.webp" alt="" width="620" height="1271" loading="lazy"></article>
-      <article class="w-v"><div class="w-h"><h3 data-t="w2_b">بصوتك</h3><p data-t="w2_s">قل «ريويند» وأنت تلعب. يشتغل على جهازك بدون إنترنت، وتشغّله من الإعدادات.</p></div><div class="voice" id="voice" aria-hidden="true"></div></article>
-    </div>
+  <!-- the app, one picture at a time -->
+  <section class="stage" id="app">
+    <div class="seg" id="tabs" role="tablist"><i class="mk" aria-hidden="true"></i><button type="button" role="tab" aria-selected="true" data-k="lib" data-t="a1">المكتبة</button><button type="button" role="tab" aria-selected="false" data-k="ed-audio" data-t="a2">الصوت</button><button type="button" role="tab" aria-selected="false" data-k="ed-caps" data-t="a3">الترجمة</button><button type="button" role="tab" aria-selected="false" data-k="ed-vertical" data-t="a4">الطولي</button><button type="button" role="tab" aria-selected="false" data-k="share" data-t="a5">المشاركة</button></div>
+    <h2 class="h2" id="ah" data-t="a1_h">كل لقطاتك مرتبة لوحدها</h2><p class="p" id="ap" data-t="a1_s">حسب اليوم واللعبة، وكلها على جهازك.</p>
+    <figure class="shot" id="shot" data-k="lib" role="tabpanel"><img data-shot="lib" src="/shots/lib-ar.webp" alt="" width="1600" height="1000" loading="lazy"></figure>
   </section>
 
-  <!-- the library: pick a game, pass over a clip to play it -->
-  <section class="sec lib" id="library">
-    <div class="row"><h2 class="h2" data-t="lb_t">مكتبتك ترتّب نفسها</h2><p class="p" data-t="lb_p">كل لقطة تروح ليومها ولعبتها. مرّر على أي لقطة وتشتغل.</p></div>
-    <div class="chips" id="chips" role="radiogroup"></div>
-    <div class="wall" id="wall"></div>
+  <section class="phone" id="phone"><div class="phone-in"><div class="phone-t"><h2 class="h2" data-t="ph_t">هاتفك صار زر الحفظ</h2><p data-t="ph_p">احفظ من الكنبة، وشوف لقطات كمبيوترك وشاركها من هاتفك.</p><a class="btn lg ph soon ink" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div>
+    <div class="phones"><img data-shot="ph-remote" src="/shots/ph-remote-ar.webp" alt="" width="620" height="1271" loading="lazy"><img data-shot="ph-lib" src="/shots/ph-lib-ar.webp" alt="" width="620" height="1271" loading="lazy"></div></div></section>
+
+  <section class="price" id="pro"><h2 class="h2" data-t="pr_t">مجاني، وبدون إعلانات</h2>
+    <div class="pr-g"><div><h3 data-t="pr_f">المجاني</h3><p class="pr" data-t="r_f0">0</p><ul><li data-t="f_1">تسجيل حتى 1080p و60 إطار</li><li data-t="f_2">يحتفظ بآخر 20 دقيقة</li><li data-t="f_3">المحرر كامل والترجمة</li><li data-t="f_4">نشر بجودة 720p</li></ul></div>
+      <div class="pro"><h3 translate="no"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg>Qumrh Pro</h3><p class="pr" data-t="r_p0">1.19$ بالشهر</p><ul><li data-t="p_1">تسجيل حتى 4K و120 إطار وأكثر</li><li data-t="p_2">يحتفظ بآخر ساعة</li><li data-t="p_3">100 جيجابايت سحابة، وروابط ما تنتهي</li><li data-t="p_4">نشر حتى 4K وبدون علامة Qumrh</li></ul><p class="nt" data-t="r_p1">أو 13.99$ بالسنة. تدفع بعملة بلدك من Microsoft Store.</p></div></div>
   </section>
 
-  <!-- the editor, as it is -->
-  <section class="ed" id="edit"><div class="ed-in">
-    <h2 class="h2" data-t="e_t">عدّلها في نفس البرنامج</h2>
-    <div class="tabs" id="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-k="audio" data-t="e1">كل صوت لوحده</button><button type="button" role="tab" aria-selected="false" data-k="caps" data-t="e2">ترجمة تلقائية</button><button type="button" role="tab" aria-selected="false" data-k="fx" data-t="e3">مؤثرات</button><button type="button" role="tab" aria-selected="false" data-k="vertical" data-t="e4">فيديو طولي</button></div>
-    <p class="p" id="tabp" data-t="e1_s">صوت اللعبة وأصحابك والميكروفون في مسارات منفصلة. اخفض أو احذف أي صوت بدون ما تلمس الباقي.</p>
-    <figure class="shot" id="shot" data-k="audio" role="tabpanel"><img data-shot="ed-audio" src="/shots/ed-audio-ar.webp" alt="" width="1560" height="1151" loading="lazy"></figure>
-  </div></section>
-
-  <!-- the link, where it ends up -->
-  <section class="sec send" id="share">
-    <div class="send-t"><h2 class="h2" data-t="sh_t">أرسلها برابط يشتغل في المحادثة</h2><p class="p" data-t="sh_p">الرابط يفتح كفيديو في واتساب وDiscord وأي مكان، بدون تحميل وبدون حساب.</p>
-      <div class="vis" id="vis" role="radiogroup"><button type="button" role="radio" aria-checked="true" data-v="0"><b data-t="v_pub">الكل</b><span data-t="v_pub_s">تظهر في استكشف وعلى ملفك</span></button><button type="button" role="radio" aria-checked="false" data-v="1"><b data-t="v_link">بالرابط فقط</b><span data-t="v_link_s">لمن ترسل له الرابط</span></button><button type="button" role="radio" aria-checked="false" data-v="2"><b data-t="v_fol">المتابعين</b><span data-t="v_fol_s">لمن يتابعك فقط</span></button><button type="button" role="radio" aria-checked="false" data-v="3"><b data-t="v_me">أنا فقط</b><span data-t="v_me_s">محفوظة لك وحدك</span></button></div></div>
-    <div class="chat" id="chat" data-v="0" aria-hidden="true"><p class="m in" data-t="c1">كيف كان اللعب اليوم؟</p><div class="m out clip"><div class="cv"><img src="/m/run-air.webp" alt="" loading="lazy" width="1600" height="900"><i class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i><span class="lk"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span data-t="c_l">لقطة خاصة</span></span></div><b data-t="c_t">قفزة فوق الوادي</b><span dir="ltr">qumrh.com</span></div><p class="m in" data-t="c2">مستحيل! أرسل الثانية</p></div>
-  </section>
-
-  <!-- the phone app -->
-  <section class="phone" id="phone"><div class="phone-in">
-    <div class="phone-t"><h2 class="h2" data-t="ph_t">ومعك على الهاتف</h2><p data-t="ph_p">شوف لقطات كمبيوترك، تابع أصحابك وراسلهم، واحفظ آخر دقيقة وأنت بعيد عن الكيبورد.</p><a class="btn lg ink ph soon" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div>
-    <div class="phones"><img data-shot="ph-lib" src="/shots/ph-lib-ar.webp" alt="" width="620" height="1271" loading="lazy"><img data-shot="ph-home" src="/shots/ph-home-ar.webp" alt="" width="620" height="1271" loading="lazy"><img data-shot="ph-me" src="/shots/ph-me-ar.webp" alt="" width="620" height="1271" loading="lazy"></div>
-  </div></section>
-
-  <!-- real clips from the community (only shown when there are some) -->
-  <section class="sec comm" id="community" hidden>
-    <div class="row"><h2 class="h2" data-t="cm_t">رائج الآن في Qumrh</h2><a class="btn dim" href="/explore" data-t="cm_b">استكشف كل اللقطات</a></div>
-    <div class="rail" id="rail"></div>
-  </section>
-
-  <section class="sec plans" id="pro">
-    <div class="row"><h2 class="h2" data-t="pr_t">مجاني، وPro لو احتجت أكثر</h2><p class="p" data-t="pr_p">كل الميزات في هذه الصفحة مجانية. Pro يرفع الجودة والمدة والمساحة.</p></div>
-    <div class="tbl"><table><thead><tr><td></td><th scope="col" data-t="pr_f">مجاني</th><th scope="col" class="pro"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg>Pro</th></tr></thead><tbody>
-      <tr><th scope="row" data-t="r1">جودة التسجيل</th><td data-t="r1f">حتى 1080p و60 إطار</td><td data-t="r1p">1440p و4K، و120 إطار وأكثر</td></tr>
-      <tr><th scope="row" data-t="r2">الحفظ الفوري</th><td data-t="r2f">حتى آخر 20 دقيقة</td><td data-t="r2p">حتى آخر ساعة كاملة</td></tr>
-      <tr><th scope="row" data-t="r3">النشر</th><td data-t="r3f">720p و30 إطار</td><td data-t="r3p">حتى 4K و60 إطار</td></tr>
-      <tr><th scope="row" data-t="r4">السحابة</th><td data-t="r4f">روابط مؤقتة</td><td data-t="r4p">100 جيجابايت، والروابط تبقى</td></tr>
-      <tr><th scope="row" data-t="r5">علامة Qumrh على الفيديو</th><td data-t="r5f">موجودة</td><td data-t="r5p">بدون علامة</td></tr>
-      <tr><th scope="row" data-t="r6">ملفك</th><td data-t="r6f">صورة وغلاف وإطارات بالمستوى</td><td data-t="r6p">GIF للصورة والغلاف، وكل الإطارات، وعلامة Pro تتطور مع اشتراكك</td></tr>
-      <tr class="sum"><th scope="row" data-t="r7">السعر</th><td><b data-t="r7f">مجاني</b></td><td><b class="num" data-t="r7p">1.19$ بالشهر</b><span data-t="r7s">أو 13.99$ بالسنة، وتدفع بعملة بلدك من Microsoft Store</span></td></tr></tbody></table></div>
-  </section>
-
-  <section class="sec games" id="games"><div class="row"><h2 class="h2" data-t="g_t">يشتغل مع كل ألعابك</h2><p class="p" data-t="g_p">يتعرّف على اللعبة أول ما تفتحها. ولو لعبتك غير موجودة في القائمة، تضيفها بضغطة.</p></div><ul class="gt" id="gt"></ul></section>
-
-  <section class="sec spec" id="faq">
-    <div><h2 class="h2" data-t="faq_t">أسئلة قبل ما تحمّل</h2>
-      <dl class="req"><div><dt data-t="q1">النظام</dt><dd data-t="q1a">ويندوز 10 أو 11</dd></div><div><dt data-t="q2">التسجيل</dt><dd data-t="q2a">على كرت الشاشة</dd></div><div><dt data-t="q3">الحفظ المؤقت</dt><dd data-t="q3a">على القرص، وليس على الرام</dd></div><div><dt data-t="q4">الأصوات</dt><dd data-t="q4a">حتى 6 مسارات في اللقطة</dd></div><div><dt data-t="q5">اللغة</dt><dd data-t="q5a">عربي وإنجليزي</dd></div></dl></div>
-    <div id="faqs"></div>
-  </section>
-
-  <section class="final" id="download"><img src="/m/run-end.webp" alt="" loading="lazy" width="1600" height="900" aria-hidden="true"><div class="final-in">
-    <h2 class="h2" data-t="d_t">شغّله مرة، واللقطة الجاية محفوظة</h2>
-    <div class="cta"><a class="btn lg" data-dl href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-win" fill="currentColor"/></svg><span data-t="dl">تحميل للويندوز</span></a><a class="btn lg ph soon" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div>
-  </div></section>
+  <section class="faq" id="faq"><h2 class="h2" data-t="faq_t">أسئلة</h2><div id="faqs"></div></section>
 </main>
 
-<footer class="foot">
-  <div><a class="brand" href="#top"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg><span>Qumrh</span></a><p data-t="f_s">برنامج مجاني لحفظ لقطات الألعاب على ويندوز.</p></div>
-  <div><h3 data-t="f1">البرنامج</h3><ul><li><a href="#download" data-t="n_dl">تحميل</a></li><li><a href="#pro" data-t="n_pro">مجاني وPro</a></li><li><a href="#faq" data-t="n_faq">الأسئلة</a></li></ul></div>
-  <div><h3 data-t="f2">المجتمع</h3><ul><li><a href="/explore" data-t="n_ex">استكشف</a></li><li><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></li></ul></div>
-  <div><h3 data-t="f3">حسابك</h3><ul><li><a href="/privacy" data-page="privacy" data-t="f_priv">الخصوصية</a></li><li><a href="/terms" data-page="terms" data-t="f_terms">شروط الاستخدام</a></li><li><a href="/delete" data-page="delete" data-t="f_del">حذف الحساب</a></li></ul></div>
-</footer>
-<script src="/lang.js?v=3"></script><script src="/h.js?v=31"></script>
+<footer class="foot"><a class="brand" href="#top"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg><span translate="no">Qumrh</span></a><a href="/explore" data-t="n_ex">استكشف</a><a href="/privacy" data-page="privacy" data-t="f_priv">الخصوصية</a><a href="/terms" data-page="terms" data-t="f_terms">الشروط</a><a href="/delete" data-page="delete" data-t="f_del">حذف الحساب</a><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer>
+<script src="/lang.js?v=3"></script><script src="/h.js?v=40"></script>
 </body>
 </html>
