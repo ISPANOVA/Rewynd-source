@@ -41,7 +41,7 @@ async function refresh(force) {
   if (!force && Date.now() - lastRefresh < 10 * 60e3) return state;
   busy = (async () => {
     lastRefresh = Date.now();
-    const c = cfg() || {}, ids = [c.proMonth, c.proYear].filter(Boolean).map((x) => String(x).toUpperCase());
+    const c = cfg() || {}, ids = [c.proMonth, c.proYear, ...(c.proIds || [])].filter(Boolean).map((x) => String(x).toUpperCase()); // an older plan still counts
     // 1) this PC's Store licence
     if (state.store) {
       const l = await storeCall(['license']);

@@ -1223,7 +1223,28 @@ const subMine = (env, x) => { const ids = subIds(env); return !ids.length || ids
 const subLive = (x) => ['Active', 'InDunning'].includes(x.recurrenceState) && Date.parse(x.expirationTime) > now(); // Canceled is an end, with or without the money back (auto-renew switched off stays Active)
 const subOver = (x) => ['Canceled', 'Inactive', 'Failed'].includes(x.recurrenceState);
 const subUntil = (x) => Date.parse(x.expirationTime) + 2 * 864e5; // two days of grace while the Store renews
-const subPlan = (env, x) => (String(x.productId || '').toUpperCase() === String(env.MS_PRO_YEAR || '').toUpperCase() ? 'year' : 'month');
+const subPlan = (env, x) => { const id = String(x.productId || '').toUpperCase(); return id && (id === String(env.MS_PRO_YEAR || '').toUpperCase() || id === nextPlans(env)[1]) ? 'year' : 'month'; };
+// 1.5.4: the Store never lets a subscription's price go up, so new prices are new plans (MS_PRO_NEXT = "month,year"). The app sells the old ones
+// until Microsoft shows both new ones, then the new ones for good; whoever has an old plan keeps it (MS_PRO_IDS has all of them).
+const nextPlans = (env) => String(env.MS_PRO_NEXT || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean);
+export async function storePlans(env) {
+  const old = [env.MS_PRO_MONTH || '', env.MS_PRO_YEAR || ''], next = nextPlans(env);
+  if (next.length !== 2) return old;
+  const row = await env.DB.prepare('SELECT value FROM kv WHERE key = ?').bind('storePlans').first().catch(() => null);
+  let s = null; try { s = row ? JSON.parse(row.value) : null; } catch {}
+  const ids = next.join(',');
+  if (s && s.ids === ids && s.live) return next;
+  if (s && s.ids === ids && now() - (s.at || 0) < 20 * 60e3) return old;
+  let live = false;
+  try {
+    const r = await fetch(`https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=${ids}&market=US&languages=en-us`, { headers: { 'user-agent': 'Qumrh' }, signal: AbortSignal.timeout(6000) });
+    const j = r.ok ? await r.json() : {};
+    const sells = (p) => (p.DisplaySkuAvailabilities || []).some((k) => (k.Availabilities || []).some((a) => (a.Actions || []).includes('Purchase') && Number(((a.OrderManagementData || {}).Price || {}).ListPrice) > 0));
+    live = next.every((id) => (j.Products || []).some((p) => String(p.ProductId || '').toUpperCase() === id && sells(p)));
+  } catch {}
+  await env.DB.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('storePlans', JSON.stringify({ ids, live, at: now() })).run().catch(() => {});
+  return live ? next : old;
+}
 /** The account the app named when the Store made the key: a key made for one account is no use to another. */
 function keyUser(key) {
   try { const p = JSON.parse(atob(String(key).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return String(p['http://schemas.microsoft.com/marketplace/2015/08/claims/key/userId'] || ''); } catch { return ''; }
@@ -1344,7 +1365,7 @@ async function route(req, env, url, ctx) {
 
   // 1.3.12 «storeMove»: the website version is locked and must move to the Microsoft Store. Older website copies are told the
   // Store is not live, so they take the last website update (1.3.12, which carries the lock) instead of the soft «move later» window.
-  if (p === '/api/s/config') { const sm = !!(await sget(env)).storeMove; return J({ storeId: env.MS_STORE_ID || '', storeLive: sm ? false : await storeLive(env), storeMove: sm, storePfn: env.MS_STORE_PFN || '', proMonth: env.MS_PRO_MONTH || '', proYear: env.MS_PRO_YEAR || '', proCloudGB: Number(env.PRO_CLOUD_GB || 100), discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) }); }
+  if (p === '/api/s/config') { const sm = !!(await sget(env)).storeMove, [pm, py] = await storePlans(env); return J({ storeId: env.MS_STORE_ID || '', storeLive: sm ? false : await storeLive(env), storeMove: sm, storePfn: env.MS_STORE_PFN || '', proMonth: pm, proYear: py, proIds: subIds(env), proCloudGB: Number(env.PRO_CLOUD_GB || 100), discordApp: env.DISCORD_CLIENT_ID || '', youtube: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.YOUTUBE_ON), tiktok: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET) }); }
   if (p === '/api/s/crash' && M === 'POST') return crashIn(env, req);
   if ((m = /^\/auth\/(yt|tiktok)\/(start|callback)$/.exec(p))) return m[2] === 'start' ? linkStart(env, m[1], url) : linkCallback(env, m[1], url);
   if (p === '/auth/link/poll') return linkPoll(env, url);
