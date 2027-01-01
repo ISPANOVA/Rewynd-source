@@ -85,14 +85,14 @@ function sharePage(c, origin) {
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
 <meta property="og:url" content="${origin}/v/${c.id}"><meta property="og:video" content="${esc(src)}"><meta property="og:video:secure_url" content="${esc(src)}">
 <meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="${w}"><meta property="og:video:height" content="${h}">
-<meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-9.png`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
+<meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-10-en.jpg`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=2"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
-.frame{border-radius:28px;overflow:hidden;background:#000}
+<link rel="stylesheet" href="/site.css?v=3"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+.frame{border-radius:30px 30px 9px 30px;overflow:hidden;background:#000}
 video{display:block;width:100%;max-height:76vh;background:#000}
-main h1{font:800 clamp(25px,3vw,44px)/1.3 'Rw',sans-serif;margin:24px 0 12px;letter-spacing:-.02em;word-break:break-word;text-wrap:balance}
-html[lang=ar] h1{line-height:1.45;letter-spacing:0}
+main h1{font:900 clamp(32px,5.4vw,88px)/1.05 'Rw',sans-serif;margin:28px 0 14px;letter-spacing:-.05em;word-break:break-word;text-wrap:balance}
+html[lang=ar] main h1{line-height:1.32;letter-spacing:0}
 .meta{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--mu);font-size:16px}.meta b{color:var(--t2);font-weight:600}
 </style></head><body>
 ${topHtml(logo)}
@@ -104,9 +104,8 @@ ${promoHtml(logo)}
 
 // these pages wear the site's own clothes (public/site.css); only what is theirs is here
 const PAGE_CSS = `i{font-style:normal}main{min-height:60vh;padding:clamp(14px,2vw,30px) var(--gx) 0}.tcx{font-weight:600;font-variant-numeric:tabular-nums;direction:ltr}
-.promo{display:flex;align-items:center;gap:22px;margin-top:clamp(70px,9vw,120px);padding:clamp(24px,3vw,38px);border-radius:36px;background:var(--y);color:var(--on)}.promo>svg{width:46px;height:46px;flex:none}.promo b{display:block;font:800 clamp(21px,2.3vw,30px)/1.35 'Rw',sans-serif}.promo p{margin:4px 0 0;color:#4a3a10;font-size:16px}.promo .btn{margin-inline-start:auto}
-@media(max-width:700px){main{padding-top:0}.frame{margin:0 calc(var(--gx)*-1);border-radius:0!important}.promo{flex-wrap:wrap;padding:26px 22px}}`;
-const topHtml = (logo) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/#app" data-t="app">The app</a><a href="/#pro" data-t="pro">Pricing</a><a href="/explore" data-t="ex">Explore</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh — free</a></div></header>`;
+@media(max-width:700px){main{padding-top:0}.frame{margin:0 calc(var(--gx)*-1);border-radius:0!important}}`;
+const topHtml = (logo) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/#save" data-t="app">The app</a><a href="/#pro" data-t="pro">Pricing</a><a href="/explore" data-t="ex">Explore</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh — free</a></div></header>`;
 const footHtml = (logo) => `<footer class="foot"><a class="brand" href="/">${logo}<span>Qumrh</span></a><a href="/explore" data-t="ex">Explore</a><a href="/privacy" data-t="priv">Privacy</a><a href="/terms" data-t="terms">Terms</a><a href="/delete" data-t="del">Delete account</a><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer>`;
 
 const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recorded with Qumrh</b><p data-t="pp">Free game clipping for Windows. Save the last minutes with a shortcut or a word.</p></div><a class="btn lg ink" href="/#download" data-t="dl">Download free</a></div>`;
@@ -163,7 +162,7 @@ const HOME_URL = { ar: '/ar', en: '/' };
 const siteOf = (env, url) => String(env.SITE_URL || url.origin).replace(/\/+$/, '');
 function seoHead(site, l, url) {
   const s = SEO[l];
-  const ld = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Qumrh', url, image: `${site}/og-9.png`, description: s.desc,
+  const ld = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Qumrh', url, image: `${site}/og-10-en.jpg`, description: s.desc,
     applicationCategory: 'MultimediaApplication', applicationSubCategory: l === 'ar' ? 'تصوير الألعاب وتسجيل الشاشة' : 'Game clipping and screen recording',
     operatingSystem: 'Windows 10, Windows 11', inLanguage: ['ar', 'en'], offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     downloadUrl: 'https://apps.microsoft.com/detail/9PMR8SSR3MMV', publisher: { '@type': 'Organization', name: 'SMRH', url: site } };
@@ -189,10 +188,12 @@ async function homePage(req, env, url, l, own) {
     .on('meta[property="og:title"]', set(s.title))
     .on('meta[property="og:description"]', set(s.desc))
     .on('meta[property="og:url"]', set(addr))
+    .on('meta[property="og:image"]', set(`${site}/og-10-${l}.jpg`)).on('meta[name="twitter:image"]', set(`${site}/og-10-${l}.jpg`))
     .on('head', { element(e) { e.append(seoHead(site, l, addr), { html: true }); } })
     .on('[data-t]', { element(e) { const v = t[e.getAttribute('data-t')]; if (v) e.setInnerContent(v); } })
     .on('[data-th]', { element(e) { const v = t[e.getAttribute('data-th')]; if (v) e.setInnerContent(v, { html: true }); } })
-    .on('[data-shot]', { element(e) { e.setAttribute('src', `/shots/${e.getAttribute('data-shot')}-${l}.webp?v=9`); e.setAttribute('alt', t.shot_alt || ''); } })
+    .on('[data-shot]', { element(e) { e.setAttribute('src', `/shots/${e.getAttribute('data-shot')}-${l}.webp?v=10`); e.setAttribute('alt', t.shot_alt || ''); } })
+    .on('[data-pic]', { element(e) { e.setAttribute('src', `/m/${e.getAttribute('data-pic')}-${l}.webp`); } })
     .on('#lang', { element(e) { e.setInnerContent(l === 'ar' ? 'English' : 'العربية'); } })
     .on('#faqs', { element(e) { if (faq) e.setInnerContent(faq, { html: true }); } })
     .transform(new Response(page.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': own ? 'public, max-age=300' : 'private, max-age=300', 'content-language': l, ...(own ? {} : { vary: 'accept-language' }) } }));
@@ -378,7 +379,7 @@ async function handle(req, env, ctx) {
       m = p.match(/^\/t\/([A-Za-z0-9]+)\.jpg$/);
       if (m && env.CLIPS) {
         const obj = await env.CLIPS.get(`thumbs/${m[1]}.jpg`);
-        if (!obj) return Response.redirect(`${origin}/og-9.png`, 302);
+        if (!obj) return Response.redirect(`${origin}/og-10-en.jpg`, 302);
         return new Response(obj.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
       }
 
@@ -514,11 +515,12 @@ async function patchIn(setupUrl, env) {
 async function notFound(env, req) {
   const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=2"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
-.gone{display:grid;justify-items:center;text-align:center;gap:10px;padding:11vh 0 4vh}
-.gone>svg{width:112px;height:112px;color:var(--y);margin-bottom:18px}
-.gone h1{margin:0;max-width:16ch;font:800 clamp(34px,5.6vw,72px)/1.15 'Rw',sans-serif;letter-spacing:-.035em;text-wrap:balance}html[lang=ar] .gone h1{line-height:1.38;letter-spacing:0}
-.gone p{margin:8px 0 26px;color:var(--t2);max-width:460px;font-size:17px}
+<link rel="stylesheet" href="/site.css?v=3"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+.gone{position:relative;display:grid;align-content:end;justify-items:center;text-align:center;gap:6px;min-height:calc(100svh - 80px);margin:calc(clamp(14px,2vw,30px)*-1) calc(var(--gx)*-1) 0;padding:52svh var(--pad) clamp(40px,8svh,90px);background:#000 url(/m/night-wide.webp) center/cover}
+.gone::before{content:'';position:absolute;inset:38% 0 0;background:linear-gradient(#0000,#000000d9 50%,#000)}.gone>*{position:relative}.gone>svg{display:none}
+main .gone h1{margin:0;max-width:18ch;font:900 clamp(40px,7.4vw,116px)/1 'Rw',sans-serif;letter-spacing:-.055em;text-wrap:balance}html[lang=ar] main .gone h1{line-height:1.25;letter-spacing:0}
+.gone p{margin:8px 0 20px;color:var(--t2);max-width:460px;font-size:clamp(17px,1.4vw,20px)}
+.gone+.promo{margin-top:0!important}@media(max-width:700px){.gone{min-height:calc(100svh - 66px);background-image:url(/m/night-tall.webp);background-position:center 30%}}
 </style></head><body>
 ${topHtml(logo)}
 <main><div class="gone">${logo}<h1 data-t="gone">This clip link has expired</h1><p data-t="gone_p">Share links are temporary and expire after a few days. The clip still lives on its owner’s PC.</p><a class="btn lg" href="/" data-t="home">Home page</a></div>

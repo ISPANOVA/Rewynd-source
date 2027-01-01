@@ -2475,7 +2475,7 @@ export async function socialPage(req, env, url) {
     if (!x) return new Response('not found', { status: 404 });
     const w = Math.min(1280, x.w || 1280), h = Math.round(w * ((x.h || 720) / (x.w || 1280)));
     return new Response(JSON.stringify({ version: '1.0', type: 'video', provider_name: 'Qumrh', provider_url: url.origin, title: x.title, author_name: `${x.name} (@${x.handle})`, author_url: `${url.origin}/u/${encodeURIComponent(x.handle)}`, width: w, height: h,
-      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-9.png`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
+      thumbnail_url: x.tkey ? media(url.origin, x.tkey) : `${url.origin}/og-10-en.jpg`, html: `<iframe src="${url.origin}/e/${q[1]}" width="${w}" height="${h}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>` }),
       { headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' } });
   }
   if (p === '/verify' && req.method === 'GET') return verifyPage(url);
@@ -2486,7 +2486,7 @@ export async function socialPage(req, env, url) {
   else if (!(m = /^\/(u|p|t)\/([^/]{1,120})$/.exec(p))) return null;
   try { m[2] = decodeURIComponent(m[2]).normalize('NFC'); } catch {}
   await schema(env);
-  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-9.png`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false, gone = false;
+  let title = 'Qumrh', desc = 'Clips from Qumrh players.', img = `${url.origin}/og-10-en.jpg`, video = '', vw = 1280, vh = 720, embed = ''; let hide = false, gone = false;
   const site = String(env.SITE_URL || url.origin).replace(/\/+$/, ''); // the one address of this page, whatever was added to the link
   let own = m[1] === 'x' ? '/explore' : `/${m[1]}/${encodeURIComponent(m[2])}`;
   if (m[1] === 'x') { title = 'Explore game clips — Qumrh'; desc = 'Every game clip on Qumrh: scroll them like reels, or pick a game and browse its clips.'; }

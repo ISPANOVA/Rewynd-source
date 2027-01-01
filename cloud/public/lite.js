@@ -14,6 +14,7 @@
   go(soft); if (soft) return;
   // a card that is there but cannot keep up: the frames are counted once, after the page has settled
   addEventListener('load', function () { setTimeout(function () {
+    if (window.ownMeter) return; // the home page draws a live night and watches its own speed
     var n = 0, t0 = 0; requestAnimationFrame(function f(t) { if (document.hidden) return; if (!t0) t0 = t; n++; if (t - t0 < 1600) requestAnimationFrame(f); else if (n / ((t - t0) / 1000) < 28) go(true); });
   }, 1800); });
 })();
