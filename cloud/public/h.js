@@ -6,7 +6,7 @@ const T = {
     skip: 'انتقل للمحتوى', n_faq: 'الأسئلة', n_ex: 'استكشف', n_ex2: 'استكشف اللقطات', n_how: 'طريقة الاستخدام', menu: 'القائمة', n_dl: 'تحميل',
     shot_alt: 'لقطات Qumrh مرتبة حسب اللعبة', h1a: 'فاتتك اللقطة؟', h1b: 'محفوظة عندك.',
     lead: 'Qumrh يسجل في الخلفية طول ما أنت تلعب.',
-    dl: 'تحميل للويندوز', how: 'شرح سريع', k_save: 'حفظ آخر دقيقة', t_now: 'الآن', t_tape: 'الرجوع للخلف', t_stop: 'إيقاف الحركة', t_play: 'تشغيل الحركة', cp: 'نسخ الرابط', cpd: 'تم نسخ الرابط',
+    dl: 'تحميل للويندوز', ph: 'للآيفون والأندرويد', ph_s: 'قريبًا', ph_i: 'حمّله من App Store', ph_a: 'حمّله من Google Play', how: 'شرح سريع', k_save: 'حفظ آخر دقيقة', t_now: 'الآن', t_tape: 'الرجوع للخلف', t_stop: 'إيقاف الحركة', t_play: 'تشغيل الحركة', cp: 'نسخ الرابط', cpd: 'تم نسخ الرابط',
     s_t: 'لقطة حلوة؟ <em>اضغط واحفظها.</em>', toast_t: 'تم حفظ آخر دقيقة', toast_s: 'Canyon Run · 1:00',
     w1_b: 'بزر واحد', w1_s: 'Alt+F10 يحفظ آخر دقيقة، وتقدر تغيّر الزر.', w2_b: 'بصوتك', w2_s: 'قل «ريويند» وأنت تلعب، ويشتغل بدون إنترنت.', w3_b: 'من الهاتف', w3_s: 'افتح Qumrh على هاتفك واضغط حفظ.',
     e_t: 'كل صوت <em>لوحده.</em>', ln1: 'اللعبة', ln3: 'الميكروفون', ln4: 'المتصفح', lv: 'الفيديو', 
@@ -33,7 +33,7 @@ const T = {
     skip: 'Skip to content', n_save: 'Saving', n_edit: 'Editor', n_share: 'Sharing', n_vert: 'Vertical video', n_faq: 'FAQ', n_ex: 'Explore', n_ex2: 'Explore clips', n_how: 'How it works', n_lang: 'Language', menu: 'Menu', n_dl: 'Download',
     pill: 'Free game clipping & screen recorder for Windows', shot_alt: 'The Qumrh clip library, sorted by game', h1a: 'Missed that minute?', h1b: 'You still have it.',
     lead: 'Qumrh records in the background while you play.',
-    dl: 'Download for Windows', how: 'See how', k_save: 'Save the last minute', t_now: 'Now', t_tape: 'How far back', t_stop: 'Pause the motion', t_play: 'Play the motion', cp: 'Copy link', cpd: 'Link copied', soon: 'Link coming soon',
+    dl: 'Download for Windows', ph: 'iPhone and Android', ph_s: 'Soon', ph_i: 'Get it on the App Store', ph_a: 'Get it on Google Play', how: 'See how', k_save: 'Save the last minute', t_now: 'Now', t_tape: 'How far back', t_stop: 'Pause the motion', t_play: 'Play the motion', cp: 'Copy link', cpd: 'Link copied', soon: 'Link coming soon',
     s_t: 'Great moment? <em>Press and keep it.</em>', toast_t: 'Last minute saved', toast_s: 'Canyon Run · 1:00',
     w1_b: 'A shortcut', w1_s: 'Alt+F10 for the last minute. Set it to any key.', w2_b: 'A word you say', w2_s: 'Say “Rewind” in any voice, even mid-sentence. Offline.', w3_b: 'Your phone', w3_s: 'Open the Qumrh page on your phone and tap save.',
     e_t: 'Every sound <em>on its own track.</em>', ln1: 'Game', ln3: 'Mic', ln4: 'Browser', lv: 'Video', 
@@ -104,6 +104,21 @@ function rideTo(el) {
 document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return; const el = document.getElementById(a.getAttribute('href').slice(1)); if (!el) return; e.preventDefault(); setNav(false); history.replaceState(null, '', el.id === 'top' ? location.pathname : '#' + el.id); rideTo(el); if (a.classList.contains('skip')) { el.tabIndex = -1; el.focus({ preventScroll: true }); } });
 // the mark that slides under the chosen word
 function inkTo(box, el) { const i = $('.ink', box); if (!el) { i.classList.remove('on'); return; } i.style.setProperty('--x', el.offsetLeft + 'px'); i.style.width = el.offsetWidth + 'px'; i.classList.add('on'); }
+
+// The phone app: one button. An iPhone is taken to the App Store and an Android phone to Google Play; a computer is asked which one.
+// 0 = not in that store yet: the button says «soon» and does nothing. Turn a store to 1 on the day it opens there.
+const PHONE = { ios: 0, android: 0, url: { ios: 'https://apps.apple.com/app/id6855007258', android: 'https://play.google.com/store/apps/details?id=com.qumrh.app' } };
+function phoneApp() {
+  const ua = navigator.userAgent, me = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : '';
+  const say = { ios: 'ph_i', android: 'ph_a' }, open = ['ios', 'android'].filter((k) => PHONE[k]), go = me ? (PHONE[me] ? me : '') : open.length === 1 ? open[0] : '';
+  const set = (b, k) => { b.href = PHONE.url[k]; b.rel = 'noopener'; b.classList.remove('soon'); ['role', 'tabindex', 'aria-disabled'].forEach((x) => b.removeAttribute(x)); const t = $('span', b); t.dataset.t = say[k]; t.textContent = L(say[k]); };
+  $$('[data-ph]').forEach((b) => {
+    if (go) { set(b, go); if (me) b.classList.add('main'); return; }
+    if (!me && open.length === 2) { const w = document.createElement('div'); w.className = 'ph-two'; b.before(w); const c = b.cloneNode(true); w.append(b, c); set(b, 'ios'); set(c, 'android'); $('svg', b).remove(); $('svg', c).remove(); return; }
+    const no = (e) => { e.preventDefault(); b.classList.add('nudge'); setTimeout(() => b.classList.remove('nudge'), 260); };
+    b.onclick = no; b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') no(e); };
+  });
+}
 
 async function download() { try { latest = await (await fetch('/api/latest')).json(); } catch (e) { latest = {}; } showVersion(); }
 function showVersion() {
@@ -238,4 +253,4 @@ addEventListener('resize', () => { onScroll(); inkTo($('#vis'), $('#vis [aria-ch
 seen($('.tape.full'), (x) => { if (x) $('.tape.full').classList.add('in'); }, { threshold: 0.6 });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { inkTo($('#vis'), $('#vis [aria-checked=true]')); });
 
-render(); onScroll(); download();
+render(); onScroll(); download(); phoneApp();
