@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 
 import '../ui/kit.dart' show toast;
 import 'api.dart';
 import 'app_state.dart';
 
-/// One way to pay for Pro, with Google Play's own price for this phone's country.
+/// One way to pay for Pro, with the store's own price for this phone's country.
 class Plan {
   Plan(this.id, this.price, this.trialDays, [this._pick]);
 
@@ -16,19 +19,23 @@ class Plan {
   final String id;
   final String price;
 
-  /// Free days at the start; 0 when this Google account already had them.
+  /// Free days at the start; 0 when this store account already had them.
   final int trialDays;
-  final GooglePlayProductDetails? _pick;
+  final ProductDetails? _pick;
 }
 
-/// Qumrh Pro through Google Play. Nothing here decides who has Pro: the purchase goes to the server, which asks Google.
-/// Only on Android; the connection to Google Play opens when it is needed, not at every start.
+/// Qumrh Pro through the phone's store: Google Play or the App Store. Nothing here decides who has Pro: the purchase goes to the server, which
+/// asks Google, or checks Apple's signature. The connection to the store opens when it is needed, not at every start.
 class Shop extends ChangeNotifier {
   static const product = 'qumrh_pro';
-  static bool get here => _demo || (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+  static const _apple = {'qumrh_pro_yearly': 'yearly', 'qumrh_pro_monthly': 'monthly'};
+  static bool get ios => _demoIos || (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
+  static bool get here => _demo || ios || (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+  static String get store => ios ? 'App Store' : 'Google Play';
 
   /// Only for looking at the page in a browser while building the app: made-up prices, nothing can be bought.
   static const _demo = bool.fromEnvironment('QSHOP');
+  static const _demoIos = bool.fromEnvironment('QSHOPIOS');
 
   List<Plan> plans = [];
   bool loading = false, busy = false, failed = false;
@@ -42,13 +49,21 @@ class Shop extends ChangeNotifier {
   void _open() {
     if (_on) return;
     _on = true;
-    InAppPurchaseAndroidPlatform.registerPlatform();
+    ios ? InAppPurchaseStoreKitPlatform.registerPlatform() : InAppPurchaseAndroidPlatform.registerPlatform();
     _sub = _play.purchaseStream.listen(_got, onError: (_) => _idle());
   }
 
   void _idle() {
     busy = false;
     notifyListeners();
+  }
+
+  /// The App Store only carries a UUID along with a purchase, so the account's id is written inside one: its length, then its letters.
+  static String? uuid(String id) {
+    final b = utf8.encode(id);
+    if (b.isEmpty || b.length > 15) return null;
+    final h = [b.length, ...b, for (var i = b.length; i < 15; i++) 0].map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
   static int days(String iso) {
@@ -69,9 +84,15 @@ class Shop extends ChangeNotifier {
     notifyListeners();
     try {
       _open();
-      if (!await _play.isAvailable()) throw StateError('no play');
-      final r = await _play.queryProductDetails({product});
+      if (!await _play.isAvailable()) throw StateError('no store');
+      final r = await _play.queryProductDetails(ios ? _apple.keys.toSet() : {product});
       final best = <String, Plan>{};
+      if (ios) {
+        for (final p in r.productDetails) {
+          final k = _apple[p.id];
+          if (k != null) best[k] = Plan(k, p.price, 0, p);
+        }
+      }
       for (final p in r.productDetails.whereType<GooglePlayProductDetails>()) {
         final o = p.productDetails.subscriptionOfferDetails?[p.subscriptionIndex ?? 0];
         if (o == null || o.pricingPhases.isEmpty) continue;
@@ -95,19 +116,33 @@ class Shop extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
-      // the account's id goes along, so Google can tell the server who it was bought for
-      final ok = await _play.buyNonConsumable(purchaseParam: GooglePlayPurchaseParam(productDetails: d, offerToken: d.offerToken, applicationUserName: me.id));
+      // the account's id goes along, so the store can tell the server who it was bought for
+      final ok = await _play.buyNonConsumable(purchaseParam: d is GooglePlayProductDetails ? GooglePlayPurchaseParam(productDetails: d, offerToken: d.offerToken, applicationUserName: me.id) : PurchaseParam(productDetails: d, applicationUserName: uuid(me.id)));
       if (!ok) throw StateError('not opened');
-    } catch (_) {
+      if (ios) _idle(); // Apple's sheet is closed by now: what came of it arrives by itself
+    } catch (e) {
       _idle();
-      toast(L('لم يفتح Google Play. حاول مرة أخرى.', 'Google Play did not open. Try again.'));
+      // an earlier payment of the same plan that never reached the server: take that one instead
+      if (ios && '$e'.contains('duplicate') && await restore() > 0) return;
+      toast(L('لم يفتح $store. حاول مرة أخرى.', '$store did not open. Try again.'));
     }
   }
 
-  /// Asks Google Play what this phone's Google account already has: after a new phone, or when the internet dropped right after paying.
+  /// Asks the store what this phone's account with it already has: after a new phone, or when the internet dropped right after paying.
   Future<int> restore() async {
     if (_demo || !here || !app.signedIn) return 0;
     _open();
+    if (ios) {
+      try {
+        var n = 0;
+        for (final t in await SK2Transaction.currentEntitlements()) {
+          if (_apple.containsKey(t.productId) && await _send(t.receiptData ?? '', quiet: true, done: () => SK2Transaction.finish(int.parse(t.id)))) n++;
+        }
+        return n;
+      } catch (_) {
+        return 0;
+      }
+    }
     final c = _asked = Completer<int>();
     try {
       if (!await _play.isAvailable()) return 0;
@@ -133,10 +168,10 @@ class Shop extends ChangeNotifier {
     final asked = _asked;
     var n = 0;
     for (final p in all) {
-      if (p.productID.isNotEmpty && p.productID != product) continue;
+      if (p.productID.isNotEmpty && p.productID != product && !_apple.containsKey(p.productID)) continue;
       switch (p.status) {
         case PurchaseStatus.pending:
-          if (asked == null) toast(L('الدفع قيد المراجعة عند Google. يتفعّل Pro وحده عندما يكتمل.', 'Google is still checking the payment. Pro turns on by itself when it is done.'));
+          if (asked == null) toast(L('الدفع قيد المراجعة عند ${ios ? 'Apple' : 'Google'}. يتفعّل Pro وحده عندما يكتمل.', '${ios ? 'Apple' : 'Google'} is still checking the payment. Pro turns on by itself when it is done.'));
           unawaited(app.prefs.setBool('shopWait', true));
         case PurchaseStatus.error:
           if (asked == null) {
@@ -159,25 +194,29 @@ class Shop extends ChangeNotifier {
     _idle();
   }
 
-  Future<bool> _tell(PurchaseDetails p, {required bool quiet}) async {
-    final token = p.verificationData.serverVerificationData;
+  // a renewal that arrives while the app is open is not news for the player: only a purchase made now is
+  Future<bool> _tell(PurchaseDetails p, {required bool quiet}) =>
+      _send(p.verificationData.serverVerificationData, quiet: quiet || (ios && (app.me?.proOn ?? false)), done: p.pendingCompletePurchase ? () => _play.completePurchase(p) : null);
+
+  Future<bool> _send(String token, {required bool quiet, Future<void> Function()? done}) async {
     if (token.isEmpty || !app.signedIn || !_going.add(token)) return false;
     await app.prefs.setBool('shopWait', true);
     try {
       for (var i = 0; ; i++) {
         try {
-          final r = await Api.post('/api/s/pro/play', {'token': token});
+          final r = await Api.post(ios ? '/api/s/pro/apple' : '/api/s/pro/play', {'token': token});
           await app.prefs.setBool('shopWait', false);
           if (r['pro'] == true) {
-            if (p.pendingCompletePurchase) await _play.completePurchase(p);
+            await done?.call();
             final had = app.me?.proOn ?? false;
             await app.refreshMe();
             if (!had && !quiet) toast(L('تم! أنت الآن على Qumrh Pro ✨', 'Done! You are on Qumrh Pro ✨'));
             return true;
           }
+          if (ios) await done?.call(); // over (or given back): the App Store need not bring it up at every start
           return false;
         } on ApiError catch (e) {
-          // no internet, or Google did not answer the server: a few more tries now, and again at the next start
+          // no internet, or the server could not be asked: a few more tries now, and again at the next start
           final later = e.offline || e.status >= 500;
           if (later && i < 3) {
             await Future<void>.delayed(Duration(seconds: 2 + i * 3));

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,7 +12,7 @@ import '../ui/theme.dart';
 import 'auth.dart';
 
 /// The App Store does not allow a code that switches features on inside an app.
-bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+bool get _ios => Shop.ios;
 
 class ProScreen extends StatefulWidget {
   const ProScreen({super.key});
@@ -43,12 +42,12 @@ class _ProScreenState extends State<ProScreen> {
     final n = await shop.restore();
     if (!mounted) return;
     setState(() => _looking = false);
-    toast(n > 0 ? L('رجع اشتراكك ✨', 'Your subscription is back ✨') : L('لا يوجد اشتراك على حساب Google هذا.', 'There is no subscription on this Google account.'));
+    toast(n > 0 ? L('رجع اشتراكك ✨', 'Your subscription is back ✨') : L('لا يوجد اشتراك على حساب ${Shop.ios ? 'Apple' : 'Google'} هذا.', 'There is no subscription on this ${Shop.ios ? 'Apple' : 'Google'} account.'));
   }
 
   static String _trial(int d) => d == 7 ? L('أول أسبوع مجاني', 'First week free') : L('أول $d يوم مجانًا', 'First $d days free');
 
-  /// The two ways to pay, with Google Play's prices.
+  /// The two ways to pay, with the store's prices.
   List<Widget> _plans() {
     if (shop.plans.isEmpty) {
       return [
@@ -58,7 +57,7 @@ class _ProScreenState extends State<ProScreen> {
                 child: shop.loading
                     ? CircularProgressIndicator(color: C.a, strokeWidth: 2.6)
                     : Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(L('لم نتمكن من عرض الأسعار من Google Play.', 'Google Play did not send the prices.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2)),
+                        Text(L('لم نتمكن من عرض الأسعار من ${Shop.store}.', '${Shop.store} did not send the prices.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2)),
                         const SizedBox(height: 10),
                         Btn(L('حاول مرة أخرى', 'Try again'), kind: 1, small: true, onTap: shop.load),
                       ])))
@@ -91,7 +90,7 @@ class _ProScreenState extends State<ProScreen> {
       Btn(now.trialDays > 0 ? L('ابدأ التجربة المجانية', 'Start the free trial') : L('اشترك الآن', 'Subscribe'), wide: true, icon: Icons.workspace_premium_rounded, busy: shop.busy, onTap: _buy),
       const SizedBox(height: 10),
       Text(
-          '${now.trialDays > 0 ? L('${_trial(now.trialDays)}، وبعدها ${iso(now.price)} ${now.id == 'yearly' ? 'كل سنة' : 'كل شهر'}.', '${_trial(now.trialDays)}, then ${now.price} ${now.id == 'yearly' ? 'every year' : 'every month'}.') : L('${iso(now.price)} ${now.id == 'yearly' ? 'كل سنة' : 'كل شهر'}.', '${now.price} ${now.id == 'yearly' ? 'every year' : 'every month'}.')} ${L('يتجدد وحده إلى أن تلغيه، وتقدر تلغيه في أي وقت من Google Play.', 'It renews by itself until you cancel, any time, in Google Play.')}',
+          '${now.trialDays > 0 ? L('${_trial(now.trialDays)}، وبعدها ${iso(now.price)} ${now.id == 'yearly' ? 'كل سنة' : 'كل شهر'}.', '${_trial(now.trialDays)}, then ${now.price} ${now.id == 'yearly' ? 'every year' : 'every month'}.') : L('${iso(now.price)} ${now.id == 'yearly' ? 'كل سنة' : 'كل شهر'}.', '${now.price} ${now.id == 'yearly' ? 'every year' : 'every month'}.')} ${(Shop.ios ? L('يتجدد وحده إلى أن تلغيه، وتقدر تلغيه في أي وقت من إعدادات الآيفون ← حسابك ← الاشتراكات، قبل موعد التجديد بـ 24 ساعة على الأقل.', 'It renews by itself until you cancel, any time, in your iPhone’s Settings → your name → Subscriptions, at least 24 hours before it renews.') : L('يتجدد وحده إلى أن تلغيه، وتقدر تلغيه في أي وقت من Google Play.', 'It renews by itself until you cancel, any time, in Google Play.'))}',
           textAlign: TextAlign.center,
           style: ts(12.5, c: C.text2, h: 1.6)),
       const SizedBox(height: 14),
@@ -147,13 +146,20 @@ class _ProScreenState extends State<ProScreen> {
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [Icon(p.$1, color: C.ink, size: 26), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p.$2, style: ts(15, w: 600)), Text(p.$3, style: ts(13, c: C.text2))]))]))
                   ])),
               const SizedBox(height: 18),
-              if (on && Shop.here && i['src'] == 'play')
+              if (on && Shop.ios && i['src'] == 'apple')
+                Btn(L('إدارة الاشتراك', 'Manage subscription'), wide: true, kind: 1, icon: Icons.open_in_new_rounded, onTap: () => launchUrl(Uri.parse('https://apps.apple.com/account/subscriptions'), mode: LaunchMode.externalApplication)),
+              if (on && Shop.here && !Shop.ios && i['src'] == 'play')
                 Btn(L('إدارة الاشتراك', 'Manage subscription'), wide: true, kind: 1, icon: Icons.open_in_new_rounded, onTap: () => launchUrl(Uri.parse('https://play.google.com/store/account/subscriptions?sku=${Shop.product}&package=com.qumrh.app'), mode: LaunchMode.externalApplication)),
               if (!on) ...[
               if (Shop.here && i['off'] != true) ..._plans(),
               Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_ios ? L('إذا كان حسابك مشتركًا فستجد مزايا Pro هنا تلقائيًا.', 'If your account has Pro, it works here by itself.') : L('إذا كنت مشتركًا من الكمبيوتر فستجد Pro هنا على نفس الحساب.', 'If you subscribed on your PC, Pro is here too on the same account.'), textAlign: TextAlign.center, style: ts(13.5, c: C.text2, h: 1.6))),
               if (!_ios) Btn(L('عندي كود', 'I have a code'), wide: true, kind: Shop.here ? 1 : 0, icon: Icons.redeem_rounded, onTap: _code),
               if (Shop.here) Padding(padding: const EdgeInsets.only(top: 6), child: Btn(L('استرجاع اشتراكي', 'Restore my subscription'), wide: true, kind: 2, busy: _looking, onTap: _restore)),
+              // the stores want both pages one tap away from where one pays
+              if (Shop.here)
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (final (t, u) in [(L('الشروط', 'Terms'), 'terms'), (L('الخصوصية', 'Privacy'), 'privacy')]) TextButton(onPressed: () => launchUrl(Uri.parse('https://qumrh.com/$u'), mode: LaunchMode.inAppBrowserView), child: Text(t, style: ts(13, c: C.text2))),
+                ]),
               ],
             ]));
       });

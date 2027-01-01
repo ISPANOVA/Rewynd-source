@@ -24,6 +24,9 @@ OAUTH_ORIGIN = "https://qumrh.com"
 MAX_MB = "95"
 # fingerprints of the keys that sign the Android app (public): qumrh.com links open inside it. First the trial key, then the real one
 ANDROID_CERTS = "43:57:5C:93:A7:2F:C3:8C:98:23:AC:E4:46:68:7E:60:73:F9:1E:BA:E5:A0:21:8A:8A:F3:8A:57:26:0D:13:2A,CA:94:89:EC:3C:65:2E:D1:C5:63:E9:CB:6B:11:AB:BB:E7:3D:91:A1:EA:71:E0:E1:0D:10:4E:ED:D7:A5:C5:DD,4A:9B:02:F4:0C:A2:3C:75:6C:C9:FA:CE:4A:59:5F:6E:ED:5F:9F:07:C2:DE:B5:5A:AE:6B:68:E8:7A:78:4D:01,7D:33:E1:25:C5:F8:D7:66:1C:09:7D:4D:E2:A6:C8:C9:0D:85:46:AE:2C:14:D3:C8:B0:1E:2B:D9:0B:42:7E:8C,8C:90:6C:C0:DC:45:C8:FC:9D:ED:97:82:91:BC:98:72:54:A7:80:52:BE:3A:41:63:50:67:87:30:EB:3F:14:3E"
+# the Apple developer team (public): qumrh.com links open inside the iPhone app; APPLE_ON = the button "Continue with Apple"
+APPLE_TEAM_ID = "34FKS88394"
+APPLE_ON = "1"
 STORAGE_CAP_GB = "9"
 # 1.3.9 Microsoft Store: the app, its package family and the two Qumrh Pro subscriptions (Store IDs from Partner Center)
 MS_STORE_ID = "9PMR8SSR3MMV"

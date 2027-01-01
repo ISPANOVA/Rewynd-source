@@ -10,6 +10,7 @@ export { warmGames };
 import { pcApi, pcPing, pcMedia, pcSchema, pcWipe } from './pc.js';
 import { tell as line, openLine, hangUp, nudge, flushNudges } from './hub.js';
 import { playOn, playVerify, playRecheck, playHealth, playSchema } from './play.js';
+import { appleSchema, appleVerify, appleNotice, appleSweep } from './appstore.js';
 import { phoneSchema, phoneWipe, pushOn, pushNotes, pushDm, push, quietFor, appleOn, appleNote, appleKeep } from './phone.js';
 const J = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
 const now = () => Date.now();
@@ -328,7 +329,7 @@ async function dmOut(env, uid, pair, rows) {
 }
 // the tables are checked once per schema version, not on every cold start (that was ~50 database calls before the
 // first answer, which made the panel and tickets slow to open). Change SCHEMA_V whenever the schema below changes.
-const SCHEMA_V = '1.5.3-play'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
+const SCHEMA_V = '1.5.4-apple'; // 1.4.7: private accounts (follow requests), clips that are not public open only with their own key
 async function schema(env) {
   if (ready) return;
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'schema'").first(); if (r && r.v === SCHEMA_V) { ready = true; return; } } catch {}
@@ -484,6 +485,7 @@ async function schema(env) {
   await pcSchema(env); // 1.4.10: the PC library in the phone app
   await phoneSchema(env); // phone app 1.1.0
   await playSchema(env);
+  await appleSchema(env);
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)').run();
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)").bind(SCHEMA_V).run();
   ready = true;
@@ -1264,7 +1266,8 @@ async function subEnd(env, uid, base, src = 'store') {
   await proSync(env, uid).catch(() => {});
 }
 // what the Google Play part needs from here
-const playDeps = (env) => ({ isPro, grant: (uid, until, src, plan) => proGrant(env, uid, until, src, plan), end: (uid, base) => subEnd(env, uid, base, 'play'), sync: (uid) => proSync(env, uid).catch(() => {}) });
+const playDeps = (env, src = 'play') => ({ isPro, grant: (uid, until, s, plan) => proGrant(env, uid, until, s, plan), end: (uid, base) => subEnd(env, uid, base, src), sync: (uid) => proSync(env, uid).catch(() => {}) });
+export const appleAgain = (env) => appleSweep(env, playDeps(env, 'apple'));
 export const playAgain = (env, uid) => playRecheck(env, uid, playDeps(env));
 /** Ask Microsoft again about subscriptions not looked at for 20 hours: one account's (when its app says hello) or the oldest few (every 6 hours). */
 export async function subRecheck(env, uid) {
@@ -1426,7 +1429,7 @@ async function route(req, env, url, ctx) {
     const u = await env.DB.prepare('SELECT pro_until, pro_src, pro_off FROM users WHERE id = ?').bind(uid).first();
     if (!u) return need();
     if (u.pro_off) return J({ error: 'pro blocked' }, 403);
-    if (['store', 'play'].includes(u.pro_src) && isPro(u.pro_until)) return J({ error: 'store subscription active' }, 409);
+    if (['store', 'play', 'apple'].includes(u.pro_src) && isPro(u.pro_until)) return J({ error: 'store subscription active' }, 409);
     const ins = await env.DB.prepare('INSERT OR IGNORE INTO pro_redeems (code, uid, created) VALUES (?, ?, ?)').bind(code, uid, now()).run();
     if (!ins.meta || !ins.meta.changes) return J({ error: 'already used' }, 409);
     const upd = await env.DB.prepare('UPDATE pro_codes SET used = used + 1 WHERE code = ? AND active = 1 AND (uses <= 0 OR used < uses)').bind(code).run();
@@ -1441,6 +1444,17 @@ async function route(req, env, url, ctx) {
     if (!playOn(env)) return J({ error: 'store check not set up' }, 503);
     const b = await req.json().catch(() => ({})), r = await playVerify(env, uid, b.token, playDeps(env));
     return J(r.error ? { error: r.error } : r, r.status || 200);
+  }
+  // bought on the iPhone (App Store): the signed note is checked against Apple's own certificate
+  if (p === '/api/s/pro/apple' && M === 'POST') {
+    if (!uid) return need();
+    const b = await req.json().catch(() => ({})), r = await appleVerify(env, uid, b.token, playDeps(env, 'apple'));
+    return J(r.error ? { error: r.error } : r, r.status || 200);
+  }
+  // Apple itself: a renewal, a cancellation, money given back (App Store Server Notifications; only what Apple signed counts)
+  if (p === '/api/s/pro/apple/notice' && M === 'POST') {
+    const r = await appleNotice(env, await req.json().catch(() => null), playDeps(env, 'apple'));
+    return J({ ok: r.ok }, r.status);
   }
   if (p === '/api/s/pro/verify' && M === 'POST') {
     if (!uid) return need();
@@ -2563,7 +2577,7 @@ async function deleteUser(env, id) {
     env.DB.prepare('DELETE FROM media WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM notes WHERE uid = ? OR actor = ?').bind(id, id),
     env.DB.prepare('DELETE FROM identities WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM passwords WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM email_codes WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM act_in WHERE uid = ?').bind(id), env.DB.prepare("DELETE FROM views WHERE viewer = ?").bind('u:' + id),
     env.DB.prepare('DELETE FROM blocks WHERE a = ? OR b = ?').bind(id, id), env.DB.prepare('DELETE FROM saves WHERE uid = ?').bind(id),
-    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_play WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(id),
+    env.DB.prepare('DELETE FROM reposts WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM verify_req WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM user_hooks WHERE uid = ?').bind(id), env.DB.prepare('DELETE FROM pro_play WHERE uid = ?').bind(id), env.DB.prepare("UPDATE pro_apple SET uid = '' WHERE uid = ?").bind(id), env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id));
   await env.DB.batch(st);
 }
@@ -2887,6 +2901,7 @@ async function admin(req, env, url) {
         await env.DB.prepare("UPDATE users SET pro_until = 0, pro_off = 0, pro_src = '', pro_plan = '', pro_rev = COALESCE(pro_rev, 0) + 1 WHERE id = ?").bind(m[1]).run();
         await proSync(env, m[1]).catch(() => {});
         await env.DB.prepare('DELETE FROM pro_play WHERE uid = ?').bind(m[1]).run();
+        await env.DB.prepare("DELETE FROM pro_apple WHERE uid = ? AND dead = ''").bind(m[1]).run();
         await env.DB.prepare('DELETE FROM pro_store WHERE uid = ?').bind(m[1]).run(); // its Store subscription may go to another account of theirs
         return J({ active: false, off: false, until: 0, removed: true });
       }
@@ -2909,7 +2924,7 @@ async function admin(req, env, url) {
     if (!isOwner) return no();
     if (M === 'GET') {
       const { results } = await env.DB.prepare('SELECT c.*, (SELECT MAX(r.created) FROM pro_redeems r WHERE r.code = c.code) last FROM pro_codes c ORDER BY c.created DESC LIMIT 500').all();
-      const pros = await env.DB.prepare("SELECT COUNT(*) n, SUM(CASE WHEN pro_src IN ('store', 'play') THEN 1 ELSE 0 END) s, SUM(CASE WHEN pro_src = 'gift' THEN 1 ELSE 0 END) g, SUM(CASE WHEN pro_src = 'code' THEN 1 ELSE 0 END) c FROM users WHERE pro_until > ? AND COALESCE(pro_off, 0) = 0").bind(now()).first();
+      const pros = await env.DB.prepare("SELECT COUNT(*) n, SUM(CASE WHEN pro_src IN ('store', 'play', 'apple') THEN 1 ELSE 0 END) s, SUM(CASE WHEN pro_src = 'gift' THEN 1 ELSE 0 END) g, SUM(CASE WHEN pro_src = 'code' THEN 1 ELSE 0 END) c FROM users WHERE pro_until > ? AND COALESCE(pro_off, 0) = 0").bind(now()).first();
       return J({ codes: results || [], pro: { all: pros.n || 0, store: pros.s || 0, gift: pros.g || 0, code: pros.c || 0 } });
     }
     if (M === 'POST') {

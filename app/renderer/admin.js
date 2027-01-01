@@ -207,7 +207,7 @@ function adMenu(anchor, u) {
 async function adGiftPro(u, after) {
   let cur = {}; try { cur = await sapi(`users/${u.id}/pro`); } catch {}
   const when = (t) => new Date(t).toLocaleDateString(S.settings && S.settings.language === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
-  const SRC = { store: A('اشتراك من المتجر', 'Store subscription'), gift: A('هدية', 'gift'), code: A('كود', 'code') };
+  const SRC = { store: A('اشتراك من المتجر', 'Store subscription'), play: A('اشتراك من Google Play', 'Google Play subscription'), apple: A('اشتراك من App Store', 'App Store subscription'), gift: A('هدية', 'gift'), code: A('كود', 'code') };
   const m = modal(`<div class="adp-gift"><h3>Qumrh Pro · @${esc(u.handle)}</h3>
     <p class="hint">${cur.off ? A('Pro متوقف على هذا الحساب (يدويًا).', 'Pro is switched off for this account (by you).') : cur.active ? A(`لديه Pro حتى ${when(cur.until)}`, `Has Pro until ${when(cur.until)}`) + (SRC[cur.src] ? ` · ${SRC[cur.src]}` : '') : A('ليس مشتركًا في Pro الآن.', 'Not Pro right now.')}</p>
     <div class="adp-lbl">${A('أضف', 'Add')}</div>

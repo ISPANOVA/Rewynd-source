@@ -1,7 +1,7 @@
 name: phone app
 
 # Trial files of 1.0.1 with account activation.
-# Builds only when the commit message asks for it: [apk] = Android, [ipa] = iPhone (Mac minutes are few), [aab] = the file for Google Play, [try] = the editor on a
+# Builds only when the commit message asks for it: [apk] = Android, [ipa] = iPhone (Mac minutes are few), [aab] = the file for Google Play, [ios] = the iPhone app, signed and sent to TestFlight, [try] = the editor on a
 # phone emulator, [send] = posts and drafts on one. The files go to a release, and each job writes its log to the branch "phone-out".
 on:
   push:
@@ -243,6 +243,23 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash tool/report.sh ipa "${{ job.status }}" ../ipa.log ../none
+
+  ios: # signed with the developer account and sent to App Store Connect. APPLE_KEY (the .p8 file) is a secret of this repository; its two ids are not
+    if: contains(github.event.head_commit.message, '[ios]')
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.47.5', channel: stable, cache: true }
+      - name: Build, sign, send
+        env: { APPLE_KEY: '${{ secrets.APPLE_KEY }}' }
+        run: bash tool/ios_store.sh
+      - name: Report
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash tool/report.sh ios "${{ job.status }}" ../ios.log ../none
 
   sim:
     if: contains(github.event.head_commit.message, '[sim]')
