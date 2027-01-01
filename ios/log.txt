@@ -1,0 +1,103 @@
+Xcode 26.6
+Build version 17F113
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.2.0 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  dio 5.11.1 (5.12.0 available)
+  dio_web_adapter 2.2.2 (2.2.3 available)
+  hooks 2.0.2 (2.2.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.4 available)
+  petitparser 7.0.2 (7.4.0 available)
+  pro_video_editor 2.67.0 (2.67.5 available)
+  record_use 0.6.0 (1.1.1 available)
+  shared_preferences_foundation 2.5.7 (2.6.2 available)
+  test_api 0.7.12 (0.7.16 available)
+  url_launcher_android 6.3.35 (6.3.36 available)
+  vector_math 2.4.0 (2.4.4 available)
+  video_player_android 2.13.0 (2.13.1 available)
+  xml 7.0.1 (7.4.0 available)
+Got dependencies!
+18 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
+Xcode is fetching Swift Package Manager dependencies. This may take several minutes...
+  Fetching from https://github.com/firebase/firebase-ios-sdk...     
+  Fetching from https://github.com/google/interop-ios-for-google-sdks.git...     
+  Fetching from https://github.com/google/app-check.git...      
+  Fetching from https://github.com/firebase/leveldb.git...      
+  Fetching from https://github.com/google/abseil-cpp-binary.git...     
+  Fetching from https://github.com/firebase/nanopb.git...       
+  Fetching from https://github.com/google/gtm-session-fetcher.git...     
+  Fetching from https://github.com/google/GoogleUtilities.git...     
+  Fetching from https://github.com/google/grpc-binary.git...     
+  Fetching from https://github.com/google/promises.git...       
+  Fetching from https://github.com/google/GoogleDataTransport.git...     
+  Fetching from https://github.com/google/GoogleAppMeasurement.git...     
+  Fetching from https://github.com/googleads/google-ads-on-device-conversion-ios-sdk...     
+Building com.qumrh.app for device (ios-release)...
+Running Xcode build...                                          
+Xcode build done.                                           284.2s
+✓ Built build/ios/iphoneos/Runner.app (34.3MB)
+== archive
+== sign
+2027-01-01 06:54:02.513 xcodebuild[29659:89876] [MT] IDEDistribution: -[IDEDistributionLogging _createLoggingBundleAtPath:]: Created bundle at path "/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/Runner_2027-01-01_06-54-02.508.xcdistributionlogs".
+Exported Runner to: /Users/runner/work/_temp/ipa
+** EXPORT SUCCEEDED **
+
+-rw-r--r--  1 runner  staff  29300402 Jan  1 06:54 /Users/runner/work/_temp/ipa/Qumrh.ipa
+== what is inside
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>34FKS88394.com.qumrh.app</string>
+	<key>aps-environment</key>
+	<string>production</string>
+	<key>beta-reports-active</key>
+	<true/>
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:qumrh.com</string>
+		<string>webcredentials:qumrh.com</string>
+	</array>
+	<key>com.apple.developer.team-identifier</key>
+	<string>34FKS88394</string>
+	<key>get-task-allow</key>
+	<false/>
+</dict>
+</plist>
+Identifier=com.qumrh.app
+Authority=Apple Distribution: SAMIR SAMIR ISMAIL ABDOU HEGAZY (34FKS88394)
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=34FKS88394
+CFBundleShortVersionString 
+CFBundleVersion 
+MinimumOSVersion 
+UIDeviceFamily [1]
+DTSDKName 
+/Users/runner/work/_temp/x/Payload/Runner.app/PrivacyInfo.xcprivacy
+== send
+Running altool at path '/Applications/Xcode_26.6.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources/altool'...
+
+2027-01-01 06:55:58.366  INFO: [ContentDelivery.Uploader.770C64C00] 
+==========================================
+UPLOAD SUCCEEDED with no errors, 1 warning
+Delivery UUID: d9d20191-5417-4202-8231-a5791788b090
+Transferred 29300402 bytes in 0.823 seconds (35.6MB/s, 284.897Mbps)
+==========================================
+2027-01-01 06:55:58.369  WARN: [altool.770C64C00] SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution. (90725)
+   server_warning : 
+      code : 90725
+      description : SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.
+No errors, 1 warnings, uploading archive at '/Users/runner/work/_temp/ipa/Qumrh.ipa'.
+== done
