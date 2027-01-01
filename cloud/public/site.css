@@ -1,0 +1,28 @@
+/* Qumrh site: what every page shares. The same black window, yellow key and one-tight-corner shape as the app. */
+@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
+:root{--s0:#0b0b0d;--s1:#131317;--s2:#1b1b20;--s3:#28282f;--s4:#34343d;--tx:#f5f5f7;--t2:#c3c4cb;--mu:#9698a1;--y:#ffc93c;--y2:#ffd765;--on:#17120a;--ln:rgba(255,255,255,.1);
+  --out:cubic-bezier(.22,1,.36,1);--move:cubic-bezier(.65,0,.2,1);--r1:14px 14px 5px 14px;--r2:22px 22px 7px 22px;--r3:32px 32px 10px 32px;--r4:44px 44px 14px 44px;
+  --pad:clamp(16px,4vw,56px);--max:1280px;--gx:max(var(--pad),calc((100vw - var(--max))/2))}
+*{box-sizing:border-box}html{color-scheme:dark;scroll-padding-top:92px;-webkit-text-size-adjust:100%}
+body{margin:0;background:#000;color:var(--tx);font:400 17px/1.7 'Rw','Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}html[lang=ar] body{line-height:1.85}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}img,video,svg{display:block}h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}[hidden]{display:none!important}
+:focus-visible{outline:2.5px solid var(--y);outline-offset:3px;border-radius:10px}::selection{background:var(--y);color:var(--on)}.num{font-variant-numeric:tabular-nums}
+.skip{position:fixed;top:-80px;inset-inline-start:16px;z-index:99;padding:10px 20px;background:var(--y);color:var(--on);border-radius:14px;font-weight:700}.skip:focus{top:12px}
+
+/* the bar at the top */
+.nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;height:72px;padding:0 var(--gx);transition:background .3s}
+.nav.on{background:color-mix(in srgb,var(--g1,#08080a) 40%,#060607)}
+.brand{display:inline-flex;align-items:center;gap:11px;flex:none;color:var(--tx);font:800 21px/1 'Rw','Segoe UI',sans-serif;letter-spacing:-.02em}.brand svg{width:30px;height:30px;color:var(--y);transition:rotate .7s var(--out)}.brand:hover svg{rotate:-360deg}
+.nav-l{display:flex;align-items:center;margin-inline-start:22px}.nav-l a{display:inline-flex;align-items:center;height:44px;padding:0 13px;border-radius:13px;color:var(--t2);font-weight:600;font-size:15px;white-space:nowrap;transition:background .2s,color .2s}.nav-l a:hover,.nav-l a[aria-current]{color:var(--tx);background:rgba(255,255,255,.09)}
+.nav-e{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 19px;border-radius:var(--r1);background:var(--y);color:var(--on);font-weight:700;font-size:15px;line-height:1;white-space:nowrap;transition:background .2s,transform .2s var(--out)}
+.btn svg{width:20px;height:20px;flex:none}.btn:hover{background:var(--y2)}.btn:active{transform:scale(.97)}.btn.lg{height:58px;padding:0 26px;font-size:17px;border-radius:20px 20px 7px 20px}.btn.disabled{opacity:.5;pointer-events:none}
+.btn.dim{background:rgba(255,255,255,.13);color:var(--tx)}.btn.dim:hover{background:rgba(255,255,255,.2)}.btn.ink{background:var(--on);color:#fff}.btn.ink:hover{background:#000}
+
+/* the page's last lines */
+.foot{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:36px 28px;padding:64px var(--gx) 44px;border-top:1px solid var(--ln);color:var(--t2);font-size:15.5px}
+.foot p{max-width:34ch;margin-top:14px;color:var(--mu)}.foot h3{margin-bottom:8px;color:var(--tx);font-size:15.5px;font-weight:700}.foot ul{padding:0;list-style:none}.foot li a{display:inline-flex;align-items:center;min-height:36px}.foot li a:hover{color:var(--y)}
+@media(max-width:980px){.nav-l a:not([href="/explore"]){display:none}}
+@media(max-width:700px){.nav-l{display:none}.nav{height:64px;padding:0 16px;gap:8px}.nav .btn{display:none}.foot{grid-template-columns:1fr 1fr;padding-block:48px 36px}.foot>:first-child{grid-column:1/-1}.foot li a{min-height:44px}.btn.lg{width:100%}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
