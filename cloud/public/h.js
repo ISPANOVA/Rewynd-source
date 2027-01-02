@@ -183,7 +183,7 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
 
 // ---- عدّل: the small editor
 (function editor() {
-  const v = $('#clip'), fr = $('#frame'), tl = $('#tl'), lanes = $('#lanes'), head = $('#head'), caps = $('#caps'), sec = $('#edit'); let t = 0, drag = false, vis = false, raf = 0, cur = '', playing = true, want = -1;
+  const v = $('#clip'), fr = $('#frame'), tl = $('#tl'), lanes = $('#lanes'), head = $('#head'), caps = $('#caps'), sec = $('#edit'); let t = 0, drag = false, vis = false, raf = 0, cur = '', playing = true, want = -1, asked = false;
   const CAP = [['c_1', 0.04, 0.26], ['c_2', 0.36, 0.7], ['c_3', 0.76, 0.98]], FX = [0.44, 0.6], TR = [0.524,0.524,0.524,0.524,0.524,0.524,0.524,0.525,0.525,0.397,0.406,0.416,0.426,0.434,0.445,0.455,0.464,0.475,0.487,0.496,0.508,0.52,0.532,0.543,0.483,0.462,0.441,0.425,0.425,0.441,0.458,0.471];
   const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
   const wave = (kind) => { const n = 190; let d = ''; for (let i = 0; i < n; i++) { const k = i / n; let a = kind === 'game' ? 0.26 + 0.3 * rnd(i, 1) + 0.44 * Math.exp(-Math.pow((k - 0.3) * 9, 2)) + 0.4 * Math.exp(-Math.pow((k - 0.84) * 11, 2)) : 0; if (kind === 'chat') a = (Math.exp(-Math.pow((k - 0.16) * 14, 2)) + Math.exp(-Math.pow((k - 0.55) * 8, 2)) + Math.exp(-Math.pow((k - 0.9) * 13, 2))) * (0.3 + 0.7 * rnd(i, 2)); if (kind === 'mic') a = (Math.exp(-Math.pow((k - 0.08) * 20, 2)) + Math.exp(-Math.pow((k - 0.47) * 10, 2)) + Math.exp(-Math.pow((k - 0.74) * 15, 2))) * (0.35 + 0.65 * rnd(i, 5)); a = clamp(0.03, 1, a); const x = (i * 1000) / n, h = a * 50; d += `M${x.toFixed(1)} ${(50 - h).toFixed(1)}h3v${(h * 2).toFixed(1)}h-3z`; } return d; };
@@ -209,7 +209,9 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
   $('#pp').onclick = () => play(!playing);
   lanes.addEventListener('click', (e) => { const b = e.target.closest('.mu'); if (!b) return; const m = b.parentNode.classList.toggle('mute'); b.setAttribute('aria-pressed', String(!m)); });
   $('#tog').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; on[k] = !on[k]; b.setAttribute('aria-pressed', String(on[k])); fr.classList.toggle('ver', on.ver); tl.classList.toggle('no-cap', !on.cap); tl.classList.toggle('no-fx', !on.fx); cur = '?'; if (k === 'fx' && on.fx) seek(FX[0] - 0.03); if (k === 'cap' && on.cap) seek(CAP[1][1]); paint(); };
-  seen(sec, (x) => { if (x && !v.getAttribute('src')) { v.src = mine || CLIP; v.preload = 'auto'; } }, { rootMargin: '900px 0px' });
+  seen(sec, (x) => { if (!x || asked || v.getAttribute('src')) return; v.preload = 'auto'; if (mine) { v.src = mine; return; } asked = true;
+    // the server sends this file whole, never a part of it, and a video like that jumps to its start on every seek: take it first, then it moves freely
+    fetch(CLIP).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })), () => CLIP).then((u) => { if (v.getAttribute('src')) return; v.src = mine || u; if (vis && playing) v.play().catch(() => {}); }); }, { rootMargin: '900px 0px' });
   seen(sec, (x) => { vis = x; if (x) { $('.cut').classList.add('in'); if (still() && !v.dataset.go) { v.dataset.go = 1; play(false); } else if (playing) v.play().catch(() => {}); if (!raf) raf = requestAnimationFrame(loop); } else v.pause(); }, { threshold: 0.12 });
   addEventListener('resize', paint); moved.push((full) => { if (full) { v.dataset.go = 1; play(true); } else play(false); });
 })();
