@@ -38,8 +38,8 @@ Object.assign(T.ar, { m_home: 'الرئيسية', m_ex: 'استكشف اللقط
   lv_h: 'مستوى {n}', lv_how: 'طريقة جمع النقاط', lv_up: 'الأشكال القادمة', lv_top: 'أعلى مستوى!', pts: 'نقطة', xp_post: 'نشر لقطة', xp_like: 'إعجاب على لقطتك', xp_comment: 'تعليق على لقطتك', xp_react: 'تفاعل على لقطتك', xp_out: 'كتابة تعليق',
   pro_since: 'مشترك من {d} · {m}', pro_next: 'باقي {m} على {t}', pro_top: 'هذا أعلى شكل للعلامة', pro_day1: 'من أول يوم', pro_after: 'بعد {m}', pro_left: 'باقي {m}', pro_get: 'حمّل Qumrh مجانًا', mo_lt: 'أقل من شهر' });
 // Explore: the best of the week, the newest, or reels; any game
-Object.assign(T.en, { n_app: 'The app', n_pro: 'Pricing', f_del: 'Delete account', d_top: 'Top', d_new: 'New', xp_tip: 'Spin it, and press any screen', xp_0: 'The first clip here could be yours', xp_0p: 'No clips yet. Save a moment from your game and light up the first screen.' });
-Object.assign(T.ar, { n_app: 'البرنامج', n_pro: 'الأسعار', f_del: 'حذف الحساب', d_top: 'الأفضل', d_new: 'الجديد', xp_tip: 'لفّها بيدك، واضغط أي شاشة', xp_0: 'أول لقطة هنا ممكن تكون لك', xp_0p: 'ما في لقطات للآن. احفظ لحظة من لعبك، وشغّل أول شاشة.' });
+Object.assign(T.en, { n_app: 'The app', n_pro: 'Pricing', f_del: 'Delete account', d_top: 'Top', d_new: 'New', xp_tip: 'Spin it, and press any screen', xp_few: 'Every clip you post lights up a screen', xp_0: 'The first clip here could be yours', xp_0p: 'No clips yet. Save a moment from your game and light up the first screen.' });
+Object.assign(T.ar, { n_app: 'البرنامج', n_pro: 'الأسعار', f_del: 'حذف الحساب', d_top: 'الأفضل', d_new: 'الجديد', xp_tip: 'لفّها بيدك، واضغط أي شاشة', xp_few: 'كل لقطة تنشرها تضوّي شاشة', xp_0: 'أول لقطة هنا ممكن تكون لك', xp_0p: 'ما في لقطات للآن. احفظ لحظة من لعبك، وشغّل أول شاشة.' });
 // 1.5.2: activating an account
 Object.assign(T.en, { ac_h: 'Activate your account', ac_s: 'One step, then you can post, comment and follow.', ac_mail: 'Your e-mail', ac_send: 'Send the code', ac_or: 'or activate right away with', ac_g: 'Link Google', ac_d: 'Link Discord', ac_self: 'Activate from your own e-mail', ac_c: 'We sent a 6-digit code to', ac_go: 'Activate', ac_wait: 'New code in {n}s', ac_other: 'Change e-mail', ac_spam: 'Can’t find it? Look in Spam.',
   ac_sh: 'Activate by e-mail', ac_ss: 'Open the ready message and press send. Your account is active within a minute.', ac_full: 'Codes are used up for today. Activate from your own e-mail now: open the ready message and press send.', ac_app: 'Another e-mail app', ac_w8: 'Waiting for your message…', ac_back: 'Back', ac_ok: 'Your account is active', ac_bar: 'Your account is not activated yet', ac_b: 'Activate account', e_mail: 'Type a valid e-mail.', e_taken: 'This e-mail is used by another account.', e_send: 'The code could not be sent. Try again, or activate from your own e-mail.', e_link: 'That did not work. Try again.' });
@@ -253,7 +253,7 @@ const cHtml = (c, rp) => `<div class="c ${rp ? 'rp' : ''} ${c.pinned ? 'pin' : '
 async function pagePost() {
   let r;
   try { r = await api('GET', '/api/s/posts/' + encodeURIComponent(id)); } catch (x) {
-    $m.innerHTML = `<div class="empty"><h2>${L('nf_h')}</h2><p>${L('nf_s')}${me ? '' : ' ' + L('nf_s2')}</p>${me ? '' : `<p><button class="cta" id="nf-si" type="button">${L('signin')}</button></p>`}</div>${promo()}`;
+    $m.innerHTML = `<div class="empty"><h1>${L('nf_h')}</h1><p>${L('nf_s')}${me ? '' : ' ' + L('nf_s2')}</p>${me ? '' : `<p><button class="cta" id="nf-si" type="button">${L('signin')}</button></p>`}</div>${promo()}`;
     const b = $('#nf-si'); if (b) b.onclick = () => signIn(); return;
   }
   const p = r.post, u = p.user, mine = me && me.id === u.id;
@@ -341,13 +341,14 @@ function showcase(u) {
     ${rest.length ? `<div class="shc-all"><em>${lang === 'ar' ? 'الإنجازات' : 'Achievements'} <i>${n(all.length)}</i></em>${rest.map((x) => `<span title="${e(achNm(x.id))}">${medal(x.id, x.tier)}</span>`).join('')}</div>` : ''}</div>`;
 }
 async function pageUser() {
-  let r; try { r = await api('GET', '/api/s/u/' + encodeURIComponent(id)); } catch (x) { $m.innerHTML = `<div class="empty"><h2>${L('nf_u')}</h2></div>${promo()}`; return; }
+  let r; try { r = await api('GET', '/api/s/u/' + encodeURIComponent(id)); } catch (x) { $m.innerHTML = `<div class="empty"><h1>${L('nf_u')}</h1></div>${promo()}`; return; }
   const u = r.user;
   if (u.blockedByMe) { $m.innerHTML = `<div class="ban"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}</h1><span dir="ltr">@${e(u.handle)}</span></div></div><div class="blk"><b>${L('blocked_h')}</b><button class="cta" id="unb" type="button">${L('unblock')}</button></div>${promo()}`; $('#unb').onclick = async () => { await api('DELETE', `/api/s/users/${u.id}/block`).catch(() => {}); route(); }; return; }
-  const ban = `background-image:url('${u.banner ? e(u.banner) : '/m/night-wide.webp'}')`;
+  // no cover of their own: the site's night, and the moon over it is their picture
+  const ban = !u.banner && u.avatar ? `<div class="ban face"><i><img src="${e(u.avatar)}" alt="" onerror="this.remove()"></i></div>` : `<div class="ban" style="background-image:url('${u.banner ? e(u.banner) : '/m/night-wide.webp'}')"></div>`;
   const fb = followBtn(u.id, u.followed, (x) => { const f = $('#st-f'); if (f) f.textContent = n(x.followers); if (u.private) route(); }, u.requested);
   { const c = /^#[0-9a-f]{6}$/i.test(u.accent || '') ? u.accent : '#ffc93c', [r1, g1, b1] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); $m.style.setProperty('--pa', c); $m.style.setProperty('--pa-on', (r1 * 299 + g1 * 587 + b1 * 114) / 1000 > 120 ? '#120d02' : '#fff'); $m.classList.add('is-prof'); } // the player's colour marks their page
-  $m.innerHTML = `<div class="ban" style="${ban}"></div><div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<button type="button" class="lvbb" id="lvbb" title="${e(L('lv_h').replace('{n}', u.level.level))}">${lvBadge(u.level.level, 30)}</button>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.private ? `<span class="mtd">${L('pv_tag')}</span>` : ''}${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
+  $m.innerHTML = `${ban}<div class="pi">${av(u)}<div class="nm"><h1>${nm(u)}${trBadge(u)}${u.level ? `<button type="button" class="lvbb" id="lvbb" title="${e(L('lv_h').replace('{n}', u.level.level))}">${lvBadge(u.level.level, 30)}</button>` : ''}</h1><span dir="ltr">@${e(u.handle)}</span>${u.private ? `<span class="mtd">${L('pv_tag')}</span>` : ''}${u.mutedByMe ? `<span class="mtd">${L('muted')}</span>` : ''}${u.bio ? `<p dir="auto">${e(u.bio)}</p>` : ''}${Object.keys(u.gids || {}).length ? `<div class="gids">${Object.entries(u.gids).map(([k, v]) => GID[k] ? `<button type="button" class="gid" data-gid="${e(v)}" title="${GID[k]}"><small>${GID[k]}</small><span dir="ltr">${e(v)}</span></button>` : '').join('')}</div>` : ''}${Object.keys(u.links || {}).length ? `<div class="lks">${Object.entries(u.links).map(([k, v]) => (LK[k] ? `<a href="${e(v)}" target="_blank" rel="noopener nofollow">${LK[k]}</a>` : '')).join('')}</div>` : ''}</div>${u.isMe ? '' : fb.html}${me && !u.isMe ? `<span class="umw"><button class="umb" id="umb" type="button" title="${L('more')}">⋯</button><span class="um" id="um" hidden><button type="button" data-um="mute">${L(u.mutedByMe ? 'unmute' : 'mute')}</button><button type="button" class="red" data-um="block">${L('block')}</button></span></span>` : ''}</div>
     <div class="st">${u.locked ? '' : `<div><b>${n(u.posts)}</b><span>${L('clips')}</span></div>`}${u.followersLabel && !u.isMe ? `<div><b class="fl-lab" dir="auto">${e(u.followersLabel)}</b><span>${L('followers')}</span></div>` : u.followers === null ? '' : `<div><b id="st-f">${n(u.followers)}</b><span>${L('followers')}</span></div>`}${u.following === null ? '' : `<div><b>${n(u.following)}</b><span>${L('following2')}</span></div>`}${u.locked ? '' : `<div><b>${n(u.likes)}</b><span>${L('likes2')}</span></div><div><b>${n(u.views)}</b><span>${L('views2')}</span></div>`}</div>
     ${showcase(u)}
     ${u.isMe ? `<div class="ptabs"><button type="button" class="on" data-pt="c">${L('t_clips')}</button><button type="button" data-pt="s">${L('t_saved')}</button></div>` : ''}
@@ -446,9 +447,9 @@ async function discover() {
 }
 // the planet: every screen on it is a clip people posted. With none yet it is dark, and one screen is lit: the first one could be yours
 async function planet(posts) {
-  const cv = $('#xg'), sec = $('#xp'), foot = $('#xpb'); if (!cv) return; const N = posts.length, none = !N;
+  const cv = $('#xg'), sec = $('#xp'), foot = $('#xpb'); if (!cv) return; const N = posts.length, none = !N, few = N > 0 && N < 24, tip = few ? 'xp_few' : 'xp_tip';
   sec.classList.toggle('none', none); $m.classList.toggle('xp-0', none);
-  foot.innerHTML = none ? `<h2>${L('xp_0')}</h2><p>${L('xp_0p')}</p><a class="cta" href="/#download">${L('dl')}</a>` : `<p class="xp-t" id="xpt" dir="auto">${L('xp_tip')}</p>`;
+  foot.innerHTML = none ? `<h2>${L('xp_0')}</h2><p>${L('xp_0p')}</p><a class="cta" href="/#download">${L('dl')}</a>` : `<p class="xp-t" id="xpt" dir="auto">${L(tip)}</p>`;
   const cls = document.documentElement.classList, still = () => cls.contains('lite');
   const plain = () => { const i = new Image(); i.src = `/m/planet-${none ? 'one' : 'all'}.webp`; i.alt = ''; i.className = 'xp-i'; cv.replaceWith(i); };
   if (still() || !window.WebGL2RenderingContext) return plain();
@@ -458,9 +459,9 @@ async function planet(posts) {
   const use = posts.slice(0, 24);
   await Promise.all(use.map((p, i) => new Promise((ok) => { const im = new Image(); if (/^https?:/.test(p.thumb) && !p.thumb.startsWith(location.origin)) im.crossOrigin = 'anonymous'; im.onload = () => { const s = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; for (let k = i; k < 48; k += use.length) { const [x, y] = cell(k); c.save(); c.beginPath(); c.rect(x, y, W, H); c.clip(); c.drawImage(im, x + (W - w) / 2, y + (H - h) / 2, w, h); c.restore(); } ok(); }; im.onerror = ok; im.src = p.thumb; setTimeout(ok, 6000); })));
   try {
-    const mod = await import('/w/globe.js?v=2'); if (!document.contains(cv)) return;
-    const g = await mod.globe(cv, A, { cells: 48, still: cls.contains('calm'), pick: none ? null : (k) => { const p = use[k % use.length]; if (p) location.href = '/p/' + encodeURIComponent(p.id); }, over: none ? null : (k) => { const t = $('#xpt'), p = k >= 0 && use[k % use.length]; if (t) t.textContent = p ? p.title || p.game || L('xp_tip') : L('xp_tip'); } });
-    if (!g) return plain(); g.set(none ? 0 : 1); new IntersectionObserver((es) => es.forEach((x) => g.show(x.isIntersecting && document.contains(cv)))).observe(cv);
+    const mod = await import('/w/globe.js?v=3'); if (!document.contains(cv)) return;
+    const g = await mod.globe(cv, A, { cells: 48, still: cls.contains('calm'), pick: none ? null : (k) => { const p = use[k % use.length]; if (p) location.href = '/p/' + encodeURIComponent(p.id); }, over: none ? null : (k) => { const t = $('#xpt'), p = k >= 0 && use[k % use.length]; if (t) t.textContent = p ? p.title || p.game || L(tip) : L(tip); }, lit: few ? N : 0 });
+    if (!g) return plain(); g.set(none ? 0 : few ? 0.5 : 1); new IntersectionObserver((es) => es.forEach((x) => g.show(x.isIntersecting && document.contains(cv)))).observe(cv);
   } catch (x) { if (document.contains(cv)) plain(); }
 }
 function exGo(game, mode) {
@@ -612,8 +613,8 @@ async function pageTag() {
   let tag = ''; try { tag = decodeURIComponent(rawId || '').replace(/^#/, ''); } catch (x) {}
   document.title = `#${tag} — Qumrh`;
   $m.innerHTML = `<div class="tgh"><span>#</span><div><em>${L('hashtag')}</em><h1 dir="auto">#${e(tag)}</h1><small id="tgn"></small></div></div><div class="pgrid"><div class="grid" id="tgg"><p class="empty">…</p></div></div>${promo()}`;
-  try { const r = await api('GET', '/api/s/tags/' + encodeURIComponent(tag)); if (r.total != null) $('#tgn').textContent = L('tag_n').replace('{n}', n(r.total)); $('#tgg').innerHTML = r.posts.map(tile).join('') || `<p class="empty">${L('tag_none')}</p>`; }
-  catch (x) { $('#tgg').innerHTML = `<p class="empty">${L('tag_none')}</p>`; }
+  try { const r = await api('GET', '/api/s/tags/' + encodeURIComponent(tag)); if (r.total) $('#tgn').textContent = L('tag_n').replace('{n}', n(r.total)); $('#tgg').innerHTML = r.posts.map(tile).join('') || `<div class="empty"><b>${L('tag_none')}</b><a class="cta" href="/explore">${L('m_ex')}</a></div>`; }
+  catch (x) { $('#tgg').innerHTML = `<div class="empty"><b>${L('tag_none')}</b><a class="cta" href="/explore">${L('m_ex')}</a></div>`; }
 }
 $('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('lang', lang); } catch (x) {} paintChrome(); window.__langDone = route(); };
 (async () => {

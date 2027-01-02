@@ -2,6 +2,7 @@ import { HOME } from './home-text.js';
 import { pcCleanup } from './pc.js';
 export { Hub } from './hub.js';
 import { wellKnown, phoneCleanup, pushNotes } from './phone.js';
+import { LOGO, topHtml, footHtml } from './page.js';
 import { social, socialPage, isOwnerReq, warmGames, inboundEmail, storeLive, subRecheck, playAgain, appleAgain, acctSweep, orphanSweep } from './social.js';
 // Qumrh cloud — one free Cloudflare Worker:
 //   • website (static files in /public)          • share pages  /v/<id>  (Discord / WhatsApp show the video)
@@ -79,7 +80,7 @@ function sharePage(c, origin) {
   const w = c.w || 1920, h = c.h || 1080;
   const exp = new Date(c.expires).toISOString().slice(0, 10);
   const mm = c.dur ? Math.floor(c.dur / 60) + ':' + String(c.dur % 60).padStart(2, '0') : '';
-  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
+  const logo = LOGO;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} — Qumrh</title>
 <meta property="og:site_name" content="Qumrh"><meta property="og:title" content="${esc(title)}"><meta property="og:type" content="video.other">
@@ -88,7 +89,7 @@ function sharePage(c, origin) {
 <meta property="og:image" content="${c.thumb ? `${origin}/t/${c.id}.jpg` : `${origin}/og-10-en.jpg`}">${c.thumb ? `<meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}"><meta name="twitter:image" content="${origin}/t/${c.id}.jpg">` : ''}<meta name="twitter:card" content="player"><meta name="twitter:player" content="${origin}/v/${c.id}">
 <meta name="twitter:player:width" content="${w}"><meta name="twitter:player:height" content="${h}"><meta name="twitter:player:stream" content="${esc(src)}">
 <meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=4"><style>${PAGE_CSS}
 .frame{border-radius:30px 30px 9px 30px;overflow:hidden;background:#000}
 video{display:block;width:100%;max-height:76vh;background:#000}
 main h1{font:900 clamp(32px,5.4vw,88px)/1.05 'Rw',sans-serif;margin:28px 0 14px;letter-spacing:-.05em;word-break:break-word;text-wrap:balance}
@@ -105,13 +106,10 @@ ${promoHtml(logo)}
 // these pages wear the site's own clothes (public/site.css); only what is theirs is here
 const PAGE_CSS = `i{font-style:normal}main{min-height:60vh;padding:clamp(14px,2vw,30px) var(--gx) 0}.tcx{font-weight:600;font-variant-numeric:tabular-nums;direction:ltr}
 @media(max-width:700px){main{padding-top:0}.frame{margin:0 calc(var(--gx)*-1);border-radius:0!important}}`;
-const topHtml = (logo) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/#save" data-t="app">The app</a><a href="/#pro" data-t="pro">Pricing</a><a href="/explore" data-t="ex">Explore</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh — free</a></div></header>`;
-const footHtml = (logo) => `<footer class="foot"><a class="brand" href="/">${logo}<span>Qumrh</span></a><a href="/explore" data-t="ex">Explore</a><a href="/privacy" data-t="priv">Privacy</a><a href="/terms" data-t="terms">Terms</a><a href="/delete" data-t="del">Delete account</a><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer>`;
-
 const promoHtml = (logo) => `<div class="promo">${logo}<div><b data-t="pb">Recorded with Qumrh</b><p data-t="pp">Free game clipping for Windows. Save the last minutes with a shortcut or a word.</p></div><a class="btn lg ink" href="/#download" data-t="dl">Download free</a></div>`;
 
 // the page speaks the visitor's language (the same choice the rest of the site remembers)
-const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'الرابط ينتهي',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر دقائق من لعبك بزر أو بصوتك.',dl:'حمّل مجانًا',gone:'هذا الرابط انتهى',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. اللقطة نفسها موجودة على جهاز صاحبها.',home:'الرئيسية',app:'البرنامج',pro:'الأسعار',priv:'الخصوصية',terms:'الشروط',del:'حذف الحساب'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home',app:'The app',pro:'Pricing',priv:'Privacy',terms:'Terms',del:'Delete account'}};
+const LANG_JS = `<script>(function(){var T={ar:{ex:'استكشف',get:'حمّل Qumrh مجانًا',views:'مشاهدة',exp:'الرابط ينتهي',pb:'مسجّل بـ Qumrh',pp:'تسجيل لقطات الألعاب مجانًا على ويندوز. احفظ آخر دقائق من لعبك بزر أو بصوتك.',dl:'حمّل مجانًا',gone:'هذا الرابط انتهى',gone_p:'روابط المشاركة مؤقتة وتنتهي بعد أيام. اللقطة نفسها موجودة على جهاز صاحبها.',home:'الرئيسية',ex2:'استكشف اللقطات',none:'ما في شيء هنا',none_p:'الرابط غلط، أو الصفحة ما عادت موجودة.',app:'البرنامج',pro:'الأسعار',priv:'الخصوصية',terms:'الشروط',del:'حذف الحساب'},en:{ex:'Explore',get:'Get Qumrh — free',views:'views',exp:'Link expires',pb:'Recorded with Qumrh',pp:'Free game clipping for Windows. Save the last minutes with a shortcut or a word.',dl:'Download free',gone:'This clip link has expired',gone_p:'Share links are temporary and expire after a few days. The clip still lives on its owner\u2019s PC.',home:'Home',ex2:'Explore clips',none:'Nothing here',none_p:'The link is wrong, or the page is no longer there.',app:'The app',pro:'Pricing',priv:'Privacy',terms:'Terms',del:'Delete account'}};
 var l;try{l=localStorage.getItem('lang')}catch(e){}if(l!=='ar'&&l!=='en')l=/^ar/i.test(navigator.language||'')?'ar':'en';
 function paint(){var d=T[l];document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});var b=document.getElementById('lang');if(b)b.textContent=l==='ar'?'English':'العربية'}
 var b=document.getElementById('lang');if(b)b.onclick=function(){l=l==='ar'?'en':'ar';try{localStorage.setItem('lang',l)}catch(e){}paint()};paint()})()</script><script src="/lang.js?v=3"></script>`;
@@ -397,7 +395,7 @@ async function handle(req, env, ctx) {
       m = p.match(/^\/v\/([A-Za-z0-9]+)$/);
       if (m) {
         const c = await env.DB.prepare('SELECT * FROM clips WHERE id = ?').bind(m[1]).first();
-        if (!c || c.expires < now()) return new Response(await notFound(env, req), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+        if (!c || c.expires < now()) return new Response(notFound('clip'), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
         ctx.waitUntil(env.DB.prepare('UPDATE clips SET views = views + 1 WHERE id = ?').bind(c.id).run());
         const thumb = env.CLIPS ? !!(await env.CLIPS.head(`thumbs/${c.id}.jpg`).catch(() => null)) : false;
         return new Response(sharePage({ ...c, thumb }, origin), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60', 'x-robots-tag': 'noindex' } }); // the link expires: not for search engines
@@ -467,8 +465,10 @@ async function handle(req, env, ctx) {
       if (p === '/sitemap.xml') return new Response(sitemap(siteOf(env, url)), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
       if (p === '/' && req.method === 'GET') return homePage(req, env, url, homeLang(req, url), false);
-      // everything else = static website
-      return env.ASSETS.fetch(req);
+      // everything else = static website; a person at an address with nothing behind it gets a page, not an empty answer
+      const res = await env.ASSETS.fetch(req);
+      if (res.status === 404 && req.method === 'GET' && /text\/html/.test(req.headers.get('accept') || '')) return new Response(notFound('page'), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' } });
+      return res;
     } catch (e) {
       console.error(e);
       return json({ error: 'server error' }, 500); // the inside of an error never leaves the server
@@ -512,18 +512,20 @@ async function patchIn(setupUrl, env) {
   return loc;
 }
 
-async function notFound(env, req) {
-  const logo = `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232 128 V232 H128 A104 104 0 1 1 232 128 Z M76 128 L126 95 L126 161 Z M126 128 L176 95 L176 161 Z" fill="currentColor" fill-rule="evenodd"/></svg>`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
-<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=3"><style>${PAGE_CSS}
+/** kind 'clip': a share link that ended. 'page': an address with nothing behind it */
+function notFound(kind) {
+  const clip = kind === 'clip';
+  const logo = LOGO;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-t="${clip ? 'gone' : 'none'}">Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
+<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=4"><style>${PAGE_CSS}
 .gone{position:relative;display:grid;align-content:end;justify-items:center;text-align:center;gap:6px;min-height:calc(100svh - 80px);margin:calc(clamp(14px,2vw,30px)*-1) calc(var(--gx)*-1) 0;padding:52svh var(--pad) clamp(40px,8svh,90px);background:#000 url(/m/night-wide.webp) center/cover}
-.gone::before{content:'';position:absolute;inset:38% 0 0;background:linear-gradient(#0000,#000000d9 50%,#000)}.gone>*{position:relative}.gone>svg{display:none}
-main .gone h1{margin:0;max-width:18ch;font:900 clamp(40px,7.4vw,116px)/1 'Rw',sans-serif;letter-spacing:-.055em;text-wrap:balance}html[lang=ar] main .gone h1{line-height:1.25;letter-spacing:0}
-.gone p{margin:8px 0 20px;color:var(--t2);max-width:460px;font-size:clamp(17px,1.4vw,20px)}
-.gone+.promo{margin-top:0!important}@media(max-width:700px){.gone{min-height:calc(100svh - 66px);background-image:url(/m/night-tall.webp);background-position:center 30%}}
+.gone::before{content:'';position:absolute;inset:50% 0 0;background:linear-gradient(#0000,#000000d9 42%,#000)}.gone>*{position:relative}.gone>svg{display:none}
+main .gone h1{margin:0;max-width:18ch;font:900 clamp(40px,7.4vw,116px)/1 'Rw',sans-serif;letter-spacing:-.055em;text-wrap:balance}html[lang=ar] main .gone h1{line-height:1.3;letter-spacing:0}
+.gone p{margin:clamp(14px,1.9vw,30px) 0 20px;color:var(--t2);max-width:460px;font-size:clamp(17px,1.4vw,20px)}
+.gone .two{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.gone .two .btn{min-width:200px}.gone .g{background:var(--s1);color:var(--tx)}.gone .g:hover{background:var(--s3)}.gone+.promo{margin-top:0!important}@media(max-width:700px){.gone .two{width:100%;max-width:440px}.gone{min-height:calc(100svh - 66px);background-image:url(/m/night-tall.webp);background-position:center 30%}}
 </style></head><body>
 ${topHtml(logo)}
-<main><div class="gone">${logo}<h1 data-t="gone">This clip link has expired</h1><p data-t="gone_p">Share links are temporary and expire after a few days. The clip still lives on its owner’s PC.</p><a class="btn lg" href="/" data-t="home">Home page</a></div>
+<main><div class="gone">${logo}${clip ? `<h1 data-t="gone">This clip link has expired</h1><p data-t="gone_p">Share links are temporary and expire after a few days. The clip still lives on its owner’s PC.</p>` : `<h1 data-t="none">Nothing here</h1><p data-t="none_p">The link is wrong, or the page is no longer there.</p>`}<div class="two"><a class="btn lg" href="/" data-t="home">Home page</a><a class="btn lg g" href="/explore" data-t="ex2">Explore clips</a></div></div>
 ${promoHtml(logo)}</main>${footHtml(logo)}${LANG_JS}</body></html>`;
 }
 

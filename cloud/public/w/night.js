@@ -54,10 +54,12 @@ export async function night(root, on = {}) {
     driven: false, calm(v) { calm = v; if (!v) woke = true }, get mode() { return mode }, get T() { return T }, at, w, layout,
     scroll(p) { scroll = p }, hover(v) { hover = v },
     press() { if (mode !== 'live') return false; woke = true; mode = 'freeze'; tm = 0; flash = .35; on.press && on.press(); return true },
-    show(v) { if (v === vis) return; vis = v; if (v) { last = 0; raf = raf || requestAnimationFrame(frame) } },
+    show(v) { if (v === vis) return; vis = v; if (!v) cut(); if (v) { last = 0; raf = raf || requestAnimationFrame(frame) } },
     still(t, o = {}) { const d = o.d || at(t); render(t, d, o.cine ? cine(t, o.jump ?? jumpOf(t), d) : chase(t, d, o.p || 0), o) },
     step(dt, n = 1) { while (n--) tick(dt); paint() },
   };
+  // you left in the middle of it: it ends there, and the half-made video is dropped
+  const cut = () => { if (mode === 'live') return; if (mode !== 'replay') tj = jumpOf(T - JUMP.up - 1.1); T = tj + 3; const d = at(T); x = d.x; roll = d.roll; vx = 0; rate = 1; vhs = flash = 0; mode = 'live'; tm = 0; const c = rec; rec = null; if (c) { try { c.stop() } catch (e) {} } on.kept && on.kept(cv) };
   const begin = () => {                                                         // the replay can be kept as a real video file
     if (!on.clip || hand || !cv.captureStream || !window.MediaRecorder) return;
     const mime = ['video/mp4;codecs=avc1.4D401F', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)); if (!mime || q < .7) return;
@@ -97,7 +99,7 @@ export async function night(root, on = {}) {
     else if (ms > 45 && q <= .5) { if (++slow > 90) { on.weak && on.weak(); slow = -1e9 } } else { slow = Math.max(0, slow - 1); if (ms <= floor) was = 0 }
   };
   const frame = (t) => { raf = 0; if (!vis || document.hidden) { last = 0; return } const dt = last ? Math.min(.05, (t - last) / 1000) : 1 / 60; if (last) govern((t - last) / 1000); last = t; tick(dt); paint(); on.frame && on.frame(cv, T, mode); raf = requestAnimationFrame(frame) };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && vis && !raf) { last = 0; raf = requestAnimationFrame(frame) } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cut(); if (!document.hidden && vis && !raf) { last = 0; raf = requestAnimationFrame(frame) } });
   layout(); new ResizeObserver(layout).observe(root); document.fonts && document.fonts.ready.then(layout);
   api.start = () => { if (!raf) raf = requestAnimationFrame(frame) };
   return api;

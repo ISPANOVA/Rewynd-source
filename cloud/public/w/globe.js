@@ -17,7 +17,7 @@ void main(){
   gl_Position=VP*vec4(w,1.);if(ed<=0.02)gl_Position=vec4(2,2,2,1);
 }`;
 const FS = `#version 300 es
-precision highp float;in vec2 q;in float li,ph,fr,ed;out vec4 o;uniform sampler2D A;uniform float T,Fr;
+precision highp float;in vec2 q;in float li,ph,fr,ed;out vec4 o;uniform sampler2D A;uniform float T,Fr,Bd;
 const vec3 Y=vec3(1.,.788,.235);
 void main(){
   vec2 p=(q-.5)*vec2(16.,9.);vec2 r=abs(p)-vec2(8.,4.5)+vec2(1.15);if(p.x>0.&&p.y<0.)r=abs(p)-vec2(8.,4.5)+vec2(.35);float rad=(p.x>0.&&p.y<0.)?.35:1.15;
@@ -26,7 +26,7 @@ void main(){
   vec3 t=texture(A,uv).rgb;
   float g=smoothstep(.02,.55,ed);
   vec3 off=vec3(.050,.050,.056)+vec3(.030)*smoothstep(-.5,-.05,d)*1.;
-  vec3 col=mix(off,t*1.06+vec3(.012),li);col=mix(col,Y,clamp(fr*.9,0.,1.)*(.4+.6*li)+fr*(1.-li)*.5);
+  vec3 col=mix(off,t*1.06+vec3(.012),li);col=mix(col,Y,clamp(fr*.9,0.,1.)*(.4+.6*li)+fr*(1.-li)*.5);col=mix(col,Y,Bd*li*smoothstep(-.46-w,-.46+w,d));
   o=vec4(col*g,1.)*m;
 }`;
 const FS2 = `#version 300 es
@@ -42,12 +42,15 @@ export async function globe(cv, img, o = {}) {
   // ---- rings of screens, every second one shifted like bricks
   const L = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let r = -9; r <= 9; r++) { const la = r * .138; const n = Math.max(3, Math.floor(Math.PI * 2 * Math.cos(la) / .232)); for (let i = 0; i < n; i++) L.push(la, (i + (r & 1) * .5) / n * Math.PI * 2, rnd(), rnd()) }
+  // few clips: as many screens are lit as there are clips, gathered where you look; the rest of the planet waits in the dark
+  const foc = [0, .6, .8]; let RO = .4;
+  if (o.lit) { const at = [...Array(L.length / 4).keys()].map(i => { const la = L[i * 4], lo = L[i * 4 + 1] + RO; return [i, Math.cos(la) * Math.sin(lo) * foc[0] + Math.sin(la) * foc[1] + Math.cos(la) * Math.cos(lo) * foc[2]] }).sort((a, b) => b[1] - a[1]); RO = -L[at[0][0] * 4 + 1]; at.forEach(([i], k) => { L[i * 4 + 2] = k < o.lit ? 0 : 1; if (k < o.lit) L[i * 4 + 3] = (k + .5) / o.cells }) }
   const n = L.length / 4, vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1); gl.bindVertexArray(null);
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   // the screen that stands nearest to the middle right now: yours
-  const foc = [0, .56, .83], dir = (i, r) => { const la = L[i * 4], lo = L[i * 4 + 1] + r; return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)] };
+  const dir = (i, r) => { const la = L[i * 4], lo = L[i * 4 + 1] + r; return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)] };
   const nearest = (v) => { let b = 0, d = -2; for (let i = 0; i < n; i++) { const q = dir(i, ro), c = q[0] * v[0] + q[1] * v[1] + q[2] * v[2]; if (c > d) { d = c; b = i } } return b };
-  let W = 1, H = 1, me = [9, 9], calm = false, still = !!o.still, glowTo = 1, last_ = null, ro = .4, v = o.still ? 0 : .05, drag = null, on = 1, wave = 9, raf = 0, last = 0, vis = false, T = 0, glow = 1;
+  let W = 1, H = 1, me = [9, 9], calm = false, still = !!o.still, glowTo = 1, last_ = null, ro = RO, v = o.still ? 0 : .05, drag = null, on = 1, wave = 9, raf = 0, last = 0, vis = false, T = 0, glow = 1;
   const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 1.5) * Math.min(1, Math.sqrt(1.9e6 / Math.max(1, r.width * r.height * 2.25)) * 1.5); W = Math.max(2, Math.round(r.width * Math.min(d, 1.5))); H = Math.max(2, Math.round(r.height * Math.min(d, 1.5))); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H } };
   const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s } return o };
   const draw = () => {
@@ -56,9 +59,9 @@ export async function globe(cv, img, o = {}) {
     const VP = mul(pj, view);
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const R = tt / Math.sqrt(D * D - 1); gl.bindVertexArray(null); gl.useProgram(b.p); gl.uniform4f(b.u.B, 0, -lift, R, as); gl.uniform1f(b.u.Gl, glow); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.useProgram(a.p); gl.uniformMatrix4fv(a.u.VP, false, VP); gl.uniform1f(a.u.Ro, ro); gl.uniform1f(a.u.T, T); gl.uniform2fv(a.u.Me, me); gl.uniform1f(a.u.Fr, o.cells || 0); gl.uniform1f(a.u.Wv, wave); gl.uniform1f(a.u.On, on); gl.uniform3fv(a.u.C, C); gl.uniform1i(a.u.A, 0); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null);
+    gl.useProgram(a.p); gl.uniformMatrix4fv(a.u.VP, false, VP); gl.uniform1f(a.u.Ro, ro); gl.uniform1f(a.u.T, T); gl.uniform2fv(a.u.Me, me); gl.uniform1f(a.u.Fr, o.cells || 0); gl.uniform1f(a.u.Bd, o.lit ? 1 : 0); gl.uniform1f(a.u.Wv, wave); gl.uniform1f(a.u.On, on); gl.uniform3fv(a.u.C, C); gl.uniform1i(a.u.A, 0); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null);
   };
-  const frame = (now) => { raf = 0; if (!vis || document.hidden) { last = 0; return } const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now; T += dt; glow += (glowTo - glow) * Math.min(1, dt * 2.4); if (!drag) { v += ((calm || still ? 0 : .05) - v) * Math.min(1, dt * 1.4); ro += v * dt } wave = Math.min(9, wave + dt * 1.25); draw(); raf = requestAnimationFrame(frame) };
+  const frame = (now) => { raf = 0; if (!vis || document.hidden) { last = 0; return } const dt = last ? Math.min(.05, (now - last) / 1000) : .016; last = now; T += dt; glow += (glowTo - glow) * Math.min(1, dt * 2.4); if (!drag) { const to = o.lit ? (RO + (still ? 0 : .16 * Math.sin(T * .35)) - ro) * .9 : calm || still ? 0 : .05; v += (to - v) * Math.min(1, dt * (o.lit ? 2.2 : 1.4)); ro += v * dt } wave = Math.min(9, wave + dt * 1.25); draw(); raf = requestAnimationFrame(frame) };
   cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, t: performance.now() }; v = 0; cv.setPointerCapture && cv.setPointerCapture(e.pointerId) }); cv.addEventListener('pointermove', (e) => { if (!drag) return; const n = performance.now(), dx = (e.clientX - drag.x) / cv.clientHeight * 1.5; ro += dx; v = .6 * v + .4 * dx / Math.max(.008, (n - drag.t) / 1000); drag = { x: e.clientX, t: n } });
   for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, () => { drag = null; v = Math.max(-3, Math.min(3, v)) });
   const ray = (e) => { // which screen is under the pointer

@@ -7,6 +7,7 @@ import { clean as filterText } from './filter.js';
 import { parseMail, stripQuoted, buildMail } from './mime.js';
 import { gameMeta, tidyGames, serveCover, coverUrl, warmGames, gameRow, gameOut, metaMap, gkey, CATALOG } from './games.js';
 export { warmGames };
+import { nightPage, SITE_T, topHtml, footHtml } from './page.js';
 import { pcApi, pcPing, pcMedia, pcSchema, pcWipe } from './pc.js';
 import { tell as line, openLine, hangUp, nudge, flushNudges } from './hub.js';
 import { playOn, playVerify, playRecheck, playHealth, playSchema } from './play.js';
@@ -520,13 +521,28 @@ async function uniqueHandle(env, hint) {
   return 'p' + rnd(9).toLowerCase();
 }
 
-function donePage(ok, msg, state) {
+// after Google, Discord, YouTube or TikTok: what happened, in the visitor's language. k: a key of DONE, or ['taken', { p: 'Google' }]
+const DONE = {
+  in: [1, 'أهلًا فيك', 'تم تسجيل الدخول. ارجع إلى Qumrh.', 'You are in', 'You can go back to Qumrh now.'],
+  linked: [1, 'تم الربط', 'من الآن تقدر تدخل بهذا الحساب.', 'Linked', 'You can sign in with it from now on.'],
+  joined: [1, 'تم ربط {p}', 'ارجع إلى Qumrh.', '{p} is connected', 'You can go back to Qumrh now.'],
+  how: [0, 'ما تم تسجيل الدخول', 'طريقة الدخول هذي غير موجودة.', 'Not signed in', 'This way of signing in does not exist.'],
+  old: [0, 'انتهت صلاحية الرابط', 'حاول مرة ثانية من Qumrh.', 'This link expired', 'Try again from Qumrh.'],
+  no: [0, 'ما تم تسجيل الدخول', 'حاول مرة ثانية من Qumrh.', 'Not signed in', 'Try again from Qumrh.'],
+  nojoin: [0, 'ما تم الربط', 'حاول مرة ثانية من Qumrh.', 'Not connected', 'Try again from Qumrh.'],
+  soon: [0, '{p} غير جاهز', 'الربط مع {p} غير متوفر في Qumrh الآن.', '{p} is not ready', 'Connecting {p} is not available in Qumrh yet.'],
+  taken: [0, 'هذا الحساب مرتبط', 'حساب {p} هذا مرتبط بحساب Qumrh ثاني. احذف الحساب الثاني أولًا، أو استخدم حساب {p} غيره.', 'Already linked', 'This {p} account belongs to another Qumrh account. Delete that account first, or use another one.'],
+  ban: [0, 'هذا الحساب محظور', 'الحساب محظور من مجتمع Qumrh. {p}', 'This account is banned', 'It is banned from the Qumrh community. {p}'],
+};
+function donePage(k, state) {
+  const [key, o] = Array.isArray(k) ? k : [k, {}], d = DONE[key], ok = !!d[0], w = (x) => x.replace(/\{p\}/g, o.p || '').trim();
   const app = /^qapp/.test(state || ''); // started from the phone app: the page closes itself and the app comes back
-  return new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qumrh</title>
-<style>@font-face{font-family:Q;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}html,body{margin:0;height:100%;color:#f5f5f7;font:16px/1.7 Q,'Segoe UI',system-ui,sans-serif}body{display:grid;place-items:center;padding:0 14px;box-sizing:border-box;background:#000}
-.c{text-align:center;max-width:440px;padding:42px 30px 36px;border-radius:44px 44px 14px 44px;background:#131317}.i{width:84px;height:84px;margin:0 auto 22px;border-radius:50% 50% 12px 50%;display:grid;place-items:center;background:${ok ? '#ffc93c' : '#28282f'};color:${ok ? '#17120a' : '#ffc93c'};font-size:38px;font-weight:800}
-h1{font-size:24px;line-height:1.5;margin:0 0 8px}p{margin:0;color:#bdbec5}</style></head><body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${ok ? 'You are signed in · تم تسجيل الدخول' : 'Sign in failed · تعذّر تسجيل الدخول'}</h1><p>${esc(msg)}</p>${app ? '<p style="margin-top:22px"><a href="qumrh-auth://done" style="display:inline-block;background:#ffc93c;color:#141005;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:12px">Back to Qumrh · العودة إلى Qumrh</a></p>' : ''}</div>
-${app ? `<script>${ok ? "location.replace('qumrh-auth://done')" : ''}</script>` : ok ? '<script>setTimeout(()=>{try{window.close()}catch(e){}},1500)</script>' : ''}</body></html>`, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  return nightPage({
+    T: { ar: { title: w(d[1]), h: w(d[1]), p: w(d[2]), back: 'العودة إلى Qumrh' }, en: { title: w(d[3]), h: w(d[3]), p: w(d[4]), back: 'Back to Qumrh' } },
+    main: `<h1 data-t="h"></h1><p data-t="p"></p>${app ? '<div class="row"><a class="b" href="qumrh-auth://done" data-t="back"></a></div>' : ''}`,
+    script: (ok ? "document.body.className='up';" : '') + (app ? (ok ? "location.replace('qumrh-auth://done');" : '') : ok ? 'setTimeout(function(){try{window.close()}catch(e){}},1800);' : ''),
+    status: ok ? 200 : 400, headers: { 'cache-control': 'no-store' },
+  });
 }
 
 // Google and Discord only accept return addresses that were registered with them: each has its own (OAUTH_GOOGLE / OAUTH_DISCORD),
@@ -605,32 +621,32 @@ async function appleToken(env, req, uid, origin) {
 }
 
 async function authCallback(env, prov, url) {
-  const state0 = url.searchParams.get('state') || '', done = (ok, msg) => donePage(ok, msg, state0);
-  const P = PROVIDERS[prov]; if (!P) return done(false, 'Unknown provider');
+  const state0 = url.searchParams.get('state') || '', done = (k) => donePage(k, state0), named = { google: 'Google', discord: 'Discord', apple: 'Apple' }[prov] || prov;
+  const P = PROVIDERS[prov]; if (!P) return done('how');
   const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
   const st = await env.DB.prepare('SELECT created, link_uid FROM auth_states WHERE state = ?').bind(state).first();
-  if (!st || now() - st.created > 15 * 60e3 || !code) return done(false, 'This sign-in link expired. Try again from Qumrh.');
+  if (!st || now() - st.created > 15 * 60e3 || !code) return done('old');
   const tr = await fetch(P.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: P.id(env), client_secret: P.secret(env), grant_type: 'authorization_code', code, redirect_uri: backTo(env, prov, url) }) });
   const tj = await tr.json().catch(() => ({}));
-  if (!tj.access_token) return done(false, 'The provider did not accept the sign-in.');
+  if (!tj.access_token) return done('no');
   const me = await P.me(tj.access_token);
-  if (!me.pid) return done(false, 'Could not read your account.');
+  if (!me.pid) return done('no');
   const ban = await env.DB.prepare('SELECT reason FROM bans WHERE (provider = ? AND pid = ?) OR (email != \'\' AND email = ?)').bind(prov, String(me.pid), clean(me.email, 120) || '-').first();
   const idn = await env.DB.prepare('SELECT uid FROM identities WHERE provider = ? AND pid = ?').bind(prov, String(me.pid)).first();
   // linking a second sign-in (Google or Discord) to an account that is already signed in
   if (st.link_uid) {
-    if (ban) return done(false, 'This account is banned. هذا الحساب محظور.');
-    if (idn && idn.uid !== st.link_uid) return done(false, 'This ' + prov + ' account already belongs to another Qumrh account. Delete that account first, or use another one. هذا الحساب مرتبط بحساب Qumrh آخر.');
+    if (ban) return done(['ban', {}]);
+    if (idn && idn.uid !== st.link_uid) return done(['taken', { p: named }]);
     await env.DB.batch([
       env.DB.prepare('INSERT OR REPLACE INTO identities (provider, pid, uid, email, created) VALUES (?, ?, ?, ?, ?)').bind(prov, String(me.pid), st.link_uid, clean(me.email, 120), now()),
       env.DB.prepare("UPDATE auth_states SET token = 'linked' WHERE state = ?").bind(state),
     ]);
-    return done(true, 'Linked. You can sign in with it from now on. تم الربط، ويمكنك الدخول به من الآن.');
+    return done('linked');
   }
-  const r = await enter(env, prov, me, ban, idn); if (r.ban !== undefined) return done(false, 'This account is banned from the Qumrh community. هذا الحساب محظور من مجتمع Qumrh.' + (r.ban ? ' — ' + r.ban : ''));
+  const r = await enter(env, prov, me, ban, idn); if (r.ban !== undefined) return done(['ban', { p: r.ban || '' }]);
   await env.DB.prepare('UPDATE auth_states SET token = ? WHERE state = ?').bind(r.token, state).run();
-  return done(true, 'You can go back to Qumrh now. يمكنك العودة إلى Qumrh الآن.');
+  return done('in');
 }
 
 async function authPoll(env, url) {
@@ -1161,7 +1177,7 @@ const LINKS = {
 };
 const linkRed = (env, url, k) => `${env.OAUTH_ORIGIN || url.origin}/auth/${k}/callback`;
 async function linkStart(env, k, url) {
-  const L0 = LINKS[k]; if (!L0.on(env)) return donePage(false, k === 'yt' ? 'YouTube is not ready in Qumrh yet.' : 'TikTok is not ready in Qumrh yet.');
+  const L0 = LINKS[k]; if (!L0.on(env)) return donePage(['soon', { p: k === 'yt' ? 'YouTube' : 'TikTok' }]);
   const state = clean(url.searchParams.get('s'), 64); if (!/^[A-Za-z0-9]{24,64}$/.test(state)) return J({ error: 'bad state' }, 400);
   await env.DB.prepare('INSERT OR REPLACE INTO link_states (state, created, kind, data) VALUES (?, ?, ?, NULL)').bind(state, now(), k).run();
   return Response.redirect(`${L0.auth}?${new URLSearchParams(L0.q(env, linkRed(env, url, k), state))}`, 302);
@@ -1169,17 +1185,17 @@ async function linkStart(env, k, url) {
 async function linkCallback(env, k, url) {
   const L0 = LINKS[k], state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
   const st = await env.DB.prepare('SELECT created FROM link_states WHERE state = ? AND kind = ?').bind(state, k).first();
-  if (!st || now() - st.created > 15 * 60e3 || !code) return donePage(false, 'This link expired. Try again from Qumrh.');
+  if (!st || now() - st.created > 15 * 60e3 || !code) return donePage('old');
   const tr = await fetch(L0.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(L0.ex(env, linkRed(env, url, k), code)) });
   const tj = await tr.json().catch(() => ({})), tok = tj.data || tj;
-  if (!tok.access_token) return donePage(false, 'The connection was not accepted.');
+  if (!tok.access_token) return donePage('nojoin');
   let name = '';
   try {
     if (k === 'yt') { const r = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { authorization: 'Bearer ' + tok.access_token } }).then((x) => x.json()); name = (r.items && r.items[0] && r.items[0].snippet.title) || ''; }
     else { const r = await fetch('https://open.tiktokapis.com/v2/user/info/?fields=display_name', { headers: { authorization: 'Bearer ' + tok.access_token } }).then((x) => x.json()); name = (r.data && r.data.user && r.data.user.display_name) || ''; }
   } catch {}
   await env.DB.prepare('UPDATE link_states SET data = ? WHERE state = ?').bind(JSON.stringify({ access: tok.access_token, refresh: tok.refresh_token || '', expires: now() + (Number(tok.expires_in) || 3600) * 1000, name, openid: tok.open_id || '' }), state).run();
-  return donePage(true, k === 'yt' ? 'YouTube is connected to Qumrh. You can go back to the app.' : 'TikTok is connected to Qumrh. You can go back to the app.');
+  return donePage(['joined', { p: k === 'yt' ? 'YouTube' : 'TikTok' }]);
 }
 async function linkPoll(env, url) {
   const state = url.searchParams.get('s') || '';
@@ -2412,42 +2428,32 @@ async function route(req, env, url, ctx) {
 
 // qumrh.com/verify: the button in the activation mail. One press activates (opening the link alone does nothing)
 function verifyPage(url) {
-  const q = (k, re) => ((url.searchParams.get(k) || '').match(re) || [''])[0], T = { ar: { h: 'فعّل حسابك', p: 'اضغط الزر وحسابك جاهز.', b: 'تفعيل الحساب', ok: 'تم تفعيل حسابك', okp: 'ارجع إلى Qumrh، كل شيء جاهز.', home: 'افتح Qumrh', bad: 'انتهت صلاحية الرابط', badp: 'ارجع إلى Qumrh واطلب رمزًا جديدًا.', used: 'هذا البريد مستخدم', usedp: 'هذا البريد مرتبط بحساب ثاني. اختر بريدًا مختلفًا في صفحة التفعيل.', net: 'لا يوجد اتصال. حاول مرة ثانية.', o: 'English' },
-    en: { h: 'Activate your account', p: 'Press the button and your account is ready.', b: 'Activate account', ok: 'Your account is active', okp: 'Go back to Qumrh, everything is ready.', home: 'Open Qumrh', bad: 'This link has expired', badp: 'Go back to Qumrh and ask for a new code.', used: 'This e-mail is already used', usedp: 'It belongs to another account. Pick a different one on the activation page.', net: 'No connection. Try again.', o: 'العربية' } };
-  const L = q('lang', /^(ar|en)$/) || 'ar', A = { u: q('u', /^[A-Za-z0-9]{1,40}$/), k: q('k', /^[A-Za-z0-9]{1,80}$/) };
-  return new Response(`<!DOCTYPE html><html lang="${L}" dir="${L === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Qumrh</title><link rel="icon" href="/icon.png">
-<style>@font-face{font-family:Rw;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f5f5f7;font:16px/1.75 Rw,system-ui,sans-serif;padding:76px 14px 30px}
-.c{width:min(460px,100%);text-align:center;padding:44px 28px 34px;border-radius:40px 40px 12px 40px;background:#131317}.i{width:92px;height:92px;margin:0 auto;border-radius:50% 50% 14px 50%;display:grid;place-items:center;background:#28282f;color:#ffc93c;transition:background .35s,color .35s}.i svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ok .i{background:#ffc93c;color:#17120a}
-h1{font-weight:800;font-size:clamp(25px,6vw,32px);line-height:1.4;margin:22px 0 8px}p{color:#bdbec5;margin:0 0 26px}.b{display:flex;align-items:center;justify-content:center;width:100%;height:58px;border:0;border-radius:20px 20px 7px 20px;background:#ffc93c;color:#17120a;font:700 17px Rw,sans-serif;text-decoration:none;cursor:pointer}.b:hover{background:#ffd765}.b:disabled{opacity:.55}.b:focus-visible{outline:2px solid #fff;outline-offset:3px}.e{color:#ff8086;min-height:28px;margin:12px 0 0;font-size:14.5px}
-#lg{position:fixed;top:16px;inset-inline-end:16px;height:44px;padding:0 18px;border:0;border-radius:15px 15px 5px 15px;background:#1b1b20;color:#fff;font:600 14.5px Rw,sans-serif;cursor:pointer}</style></head>
-<body><button id="lg" type="button"></button><main class="c" id="c"><div class="i"><svg viewBox="0 0 24 24" id="ic"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></div><h1 id="h" aria-live="polite"></h1><p id="p"></p><button class="b" id="b" type="button"></button><a class="b" id="a" href="/" hidden></a><div class="e" id="e" role="alert"></div></main>
-<script>(function(){var T=${JSON.stringify(T)},L=${JSON.stringify(L)},A=${JSON.stringify(A)},s=A.u&&A.k?'':'bad',$=function(i){return document.getElementById(i)};
-function paint(){var t=T[L],k=s==='ok'?['ok','okp']:s==='bad'?['bad','badp']:s==='used'?['used','usedp']:['h','p'];document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';document.title=t[k[0]]+' · Qumrh';$('h').textContent=t[k[0]];$('p').textContent=t[k[1]];$('b').textContent=t.b;$('b').style.display=s?'none':'';$('a').textContent=t.home;$('a').hidden=!s;$('a').style.display=s?'':'none';$('lg').textContent=t.o;$('c').className='c'+(s==='ok'?' ok':'');if(s)$('ic').innerHTML=s==='ok'?'<path d="m5 12.5 4.5 4.5L19 7.5"/>':'<path d="M12 6v7M12 17.5v.1"/>'}
-$('lg').onclick=function(){L=L==='ar'?'en':'ar';$('e').textContent='';paint()};
-$('b').onclick=function(){var b=this;b.disabled=true;$('e').textContent='';fetch('/api/s/mail/link',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(A)}).then(function(r){return r.json()}).then(function(j){s=j.ok||j.error==='done'?'ok':j.error==='email taken'?'used':'bad';paint()},function(){b.disabled=false;$('e').textContent=T[L].net})};paint()})();</script></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  const q = (k, re) => ((url.searchParams.get(k) || '').match(re) || [''])[0], A = { u: q('u', /^[A-Za-z0-9]{1,40}$/), k: q('k', /^[A-Za-z0-9]{1,80}$/) };
+  return nightPage({
+    T: { ar: { title: 'فعّل حسابك', h: 'فعّل حسابك', hp: 'اضغط الزر وحسابك جاهز.', b: 'تفعيل الحساب', ok: 'حسابك جاهز', okp: 'تم تفعيل حسابك. ارجع إلى Qumrh.', home: 'افتح Qumrh', bad: 'انتهت صلاحية الرابط', badp: 'ارجع إلى Qumrh واطلب رمزًا جديدًا.', used: 'هذا البريد مستخدم', usedp: 'هذا البريد مرتبط بحساب ثاني. اختر بريدًا مختلفًا في صفحة التفعيل.', net: 'لا يوجد اتصال. حاول مرة ثانية.' },
+      en: { title: 'Activate your account', h: 'Activate your account', hp: 'Press the button and your account is ready.', b: 'Activate account', ok: 'Your account is ready', okp: 'It is active now. Go back to Qumrh.', home: 'Open Qumrh', bad: 'This link has expired', badp: 'Go back to Qumrh and ask for a new code.', used: 'This e-mail is already used', usedp: 'It belongs to another account. Pick a different one on the activation page.', net: 'No connection. Try again.' } },
+    lang: q('lang', /^(ar|en)$/), head: '<meta name="referrer" content="no-referrer">', css: '.n .e{min-height:28px;margin:12px 0 0;color:#ff8086;font-size:15.5px}',
+    main: '<h1 id="h" data-t="h" aria-live="polite"></h1><p id="p" data-t="hp"></p><div class="row"><button class="b" id="b" type="button" data-t="b"></button><a class="b" id="a" href="/" data-t="home" hidden></a></div><p class="e" id="e" role="alert"></p>',
+    script: `var A=${JSON.stringify(A)};function st(k){$('h').dataset.t=k;$('p').dataset.t=k+'p';$('b').hidden=true;$('a').hidden=false;$('e').textContent='';if(k==='ok')document.body.className='up';paint()}
+$('b').onclick=function(){var b=this;b.disabled=true;$('e').textContent='';fetch('/api/s/mail/link',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(A)}).then(function(r){return r.json()}).then(function(j){st(j.ok||j.error==='done'?'ok':j.error==='email taken'?'used':'bad')},function(){b.disabled=false;$('e').textContent=T[L].net})};
+if(!A.u||!A.k)st('bad');`,
+    headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+  });
 }
 
 // qumrh.com/i/<code>: "<name> invited you" — download Qumrh, make an account, enter the code (both get points and a badge)
 async function invitePage(env, url, code) {
   await schema(env);
   const u = await env.DB.prepare('SELECT name, handle, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
-  const name = u ? u.name : 'Qumrh', av = u && u.avatar ? media(url.origin, u.avatar) : `${url.origin}/icon.png`;
-  const t = { ar: [`${u ? esc(u.name) : 'صديقك'} يدعوك إلى Qumrh`, 'سجّل أحلى لقطاتك في الألعاب مجانًا. اعمل حسابًا في البرنامج واكتب هذا الكود خلال أسبوع، ولكل واحد منكم أسبوع Qumrh Pro مجاني ونقاط وشارة.', 'حمّل Qumrh مجانًا', 'كود الدعوة', 'انسخ', 'تم النسخ', 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← اكتب الكود'],
-    en: [`${u ? esc(u.name) : 'A friend'} invited you to Qumrh`, 'Clip your best gaming moments for free. Make an account in the app and enter this code within a week — you both get a free week of Qumrh Pro, points and a badge.', 'Get Qumrh — free', 'Invite code', 'Copy', 'Copied', 'In the app: Profile → Achievements → “Invite a friend” → enter the code'] };
-  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.en[0]} — Qumrh</title>
-<meta property="og:title" content="${esc(t.en[0])}"><meta property="og:description" content="${esc(t.en[1])}"><meta property="og:image" content="${esc(av)}"><meta name="twitter:card" content="summary"><meta name="robots" content="noindex"><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/lang.css?v=3">
-<style>@font-face{font-family:Rw;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f5f5f7;font:16px/1.75 Rw,system-ui,sans-serif;padding:76px 14px 30px}
-.c{width:min(520px,100%);text-align:center;padding:44px 30px 36px;border-radius:40px 40px 12px 40px;background:#131317}
-.av{width:104px;height:104px;border-radius:50% 50% 14px 50%;object-fit:cover}h1{font-weight:800;font-size:clamp(26px,5vw,34px);line-height:1.4;margin:22px 0 10px;text-wrap:balance}p{color:#bdbec5;margin:0 0 26px}
-.k{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 14px;padding:9px;border-radius:22px 22px 7px 22px;background:#1b1b20;direction:ltr}.k b{flex:1;font-weight:800;font-size:30px;letter-spacing:.14em;color:#ffc93c}.k button{height:48px;border:0;background:#28282f;color:#fff;border-radius:15px 15px 5px 15px;padding:0 18px;cursor:pointer;font:600 15px Rw,sans-serif}
-.d{display:flex;align-items:center;justify-content:center;height:58px;border-radius:20px 20px 7px 20px;background:#ffc93c;color:#17120a;font-weight:700;font-size:17px;text-decoration:none}.d:hover{background:#ffd765}.h{font-size:14px;color:#8f919a;margin-top:20px}.c small{font-size:14px;color:#8f919a!important}.lsw{position:fixed!important;top:16px;inset-inline-end:16px}</style></head>
-<body><button class="lsw" id="lg" type="button">English</button><div class="c"><img class="av" src="${esc(av)}" alt=""><h1 id="t0"></h1><p id="t1"></p><small id="t3" style="color:#71717a"></small><div class="k"><b>${esc(code)}</b><button id="cp"></button></div><a class="d" id="t2" href="/#download"></a><div class="h" id="t6"></div></div>
-<script>const T=${JSON.stringify(t)};let L=navigator.language&&!/^ar/i.test(navigator.language)?'en':'ar';try{const q=localStorage.getItem('lang');if(q==='ar'||q==='en')L=q}catch(e){}
-function paint(){document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';['t0','t1','t2','t3','t6'].forEach(function(k){document.getElementById(k).textContent=T[L][Number(k.slice(1))]});document.getElementById('cp').textContent=T[L][4];document.getElementById('lg').textContent=L==='ar'?'English':'العربية'}
-document.getElementById('lg').onclick=function(){L=L==='ar'?'en':'ar';try{localStorage.setItem('lang',L)}catch(e){}paint()};
-document.getElementById('cp').onclick=function(){try{navigator.clipboard.writeText(${JSON.stringify(code)});this.textContent=T[L][5]}catch(e){}};
-try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}paint();</script><script src="/lang.js?v=3"></script></body></html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  const face = u && u.avatar ? media(url.origin, u.avatar) : '', who = u ? u.name || u.handle : '';
+  const T = { ar: { title: `${who || 'صديقك'} يدعوك إلى Qumrh`, who: 'صديقك', h: 'يدعوك إلى Qumrh', p: 'سجّل أحلى لقطاتك مجانًا. أنشئ حسابك واكتب هذا الكود خلال أسبوع، وكل واحد منكم ياخذ أسبوع Qumrh Pro مجاني ونقاط وشارة.', get: 'حمّل Qumrh مجانًا', copy: 'انسخ', copied: 'تم النسخ', how: 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← اكتب الكود' },
+    en: { title: `${who || 'A friend'} invited you to Qumrh`, who: 'A friend', h: 'invited you to Qumrh', p: 'Clip your best gaming moments for free. Make an account and enter this code within a week: you both get a free week of Qumrh Pro, points and a badge.', get: 'Get Qumrh — free', copy: 'Copy', copied: 'Copied', how: 'In the app: Profile → Achievements → “Invite a friend” → enter the code' } };
+  return nightPage({ T, face,
+    head: `<meta property="og:title" content="${esc(T.en.title)}"><meta property="og:description" content="${esc(T.en.p)}"><meta property="og:image" content="${esc(face || `${url.origin}/icon.png`)}"><meta name="twitter:card" content="summary">`,
+    css: `h1{max-width:none;font-size:clamp(38px,6.3vw,104px)}.k{display:flex;align-items:center;justify-content:space-between;gap:16px;height:62px;padding:0 7px 0 22px;border-radius:20px 20px 7px 20px;background:#1b1b20;direction:ltr}.k b{font-weight:900;font-size:27px;line-height:1;letter-spacing:.13em;color:#ffc93c}.k button{min-width:96px;height:48px;padding:0 16px;border-radius:14px 14px 5px 14px;background:#34343d;font-weight:600;font-size:15.5px;transition:background .15s ease}.k button:hover{background:#45454f}.n small{margin-top:20px;color:#8f919a;font-size:14.5px;text-wrap:balance}@media(max-width:700px){.k{width:100%}}`,
+    main: `<h1><bdi>${who ? esc(who) : '<span data-t="who"></span>'}</bdi> <span data-t="h"></span></h1><p data-t="p"></p><div class="row"><div class="k"><b translate="no">${esc(code)}</b><button id="cp" type="button" data-t="copy"></button></div><a class="b" href="/#download" data-t="get"></a></div><small data-t="how"></small>`,
+    script: `$('cp').onclick=function(){var b=this,say=function(k){b.dataset.t=k;b.textContent=T[L][k]};navigator.clipboard&&navigator.clipboard.writeText(${JSON.stringify(code)}).then(function(){say('copied');clearTimeout(b.t);b.t=setTimeout(function(){say('copy')},1800)},function(){})};try{localStorage.setItem('qumrh_invite',${JSON.stringify(code)})}catch(e){}`,
+  });
 }
 
 // public pages /u/<handle> and /p/<id>: the community viewer with link previews for Discord / WhatsApp
@@ -2790,29 +2796,24 @@ async function mailApi(req, env, url, id) {
   return J({ error: 'method' }, 405);
 }
 function mailPage(env, id, k) {
-  return new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Qumrh Support</title><link rel="icon" href="/icon.png"><style>
-@font-face{font-family:'Rw';src:url('/fonts/alexandria.woff') format('woff');font-weight:100 900;font-display:swap}
-*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;min-height:100vh;background:#000;color:#f5f5f7;font:16px/1.75 'Rw','Segoe UI',system-ui,Tahoma,sans-serif}
-.w{max-width:820px;margin:0 auto;padding:0 12px 60px}.top{display:flex;align-items:center;gap:11px;height:76px;padding:0 8px}.top img{width:34px;height:34px;border-radius:50% 50% 5px 50%}.top b{font-weight:800;font-size:20px}.top span{margin-inline-start:auto;font-size:15px;color:#bdbec5}
-.card{background:#0b0b0d;border-radius:34px 34px 11px 34px;padding:clamp(22px,4vw,40px)}h1{font-weight:800;font-size:clamp(24px,3.6vw,34px);line-height:1.45;margin:0 0 6px}.sub{color:#8f919a;font-size:14.5px;margin:0 0 24px}
-.st{display:inline-block;font-size:14px;font-weight:600;line-height:1.5;padding:3px 12px;border-radius:11px 11px 4px 11px;background:rgba(255,201,60,.15);color:#ffc93c;margin-inline-start:10px;vertical-align:middle}.st.closed{background:#1b1b20;color:#bdbec5}
-.th{display:flex;flex-direction:column;gap:12px}.m{max-width:88%;padding:14px 18px;border-radius:22px;background:#1b1b20;white-space:pre-wrap;word-wrap:break-word}.m.me{align-self:flex-start}
-.m.s{align-self:flex-end;background:#33290f}.m h4{margin:0 0 4px;font-size:13.5px;color:#8f919a;font-weight:600}.m.s h4{color:#ffc93c}.m img{max-width:100%;border-radius:16px;display:block}
-form{margin-top:24px;display:flex;flex-direction:column;gap:12px}textarea{width:100%;min-height:120px;resize:vertical;border-radius:20px;border:0;background:#1b1b20;color:inherit;font:inherit;padding:16px 18px}
-textarea:focus{outline:2px solid #ffc93c}button{align-self:flex-start;height:54px;border:0;border-radius:19px 19px 6px 19px;background:#ffc93c;color:#17120a;font:700 16px 'Rw',sans-serif;padding:0 30px;cursor:pointer}button:disabled{opacity:.5}
-.err{color:#ff8086;font-size:14.5px}.gone{text-align:center;padding:60px 10px;color:#bdbec5}a{color:#ffc93c}
-</style></head><body><div class="w"><div class="top"><img src="/icon.png" alt=""><b>Qumrh</b><span id="lbl"></span></div><div class="card" id="c"><p class="sub">…</p></div></div>
-<script>(function(){var en=!/^ar/i.test(navigator.language||'');var T=en?{lbl:'Support',sent:'You',team:'Qumrh Support',ph:'Write your reply…',send:'Send',open:'Open',answered:'Answered',closed:'Closed',gone:'This conversation was not found. Check the link in your e-mail.',err:'Could not send. Try again in a moment.',closed_p:'This ticket is closed. Writing here opens it again.'}:{lbl:'الدعم',sent:'أنت',team:'فريق دعم Qumrh',ph:'اكتب ردك…',send:'إرسال',open:'مفتوحة',answered:'تم الرد',closed:'مغلقة',gone:'لم نجد هذه المحادثة. تأكد من الرابط في بريدك.',err:'تعذر الإرسال. حاول بعد قليل.',closed_p:'هذه التذكرة مغلقة. الكتابة هنا تعيد فتحها.'};
-if(en){document.documentElement.lang='en';document.documentElement.dir='ltr';}document.getElementById('lbl').textContent=T.lbl;
-var id=${JSON.stringify(id)},k=${JSON.stringify(k)},api='/api/t/'+id+'?k='+encodeURIComponent(k),c=document.getElementById('c');
+  const T = { ar: { ...SITE_T.ar, lbl: 'الدعم', sent: 'أنت', team: 'فريق دعم Qumrh', ph: 'اكتب ردك…', send: 'إرسال', open: 'مفتوحة', answered: 'تم الرد', closed: 'مغلقة', gone: 'ما لقينا هذي المحادثة. تأكد من الرابط في بريدك.', err: 'ما تم الإرسال. حاول مرة ثانية بعد لحظات.', closed_p: 'هذي التذكرة مغلقة. لو كتبت هنا تنفتح من جديد.' },
+    en: { ...SITE_T.en, lbl: 'Support', sent: 'You', team: 'Qumrh Support', ph: 'Write your reply…', send: 'Send', open: 'Open', answered: 'Answered', closed: 'Closed', gone: 'This conversation was not found. Check the link in your e-mail.', err: 'Not sent. Try again in a moment.', closed_p: 'This ticket is closed. Writing here opens it again.' } };
+  return new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
+<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=4"><link rel="stylesheet" href="/doc.css?v=5"><style>
+.wrap #c{min-height:46vh}.wrap #c h2{margin:26px 0 4px;font-weight:800;font-size:clamp(24px,2.6vw,36px);overflow-wrap:anywhere}.sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 26px;color:var(--mu)!important;font-size:15px}.st{padding:2px 13px;border-radius:11px 11px 4px 11px;background:var(--y);color:var(--on);font-weight:600}.st.closed{background:var(--s3);color:var(--t2)}
+.th{display:flex;flex-direction:column;gap:12px}.m{max-width:88%;padding:14px 20px 16px;border-radius:26px;background:var(--s1);white-space:pre-wrap;overflow-wrap:anywhere}.m.me{align-self:flex-start;border-end-start-radius:8px}.m.s{align-self:flex-end;border-end-end-radius:8px;background:var(--y);color:var(--on)}.m small{display:block;margin-bottom:3px;font-size:14px;color:var(--mu)}.m.s small{color:#17120ab8}.m img{max-width:100%;margin:6px 0;border-radius:16px}
+.wrap form{margin-top:26px;display:flex;flex-direction:column;gap:12px}textarea{width:100%;min-height:128px;resize:vertical;border:0;border-radius:24px;background:var(--s1);color:inherit;font:inherit;padding:18px 20px}textarea::placeholder{color:var(--mu)}textarea:focus{outline:2px solid var(--y)}form .btn{align-self:flex-start;min-width:180px}form .btn:disabled{opacity:.5}@media(max-width:700px){form .btn{width:100%}.m{max-width:94%}}
+</style></head><body>${topHtml()}<main class="wrap"><h1 data-t="lbl">الدعم</h1><section id="c" aria-live="polite"></section></main>${footHtml()}
+<script>(function(){var T=${JSON.stringify(T)},L,R=null,bad=false,c=document.getElementById('c'),api=${JSON.stringify('/api/t/' + id + '?k=' + encodeURIComponent(k))};try{L=localStorage.getItem('lang')}catch(e){}if(L!=='ar'&&L!=='en')L=/^ar/i.test(navigator.language||'')?'ar':'en';
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(x){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]})}
-function when(t){try{return new Date(t).toLocaleString(en?'en':'ar',{dateStyle:'medium',timeStyle:'short'})}catch(e){return''}}
-function draw(r){var t=r.ticket;c.innerHTML='<h1 dir="auto">'+esc(t.subject)+'<span class="st '+t.status+'">'+T[t.status]+'</span></h1><p class="sub"><bdi>#'+esc(t.id)+'</bdi> · <bdi>'+when(t.created)+'</bdi></p><div class="th">'+r.messages.map(function(m){return'<div class="m '+(m.staff?'s':'me')+'"><h4>'+(m.staff?T.team:T.sent)+' · <bdi>'+when(m.created)+'</bdi></h4>'+(m.img?'<img src="'+esc(m.img)+'" alt="">':'')+'<div dir="auto">'+esc(m.body)+'</div></div>'}).join('')+'</div>'+(t.status==='closed'?'<p class="sub" style="margin-top:16px">'+T.closed_p+'</p>':'')+'<form id="f"><textarea id="b" dir="auto" maxlength="4000" placeholder="'+T.ph+'"></textarea><span class="err" id="e"></span><button id="s">'+T.send+'</button></form>';
-document.getElementById('f').onsubmit=function(ev){ev.preventDefault();var b=document.getElementById('b').value.trim();if(!b)return;var s=document.getElementById('s');s.disabled=true;
-fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:b})}).then(function(x){if(!x.ok)throw 0;return load()}).catch(function(){s.disabled=false;document.getElementById('e').textContent=T.err})}}
-function load(){return fetch(api).then(function(x){if(!x.ok)throw 0;return x.json()}).then(draw).catch(function(){c.innerHTML='<div class="gone">'+T.gone+'</div>'})}
-load();setInterval(function(){if(!document.hidden&&!(document.getElementById('b')||{}).value)load()},30000);})();</script></body></html>`,
+function when(t){try{return new Date(t).toLocaleString(L==='en'?'en':'ar-u-nu-latn',{dateStyle:'medium',timeStyle:'short'})}catch(e){return''}}
+function draw(){var d=T[L],old=document.getElementById('b'),v=old?old.value:'';if(bad){c.innerHTML='<h2>'+d.gone+'</h2>';return}if(!R)return;var t=R.ticket;c.innerHTML='<h2 dir="auto">'+esc(t.subject)+'</h2><p class="sub"><span class="st '+esc(t.status)+'">'+(d[t.status]||'')+'</span><bdi>#'+esc(t.id)+'</bdi><bdi>'+when(t.created)+'</bdi></p><div class="th">'+R.messages.map(function(m){return'<div class="m '+(m.staff?'s':'me')+'"><small>'+(m.staff?d.team:d.sent)+' · <bdi>'+when(m.created)+'</bdi></small>'+(m.img?'<img src="'+esc(m.img)+'" alt="">':'')+'<div dir="auto">'+esc(m.body)+'</div></div>'}).join('')+'</div>'+(t.status==='closed'?'<p class="sub" style="margin:22px 0 0">'+d.closed_p+'</p>':'')+'<form id="f"><textarea id="b" dir="auto" maxlength="4000" placeholder="'+d.ph+'" aria-label="'+d.ph+'"></textarea><span class="err" id="e" role="alert"></span><button class="btn lg" id="s">'+d.send+'</button></form>';document.getElementById('b').value=v;
+document.getElementById('f').onsubmit=function(ev){ev.preventDefault();var x=document.getElementById('b'),b=x.value.trim();if(!b)return;var s=document.getElementById('s');s.disabled=true;
+fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:b})}).then(function(r){if(!r.ok)throw 0;x.value='';return load()}).catch(function(){s.disabled=false;document.getElementById('e').textContent=T[L].err})}}
+function paint(){var d=T[L],r=document.documentElement;r.lang=L;r.dir=L==='ar'?'rtl':'ltr';[].forEach.call(document.querySelectorAll('[data-t]'),function(e){if(d[e.dataset.t])e.textContent=d[e.dataset.t]});document.title=d.lbl+' — Qumrh';var b=document.getElementById('lang');if(b)b.textContent=L==='ar'?'English':'العربية';draw()}
+document.getElementById('lang').onclick=function(){L=L==='ar'?'en':'ar';try{localStorage.setItem('lang',L)}catch(e){}paint()};
+function load(){return fetch(api).then(function(x){if(x.status===404||x.status===403)bad=true;if(!x.ok)throw 0;return x.json()}).then(function(r){R=r;draw()}).catch(function(){if(!R){bad=true;draw()}})}
+paint();load();setInterval(function(){if(!document.hidden&&!(document.getElementById('b')||{}).value)load()},30000);})();</script><script src="/lang.js?v=3"></script></body></html>`,
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
 }
 
