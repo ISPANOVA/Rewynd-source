@@ -104,7 +104,7 @@ class _ProScreenState extends State<ProScreen> {
     await attempt(() async {
       final r = await Api.post('/api/s/pro/redeem', {'code': c});
       await app.refreshMe();
-      toast(r['life'] == true ? L('صار عندك Pro مدى الحياة!', 'You now have Pro for life!') : L('تفعّل Pro لمدة ${r['days']} يومًا!', 'Pro is on for ${r['days']} days!'));
+      toast(r['life'] == true ? L('أصبح عندك Pro مدى الحياة!', 'You now have Pro for life!') : L('تفعّل Pro لمدة ${r['days']} يومًا!', 'Pro is on for ${r['days']} days!'));
     });
   }
 

@@ -9,7 +9,7 @@
 <link rel="icon" href="/icon.png?v=6">
 <link rel="preload" href="/fonts/alexandria.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" as="image" href="/m/night-wide.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high"><link rel="preload" as="image" href="/m/night-tall.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=4"><link rel="stylesheet" href="/h.css?v=53">
+<link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=4"><link rel="stylesheet" href="/h.css?v=54">
 <script>(function(){var l=(location.search.match(/[?&]lang=(ar|en)/)||[])[1]||document.documentElement.getAttribute('data-l');if(!l){try{l=localStorage.getItem('lang')}catch(e){}}l=l||((navigator.language||'').indexOf('ar')===0?'ar':'en');document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.documentElement.className='js';setTimeout(function(){if(!window.__h)document.documentElement.className+=' nojs-ok';},2500);})();</script>
 <script src="/lite.js?v=4"></script>
 </head>
@@ -37,10 +37,10 @@
     <h1 class="title" id="h1"><span class="w1" data-t="h1a">كل لحظة</span> <span class="w2" data-t="h1b">ترجع لك</span></h1>
     <button class="moon" id="moon" type="button" aria-label="رجّع آخر لحظة"><i aria-hidden="true"></i></button>
     <p class="hud" id="hud" aria-hidden="true"><span class="hud-l"><i></i><b data-t="hud_rw">يرجع الوقت</b></span><span class="hud-r num" id="tc" dir="ltr">0:00.0</span></p>
-    <div class="dock"><div class="say"><p class="lead" data-t="lead">Qumrh يسجل لعبك في الخلفية وأنت تلعب. صارت لحظة حلوة؟ ضغطة واحدة ترجّعها لك محفوظة.</p>
+    <div class="dock"><div class="say"><p class="lead" data-t="lead">Qumrh يسجل لعبك في الخلفية وأنت تلعب. حصلت لحظة حلوة؟ ضغطة واحدة ترجّعها لك محفوظة.</p>
       <div class="cta" id="download"><button class="btn lg" id="topc" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 12.5 20 4l-5 16-3.6-6.4z"/></svg><span data-t="topc">أرسل الرابط لكمبيوترك</span></button><a class="btn lg" data-dl href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-win" fill="currentColor"/></svg><span data-t="dl">تحميل للويندوز</span></a></div></div>
       <div class="side" id="side"><button class="mo" id="mo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg><span data-t="mo_on">شغّل الحركة كاملة</span></button><button class="try" id="try" type="button"><span id="tryt" data-t="try">اضغط القمر، أو</span><kbd>Alt</kbd><kbd>F10</kbd></button>
-        <div class="keep" id="keep" hidden><video id="keepv" muted loop playsinline preload="none" aria-hidden="true"></video><div><p><b data-t="kept">انحفظت لقطتك</b></p><p class="keep-a"><a id="keepd" href="/m/night.mp4" download="qumrh-clip.mp4" data-t="get">نزّلها</a><a href="#edit" data-t="toedit">عدّلها</a></p></div></div></div></div>
+        <div class="keep" id="keep" hidden><video id="keepv" muted loop playsinline preload="none" aria-hidden="true"></video><div><p><b data-t="kept">تم حفظ لقطتك</b></p><p class="keep-a"><a id="keepd" href="/m/night.mp4" download="qumrh-clip.mp4" data-t="get">نزّلها</a><a href="#edit" data-t="toedit">عدّلها</a></p></div></div></div></div>
     <p class="sr" id="said" role="status"></p>
   </section></div>
 
@@ -50,7 +50,7 @@
     <ul class="props">
       <li class="p-key"><button type="button" id="pad" aria-label="Alt + F10"><span class="reel" id="reel"></span></button><div class="tx"><h3 data-t="s1_t">بضغطة</h3><p data-t="s1_p">Alt+F10 يحفظ آخر دقيقة. وتقدر تحفظ آخر 5 أو 10 دقائق.</p></div></li>
       <li class="p-mic"><div class="pic"><img src="/m/mic.webp" alt="" width="960" height="1200" loading="lazy"><span class="bub"><i></i><i></i><i></i><i></i><b data-t="s2_w">ريويند</b></span></div><div class="tx"><h3 data-t="s2_t">بصوتك</h3><p data-t="s2_p">قل «ريويند» ويدك على اللعبة.</p></div></li>
-      <li class="p-ph"><div class="pic"><img data-pic="phone" src="/m/phone-ar.webp" alt="" width="960" height="1200" loading="lazy"></div><div class="tx"><h3 data-t="s3_t">من هاتفك</h3><p data-t="s3_p">هاتفك يصير زر الحفظ، ومعه كل لقطاتك.</p><a class="btn ph soon ink" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div></li>
+      <li class="p-ph"><div class="pic"><img data-pic="phone" src="/m/phone-ar.webp" alt="" width="960" height="1200" loading="lazy"></div><div class="tx"><h3 data-t="s3_t">من هاتفك</h3><p data-t="s3_p">هاتفك يكون زر الحفظ، وعليه كل لقطاتك.</p><a class="btn ph soon ink" data-ph role="link" tabindex="0" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ph" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="ph">للآيفون والأندرويد</span><b data-t="ph_s">قريبًا</b></a></div></li>
     </ul>
   </section>
 
@@ -64,14 +64,14 @@
   <section class="share" id="share" aria-labelledby="h-share">
     <h2 class="word" id="h-share" data-t="w_share">شارك</h2>
     <canvas id="globe" aria-hidden="true"></canvas>
-    <div class="sh-b"><p class="p" data-t="sh_p">رابط واحد يشتغل داخل واتساب وDiscord، بدون حساب وبدون برنامج. وأنت تختار مين يشوف.</p>
-      <div class="seg" id="aud" role="radiogroup" aria-label="مين يشوف اللقطة"><i class="mk" aria-hidden="true"></i><button type="button" role="radio" aria-checked="true" data-k="1" data-t="a_all">للجميع</button><button type="button" role="radio" aria-checked="false" data-k=".3" data-t="a_fol">المتابعين</button><button type="button" role="radio" aria-checked="false" data-k=".06" data-t="a_link">اللي معه الرابط</button><button type="button" role="radio" aria-checked="false" data-k="0" data-t="a_me">أنا فقط</button></div></div>
+    <div class="sh-b"><p class="p" data-t="sh_p">رابط واحد يشتغل داخل واتساب وDiscord، بدون حساب وبدون برنامج. وأنت تختار من يشاهد.</p>
+      <div class="seg" id="aud" role="radiogroup" aria-label="من يشاهد اللقطة"><i class="mk" aria-hidden="true"></i><button type="button" role="radio" aria-checked="true" data-k="1" data-t="a_all">للجميع</button><button type="button" role="radio" aria-checked="false" data-k=".3" data-t="a_fol">المتابعين</button><button type="button" role="radio" aria-checked="false" data-k=".06" data-t="a_link">اللي معه الرابط</button><button type="button" role="radio" aria-checked="false" data-k="0" data-t="a_me">أنا فقط</button></div></div>
   </section>
 
   <section class="app" id="app" aria-labelledby="h-app">
-    <h2 class="h2" id="h-app" data-t="ap_t">وكل لقطاتك مرتبة لوحدها</h2>
+    <h2 class="h2" id="h-app" data-t="ap_t">وكل لقطاتك مرتبة تلقائيًا</h2>
     <div class="win-w"><figure class="win" id="win"><img data-shot="lib" src="/shots/lib-ar.webp" alt="" width="1600" height="1000" loading="lazy"></figure></div>
-    <ul class="facts"><li data-th="fa_1"><b>خفيف</b>التسجيل على كرت الشاشة، والحفظ المؤقت على القرص.</li><li data-th="fa_2"><b>أي لعبة</b>يتعرّف على ألعابك لوحده.</li><li data-th="fa_3"><b>على جهازك</b>لقطاتك تبقى عندك، وما ينتشر إلا اللي تختاره.</li></ul>
+    <ul class="facts"><li data-th="fa_1"><b>خفيف</b>التسجيل على كرت الشاشة، والحفظ المؤقت على القرص وليس على الرام.</li><li data-th="fa_2"><b>مع أي لعبة</b>يتعرّف على ألعابك تلقائيًا، ولو لعبتك جديدة تضيفها بضغطة.</li><li data-th="fa_3"><b>على جهازك</b>لقطاتك تبقى عندك، وتنشر منها اللي تختاره فقط.</li></ul>
   </section>
 
   <section class="price" id="pro" aria-labelledby="h-pro">
@@ -91,6 +91,6 @@
 
 <div class="vhs" id="vhs" aria-hidden="true"><canvas></canvas><p dir="ltr"><svg viewBox="0 0 48 24"><path d="M0 12 20 0v24zM22 12 42 0v24z" fill="currentColor"/></svg><span class="num">0:00</span></p></div>
 <footer class="foot"><a class="brand" href="#top"><svg viewBox="0 0 256 256" aria-hidden="true"><use href="#qlogo" fill="currentColor"/></svg><span translate="no">Qumrh</span></a><a href="/explore" data-t="n_ex">استكشف</a><a href="/privacy" data-page="privacy" data-t="f_priv">الخصوصية</a><a href="/terms" data-page="terms" data-t="f_terms">الشروط</a><a href="/delete" data-page="delete" data-t="f_del">حذف الحساب</a><button type="button" id="mo2" data-t="mo_off">إيقاف الحركة</button><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer>
-<script src="/lang.js?v=3"></script><script src="/h.js?v=54"></script>
+<script src="/lang.js?v=3"></script><script src="/h.js?v=55"></script>
 </body>
 </html>

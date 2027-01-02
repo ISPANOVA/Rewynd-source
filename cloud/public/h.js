@@ -4,25 +4,23 @@ window.__h = 1; // the page script runs (index.html shows everything after a whi
 const T = {
   ar: {
     skip: 'انتقل للمحتوى', menu: 'القائمة', n_app: 'البرنامج', n_pro: 'الأسعار', n_ex: 'استكشف', n_ex2: 'استكشف اللقطات', n_faq: 'الأسئلة', n_dl: 'تحميل', shot_alt: 'مكتبة اللقطات في برنامج Qumrh',
-    h1a: 'كل لحظة', h1b: 'ترجع لك', lead: 'Qumrh يسجل لعبك في الخلفية وأنت تلعب. صارت لحظة حلوة؟ ضغطة واحدة ترجّعها لك محفوظة.',
+    h1a: 'كل لحظة', h1b: 'ترجع لك', lead: 'Qumrh يسجل لعبك في الخلفية وأنت تلعب. حصلت لحظة حلوة؟ ضغطة واحدة ترجّعها لك محفوظة.',
     topc: 'أرسل الرابط لكمبيوترك', topc_d: 'تم نسخ الرابط', dl: 'تحميل للويندوز', dl_ms: 'حمّله من Microsoft Store', ph: 'للآيفون والأندرويد', ph_s: 'قريبًا', ph_i: 'حمّله من App Store', ph_a: 'حمّله من Google Play',
-    moon: 'رجّع آخر لحظة', mo_on: 'شغّل الحركة كاملة', mo_off: 'إيقاف الحركة', mo_on2: 'تشغيل الحركة', try: 'اضغط القمر، أو', try_t: 'اضغط القمر',  drive: 'حرّك الماوس، أنت تسوق', drive_t: 'اسحب بإصبعك، أنت تسوق', hud_rw: 'يرجع الوقت', hud_you: 'هذي لقطتك', kept: 'انحفظت لقطتك', get: 'نزّلها', toedit: 'عدّلها',
-    w_save: 'احفظ', s1_t: 'بضغطة', s1_p: 'Alt+F10 يحفظ آخر دقيقة. وتقدر تحفظ آخر 5 أو 10 دقائق.', s2_w: 'ريويند', s2_t: 'بصوتك', s2_p: 'قل «ريويند» ويدك على اللعبة.', s3_t: 'من هاتفك', s3_p: 'هاتفك يصير زر الحفظ، ومعه كل لقطاتك.',
+    moon: 'رجّع آخر لحظة', mo_on: 'شغّل الحركة كاملة', mo_off: 'إيقاف الحركة', mo_on2: 'تشغيل الحركة', try: 'اضغط القمر، أو', try_t: 'اضغط القمر',  drive: 'حرّك الماوس، أنت السائق', drive_t: 'اسحب بإصبعك، أنت السائق', hud_rw: 'يرجع الوقت', hud_you: 'هذه لقطتك', kept: 'تم حفظ لقطتك', get: 'نزّلها', toedit: 'عدّلها',
+    w_save: 'احفظ', s1_t: 'بضغطة', s1_p: 'Alt+F10 يحفظ آخر دقيقة. وتقدر تحفظ آخر 5 أو 10 دقائق.', s2_w: 'ريويند', s2_t: 'بصوتك', s2_p: 'قل «ريويند» ويدك على اللعبة.', s3_t: 'من هاتفك', s3_p: 'هاتفك يكون زر الحفظ، وعليه كل لقطاتك.',
     w_edit: 'عدّل', e_p: 'هذا محرر البرنامج بشكل مصغّر. اسحب الخط الأصفر، وجرّب الأزرار.', e_tools: 'أدوات التعديل', e_cap: 'ترجمة', e_fx: 'تأثير اللحظة', e_ver: 'فيديو طولي', e_play: 'تشغيل أو إيقاف', e_head: 'مكان التشغيل', l_game: 'اللعبة', l_chat: 'أصحابك', l_mic: 'صوتك', c_1: 'لا لا لا…', c_2: 'فوق القمر', c_3: 'أسطورية', fx_n: 'اهتزاز وتقريب',
-    w_share: 'شارك', sh_p: 'رابط واحد يشتغل داخل واتساب وDiscord، بدون حساب وبدون برنامج. وأنت تختار مين يشوف.', a_who: 'مين يشوف اللقطة', a_all: 'للجميع', a_fol: 'المتابعين', a_link: 'اللي معه الرابط', a_me: 'أنا فقط', sh_ex: 'شوف لقطات الناس',
-    ap_t: 'وكل لقطاتك مرتبة لوحدها', fa_1: '<b>خفيف</b>التسجيل على كرت الشاشة، والحفظ المؤقت على القرص وليس على الرام.', fa_2: '<b>مع أي لعبة</b>يتعرّف على ألعابك لوحده، ولو لعبتك جديدة تضيفها بضغطة.', fa_3: '<b>على جهازك</b>لقطاتك تبقى عندك، وما ينتشر منها إلا اللي تختاره.',
+    w_share: 'شارك', sh_p: 'رابط واحد يشتغل داخل واتساب وDiscord، بدون حساب وبدون برنامج. وأنت تختار من يشاهد.', a_who: 'من يشاهد اللقطة', a_all: 'للجميع', a_fol: 'المتابعين', a_link: 'اللي معه الرابط', a_me: 'أنا فقط', sh_ex: 'تصفّح لقطات الناس',
+    ap_t: 'وكل لقطاتك مرتبة تلقائيًا', fa_1: '<b>خفيف</b>التسجيل على كرت الشاشة، والحفظ المؤقت على القرص وليس على الرام.', fa_2: '<b>مع أي لعبة</b>يتعرّف على ألعابك تلقائيًا، ولو لعبتك جديدة تضيفها بضغطة.', fa_3: '<b>على جهازك</b>لقطاتك تبقى عندك، وتنشر منها اللي تختاره فقط.',
     w_free: 'مجاني', pr_p: 'بدون إعلانات، وبدون وقت محدد.', f_1: 'تسجيل حتى 1080p و60 إطار', f_2: 'يحتفظ بآخر 20 دقيقة', f_3: 'المحرر كامل، مع الترجمة', f_4: 'نشر بجودة 720p',
     r_p0: '1.19$', r_per: 'بالشهر', p_1: 'تسجيل حتى 4K و120 إطار وأكثر', p_2: 'يحتفظ بآخر ساعة', p_3: '100 جيجابايت سحابة، وروابط ما تنتهي', p_4: 'نشر حتى 4K وبدون علامة Qumrh', r_p1: 'أو 13.99$ بالسنة. تدفع بعملة بلدك من Microsoft Store.',
     fin_a: 'فاتك', fin_b: 'شيء؟', fin_p: 'اضغط، وترجع الصفحة كلها من أولها.', fin_l: 'رجّع الصفحة من أولها',
     faq_t: 'أسئلة', f_priv: 'الخصوصية', f_terms: 'الشروط', f_del: 'حذف الحساب',
     faq: [
       ['يبطّئ اللعبة؟', 'التسجيل يشتغل على كرت الشاشة، والحفظ المؤقت على القرص وليس على الرام.'],
-      ['يشتغل مع أي لعبة؟', 'نعم. يتعرّف على ألعابك لوحده، مثل VALORANT وFortnite وMinecraft وEA SPORTS FC. ولو ما لقيت لعبتك في القائمة، تضيفها بضغطة.'],
+      ['يشتغل مع أي لعبة؟', 'نعم. يتعرّف على ألعابك تلقائيًا، مثل VALORANT وFortnite وMinecraft وEA SPORTS FC. ولو ما وجدت لعبتك في القائمة، تضيفها بضغطة.'],
       ['أقدر أحفظ بصوتي؟', 'نعم. شغّل الأمر الصوتي من الإعدادات، وقل «ريويند» وأنت تلعب. يشتغل على جهازك بدون إنترنت.'],
-      ['لازم حساب؟', 'نعم، حساب واحد مجاني: Google أو Discord أو اسم مستخدم وكلمة مرور. لقطاتك تبقى على جهازك، وأنت تختار اللي تنشره.'],
-      ['ليه التحميل من Microsoft Store؟', 'البرنامج موقّع من Microsoft، والتحديثات تنزل لوحدها. والدفع في Pro يتم من حسابك في Microsoft، وبيانات بطاقتك ما توصلنا.'],
+      ['لماذا التحميل من Microsoft Store؟', 'البرنامج موقّع من Microsoft، والتحديثات تنزل تلقائيًا. والدفع في Pro يتم من حسابك في Microsoft، وبيانات بطاقتك لا تصل إلينا.'],
       ['أقدر أنقل لقطاتي القديمة؟', 'نعم. Qumrh يبحث عنها في مجلد الفيديوهات وينسخها إلى مكتبتك مرتبة حسب اللعبة، والأصلية تبقى في مكانها.'],
-      ['على أي أجهزة يشتغل؟', 'ويندوز 10 و11، وبالعربي والإنجليزي.'],
     ],
   },
   en: {
@@ -42,10 +40,8 @@ const T = {
       ['Will it slow my game?', 'Recording runs on the graphics card, and the replay buffer is kept on disk, not in RAM.'],
       ['Does it work with any game?', 'Yes. It finds your games by itself, such as VALORANT, Fortnite, Minecraft and EA SPORTS FC. If yours is not on the list, add it in one click.'],
       ['Can I save with my voice?', 'Yes. Turn on the voice command in Settings and say “Rewind” while you play. It runs on your PC with no internet.'],
-      ['Do I need an account?', 'Yes, one free account: Google, Discord, or a username and password. Your clips stay on your PC and you decide what to post.'],
       ['Why the Microsoft Store?', 'The app is signed by Microsoft and updates by itself. Pro is paid through your Microsoft account, and your card details never reach us.'],
       ['Can I bring my old clips?', 'Yes. Qumrh looks for them in your Videos folder and copies them into your library, sorted by game. The originals stay where they are.'],
-      ['What does it run on?', 'Windows 10 and 11, in Arabic and English.'],
     ],
   },
 };
@@ -188,7 +184,7 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
 // ---- عدّل: the small editor
 (function editor() {
   const v = $('#clip'), fr = $('#frame'), tl = $('#tl'), lanes = $('#lanes'), head = $('#head'), caps = $('#caps'), sec = $('#edit'); let t = 0, drag = false, vis = false, raf = 0, cur = '', playing = true, want = -1;
-  const CAP = [['c_1', 0.04, 0.26], ['c_2', 0.36, 0.7], ['c_3', 0.8, 0.98]], FX = [0.44, 0.6], TR = [0.524,0.524,0.524,0.524,0.524,0.524,0.524,0.525,0.525,0.397,0.406,0.416,0.426,0.434,0.445,0.455,0.464,0.475,0.487,0.496,0.508,0.52,0.532,0.543,0.483,0.462,0.441,0.425,0.425,0.441,0.458,0.471];
+  const CAP = [['c_1', 0.04, 0.26], ['c_2', 0.36, 0.7], ['c_3', 0.76, 0.98]], FX = [0.44, 0.6], TR = [0.524,0.524,0.524,0.524,0.524,0.524,0.524,0.525,0.525,0.397,0.406,0.416,0.426,0.434,0.445,0.455,0.464,0.475,0.487,0.496,0.508,0.52,0.532,0.543,0.483,0.462,0.441,0.425,0.425,0.441,0.458,0.471];
   const rnd = (i, s) => { const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); };
   const wave = (kind) => { const n = 190; let d = ''; for (let i = 0; i < n; i++) { const k = i / n; let a = kind === 'game' ? 0.26 + 0.3 * rnd(i, 1) + 0.44 * Math.exp(-Math.pow((k - 0.3) * 9, 2)) + 0.4 * Math.exp(-Math.pow((k - 0.84) * 11, 2)) : 0; if (kind === 'chat') a = (Math.exp(-Math.pow((k - 0.16) * 14, 2)) + Math.exp(-Math.pow((k - 0.55) * 8, 2)) + Math.exp(-Math.pow((k - 0.9) * 13, 2))) * (0.3 + 0.7 * rnd(i, 2)); if (kind === 'mic') a = (Math.exp(-Math.pow((k - 0.08) * 20, 2)) + Math.exp(-Math.pow((k - 0.47) * 10, 2)) + Math.exp(-Math.pow((k - 0.74) * 15, 2))) * (0.35 + 0.65 * rnd(i, 5)); a = clamp(0.03, 1, a); const x = (i * 1000) / n, h = a * 50; d += `M${x.toFixed(1)} ${(50 - h).toFixed(1)}h3v${(h * 2).toFixed(1)}h-3z`; } return d; };
   const lane = (k) => { const d = wave(k), s = (c) => `<svg class="wv ${c}" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`; return `<div class="lane ${k}">${s('')}${s('hot')}<button class="mu" type="button" aria-pressed="true" data-l="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2L12 19V5L7.2 9.5z"/><path class="v" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.4a8 8 0 0 1 0 11.2"/><path class="x" d="m16 9.5 5 5m0-5-5 5"/></svg><span></span></button></div>`; };
@@ -207,7 +203,7 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
   const seek = (k) => { t = clamp(0, 1, k); want = t * dur(); if (!v.seeking) { try { v.currentTime = want; } catch (e) {} want = -1; } paint(); }; v.addEventListener('seeked', () => { if (want >= 0) { const w = want; want = -1; try { v.currentTime = w; } catch (e) {} } });
   const play = (p) => { playing = p; fr.classList.toggle('off', !p); if (p && vis) v.play().catch(() => {}); else v.pause(); };
   const at = (e) => { const r = lanes.offsetWidth; seek((e.offsetX - lanes.offsetLeft) / r); };
-  tl.addEventListener('pointerdown', (e) => { if (e.target.closest('.mu')) return; drag = true; v.pause(); tl.setPointerCapture(e.pointerId); if (e.target === tl || e.target === lanes) at(e); else { const r = lanes.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); } });
+  tl.addEventListener('pointerdown', (e) => { if (e.target.closest('.mu') || (e.target === tl && e.offsetX < lanes.offsetLeft - 8)) return; /* the sound buttons have a column of their own: nothing there moves the video */ drag = true; v.pause(); tl.setPointerCapture(e.pointerId); if (e.target === tl || e.target === lanes) at(e); else { const r = lanes.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); } });
   tl.addEventListener('pointermove', (e) => { if (drag) at(e); }); for (const k of ['pointerup', 'pointercancel']) tl.addEventListener(k, () => { if (!drag) return; drag = false; if (playing) v.play().catch(() => {}); });
   head.addEventListener('keydown', (e) => { const d = { ArrowLeft: -0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowUp: 0.02, Home: -1, End: 1 }[e.key]; if (!d) return; e.preventDefault(); play(false); seek(t + d); });
   $('#pp').onclick = () => play(!playing);

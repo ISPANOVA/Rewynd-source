@@ -523,10 +523,10 @@ async function uniqueHandle(env, hint) {
 
 // after Google, Discord, YouTube or TikTok: what happened, in the visitor's language. k: a key of DONE, or ['taken', { p: 'Google' }]
 const DONE = {
-  in: [1, 'أهلًا فيك', 'تم تسجيل الدخول. ارجع إلى Qumrh.', 'You are in', 'You can go back to Qumrh now.'],
+  in: [1, 'أهلًا بك', 'تم تسجيل الدخول. ارجع إلى Qumrh.', 'You are in', 'You can go back to Qumrh now.'],
   linked: [1, 'تم الربط', 'من الآن تقدر تدخل بهذا الحساب.', 'Linked', 'You can sign in with it from now on.'],
   joined: [1, 'تم ربط {p}', 'ارجع إلى Qumrh.', '{p} is connected', 'You can go back to Qumrh now.'],
-  how: [0, 'ما تم تسجيل الدخول', 'طريقة الدخول هذي غير موجودة.', 'Not signed in', 'This way of signing in does not exist.'],
+  how: [0, 'ما تم تسجيل الدخول', 'طريقة الدخول هذه غير موجودة.', 'Not signed in', 'This way of signing in does not exist.'],
   old: [0, 'انتهت صلاحية الرابط', 'حاول مرة ثانية من Qumrh.', 'This link expired', 'Try again from Qumrh.'],
   no: [0, 'ما تم تسجيل الدخول', 'حاول مرة ثانية من Qumrh.', 'Not signed in', 'Try again from Qumrh.'],
   nojoin: [0, 'ما تم الربط', 'حاول مرة ثانية من Qumrh.', 'Not connected', 'Try again from Qumrh.'],
@@ -2446,7 +2446,7 @@ async function invitePage(env, url, code) {
   await schema(env);
   const u = await env.DB.prepare('SELECT name, handle, avatar FROM users WHERE invite = ? AND COALESCE(banned, 0) = 0').bind(code).first();
   const face = u && u.avatar ? media(url.origin, u.avatar) : '', who = u ? u.name || u.handle : '';
-  const T = { ar: { title: `${who || 'صديقك'} يدعوك إلى Qumrh`, who: 'صديقك', h: 'يدعوك إلى Qumrh', p: 'سجّل أحلى لقطاتك مجانًا. أنشئ حسابك واكتب هذا الكود خلال أسبوع، وكل واحد منكم ياخذ أسبوع Qumrh Pro مجاني ونقاط وشارة.', get: 'حمّل Qumrh مجانًا', copy: 'انسخ', copied: 'تم النسخ', how: 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← اكتب الكود' },
+  const T = { ar: { title: `${who || 'صديقك'} يدعوك إلى Qumrh`, who: 'صديقك', h: 'يدعوك إلى Qumrh', p: 'سجّل أحلى لقطاتك مجانًا. أنشئ حسابك واكتب هذا الكود خلال أسبوع، وكل واحد منكم يحصل على أسبوع Qumrh Pro مجاني ونقاط وشارة.', get: 'حمّل Qumrh مجانًا', copy: 'انسخ', copied: 'تم النسخ', how: 'في البرنامج: البروفايل ← الإنجازات ← «ادعُ صديقك» ← اكتب الكود' },
     en: { title: `${who || 'A friend'} invited you to Qumrh`, who: 'A friend', h: 'invited you to Qumrh', p: 'Clip your best gaming moments for free. Make an account and enter this code within a week: you both get a free week of Qumrh Pro, points and a badge.', get: 'Get Qumrh free', copy: 'Copy', copied: 'Copied', how: 'In the app: Profile → Achievements → “Invite a friend” → enter the code' } };
   return nightPage({ T, face,
     head: `<meta property="og:title" content="${esc(T.en.title)}"><meta property="og:description" content="${esc(T.en.p)}"><meta property="og:image" content="${esc(face || `${url.origin}/icon.png`)}"><meta name="twitter:card" content="summary">`,
@@ -2796,7 +2796,7 @@ async function mailApi(req, env, url, id) {
   return J({ error: 'method' }, 405);
 }
 function mailPage(env, id, k) {
-  const T = { ar: { ...SITE_T.ar, lbl: 'الدعم', sent: 'أنت', team: 'فريق دعم Qumrh', ph: 'اكتب ردك…', send: 'إرسال', open: 'مفتوحة', answered: 'تم الرد', closed: 'مغلقة', gone: 'ما لقينا هذي المحادثة. تأكد من الرابط في بريدك.', err: 'ما تم الإرسال. حاول مرة ثانية بعد لحظات.', closed_p: 'هذي التذكرة مغلقة. لو كتبت هنا تنفتح من جديد.' },
+  const T = { ar: { ...SITE_T.ar, lbl: 'الدعم', sent: 'أنت', team: 'فريق دعم Qumrh', ph: 'اكتب ردك…', send: 'إرسال', open: 'مفتوحة', answered: 'تم الرد', closed: 'مغلقة', gone: 'ما وجدنا هذه المحادثة. تأكد من الرابط في بريدك.', err: 'ما تم الإرسال. حاول مرة ثانية بعد لحظات.', closed_p: 'هذه التذكرة مغلقة. اكتب هنا وتُفتح من جديد.' },
     en: { ...SITE_T.en, lbl: 'Support', sent: 'You', team: 'Qumrh Support', ph: 'Write your reply…', send: 'Send', open: 'Open', answered: 'Answered', closed: 'Closed', gone: 'This conversation was not found. Check the link in your e-mail.', err: 'Not sent. Try again in a moment.', closed_p: 'This ticket is closed. Writing here opens it again.' } };
   return new Response(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Qumrh</title><meta name="theme-color" content="#000000"><link rel="icon" href="/icon.png?v=6">
 <link rel="stylesheet" href="/site.css?v=4"><link rel="stylesheet" href="/lang.css?v=4"><link rel="stylesheet" href="/doc.css?v=5"><style>

@@ -723,7 +723,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   }
 
   Future<void> _write([Label? old]) async {
-    final t = await askText(old == null ? L('أضف نصًا', 'Add text') : L('تعديل النص', 'Edit text'), initial: old?.text ?? '', max: 120, lines: 2, hint: L('مثلًا: شوف اللي حصل 😂', 'For example: watch this 😂'), yes: L('تم', 'Done'));
+    final t = await askText(old == null ? L('أضف نصًا', 'Add text') : L('تعديل النص', 'Edit text'), initial: old?.text ?? '', max: 120, lines: 2, hint: L('مثلًا: شاهد ما حصل 😂', 'For example: watch this 😂'), yes: L('تم', 'Done'));
     if (t == null) return;
     _change(() {
       if (old != null) {
