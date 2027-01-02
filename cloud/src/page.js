@@ -8,9 +8,9 @@ const fill = (html, d) => html.replace(/(<[a-z0-9]+\b[^>]*\sdata-t="([a-z0-9_]+)
 // the header and the foot of the pages that look like the rest of the site, and their words
 export const SITE_T = {
   ar: { app: 'البرنامج', pro: 'الأسعار', ex: 'استكشف', get: 'حمّل Qumrh مجانًا', priv: 'الخصوصية', terms: 'الشروط', del: 'حذف الحساب' },
-  en: { app: 'The app', pro: 'Pricing', ex: 'Explore', get: 'Get Qumrh — free', priv: 'Privacy', terms: 'Terms', del: 'Delete account' },
+  en: { app: 'The app', pro: 'Pricing', ex: 'Explore', get: 'Get Qumrh free', priv: 'Privacy', terms: 'Terms', del: 'Delete account' },
 };
-export const topHtml = (logo = LOGO) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/#save" data-t="app">The app</a><a href="/#pro" data-t="pro">Pricing</a><a href="/explore" data-t="ex">Explore</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh — free</a></div></header>`;
+export const topHtml = (logo = LOGO) => `<header class="nav"><a href="/" class="brand" aria-label="Qumrh">${logo}<span>Qumrh</span></a><nav class="nav-l"><a href="/#save" data-t="app">The app</a><a href="/#pro" data-t="pro">Pricing</a><a href="/explore" data-t="ex">Explore</a></nav><div class="nav-e"><button class="lsw" id="lang" type="button">العربية</button><a class="btn" href="/#download" data-t="get">Get Qumrh free</a></div></header>`;
 export const footHtml = (logo = LOGO) => `<footer class="foot"><a class="brand" href="/">${logo}<span>Qumrh</span></a><a href="/explore" data-t="ex">Explore</a><a href="/privacy" data-t="priv">Privacy</a><a href="/terms" data-t="terms">Terms</a><a href="/delete" data-t="del">Delete account</a><a href="mailto:support@qumrh.com" dir="ltr">support@qumrh.com</a></footer>`;
 const CSS = `@font-face{font-family:Rw;src:url(/fonts/alexandria.woff) format('woff');font-weight:100 900;font-display:swap}*{box-sizing:border-box}html{color-scheme:dark;background:#000;-webkit-text-size-adjust:100%}
 body{margin:0;background:#000;color:#f5f5f7;font:400 17px/1.7 Rw,'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}html[lang=ar] body{line-height:1.85}

@@ -232,8 +232,9 @@ function setClip(blob) { if (mine) URL.revokeObjectURL(mine); mine = URL.createO
 (function depth() {
   const win = $('#win'), card = $('#card'), box = card.parentNode; let near = false;
   const f = () => { if (!near) return; const r = win.parentNode.getBoundingClientRect(); win.style.setProperty('--p', still() ? 1 : clamp(0, 1, (innerHeight * 1.02 - r.top) / (innerHeight * 0.72)).toFixed(3)); };
-  const fin = $('#fin'), bg = $('#finbg'); let fnear = false; const ff = () => { if (!fnear) return; const r = fin.getBoundingClientRect(), k = still() ? 1 : clamp(0, 1, (innerHeight * 0.92 - r.top) / (innerHeight * 0.84)); bg.style.setProperty('--k', (0.06 + 5.9 * k * k * k).toFixed(3)); };
-  seen(fin, (v) => { fnear = v; ff(); }, { rootMargin: '300px 0px' }); addEventListener('scroll', ff, { passive: true }); addEventListener('resize', ff);
+  // it starts as a ring of light around the button and opens until the page is yellow
+  const fin = $('#fin'), bg = $('#finbg'), disc = $('.moon2', fin); let fnear = false, k0 = 0; const ff = () => { if (!fnear) return; const r = fin.getBoundingClientRect(), k = still() ? 1 : clamp(0, 1, (innerHeight * 0.92 - r.top) / (innerHeight * 0.84)); if (!k0) k0 = disc.offsetWidth * 1.1 / Math.max(1, bg.offsetWidth); bg.style.setProperty('--k', (k0 + (5.96 - k0) * k * k * k).toFixed(3)); };
+  seen(fin, (v) => { fnear = v; ff(); }, { rootMargin: '300px 0px' }); addEventListener('scroll', ff, { passive: true }); addEventListener('resize', () => { k0 = 0; ff(); });
   seen(win.parentNode, (v) => { near = v; f(); }, { rootMargin: '200px 0px' }); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
   box.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || still()) return; const r = card.getBoundingClientRect(), x = clamp(-0.6, 0.6, (e.clientX - r.left) / r.width - 0.5), y = clamp(-0.6, 0.6, (e.clientY - r.top) / r.height - 0.5); card.classList.add('live'); card.style.setProperty('--ry', x * 34 + 'deg'); card.style.setProperty('--rx', -y * 26 + 'deg'); card.style.setProperty('--sh', x * 2.2); card.style.setProperty('--sx', 50 + x * 90 + '%'); card.style.setProperty('--sy', 40 + y * 110 + '%'); });
   box.addEventListener('pointerleave', () => { card.classList.remove('live'); ['--ry', '--rx', '--sh', '--sx', '--sy'].forEach((k) => card.style.removeProperty(k)); });
