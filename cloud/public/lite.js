@@ -6,6 +6,8 @@
   try { var mo = localStorage.getItem('motion'); if (mo === 'calm' || (mo !== 'full' && matchMedia('(prefers-reduced-motion:reduce)').matches)) de.classList.add('calm'); } catch (e) {}
   function go(v) { try { sessionStorage.setItem(KEY, v ? '1' : '0'); } catch (e) {} if (v && !de.classList.contains('lite')) { de.classList.add('lite'); var s = document.createElement('style'); s.textContent = '@view-transition{navigation:none}'; document.head.appendChild(s); try { dispatchEvent(new Event('lite')); } catch (e) {} } }
   window.goLite = function () { go(true); };
+  // going from one page to the next: when one of the two does not fade, that is no error
+  ['pageswap', 'pagereveal'].forEach(function (k) { addEventListener(k, function (e) { var t = e.viewTransition; if (t) ['ready', 'finished'].forEach(function (p) { if (t[p]) t[p].catch(function () {}); }); }); });
   try { var q = /[?&]lite=([01])/.exec(location.search); was = q ? q[1] : sessionStorage.getItem(KEY); } catch (e) {}
   if (was !== null) return go(was === '1');
   var soft = true;
